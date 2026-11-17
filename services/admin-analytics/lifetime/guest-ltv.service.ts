@@ -22,7 +22,7 @@ export class GuestLtvService {
     try {
       const [allGuests, allBookings] = await Promise.all([
         prisma.user.findMany({
-          where: { role: Role.GUEST },
+          where: { role: Role.USER },
           select: { id: true, createdAt: true },
         }),
         prisma.booking.findMany({

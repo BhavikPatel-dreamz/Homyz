@@ -84,6 +84,10 @@ export class FinancialConsolidationService {
   /**
    * Period Closing Workflow Management
    */
+  public isPeriodClosed(period: string): boolean {
+    return this.getPeriodCloseStatus(period).status === "CLOSED";
+  }
+
   public getPeriodCloseStatus(period: string): PeriodCloseRecord {
     if (!this.periodCloseRecords.has(period)) {
       this.periodCloseRecords.set(period, {
@@ -244,12 +248,12 @@ export class FinancialConsolidationService {
       let fxRate = 1.0;
       if (perf.functionalCurrency !== presentationCurrency) {
         try {
-          const conv = await exchangeRateService.convert({
+          const conv = await exchangeRateService.convertAmount({
             amountCents: 10000,
-            from: perf.functionalCurrency,
-            to: presentationCurrency,
+            fromCurrency: perf.functionalCurrency,
+            toCurrency: presentationCurrency,
           });
-          fxRate = conv.rate;
+          fxRate = conv.exchangeRateUsed;
         } catch {
           // Fallback FX rates:
           if (perf.functionalCurrency === "SAR" && presentationCurrency === "USD") fxRate = 0.2667;
@@ -359,7 +363,7 @@ export class FinancialConsolidationService {
       intercompanyEliminations: eliminations,
       consolidatedTotals: {
         grossBookingValueMinor: totalGbvInPresentation,
-        platformFeeRevenue: totalPlatformRevenueInPresentation,
+        platformFeeRevenueMinor: totalPlatformRevenueInPresentation,
         collectedCashMinor: totalCollectedCashInPresentation,
         refundsSettledMinor: totalRefundsInPresentation,
         hostPayoutLiabilitiesMinor: totalHostLiabilitiesInPresentation,

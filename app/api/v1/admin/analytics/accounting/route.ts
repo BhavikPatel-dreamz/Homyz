@@ -34,7 +34,6 @@ export const GET = apiHandler(async (req: NextRequest) => {
 
 export const POST = apiHandler(async (req: NextRequest) => {
   const actor = await requireApiPermission(req, [
-    PERMISSIONS.SYSTEM_MANAGE,
     PERMISSIONS.ANALYTICS_VIEW,
   ]);
 

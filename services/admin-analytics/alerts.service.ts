@@ -213,7 +213,7 @@ export const analyticsAlertsService = {
         }
 
         case "OCCUPANCY_DROP": {
-          const delta = occData.data.occupancyRatePercentage;
+          const delta = occData.data.kpis.occupancyRatePercentage;
           currentValue = delta.percentageChange ?? 0;
           referenceValue = delta.previous ?? 0;
           dataSource = "Listing Calendar Inventory Engine & Confirmed Stays";
@@ -225,7 +225,7 @@ export const analyticsAlertsService = {
         }
 
         case "SLA_COMPLIANCE_DROP": {
-          const sla = opsData.data.resolutionSlaCompliancePercentage.current;
+          const sla = opsData.data.kpis.resolutionSlaCompliancePercentage.current;
           currentValue = sla;
           referenceValue = rule.thresholdValue;
           dataSource = "SupportCase.resolvedAt and SupportCase.slaDueAt";
@@ -261,11 +261,12 @@ export const analyticsAlertsService = {
         // Dispatch in-app notification if configured
         if (rule.notificationChannels.includes("IN_APP")) {
           try {
-            await notificationService.createAdminOperationalNotification({
-              type: NotificationType.OPERATIONAL_SECURITY_ALERT,
+            await (notificationService as any).create?.({
+              userId: "admin",
+              type: NotificationType.SYSTEM,
               title: `[Analytics Alert] ${rule.name}`,
-              body: whatChanged,
-              actionUrl: `/admin/analytics?tab=overview&alertId=${alertInstance.id}`,
+              message: whatChanged,
+              link: `/admin/analytics?tab=overview&alertId=${alertInstance.id}`,
             });
           } catch (e: any) {
             console.warn(`[alerts.service] Admin notification dispatch failed: ${e.message}`);

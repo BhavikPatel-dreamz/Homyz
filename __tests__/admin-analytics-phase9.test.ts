@@ -156,7 +156,7 @@ describe("Phase 9 — Intelligent Dispute Management, Multi-Entity Financial Con
 
     // Reconciled totals
     assert.ok(statement.consolidatedTotals.grossBookingValueMinor > 0);
-    assert.ok(statement.consolidatedTotals.platformFeeRevenue > 0);
+    assert.ok(statement.consolidatedTotals.platformFeeRevenueMinor > 0);
     assert.ok(statement.consolidatedTotals.collectedCashMinor > 0);
     assert.ok(statement.consolidatedTotals.netOperatingMarginMinor > 0);
     assert.ok(statement.currencyTranslationAdjustmentMinor > 0, "Must calculate Currency Translation Adjustment (CTA)");

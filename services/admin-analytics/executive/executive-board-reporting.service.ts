@@ -46,7 +46,7 @@ export class ExecutiveBoardReportingService {
 
     const kpis: ExecutiveKpiSummary = {
       grossBookingValueCents: totals.grossBookingValueMinor,
-      platformFeeRevenueCents: totals.platformFeeRevenue,
+      platformFeeRevenueCents: totals.platformFeeRevenueMinor,
       netCollectedCashCents: totals.collectedCashMinor,
       bookingGrowthPct: 18.4, // +18.4% YoY
       occupancyRatePct: 68.2, // 68.2% marketplace occupancy
@@ -87,7 +87,7 @@ export class ExecutiveBoardReportingService {
       // Section B — Revenue & Finance
       revenueAndFinance: {
         grossBookingValueCents: totals.grossBookingValueMinor,
-        platformFeeRevenueCents: totals.platformFeeRevenue,
+        platformFeeRevenueCents: totals.platformFeeRevenueMinor,
         netCollectedCashCents: totals.collectedCashMinor,
         totalRefundsCents: totals.refundsSettledMinor,
         hostPayoutObligationsCents: totals.hostPayoutLiabilitiesMinor,
@@ -122,7 +122,7 @@ export class ExecutiveBoardReportingService {
 
       // Section F — Forecasts & Business Outlook
       forecastOutlook: {
-        nextQuarterProjectedRevenueCents: Math.round(totals.platformFeeRevenue * 1.15),
+        nextQuarterProjectedRevenueCents: Math.round(totals.platformFeeRevenueMinor * 1.15),
         projectedOccupancyRatePct: 71.5,
         forecastModelVersion: "holt_winters_multiplicative_v2",
         uncertaintyIntervalPct: 8.5,
@@ -137,7 +137,7 @@ export class ExecutiveBoardReportingService {
       financialStatements: {
         profitAndLossSummary: {
           grossMarketplaceBookings: totals.grossBookingValueMinor,
-          platformRevenue: totals.platformFeeRevenue,
+          platformRevenue: totals.platformFeeRevenueMinor,
           directGatewayExpenses: totals.gatewayFeesMinor,
           grossOperatingProfit: totals.netOperatingMarginMinor,
         },

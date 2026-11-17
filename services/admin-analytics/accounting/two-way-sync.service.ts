@@ -401,7 +401,7 @@ export const twoWaySyncService = {
         break;
       }
       default:
-        throw new AppError(`Unsupported resolution action: ${action}`, 400, "INVALID_ACTION");
+        throw AppError.badRequest(`Unsupported resolution action: ${action}`);
     }
 
     conflict.resolvedAt = new Date().toISOString();

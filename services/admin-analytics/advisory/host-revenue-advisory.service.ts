@@ -12,7 +12,7 @@ import { Role } from "@/generated/prisma/enums";
 import { recommendationEngineService } from "@/services/pricing-intelligence/recommendation-engine.service";
 import { pricingAutoPilotService } from "@/services/pricing-intelligence/autopilot/pricing-autopilot.service";
 import { demandForecastService } from "../forecasting/demand-forecast.service";
-import { occupancyService } from "../occupancy.service";
+import { occupancyAnalyticsService } from "../occupancy.service";
 import type {
   AdvisoryMetricSnapshot,
   AdvisoryRecommendationAction,
@@ -249,9 +249,9 @@ export const hostRevenueAdvisoryService = {
     }
 
     try {
-      occupancyMetrics = await occupancyService.getOccupancyAnalytics({
+      occupancyMetrics = await occupancyAnalyticsService.getOccupancyAnalytics({
         listingId,
-        timeframe: "last_30_days",
+        period: "30d",
       });
       groundedSources.push("occupancyService");
     } catch {
@@ -272,8 +272,8 @@ export const hostRevenueAdvisoryService = {
     const currentOccupancy = occupancyMetrics?.data?.kpis?.occupancyRatePercentage?.current
       ? occupancyMetrics.data.kpis.occupancyRatePercentage.current / 100
       : 0.42;
-    const marketAvgOccupancy = demandForecast?.summary?.averageDailyDemandIndex
-      ? Math.min(0.75, Math.max(0.4, (demandForecast.summary.averageDailyDemandIndex - 0.5) / 1.5))
+    const marketAvgOccupancy = demandForecast?.summary?.projectedOccupancyPercentage
+      ? demandForecast.summary.projectedOccupancyPercentage / 100
       : 0.54;
 
     const metricSnapshot: AdvisoryMetricSnapshot = {
@@ -284,10 +284,15 @@ export const hostRevenueAdvisoryService = {
       currentOccupancyRate: currentOccupancy,
       marketAverageOccupancyRate: marketAvgOccupancy,
       leadTimeDays: 12,
-      forwardDemandTrend: demandForecast?.summary?.overallTrend || "STABLE",
-      autoPilotEnabled: autoPilotConfig?.isEnabled || false,
-      autoPilotMode: autoPilotConfig?.mode || "RECOMMENDATIONS_ONLY",
-      weekendPriceMultiplier: autoPilotConfig?.weekendPricingMultiplier || 1.15,
+      forwardDemandTrend:
+        demandForecast?.summary?.currentBookingPaceStatus === "AHEAD_OF_PACE"
+          ? "SURGING"
+          : demandForecast?.summary?.currentBookingPaceStatus === "BEHIND_OF_PACE"
+          ? "DECLINING"
+          : "STABLE",
+      autoPilotEnabled: autoPilotConfig?.enabled || false,
+      autoPilotMode: autoPilotConfig?.operatingMode || "RECOMMENDATIONS_ONLY",
+      weekendPriceMultiplier: autoPilotConfig?.weekendAdjustmentEnabled ? 1.15 : 1.0,
     };
 
     // 4. Synthesize Grounded Advisory based on Query Type
@@ -337,7 +342,7 @@ export const hostRevenueAdvisoryService = {
 
       case "WEEKEND_PRICING": {
         const weekendRec = recommendationsResult?.recommendations.find((r) => r.isWeekend);
-        const suggestedWeekendPrice = weekendRec?.recommendedPriceMinor || Math.round(listing.price * 1.15);
+        const suggestedWeekendPrice = (weekendRec as any)?.recommendedPriceCents || (weekendRec as any)?.recommendedPriceMinor || Math.round(listing.price * 1.15);
         summaryAnswer = `Yes, increasing your weekend price by 12% to 15% is supported by market demand. Weekend occupancy in ${listing.city || "your city"} consistently exceeds 70%, and your property maintains strong weekend appeal. We recommend testing a base rate of ${(suggestedWeekendPrice / 100).toFixed(0)} SAR for Friday and Saturday nights.`;
         keyInsights.push(
           `Weekend market demand index is currently 1.25x higher than weekday baseline.`,

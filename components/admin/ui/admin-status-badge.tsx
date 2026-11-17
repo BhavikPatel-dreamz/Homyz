@@ -4,12 +4,14 @@ export type AdminStatusVariant =
   | "success"
   | "warning"
   | "danger"
+  | "critical"
   | "info"
   | "neutral";
 
 interface AdminStatusBadgeProps {
   status?: string;
   label?: string;
+  children?: React.ReactNode;
   variant?: AdminStatusVariant;
   size?: "sm" | "md";
   dot?: boolean;
@@ -95,6 +97,12 @@ const variantStyles: Record<
     border: "border-rose-200/70",
     dot: "bg-rose-500",
   },
+  critical: {
+    bg: "bg-rose-100",
+    text: "text-rose-800",
+    border: "border-rose-300",
+    dot: "bg-rose-600",
+  },
   info: {
     bg: "bg-sky-50",
     text: "text-sky-700",
@@ -112,14 +120,16 @@ const variantStyles: Record<
 export function AdminStatusBadge({
   status,
   label,
+  children,
   variant,
   size = "md",
   dot = true,
   className = "",
 }: AdminStatusBadgeProps) {
-  const effectiveVariant = variant || resolveVariant(status);
-  const styles = variantStyles[effectiveVariant];
-  const displayLabel = label || status?.replaceAll("_", " ") || "Unknown";
+  const rawVariant = variant || resolveVariant(status);
+  const effectiveVariant = rawVariant === "critical" ? "danger" : rawVariant;
+  const styles = variantStyles[effectiveVariant] || variantStyles.neutral;
+  const displayLabel = children ?? label ?? status?.replaceAll("_", " ") ?? "Unknown";
 
   const sizeClass =
     size === "sm"

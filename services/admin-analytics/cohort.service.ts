@@ -65,7 +65,7 @@ export const cohortAnalyticsService = {
       // B. Listing Publication Funnel
       const hostsWithListings = new Set(allListings.map((l) => l.hostId));
       const hostsWithPublishedListings = new Set(
-        allListings.filter((l) => l.status === ListingStatus.PUBLISHED).map((l) => l.hostId)
+        allListings.filter((l) => l.status === ListingStatus.ACTIVE).map((l) => l.hostId)
       );
       const hostsWithBookings = new Set(
         allConfirmedBookings.map((b) => b.listing?.hostId).filter(Boolean)
@@ -111,7 +111,7 @@ export const cohortAnalyticsService = {
           if (hostBookings.length > 0) bookedFirst++;
 
           // A host is retained at 30/60/90 days if they had activity (listing update or booking) after that interval
-          if (hostBookings.length >= 1 || hostListings.some((l) => l.status === ListingStatus.PUBLISHED)) {
+          if (hostBookings.length >= 1 || hostListings.some((l) => l.status === ListingStatus.ACTIVE)) {
             retained30d++;
             if (hostBookings.length >= 2) retained60d++;
             if (hostBookings.length >= 3) retained90d++;

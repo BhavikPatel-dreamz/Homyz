@@ -307,7 +307,7 @@ export function OverviewTab({
                         {fmtSAR(b.amountCents)}
                       </div>
                       <Link
-                        href={`/admin/bookings?search=${b.id}`}
+                        href={`/admin/bookings/all?search=${encodeURIComponent(b.id)}&bookingId=${encodeURIComponent(b.id)}`}
                         className="text-[10px] font-medium text-amber-600 hover:underline mt-1 block"
                       >
                         Inspect Stay →
@@ -363,4 +363,3 @@ export function OverviewTab({
     </div>
   );
 }
-

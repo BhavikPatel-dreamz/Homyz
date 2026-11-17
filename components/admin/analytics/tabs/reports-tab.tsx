@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useRef } from "react";
 import Link from "next/link";
 import { AdminSectionHeader } from "@/components/admin/ui/admin-section-header";
 import { AdminStatusBadge } from "@/components/admin/ui/admin-status-badge";
@@ -18,10 +18,13 @@ import type {
   SavedReportConfig,
   ScheduleExecutionRecord,
 } from "@/services/admin-analytics/analytics-contracts";
+import { KPI_REGISTRY, REPORT_CATALOG_REGISTRY } from "@/services/admin-analytics/analytics-contracts";
 
 interface ReportsTabProps {
   initialStartDate?: string;
   initialEndDate?: string;
+  initialCurrency?: string;
+  refreshTrigger?: number;
 }
 
 type SubSection = "builder" | "saved" | "schedules" | "alerts" | "cohorts" | "ledgers";
@@ -42,7 +45,7 @@ const REPORT_SCHEMAS: {
   { id: "HOST_REPORT", label: "Host Portfolio", desc: "Listing inventory count, cumulative revenue, and payout totals by host", badge: "Partners" },
 ];
 
-export function ReportsTab({ initialStartDate, initialEndDate }: ReportsTabProps) {
+export function ReportsTab({ initialStartDate, initialEndDate, initialCurrency, refreshTrigger }: ReportsTabProps) {
   const [activeSection, setActiveSection] = useState<SubSection>("builder");
 
   // ─────────────────────────────────────────────────────────────────────────────
@@ -52,11 +55,14 @@ export function ReportsTab({ initialStartDate, initialEndDate }: ReportsTabProps
     reportType: "EXECUTIVE_SUMMARY",
     period: "30d",
     comparisonMode: "previous_period",
-    currency: "SAR",
+    currency: initialCurrency || "SAR",
     outputFormat: "XLSX",
   });
   const [previewResult, setPreviewResult] = useState<ReportPreviewResult | null>(null);
   const [previewLoading, setPreviewLoading] = useState(false);
+  const [previewError, setPreviewError] = useState<string | null>(null);
+  const [previewPage, setPreviewPage] = useState(1);
+  const [previewPageSize, setPreviewPageSize] = useState(10);
   const [downloadingFormat, setDownloadingFormat] = useState<ReportExportFormat | null>(null);
   const [saveModalOpen, setSaveModalOpen] = useState(false);
   const [saveName, setSaveName] = useState("");
@@ -109,12 +115,20 @@ export function ReportsTab({ initialStartDate, initialEndDate }: ReportsTabProps
   const [searchFilter, setSearchFilter] = useState("");
 
   // ─────────────────────────────────────────────────────────────────────────────
+  // 7. Metric Dictionary & Financial Standards Modal State
+  // ─────────────────────────────────────────────────────────────────────────────
+  const [dictionaryOpen, setDictionaryOpen] = useState(false);
+  const [dictionarySearch, setDictionarySearch] = useState("");
+  const [dictionaryCategory, setDictionaryCategory] = useState<string>("ALL");
+
+  // ─────────────────────────────────────────────────────────────────────────────
   // Data Fetch Handlers
   // ─────────────────────────────────────────────────────────────────────────────
 
   // Fetch Preview for Custom Builder
   const handleGeneratePreview = useCallback(async (cfg: CustomReportFilterConfig) => {
     setPreviewLoading(true);
+    setPreviewError(null);
     try {
       const sp = new URLSearchParams();
       sp.set("reportType", cfg.reportType);
@@ -126,11 +140,16 @@ export function ReportsTab({ initialStartDate, initialEndDate }: ReportsTabProps
       if (cfg.currency) sp.set("currency", cfg.currency);
 
       const res = await fetch(`/api/v1/admin/analytics/custom-reports?${sp.toString()}`);
-      if (!res.ok) throw new Error("Failed to generate preview");
+      if (!res.ok) {
+        const errJson = await res.json().catch(() => ({}));
+        throw new Error(errJson.error || `HTTP ${res.status}: Failed to generate preview`);
+      }
       const json = await res.json();
       setPreviewResult(json.data ?? json);
+      setPreviewPage(1);
     } catch (e: any) {
       console.warn("Report preview error:", e.message);
+      setPreviewError(e.message || "Failed to generate preview dataset");
     } finally {
       setPreviewLoading(false);
     }
@@ -221,8 +240,10 @@ export function ReportsTab({ initialStartDate, initialEndDate }: ReportsTabProps
 
   // Initial load based on active section
   useEffect(() => {
-    if (activeSection === "builder" && !previewResult) {
-      handleGeneratePreview(builderConfig);
+    if (activeSection === "builder") {
+      if (!previewResult && !previewLoading && !previewError) {
+        handleGeneratePreview(builderConfig);
+      }
     } else if (activeSection === "saved") {
       fetchSavedReports();
     } else if (activeSection === "schedules") {
@@ -234,7 +255,39 @@ export function ReportsTab({ initialStartDate, initialEndDate }: ReportsTabProps
     } else if (activeSection === "ledgers") {
       fetchRawLedger(ledgerType);
     }
-  }, [activeSection, builderConfig, handleGeneratePreview, fetchSavedReports, fetchSchedules, fetchAlerts, fetchCohorts, fetchRawLedger, ledgerType, previewResult]);
+  }, [activeSection, handleGeneratePreview, fetchSavedReports, fetchSchedules, fetchAlerts, fetchCohorts, fetchRawLedger, ledgerType, previewResult, previewLoading, previewError]);
+
+  // Listen to parent refresh trigger
+  const prevRefreshRef = useRef(refreshTrigger);
+  useEffect(() => {
+    if (refreshTrigger !== undefined && refreshTrigger > 0 && refreshTrigger !== prevRefreshRef.current) {
+      prevRefreshRef.current = refreshTrigger;
+      if (activeSection === "builder") {
+        handleGeneratePreview(builderConfig);
+      } else if (activeSection === "saved") {
+        fetchSavedReports();
+      } else if (activeSection === "schedules") {
+        fetchSchedules();
+      } else if (activeSection === "alerts") {
+        fetchAlerts();
+      } else if (activeSection === "cohorts") {
+        fetchCohorts();
+      } else if (activeSection === "ledgers") {
+        fetchRawLedger(ledgerType);
+      }
+    }
+  }, [
+    refreshTrigger,
+    activeSection,
+    builderConfig,
+    handleGeneratePreview,
+    fetchSavedReports,
+    fetchSchedules,
+    fetchAlerts,
+    fetchCohorts,
+    fetchRawLedger,
+    ledgerType,
+  ]);
 
   // Handle Export (CSV, XLSX, PDF)
   const handleDownloadExport = async (format: ReportExportFormat) => {
@@ -358,10 +411,10 @@ export function ReportsTab({ initialStartDate, initialEndDate }: ReportsTabProps
       <div className="flex flex-wrap items-center gap-2 border-b border-[var(--border)] pb-4">
         {[
           { id: "builder" as const, label: "Custom Report Builder" },
-          { id: "saved" as const, label: `Saved Reports (${savedReports.length || 3})` },
+          // { id: "saved" as const, label: `Saved Reports (${savedReports.length || 3})` },
           { id: "schedules" as const, label: "Scheduled Delivery" },
-          { id: "alerts" as const, label: "Anomaly Alerts" },
-          { id: "cohorts" as const, label: "Cohort & Growth Insights" },
+          // { id: "alerts" as const, label: "Anomaly Alerts" },
+          // { id: "cohorts" as const, label: "Cohort & Growth Insights" },
           { id: "ledgers" as const, label: "Standard Raw Ledgers" },
         ].map((sub) => {
           const isActive = activeSection === sub.id;
@@ -399,18 +452,29 @@ export function ReportsTab({ initialStartDate, initialEndDate }: ReportsTabProps
                 <span className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
                   Configure Custom Dataset
                 </span>
-                <button
-                  onClick={() => setSaveModalOpen(true)}
-                  className="rounded-lg border border-[var(--border)] bg-[var(--surface-secondary)] hover:bg-[var(--surface)] px-3 py-1.5 text-xs font-medium text-foreground transition-colors"
-                >
-                  Save Configuration
-                </button>
+                {/* <div className="flex items-center gap-2">
+                  <button
+                    onClick={() => setDictionaryOpen(true)}
+                    className="flex items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface-secondary)] hover:bg-[var(--surface)] px-3 py-1.5 text-xs font-medium text-foreground transition-colors"
+                  >
+                    <svg className="w-3.5 h-3.5 text-muted-foreground" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
+                    </svg>
+                    Metric Dictionary & Standards
+                  </button>
+                  <button
+                    onClick={() => setSaveModalOpen(true)}
+                    className="rounded-lg border border-[var(--border)] bg-[var(--surface-secondary)] hover:bg-[var(--surface)] px-3 py-1.5 text-xs font-medium text-foreground transition-colors"
+                  >
+                    Save Configuration
+                  </button>
+                </div> */}
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 {/* Report Type */}
                 <div className="flex flex-col gap-1.5">
-                  <label className="text-xs font-medium text-muted-foreground">Report Dataset</label>
+                  <label className="text-xs font-medium text-muted-foreground">Report Dataset (16 Authoritative Categories)</label>
                   <select
                     value={builderConfig.reportType}
                     onChange={(e) => {
@@ -420,14 +484,34 @@ export function ReportsTab({ initialStartDate, initialEndDate }: ReportsTabProps
                     }}
                     className="rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-xs font-medium text-foreground focus:outline-none focus:ring-1 focus:ring-foreground"
                   >
-                    <option value="EXECUTIVE_SUMMARY">Executive Business Summary</option>
-                    <option value="REVENUE_AND_FINANCE">Revenue & Settlement Ledger</option>
-                    <option value="OCCUPANCY">Occupancy & Room Nights</option>
-                    <option value="OPERATIONAL_PERFORMANCE">Customer Operations & SLA</option>
-                    <option value="BOOKINGS">Reservations Performance</option>
-                    <option value="PAYMENTS">Gateway Payment Captures</option>
-                    <option value="REFUNDS">Dispute & Guest Refunds</option>
-                    <option value="PAYOUTS">Host Payout Obligations</option>
+                    <optgroup label="Executive & Governance">
+                      <option value="EXECUTIVE_SUMMARY">Executive Business Performance Summary</option>
+                      <option value="FINANCIAL_RECONCILIATION">Financial Reconciliation & Escrow Ledger</option>
+                    </optgroup>
+                    <optgroup label="Reservations & Financial">
+                      <option value="BOOKINGS">Complete Bookings & Reservations Ledger</option>
+                      <option value="REVENUE_AND_FINANCE">Revenue & Financial Settlement Ledger</option>
+                      <option value="PAYMENTS">Gateway Payment Inflows & Captures</option>
+                      <option value="PAYOUTS">Host Payout Obligations & Settlement</option>
+                    </optgroup>
+                    <optgroup label="Supply & Inventory Yield">
+                      <option value="PROPERTY_PERFORMANCE">Property & Listing Performance</option>
+                      <option value="OCCUPANCY">Occupancy, Availability & Room Nights</option>
+                      <option value="ADR_REVPAR">Pricing, ADR & RevPAR Yield Metrics</option>
+                    </optgroup>
+                    <optgroup label="Growth & Supply Expansion">
+                      <option value="GUEST_GROWTH_RETENTION">Guest Growth, Retention & Lifetime Value (CLV)</option>
+                      <option value="HOST_GROWTH_SUPPLY">Host Growth, Supply Onboarding & Portfolio</option>
+                      <option value="GEOGRAPHIC_GROWTH">Geographic Market Penetration & City Expansion</option>
+                    </optgroup>
+                    <optgroup label="Quality & Operations">
+                      <option value="CANCELLATIONS">Cancellations, Refunds & Dispute Attrition</option>
+                      <option value="OPERATIONAL_PERFORMANCE">Customer Operations & SLA Adherence</option>
+                    </optgroup>
+                    <optgroup label="Marketing & Telemetry">
+                      <option value="LOYALTY_REFERRALS">StayElite Loyalty Rewards & Referral Ledger</option>
+                      <option value="DEMAND_CONVERSION">Marketplace Demand & Funnel Telemetry</option>
+                    </optgroup>
                   </select>
                 </div>
 
@@ -470,51 +554,67 @@ export function ReportsTab({ initialStartDate, initialEndDate }: ReportsTabProps
                     <option value="none">No Comparison</option>
                   </select>
                 </div>
-
-                {/* Currency */}
-                <div className="flex flex-col gap-1.5">
-                  <label className="text-xs font-medium text-muted-foreground">Currency</label>
-                  <select
-                    value={builderConfig.currency}
-                    onChange={(e) => {
-                      const next = { ...builderConfig, currency: e.target.value };
-                      setBuilderConfig(next);
-                      handleGeneratePreview(next);
-                    }}
-                    className="rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-xs font-medium text-foreground focus:outline-none focus:ring-1 focus:ring-foreground"
-                  >
-                    <option value="SAR">SAR (Saudi Riyal)</option>
-                    <option value="USD">USD (US Dollar)</option>
-                    <option value="AED">AED (UAE Dirham)</option>
-                  </select>
-                </div>
               </div>
 
               {/* Action Toolbar */}
-              <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[var(--border)]">
-                <span className="text-xs text-muted-foreground">
-                  {previewResult ? `Found ${previewResult.totalRecords} records in window` : "Generating preview..."}
-                </span>
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-[var(--border)]">
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={previewLoading}
+                    onClick={() => handleGeneratePreview(builderConfig)}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface-secondary)] hover:bg-[var(--surface-hover)] px-3 py-1.5 text-xs font-medium text-foreground transition-all disabled:opacity-50 cursor-pointer"
+                  >
+                    <svg
+                      className={`size-3.5 ${previewLoading ? "animate-spin text-[var(--accent)]" : "text-muted-foreground"}`}
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      viewBox="0 0 24 24"
+                    >
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"
+                      />
+                    </svg>
+                    <span>{previewLoading ? "Refreshing..." : "Refresh Preview"}</span>
+                  </button>
+
+                  <span className="text-xs text-muted-foreground">
+                    {previewLoading ? (
+                      <span className="inline-flex items-center gap-1 text-[var(--accent)]">
+                        Generating preview dataset...
+                      </span>
+                    ) : previewError ? (
+                      <span className="text-rose-600 font-medium">Preview error: {previewError}</span>
+                    ) : previewResult ? (
+                      <span>Found {previewResult.totalRecords} records ({previewResult.previewRows.length} loaded in preview)</span>
+                    ) : (
+                      "Select parameters to generate preview"
+                    )}
+                  </span>
+                </div>
 
                 <div className="flex items-center gap-2">
                   <button
                     disabled={downloadingFormat !== null}
                     onClick={() => handleDownloadExport("CSV")}
-                    className="rounded-xl border border-[var(--border)] bg-[var(--surface)] hover:bg-[var(--surface-secondary)] px-3 py-2 text-xs font-medium text-foreground transition-all disabled:opacity-50"
+                    className="rounded-xl border border-[var(--border)] bg-[var(--surface)] hover:bg-[var(--surface-secondary)] px-3 py-2 text-xs font-medium text-foreground transition-all disabled:opacity-50 cursor-pointer"
                   >
                     {downloadingFormat === "CSV" ? "Exporting..." : "Export CSV"}
                   </button>
                   <button
                     disabled={downloadingFormat !== null}
                     onClick={() => handleDownloadExport("XLSX")}
-                    className="rounded-xl border border-[var(--border)] bg-[var(--surface)] hover:bg-[var(--surface-secondary)] px-3.5 py-2 text-xs font-medium text-foreground transition-all disabled:opacity-50"
+                    className="rounded-xl border border-[var(--border)] bg-[var(--surface)] hover:bg-[var(--surface-secondary)] px-3.5 py-2 text-xs font-medium text-foreground transition-all disabled:opacity-50 cursor-pointer"
                   >
                     {downloadingFormat === "XLSX" ? "Exporting..." : "Download Excel (.xlsx)"}
                   </button>
                   <button
                     disabled={downloadingFormat !== null}
                     onClick={() => handleDownloadExport("PDF")}
-                    className="rounded-xl bg-foreground text-background hover:bg-foreground/90 px-4 py-2 text-xs font-medium shadow-xs transition-all disabled:opacity-50"
+                    className="rounded-xl bg-foreground text-background hover:bg-foreground/90 px-4 py-2 text-xs font-medium shadow-2xs transition-all disabled:opacity-50 cursor-pointer"
                   >
                     {downloadingFormat === "PDF" ? "Generating..." : "Generate Executive PDF"}
                   </button>
@@ -522,6 +622,25 @@ export function ReportsTab({ initialStartDate, initialEndDate }: ReportsTabProps
               </div>
             </div>
           </div>
+
+          {/* Error Banner with Retry */}
+          {previewError && (
+            <div className="rounded-2xl border border-rose-200 bg-rose-50/70 p-4 text-xs text-rose-900 flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <svg className="size-4 text-rose-600 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                </svg>
+                <span className="font-medium">{previewError}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => handleGeneratePreview(builderConfig)}
+                className="px-3 py-1 rounded-lg bg-rose-600 text-white hover:bg-rose-700 font-medium cursor-pointer"
+              >
+                Retry Preview
+              </button>
+            </div>
+          )}
 
           {/* Summary KPIs from Preview */}
           {previewResult && previewResult.summaryKpis.length > 0 && (
@@ -540,45 +659,115 @@ export function ReportsTab({ initialStartDate, initialEndDate }: ReportsTabProps
             </div>
           )}
 
-          {/* Preview Table */}
-          <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] overflow-hidden shadow-2xs">
-            <div className="px-5 py-4 border-b border-[var(--border)] flex items-center justify-between">
-              <span className="text-xs font-medium text-foreground">
-                {previewResult?.title || "Report Data Preview"}
-              </span>
-              <span className="text-[11px] text-muted-foreground">Showing top 50 rows</span>
-            </div>
-            <div className="overflow-x-auto">
-              {previewLoading ? (
-                <div className="py-12 text-center text-xs text-muted-foreground">Generating preview dataset...</div>
-              ) : previewResult && previewResult.previewRows.length > 0 ? (
-                <table className="w-full text-left text-xs">
-                  <thead className="bg-[var(--surface-secondary)] text-muted-foreground border-b border-[var(--border)]">
-                    <tr>
-                      {previewResult.columns.map((col) => (
-                        <th key={col.key} className={`px-4 py-3 font-medium ${col.align === "right" ? "text-right" : "text-left"}`}>
-                          {col.label}
-                        </th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[var(--border)] text-foreground">
-                    {previewResult.previewRows.map((row, i) => (
-                      <tr key={i} className="hover:bg-[var(--surface-secondary)]/50 transition-colors">
-                        {previewResult.columns.map((col) => (
-                          <td key={col.key} className={`px-4 py-3 ${col.align === "right" ? "text-right font-medium" : "text-left"}`}>
-                            {row[col.key]}
-                          </td>
+          {/* Preview Table with Pagination */}
+          {(() => {
+            const rows = previewResult?.previewRows || [];
+            const totalPreviewRows = rows.length;
+            const totalPages = Math.max(1, Math.ceil(totalPreviewRows / previewPageSize));
+            const currentPage = Math.min(previewPage, totalPages);
+            const startIdx = (currentPage - 1) * previewPageSize;
+            const endIdx = Math.min(startIdx + previewPageSize, totalPreviewRows);
+            const paginatedRows = rows.slice(startIdx, endIdx);
+
+            return (
+              <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] overflow-hidden shadow-2xs">
+                <div className="px-5 py-3.5 border-b border-[var(--border)] flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs font-medium text-foreground">
+                      {previewResult?.title || "Report Data Preview"}
+                    </span>
+                    {previewResult?.timeframe?.label && (
+                      <span className="text-[11px] text-muted-foreground">({previewResult.timeframe.label})</span>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-3 text-[11px] text-muted-foreground">
+                    <span>
+                      Showing {totalPreviewRows > 0 ? `${startIdx + 1}–${endIdx}` : "0"} of {totalPreviewRows} preview rows
+                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <label htmlFor="preview-page-size" className="text-muted-foreground font-normal">Per page:</label>
+                      <select
+                        id="preview-page-size"
+                        value={previewPageSize}
+                        onChange={(e) => {
+                          setPreviewPageSize(Number(e.target.value));
+                          setPreviewPage(1);
+                        }}
+                        className="rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2 py-0.5 text-[11px] font-medium text-foreground cursor-pointer focus:outline-none"
+                      >
+                        <option value={10}>10</option>
+                        <option value={25}>25</option>
+                        <option value={50}>50</option>
+                      </select>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="overflow-x-auto">
+                  {previewLoading ? (
+                    <div className="py-16 text-center text-xs text-muted-foreground flex flex-col items-center justify-center gap-2">
+                      <div className="size-5 border-2 border-[var(--accent)] border-t-transparent rounded-full animate-spin" />
+                      <span>Generating preview dataset...</span>
+                    </div>
+                  ) : previewResult && paginatedRows.length > 0 ? (
+                    <table className="w-full text-left text-xs">
+                      <thead className="bg-[var(--surface-secondary)] text-muted-foreground border-b border-[var(--border)] sticky top-0">
+                        <tr>
+                          {previewResult.columns.map((col) => (
+                            <th key={col.key} className={`px-4 py-3 font-medium ${col.align === "right" ? "text-right" : "text-left"}`}>
+                              {col.label}
+                            </th>
+                          ))}
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[var(--border)] text-foreground">
+                        {paginatedRows.map((row, i) => (
+                          <tr key={i} className="hover:bg-[var(--surface-secondary)]/50 transition-colors">
+                            {previewResult.columns.map((col) => (
+                              <td key={col.key} className={`px-4 py-3 ${col.align === "right" ? "text-right font-medium" : "text-left"}`}>
+                                {row[col.key]}
+                              </td>
+                            ))}
+                          </tr>
                         ))}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              ) : (
-                <div className="py-12 text-center text-xs text-muted-foreground">No records matching the selected configuration.</div>
-              )}
-            </div>
-          </div>
+                      </tbody>
+                    </table>
+                  ) : (
+                    <div className="py-12 text-center text-xs text-muted-foreground">
+                      {previewError ? "Unable to load preview data." : "No records matching the selected configuration."}
+                    </div>
+                  )}
+                </div>
+
+                {/* Pagination Controls */}
+                {totalPreviewRows > previewPageSize && (
+                  <div className="px-5 py-3 border-t border-[var(--border)] flex items-center justify-between text-xs">
+                    <span className="text-muted-foreground text-[11px]">
+                      Page {currentPage} of {totalPages}
+                    </span>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        disabled={currentPage <= 1}
+                        onClick={() => setPreviewPage((p) => Math.max(1, p - 1))}
+                        className="px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--surface)] text-foreground hover:bg-[var(--surface-secondary)] disabled:opacity-40 disabled:cursor-not-allowed font-medium text-[11px] cursor-pointer"
+                      >
+                        Previous
+                      </button>
+                      <button
+                        type="button"
+                        disabled={currentPage >= totalPages}
+                        onClick={() => setPreviewPage((p) => Math.min(totalPages, p + 1))}
+                        className="px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--surface)] text-foreground hover:bg-[var(--surface-secondary)] disabled:opacity-40 disabled:cursor-not-allowed font-medium text-[11px] cursor-pointer"
+                      >
+                        Next
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            );
+          })()}
         </div>
       )}
 
@@ -939,7 +1128,12 @@ export function ReportsTab({ initialStartDate, initialEndDate }: ReportsTabProps
                   const res = await fetch("/api/v1/admin/bookings/reports/export", {
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({ reportType: ledgerType }),
+                    body: JSON.stringify({
+                      reportType: ledgerType,
+                      startDate: startDate || undefined,
+                      endDate: endDate || undefined,
+                      currency: currency !== "ALL" ? currency : undefined,
+                    }),
                   });
                   if (!res.ok) throw new Error("Failed to export ledger");
                   const blob = await res.blob();
@@ -1134,6 +1328,166 @@ export function ReportsTab({ initialStartDate, initialEndDate }: ReportsTabProps
                 className="rounded-xl bg-foreground text-background hover:bg-foreground/90 px-4 py-2 text-xs font-medium transition-all"
               >
                 Create Schedule
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ─────────────────────────────────────────────────────────────────────────────
+          5. METRIC DICTIONARY & FINANCIAL STANDARDS MODAL / DRAWER
+      ───────────────────────────────────────────────────────────────────────────── */}
+      {dictionaryOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4 overflow-y-auto">
+          <div className="w-full max-w-4xl max-h-[90vh] flex flex-col rounded-3xl border border-[var(--border)] bg-[var(--surface)] shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+            {/* Header */}
+            <div className="flex items-center justify-between border-b border-[var(--border)] px-6 py-5 bg-[var(--surface)]">
+              <div>
+                <h3 className="text-base font-medium text-foreground">
+                  Homyz Metric Dictionary & Financial Standards
+                </h3>
+                <p className="text-xs font-normal text-muted-foreground mt-0.5">
+                  Authoritative mathematical formulas, database models, date dimensions, and precision policies
+                </p>
+              </div>
+              <button
+                onClick={() => setDictionaryOpen(false)}
+                className="rounded-full p-2 text-muted-foreground hover:bg-[var(--surface-secondary)] hover:text-foreground transition-colors"
+              >
+                <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </button>
+            </div>
+
+            {/* Filter Bar */}
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 border-b border-[var(--border)] px-6 py-3.5 bg-[var(--surface-secondary)]/50">
+              <div className="relative flex-1">
+                <input
+                  type="text"
+                  value={dictionarySearch}
+                  onChange={(e) => setDictionarySearch(e.target.value)}
+                  placeholder="Search metrics, formulas, or database sources..."
+                  className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] pl-9 pr-3 py-1.5 text-xs font-normal text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-foreground"
+                />
+                <svg
+                  className="absolute left-3 top-2.5 w-3.5 h-3.5 text-muted-foreground"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                  stroke="currentColor"
+                >
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                </svg>
+              </div>
+
+              <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
+                {["ALL", "FINANCIAL", "BOOKING", "OCCUPANCY", "OPERATIONAL", "GROWTH", "LOYALTY", "DEMAND"].map((cat) => (
+                  <button
+                    key={cat}
+                    onClick={() => setDictionaryCategory(cat)}
+                    className={`rounded-lg px-2.5 py-1 text-2xs font-medium whitespace-nowrap transition-colors ${
+                      dictionaryCategory === cat
+                        ? "bg-foreground text-background"
+                        : "bg-[var(--surface)] text-muted-foreground hover:text-foreground border border-[var(--border)]"
+                    }`}
+                  >
+                    {cat}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Metric Items List */}
+            <div className="flex-1 overflow-y-auto p-6 space-y-4">
+              {Object.values(KPI_REGISTRY)
+                .filter((kpi) => {
+                  const matchCat = dictionaryCategory === "ALL" || kpi.category === dictionaryCategory;
+                  const q = dictionarySearch.toLowerCase().trim();
+                  const matchSearch =
+                    !q ||
+                    kpi.name.toLowerCase().includes(q) ||
+                    kpi.id.toLowerCase().includes(q) ||
+                    kpi.formula.toLowerCase().includes(q) ||
+                    kpi.source.toLowerCase().includes(q) ||
+                    kpi.description.toLowerCase().includes(q);
+                  return matchCat && matchSearch;
+                })
+                .map((kpi) => (
+                  <div
+                    key={kpi.id}
+                    className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 shadow-2xs space-y-3"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <span className="text-sm font-medium text-foreground">{kpi.name}</span>
+                        <code className="text-2xs font-mono px-2 py-0.5 rounded bg-[var(--surface-secondary)] text-muted-foreground">
+                          {kpi.id}
+                        </code>
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-2xs font-medium px-2 py-0.5 rounded-full bg-blue-500/10 text-blue-700 dark:text-blue-400">
+                          {kpi.category}
+                        </span>
+                        <span className="text-2xs font-medium px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-400">
+                          {kpi.unit}
+                        </span>
+                        <span className="text-2xs font-medium px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-700 dark:text-amber-400">
+                          {kpi.dateDimension}
+                        </span>
+                      </div>
+                    </div>
+
+                    <p className="text-xs font-normal text-muted-foreground leading-relaxed">
+                      {kpi.description}
+                    </p>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-2 border-t border-[var(--border)] text-xs font-normal">
+                      <div>
+                        <span className="text-2xs font-medium uppercase tracking-wider text-muted-foreground block mb-1">
+                          Exact Formula
+                        </span>
+                        <code className="text-2xs font-mono block p-2 rounded-xl bg-[var(--surface-secondary)] text-foreground">
+                          {kpi.formula}
+                        </code>
+                      </div>
+                      <div>
+                        <span className="text-2xs font-medium uppercase tracking-wider text-muted-foreground block mb-1">
+                          Authoritative Source Model
+                        </span>
+                        <code className="text-2xs font-mono block p-2 rounded-xl bg-[var(--surface-secondary)] text-foreground">
+                          {kpi.source}
+                        </code>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-2 text-2xs font-normal text-muted-foreground">
+                      <div>
+                        <span className="font-medium text-foreground">Precision: </span>
+                        {kpi.precisionDecimals !== undefined ? `${kpi.precisionDecimals} decimals` : "2 decimals (standard financial)"}
+                      </div>
+                      <div>
+                        <span className="font-medium text-foreground">Date Basis: </span>
+                        {kpi.dateDimension === "TRANSACTION_TIMESTAMP"
+                          ? "Gateway capture / refund timestamp"
+                          : kpi.dateDimension === "STAY_CALENDAR_DATE"
+                          ? "Stay calendar night date"
+                          : kpi.dateDimension === "BOOKING_CREATION_DATE"
+                          ? "Reservation agreement creation date"
+                          : "Case / Event timestamp"}
+                      </div>
+                    </div>
+                  </div>
+                ))}
+            </div>
+
+            {/* Footer */}
+            <div className="flex items-center justify-between border-t border-[var(--border)] px-6 py-4 bg-[var(--surface-secondary)]/40 text-xs font-normal text-muted-foreground">
+              <span>Homyz Financial Intelligence System • ISO 32000 & OpenXML Compliant</span>
+              <button
+                onClick={() => setDictionaryOpen(false)}
+                className="rounded-xl bg-foreground text-background hover:bg-foreground/90 px-4 py-1.5 text-xs font-medium transition-all"
+              >
+                Close Dictionary
               </button>
             </div>
           </div>

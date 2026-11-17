@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useState, useTransition, useRef, useEffect, useCallback } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AdminPageHeader } from "@/components/admin/ui/admin-page-header";
 import { AnalyticsDatePickerPopover } from "./analytics-date-picker-popover";
@@ -10,7 +9,6 @@ import { RevenueTab } from "./tabs/revenue-tab";
 import { OccupancyTab } from "./tabs/occupancy-tab";
 import { OperationsTab } from "./tabs/operations-tab";
 import { ForecastTab } from "./tabs/forecast-tab";
-import { PricingTab } from "./tabs/pricing-tab";
 import { ReportsTab } from "./tabs/reports-tab";
 import { DataQualityBanner } from "./data-quality-banner";
 import { filterWarningsForTab } from "@/services/admin-analytics/warning-normalization";
@@ -25,26 +23,42 @@ import type { OperationsAnalyticsData } from "@/services/admin-analytics/operati
 
 export interface FilterOptions {
   listings: Array<{ id: string; title: string; city: string | null; hostId: string }>;
-  hosts: Array<{ id: string; name: string | null; email: string }>;
+  hosts: Array<{ id: string; name: string | null; email: string | null }>;
   cities: string[];
   currencies: string[];
 }
 
 interface AdminAnalyticsHubClientProps {
-  initialOverview: UnifiedAnalyticsResponse<UnifiedOverviewData>;
-  initialRevenue: UnifiedAnalyticsResponse<RevenueAnalyticsData>;
-  initialOccupancy: UnifiedAnalyticsResponse<OccupancyAnalyticsData>;
-  initialOperations: UnifiedAnalyticsResponse<OperationsAnalyticsData>;
+  initialOverview?: UnifiedAnalyticsResponse<UnifiedOverviewData> | null;
+  initialRevenue?: UnifiedAnalyticsResponse<RevenueAnalyticsData> | null;
+  initialOccupancy?: UnifiedAnalyticsResponse<OccupancyAnalyticsData> | null;
+  initialOperations?: UnifiedAnalyticsResponse<OperationsAnalyticsData> | null;
   initialFilterOptions?: FilterOptions;
   initialTab?: TabKey;
+  initialPeriod?: string;
+  initialStartDate?: string;
+  initialEndDate?: string;
+  initialComparison?: ComparisonMode;
+  initialCurrency?: string;
+  initialCity?: string;
+  initialListingId?: string;
 }
 
-export type TabKey = "overview" | "revenue" | "occupancy" | "operations" | "forecast" | "pricing" | "reports";
+export type TabKey = "overview" | "revenue" | "occupancy" | "operations" | "forecast" | "reports";
+
+function isTabKey(value: string | null | undefined): value is TabKey {
+  return value === "overview" || value === "revenue" || value === "occupancy" || value === "operations" || value === "forecast" || value === "reports";
+}
 
 const fmtSAR = (cents: number | null | undefined, currency: string = "SAR") => {
   if (cents === null || cents === undefined) return "—";
-  const whole = Math.round(cents / 100);
-  return `${currency} ${whole.toLocaleString("en-US")}`;
+  const val = cents / 100;
+  return `${currency} ${val.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+};
+
+const fmtRawCentsToDec = (cents: number | null | undefined): string => {
+  if (cents === null || cents === undefined) return "";
+  return (cents / 100).toFixed(2);
 };
 
 const fmtPct = (val: number | null | undefined) => {
@@ -53,10 +67,10 @@ const fmtPct = (val: number | null | undefined) => {
 };
 
 export function AdminAnalyticsHubClient({
-  initialOverview,
-  initialRevenue,
-  initialOccupancy,
-  initialOperations,
+  initialOverview = null,
+  initialRevenue = null,
+  initialOccupancy = null,
+  initialOperations = null,
   initialFilterOptions = {
     listings: [],
     hosts: [],
@@ -64,40 +78,57 @@ export function AdminAnalyticsHubClient({
     currencies: ["SAR", "USD", "EUR"],
   },
   initialTab = "overview",
+  initialPeriod = "30d",
+  initialStartDate,
+  initialEndDate,
+  initialComparison = "previous_period",
+  initialCurrency = "SAR",
+  initialCity = "",
+  initialListingId = "",
 }: AdminAnalyticsHubClientProps) {
   const router = useRouter();
-  const [activeTab, setActiveTab] = useState<TabKey>(initialTab);
+  const [activeTab, setActiveTab] = useState<TabKey>(isTabKey(initialTab) ? initialTab : "overview");
   const [isPending, startTransition] = useTransition();
 
-  const [overview, setOverview] = useState(initialOverview);
-  const [revenue, setRevenue] = useState(initialRevenue);
-  const [occupancy, setOccupancy] = useState(initialOccupancy);
-  const [operations, setOperations] = useState(initialOperations);
+  const [overview, setOverview] = useState<UnifiedAnalyticsResponse<UnifiedOverviewData> | null>(initialOverview);
+  const [revenue, setRevenue] = useState<UnifiedAnalyticsResponse<RevenueAnalyticsData> | null>(initialRevenue);
+  const [occupancy, setOccupancy] = useState<UnifiedAnalyticsResponse<OccupancyAnalyticsData> | null>(initialOccupancy);
+  const [operations, setOperations] = useState<UnifiedAnalyticsResponse<OperationsAnalyticsData> | null>(initialOperations);
+  const [tabLoading, setTabLoading] = useState<Record<string, boolean>>({});
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [isFetching, setIsFetching] = useState(false);
+  const [refreshTrigger, setRefreshTrigger] = useState(0);
+  const [refreshToast, setRefreshToast] = useState<string | null>(null);
+
+  const isLoading = isPending || isRefreshing || isFetching;
+
+  // Client-side cache to avoid redundant API queries when switching tabs or reapplying same filters
+  const cacheRef = useRef<Map<string, any>>(new Map());
 
   // Centralized Filters State
   const [selectedPeriod, setSelectedPeriod] = useState<string>(
-    initialOverview.timeframe.period || "30d"
+    initialOverview?.timeframe?.period || initialPeriod || "30d"
   );
   const [customStart, setCustomStart] = useState<string | undefined>(
-    initialOverview.timeframe.startDateKey
+    initialOverview?.timeframe?.startDateKey || initialStartDate
   );
   const [customEnd, setCustomEnd] = useState<string | undefined>(
-    initialOverview.timeframe.endDateKey
+    initialOverview?.timeframe?.endDateKey || initialEndDate
   );
   const [comparisonMode, setComparisonMode] = useState<ComparisonMode>(
-    initialOverview.timeframe.comparisonMode || "previous_period"
+    initialOverview?.timeframe?.comparisonMode || initialComparison || "previous_period"
   );
   const [selectedListingId, setSelectedListingId] = useState<string>(
-    initialOverview.filters.listingId || ""
+    initialOverview?.filters?.listingId || initialListingId || ""
   );
   const [selectedHostId, setSelectedHostId] = useState<string>(
-    initialOverview.filters.hostId || ""
+    initialOverview?.filters?.hostId || ""
   );
   const [selectedCity, setSelectedCity] = useState<string>(
-    initialOverview.filters.city || ""
+    initialOverview?.filters?.city || initialCity || ""
   );
   const [selectedCurrency, setSelectedCurrency] = useState<string>(
-    initialOverview.currency || "SAR"
+    initialOverview?.currency || initialCurrency || "SAR"
   );
 
   const [filterOptions, setFilterOptions] = useState<FilterOptions>(initialFilterOptions);
@@ -122,7 +153,7 @@ export function AdminAnalyticsHubClient({
   useEffect(() => {
     const handlePopState = () => {
       const sp = new URLSearchParams(window.location.search);
-      const tabParam = (sp.get("tab") as TabKey) || "overview";
+      const tabParam = sp.get("tab");
       const periodParam = sp.get("period") || "30d";
       const startParam = sp.get("startDate") || undefined;
       const endParam = sp.get("endDate") || undefined;
@@ -132,7 +163,7 @@ export function AdminAnalyticsHubClient({
       const cityParam = sp.get("city") || "";
       const currParam = sp.get("currency") || "SAR";
 
-      setActiveTab(tabParam);
+      setActiveTab(isTabKey(tabParam) ? tabParam : "overview");
       setSelectedPeriod(periodParam);
       setCustomStart(startParam);
       setCustomEnd(endParam);
@@ -149,7 +180,7 @@ export function AdminAnalyticsHubClient({
 
   // Centralized Fetch Engine
   const executeFetch = useCallback(
-    (overrides: {
+    async (overrides: {
       tab?: TabKey;
       period?: string;
       start?: string;
@@ -159,7 +190,8 @@ export function AdminAnalyticsHubClient({
       hostId?: string;
       city?: string;
       currency?: string;
-    }) => {
+      force?: boolean;
+    } = {}) => {
       if (abortControllerRef.current) {
         abortControllerRef.current.abort();
       }
@@ -175,6 +207,7 @@ export function AdminAnalyticsHubClient({
       const effHost = overrides.hostId !== undefined ? overrides.hostId : selectedHostId;
       const effCity = overrides.city !== undefined ? overrides.city : selectedCity;
       const effCurrency = overrides.currency ?? selectedCurrency;
+      const isForced = overrides.force ?? false;
 
       // URL Query Sync
       const qp = new URLSearchParams();
@@ -195,41 +228,89 @@ export function AdminAnalyticsHubClient({
       const newUrl = qp.toString() ? `/admin/analytics?${qp.toString()}` : "/admin/analytics";
       window.history.replaceState({ ...window.history.state, as: newUrl, url: newUrl }, "", newUrl);
 
-      startTransition(async () => {
-        try {
-          const fetchParams = new URLSearchParams();
-          if (effPeriod === "custom" && effStart && effEnd) {
-            fetchParams.set("startDate", effStart);
-            fetchParams.set("endDate", effEnd);
-          } else if (effPeriod) {
-            fetchParams.set("period", effPeriod);
-          }
-          if (effComp) fetchParams.set("comparisonMode", effComp);
-          if (effListing) fetchParams.set("listingId", effListing);
-          if (effHost) fetchParams.set("hostId", effHost);
-          if (effCity) fetchParams.set("city", effCity);
-          if (effCurrency) fetchParams.set("currency", effCurrency);
+      // Inactive or self-managing tabs do not need background dashboard fetches
+      if (effTab === "reports" || effTab === "forecast") {
+        return;
+      }
 
-          const qs = fetchParams.toString();
-          const signal = controller.signal;
+      const fetchParams = new URLSearchParams();
+      if (effPeriod === "custom" && effStart && effEnd) {
+        fetchParams.set("startDate", effStart);
+        fetchParams.set("endDate", effEnd);
+      } else if (effPeriod) {
+        fetchParams.set("period", effPeriod);
+      }
+      if (effComp) fetchParams.set("comparisonMode", effComp);
+      if (effListing) fetchParams.set("listingId", effListing);
+      if (effHost) fetchParams.set("hostId", effHost);
+      if (effCity) fetchParams.set("city", effCity);
+      if (effCurrency) fetchParams.set("currency", effCurrency);
+      if (isForced) {
+        fetchParams.set("_t", String(Date.now()));
+      }
 
-          const [oRes, rRes, occRes, opRes] = await Promise.all([
-            fetch(`/api/v1/admin/analytics/overview?${qs}`, { signal }).then((r) => r.json()),
-            fetch(`/api/v1/admin/analytics/revenue?${qs}`, { signal }).then((r) => r.json()),
-            fetch(`/api/v1/admin/analytics/occupancy?${qs}`, { signal }).then((r) => r.json()),
-            fetch(`/api/v1/admin/analytics/operations?${qs}`, { signal }).then((r) => r.json()),
+      const qs = fetchParams.toString();
+      const signal = controller.signal;
+
+      // Check client-side memory cache first (bypass when forced refresh)
+      if (!isForced) {
+        const cachedTab = cacheRef.current.get(`${effTab}::${qs}`);
+        if (cachedTab) {
+          if (effTab === "overview") setOverview(cachedTab);
+          else if (effTab === "revenue") setRevenue(cachedTab);
+          else if (effTab === "occupancy") setOccupancy(cachedTab);
+          else if (effTab === "operations") setOperations(cachedTab);
+          return;
+        }
+      }
+
+      const fetchOptions: RequestInit = {
+        signal,
+        cache: isForced ? "no-store" : "default",
+        headers: isForced ? { "Cache-Control": "no-cache, no-store, must-revalidate" } : {},
+      };
+
+      setIsFetching(true);
+      try {
+        if (effTab === "overview") {
+          const [oRes, occRes] = await Promise.all([
+            fetch(`/api/v1/admin/analytics/overview?${qs}`, fetchOptions).then((r) => r.json()),
+            fetch(`/api/v1/admin/analytics/occupancy?${qs}`, fetchOptions).then((r) => r.json()),
           ]);
-
-          if (oRes.data) setOverview(oRes.data);
-          if (rRes.data) setRevenue(rRes.data);
-          if (occRes.data) setOccupancy(occRes.data);
-          if (opRes.data) setOperations(opRes.data);
-        } catch (err: any) {
-          if (err.name !== "AbortError") {
-            router.refresh();
+          if (oRes?.data) {
+            setOverview(oRes.data);
+            cacheRef.current.set(`overview::${qs}`, oRes.data);
+          }
+          if (occRes?.data) {
+            setOccupancy(occRes.data);
+            cacheRef.current.set(`occupancy::${qs}`, occRes.data);
+          }
+        } else if (effTab === "revenue") {
+          const rRes = await fetch(`/api/v1/admin/analytics/revenue?${qs}`, fetchOptions).then((r) => r.json());
+          if (rRes?.data) {
+            setRevenue(rRes.data);
+            cacheRef.current.set(`revenue::${qs}`, rRes.data);
+          }
+        } else if (effTab === "occupancy") {
+          const occRes = await fetch(`/api/v1/admin/analytics/occupancy?${qs}`, fetchOptions).then((r) => r.json());
+          if (occRes?.data) {
+            setOccupancy(occRes.data);
+            cacheRef.current.set(`occupancy::${qs}`, occRes.data);
+          }
+        } else if (effTab === "operations") {
+          const opRes = await fetch(`/api/v1/admin/analytics/operations?${qs}`, fetchOptions).then((r) => r.json());
+          if (opRes?.data) {
+            setOperations(opRes.data);
+            cacheRef.current.set(`operations::${qs}`, opRes.data);
           }
         }
-      });
+      } catch (err: any) {
+        if (err.name !== "AbortError") {
+          console.warn("Analytics fetch error:", err);
+        }
+      } finally {
+        setIsFetching(false);
+      }
     },
     [
       activeTab,
@@ -241,7 +322,6 @@ export function AdminAnalyticsHubClient({
       selectedHostId,
       selectedCity,
       selectedCurrency,
-      router,
     ]
   );
 
@@ -366,10 +446,28 @@ export function AdminAnalyticsHubClient({
     }
   };
 
-  // Tab change handler
+  // Tab change handler (Instant cached tab switching)
   const handleTabChange = (newTab: TabKey) => {
+    if (newTab === activeTab) return;
     setActiveTab(newTab);
-    executeFetch({ tab: newTab });
+
+    // Sync URL without page reload
+    const qp = new URLSearchParams(window.location.search);
+    if (newTab !== "overview") qp.set("tab", newTab);
+    else qp.delete("tab");
+    const newUrl = qp.toString() ? `/admin/analytics?${qp.toString()}` : "/admin/analytics";
+    window.history.replaceState({ ...window.history.state, as: newUrl, url: newUrl }, "", newUrl);
+
+    // Lazy load the tab data ONLY if it hasn't been fetched yet
+    if (newTab === "overview" && (!overview || !occupancy)) {
+      executeFetch({ tab: "overview" });
+    } else if (newTab === "revenue" && !revenue) {
+      executeFetch({ tab: "revenue" });
+    } else if (newTab === "occupancy" && !occupancy) {
+      executeFetch({ tab: "occupancy" });
+    } else if (newTab === "operations" && !operations) {
+      executeFetch({ tab: "operations" });
+    }
   };
 
   // Date period change handler
@@ -432,117 +530,261 @@ export function AdminAnalyticsHubClient({
     });
   };
 
-  const handleRefresh = () => {
-    executeFetch({});
+  const handleRefresh = async () => {
+    if (isRefreshing) return;
+    setIsRefreshing(true);
+    setRefreshToast(null);
+
+    // 1. Purge client-side memory cache completely
+    cacheRef.current.clear();
+
+    // 2. Trigger sub-components (Forecast & Reports tabs)
+    setRefreshTrigger((prev) => prev + 1);
+
+    try {
+      // 3. Force-fetch the current active tab with fresh data from server
+      if (
+        activeTab === "overview" ||
+        activeTab === "revenue" ||
+        activeTab === "occupancy" ||
+        activeTab === "operations"
+      ) {
+        await executeFetch({ tab: activeTab, force: true });
+      } else {
+        // Child tabs (ForecastTab & ReportsTab) refresh themselves via refreshTrigger
+        await new Promise((resolve) => setTimeout(resolve, 600));
+      }
+
+      startTransition(() => {
+        router.refresh();
+      });
+
+      setRefreshToast("Dashboard metrics refreshed successfully");
+      const timer = setTimeout(() => {
+        setRefreshToast(null);
+      }, 3500);
+      return () => clearTimeout(timer);
+    } catch (err: any) {
+      console.warn("Refresh error:", err);
+    } finally {
+      setIsRefreshing(false);
+    }
   };
 
-  // Export summary CSV with active filter context
+  // Export summary CSV with active filter context (RFC 4180 Pure Tabular KPI Ledger)
   const handleExportSummaryCSV = () => {
-    const rows = [
-      ["Homyz Admin Analytics Export", activeTab.toUpperCase()],
-      ["Timeframe", overview.timeframe.label],
-      ["Period Key", overview.timeframe.period],
-      ["Date Range", `${overview.timeframe.startDateKey} to ${overview.timeframe.endDateKey}`],
-      ["Comparison Mode", comparisonMode],
-      ["Comparison Window", overview.timeframe.comparisonLabel],
-      ["Filtered Listing ID", selectedListingId || "All Listings"],
-      ["Filtered Host ID", selectedHostId || "All Hosts"],
-      ["Filtered City", selectedCity || "All Cities"],
-      ["Reporting Currency", selectedCurrency],
-      ["Generated At (UTC)", new Date().toISOString()],
-      [],
-      ["Metric Name", "Current Value", "Previous Value", "Delta", "Unit / Measurement"],
+    const curPeriod = overview?.timeframe?.period || selectedPeriod;
+    const curStart = overview?.timeframe?.startDateKey || customStart || "—";
+    const curEnd = overview?.timeframe?.endDateKey || customEnd || "—";
+    const curPeriodLabel = overview?.timeframe?.label || selectedPeriod;
+    const curCurr = selectedCurrency || "SAR";
+
+    // Standard RFC 4180 single-header machine-readable schema
+    const rows: string[][] = [
       [
-        "Gross Booking Value (GMV)",
-        fmtSAR(overview.data.kpis.grossBookingValueCents.current, selectedCurrency),
-        fmtSAR(overview.data.kpis.grossBookingValueCents.previous, selectedCurrency),
-        overview.data.kpis.grossBookingValueCents.percentageChange !== null
-          ? `${overview.data.kpis.grossBookingValueCents.percentageChange}%`
-          : "—",
-        `${selectedCurrency} Minor Units`,
-      ],
-      [
-        "Platform Commission",
-        fmtSAR(overview.data.kpis.platformCommissionCents.current, selectedCurrency),
-        fmtSAR(overview.data.kpis.platformCommissionCents.previous, selectedCurrency),
-        overview.data.kpis.platformCommissionCents.percentageChange !== null
-          ? `${overview.data.kpis.platformCommissionCents.percentageChange}%`
-          : "—",
-        `${selectedCurrency} Fee Revenue`,
-      ],
-      [
-        "Net Captured Gateway Cash",
-        fmtSAR(revenue.data.breakdown.netCollectedCashCents.current, selectedCurrency),
-        fmtSAR(revenue.data.breakdown.netCollectedCashCents.previous, selectedCurrency),
-        revenue.data.breakdown.netCollectedCashCents.percentageChange !== null
-          ? `${revenue.data.breakdown.netCollectedCashCents.percentageChange}%`
-          : "—",
-        "Captured - Settled Refunds",
-      ],
-      [
-        "Marketplace Occupancy Rate",
-        fmtPct(occupancy.data.kpis.occupancyRatePercentage.current),
-        fmtPct(occupancy.data.kpis.occupancyRatePercentage.previous),
-        occupancy.data.kpis.occupancyRatePercentage.percentageChange !== null
-          ? `${occupancy.data.kpis.occupancyRatePercentage.percentageChange} pp`
-          : "—",
-        "Occupied / Bookable Inventory",
-      ],
-      [
-        "Average Daily Rate (ADR)",
-        fmtSAR(occupancy.data.kpis.averageDailyRateCents.current, selectedCurrency),
-        fmtSAR(occupancy.data.kpis.averageDailyRateCents.previous, selectedCurrency),
-        occupancy.data.kpis.averageDailyRateCents.percentageChange !== null
-          ? `${occupancy.data.kpis.averageDailyRateCents.percentageChange}%`
-          : "—",
-        `${selectedCurrency} per Sold Room Night`,
-      ],
-      [
-        "RevPAR",
-        fmtSAR(occupancy.data.kpis.revParCents.current, selectedCurrency),
-        fmtSAR(occupancy.data.kpis.revParCents.previous, selectedCurrency),
-        occupancy.data.kpis.revParCents.percentageChange !== null
-          ? `${occupancy.data.kpis.revParCents.percentageChange}%`
-          : "—",
-        "ADR x Occupancy",
-      ],
-      [
-        "Total Support Cases Created",
-        String(operations.data.kpis.totalCasesCreated.current),
-        String(operations.data.kpis.totalCasesCreated.previous),
-        operations.data.kpis.totalCasesCreated.percentageChange !== null
-          ? `${operations.data.kpis.totalCasesCreated.percentageChange}%`
-          : "—",
-        "Customer Cases Opened",
-      ],
-      [
-        "Active Support Backlog",
-        String(operations.data.kpis.activeBacklogCases),
-        "—",
-        "—",
-        "Pending Agent Resolution",
-      ],
-      [
-        "Overdue SLA Cases",
-        String(operations.data.kpis.overdueCasesCount),
-        "—",
-        "—",
-        "Breached SLA Target",
+        "metric_category",
+        "metric_key",
+        "metric_name",
+        "current_value",
+        "previous_value",
+        "delta_percentage",
+        "unit",
+        "currency",
+        "date_basis",
+        "reporting_period",
+        "period_start",
+        "period_end",
       ],
     ];
 
+    if (overview?.data?.kpis) {
+      const k = overview.data.kpis;
+      rows.push(
+        [
+          "Financial",
+          "gross_booking_value",
+          "Gross Booking Value (GMV)",
+          fmtRawCentsToDec(k.grossBookingValueCents?.current),
+          fmtRawCentsToDec(k.grossBookingValueCents?.previous),
+          k.grossBookingValueCents?.percentageChange !== null && k.grossBookingValueCents?.percentageChange !== undefined
+            ? String(k.grossBookingValueCents.percentageChange)
+            : "",
+          curCurr,
+          curCurr,
+          "Booking Agreement Date (Booking.createdAt)",
+          curPeriodLabel,
+          curStart,
+          curEnd,
+        ],
+        [
+          "Financial",
+          "platform_commission",
+          "Platform Commission",
+          fmtRawCentsToDec(k.platformCommissionCents?.current),
+          fmtRawCentsToDec(k.platformCommissionCents?.previous),
+          k.platformCommissionCents?.percentageChange !== null && k.platformCommissionCents?.percentageChange !== undefined
+            ? String(k.platformCommissionCents.percentageChange)
+            : "",
+          curCurr,
+          curCurr,
+          "Booking Agreement Date (hostServiceFee snapshot)",
+          curPeriodLabel,
+          curStart,
+          curEnd,
+        ]
+      );
+    }
+
+    if (revenue?.data?.breakdown) {
+      const b = revenue.data.breakdown;
+      rows.push([
+        "Financial",
+        "net_collected_cash",
+        "Net Captured Gateway Cash",
+        fmtRawCentsToDec(b.netCollectedCashCents?.current),
+        fmtRawCentsToDec(b.netCollectedCashCents?.previous),
+        b.netCollectedCashCents?.percentageChange !== null && b.netCollectedCashCents?.percentageChange !== undefined
+          ? String(b.netCollectedCashCents.percentageChange)
+          : "",
+        curCurr,
+        curCurr,
+        "Payment Gateway Settlement (BookingPayment.createdAt)",
+        curPeriodLabel,
+        curStart,
+        curEnd,
+      ]);
+    }
+
+    if (occupancy?.data?.kpis) {
+      const o = occupancy.data.kpis;
+      rows.push(
+        [
+          "Occupancy",
+          "occupancy_rate",
+          "Marketplace Occupancy Rate",
+          o.occupancyRatePercentage?.current !== null && o.occupancyRatePercentage?.current !== undefined
+            ? o.occupancyRatePercentage.current.toFixed(1)
+            : "",
+          o.occupancyRatePercentage?.previous !== null && o.occupancyRatePercentage?.previous !== undefined
+            ? o.occupancyRatePercentage.previous.toFixed(1)
+            : "",
+          o.occupancyRatePercentage?.percentageChange !== null && o.occupancyRatePercentage?.percentageChange !== undefined
+            ? String(o.occupancyRatePercentage.percentageChange)
+            : "",
+          "PERCENTAGE",
+          curCurr,
+          "Stay Calendar Night Date",
+          curPeriodLabel,
+          curStart,
+          curEnd,
+        ],
+        [
+          "Occupancy",
+          "average_daily_rate",
+          "Average Daily Rate (ADR)",
+          fmtRawCentsToDec(o.averageDailyRateCents?.current),
+          fmtRawCentsToDec(o.averageDailyRateCents?.previous),
+          o.averageDailyRateCents?.percentageChange !== null && o.averageDailyRateCents?.percentageChange !== undefined
+            ? String(o.averageDailyRateCents.percentageChange)
+            : "",
+          curCurr,
+          curCurr,
+          "Stay Calendar Night Date",
+          curPeriodLabel,
+          curStart,
+          curEnd,
+        ],
+        [
+          "Occupancy",
+          "revpar",
+          "RevPAR",
+          fmtRawCentsToDec(o.revParCents?.current),
+          fmtRawCentsToDec(o.revParCents?.previous),
+          o.revParCents?.percentageChange !== null && o.revParCents?.percentageChange !== undefined
+            ? String(o.revParCents.percentageChange)
+            : "",
+          curCurr,
+          curCurr,
+          "Stay Calendar Night Date",
+          curPeriodLabel,
+          curStart,
+          curEnd,
+        ]
+      );
+    }
+
+    if (operations?.data?.kpis) {
+      const op = operations.data.kpis;
+      rows.push(
+        [
+          "Operations",
+          "total_support_cases",
+          "Total Support Cases Created",
+          String(op.totalCasesCreated?.current ?? 0),
+          String(op.totalCasesCreated?.previous ?? 0),
+          op.totalCasesCreated?.percentageChange !== null && op.totalCasesCreated?.percentageChange !== undefined
+            ? String(op.totalCasesCreated.percentageChange)
+            : "",
+          "COUNT",
+          curCurr,
+          "Case Creation Timestamp (SupportCase.createdAt)",
+          curPeriodLabel,
+          curStart,
+          curEnd,
+        ],
+        [
+          "Operations",
+          "active_backlog",
+          "Active Support Backlog",
+          String(op.activeBacklogCases ?? 0),
+          "",
+          "",
+          "COUNT",
+          curCurr,
+          "Point-in-Time Active Status",
+          curPeriodLabel,
+          curStart,
+          curEnd,
+        ],
+        [
+          "Operations",
+          "overdue_sla_cases",
+          "Overdue SLA Cases",
+          String(op.overdueCasesCount ?? 0),
+          "",
+          "",
+          "COUNT",
+          curCurr,
+          "Point-in-Time Breach Status",
+          curPeriodLabel,
+          curStart,
+          curEnd,
+        ]
+      );
+    }
+
     const csvContent =
-      "data:text/csv;charset=utf-8," +
-      rows.map((e) => e.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(",")).join("\n");
-    const encodedUri = encodeURI(csvContent);
+      "\uFEFF" +
+      rows
+        .map((r) =>
+          r
+            .map((cell) => {
+              let str = String(cell ?? "");
+              if (/^[=+\-@\t\r]/.test(str)) str = `'${str}`;
+              return `"${str.replace(/"/g, '""')}"`;
+            })
+            .join(",")
+        )
+        .join("\r\n");
+
+    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
-    link.setAttribute("href", encodedUri);
-    link.setAttribute(
-      "download",
-      `homyz-analytics-${activeTab}-${selectedPeriod}-${new Date().toISOString().slice(0, 10)}.csv`
-    );
+    link.href = url;
+    link.download = `homyz-analytics-${activeTab}-${curPeriod}-${new Date().toISOString().slice(0, 10)}.csv`;
     document.body.appendChild(link);
     link.click();
+    URL.revokeObjectURL(url);
     document.body.removeChild(link);
   };
 
@@ -572,7 +814,7 @@ export function AdminAnalyticsHubClient({
         title="Analytics & Reports"
         description="Understand your marketplace performance, revenue, bookings, and operations."
         badge={{
-          label: `${overview.timeframe.label}`,
+          label: `${overview?.timeframe?.label || "Last 30 Days"}`,
           variant: "neutral",
         }}
         actions={
@@ -624,12 +866,13 @@ export function AdminAnalyticsHubClient({
             <button
               type="button"
               onClick={handleRefresh}
-              disabled={isPending}
+              disabled={isLoading}
               className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--surface-secondary)] hover:bg-[var(--surface-hover)] border border-[var(--border)] px-3 py-2 text-xs font-medium text-foreground transition-all shadow-2xs disabled:opacity-50 cursor-pointer"
               title="Refresh Analytics"
+              aria-busy={isLoading}
             >
               <svg
-                className={`size-3.5 ${isPending ? "animate-spin text-[var(--accent)]" : "text-muted-foreground"}`}
+                className={`size-3.5 ${isLoading ? "animate-spin text-[var(--accent)]" : "text-muted-foreground"}`}
                 fill="none"
                 stroke="currentColor"
                 strokeWidth="2"
@@ -637,11 +880,29 @@ export function AdminAnalyticsHubClient({
               >
                 <path strokeLinecap="round" strokeLinejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
               </svg>
-              <span className="hidden sm:inline">{isPending ? "Updating..." : "Refresh"}</span>
+              <span className="hidden sm:inline">{isLoading ? "Refreshing..." : "Refresh"}</span>
             </button>
           </div>
         }
       />
+
+      {/* Refresh Success Notification Toast */}
+      {refreshToast && (
+        <div className="rounded-xl border border-emerald-200 bg-emerald-50/90 px-3.5 py-2 text-xs font-normal text-emerald-900 flex items-center justify-between shadow-2xs transition-all">
+          <div className="flex items-center gap-2">
+            <span className="size-2 rounded-full bg-emerald-500 animate-pulse" />
+            <span className="font-medium">{refreshToast}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setRefreshToast(null)}
+            className="text-emerald-700 hover:text-emerald-950 font-normal cursor-pointer"
+            aria-label="Close"
+          >
+            ×
+          </button>
+        </div>
+      )}
 
       {/* Real-time Event Notification Toast/Banner */}
       {liveEventBanner && (
@@ -855,7 +1116,7 @@ export function AdminAnalyticsHubClient({
 
             {selectedPeriod !== "30d" && (
               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[var(--surface-secondary)] border border-[var(--border)] text-foreground font-medium">
-                Period: {overview.timeframe.label}
+                Period: {overview?.timeframe?.label || selectedPeriod}
               </span>
             )}
 
@@ -928,10 +1189,12 @@ export function AdminAnalyticsHubClient({
               {
                 id: "operations",
                 label: "Operations & Quality",
-                badge: operations.data.kpis.overdueCasesCount > 0 ? operations.data.kpis.overdueCasesCount : null,
+                badge:
+                  operations?.data?.kpis?.overdueCasesCount && operations.data.kpis.overdueCasesCount > 0
+                    ? operations.data.kpis.overdueCasesCount
+                    : null,
               },
               { id: "forecast", label: "Demand & Forecasting" },
-              { id: "pricing", label: "Dynamic Pricing" },
               { id: "reports", label: "Reports & Exports" },
             ] as Array<{ id: TabKey; label: string; badge?: number | null }>
           ).map((tab) => (
@@ -959,64 +1222,88 @@ export function AdminAnalyticsHubClient({
         <div className="hidden lg:flex items-center gap-2 text-xs text-muted-foreground font-normal shrink-0">
           <span>Comparison:</span>
           <span className="px-2 py-0.5 rounded-lg bg-[var(--surface-secondary)] border border-[var(--border)] text-foreground font-medium text-[11px]">
-            {overview.timeframe.comparisonLabel}
+            {overview?.timeframe?.comparisonLabel || "Previous Period"}
           </span>
         </div>
       </div>
 
       {/* 5. Active Tab Content with Smooth Non-blocking Transition */}
-      <div className={`transition-opacity duration-200 ${isPending ? "opacity-60 pointer-events-none" : "opacity-100"}`}>
-        {activeTab === "overview" && (
-          <OverviewTab
-            overviewData={overview.data}
-            occupancyData={occupancy.data}
-            timeframeLabel={overview.timeframe.label}
-            comparisonLabel={overview.timeframe.comparisonLabel}
-          />
-        )}
+      <div className={`transition-opacity duration-200 ${isLoading ? "opacity-60 pointer-events-none" : "opacity-100"}`}>
+        {activeTab === "overview" &&
+          (overview && occupancy ? (
+            <OverviewTab
+              overviewData={overview.data}
+              occupancyData={occupancy.data}
+              timeframeLabel={overview.timeframe.label}
+              comparisonLabel={overview.timeframe.comparisonLabel}
+            />
+          ) : (
+            <TabLoadingSkeleton title="Executive Overview" />
+          ))}
 
-        {activeTab === "revenue" && (
-          <RevenueTab
-            revenueData={revenue.data}
-            timeframeLabel={revenue.timeframe.label}
-            comparisonLabel={revenue.timeframe.comparisonLabel}
-          />
-        )}
+        {activeTab === "revenue" &&
+          (revenue ? (
+            <RevenueTab
+              revenueData={revenue.data}
+              timeframeLabel={revenue.timeframe.label}
+              comparisonLabel={revenue.timeframe.comparisonLabel}
+            />
+          ) : (
+            <TabLoadingSkeleton title="Revenue & Cash Flow" />
+          ))}
 
-        {activeTab === "occupancy" && (
-          <OccupancyTab
-            occupancyData={occupancy.data}
-            timeframeLabel={occupancy.timeframe.label}
-            comparisonLabel={occupancy.timeframe.comparisonLabel}
-          />
-        )}
+        {activeTab === "occupancy" &&
+          (occupancy ? (
+            <OccupancyTab
+              occupancyData={occupancy.data}
+              timeframeLabel={occupancy.timeframe.label}
+              comparisonLabel={occupancy.timeframe.comparisonLabel}
+            />
+          ) : (
+            <TabLoadingSkeleton title="Occupancy & ADR/RevPAR" />
+          ))}
 
-        {activeTab === "operations" && (
-          <OperationsTab
-            operationsData={operations.data}
-            timeframeLabel={operations.timeframe.label}
-            comparisonLabel={operations.timeframe.comparisonLabel}
-          />
-        )}
+        {activeTab === "operations" &&
+          (operations ? (
+            <OperationsTab
+              operationsData={operations.data}
+              timeframeLabel={operations.timeframe.label}
+              comparisonLabel={operations.timeframe.comparisonLabel}
+            />
+          ) : (
+            <TabLoadingSkeleton title="Operations & Quality" />
+          ))}
 
         {activeTab === "forecast" && (
-          <ForecastTab initialCurrency={selectedCurrency} />
-        )}
-
-        {activeTab === "pricing" && (
-          <PricingTab
-            initialCurrency={selectedCurrency}
-            listings={filterOptions.listings}
-          />
+          <ForecastTab initialCurrency={selectedCurrency} refreshTrigger={refreshTrigger} />
         )}
 
         {activeTab === "reports" && (
           <ReportsTab
-            initialStartDate={overview.timeframe.startDateKey}
-            initialEndDate={overview.timeframe.endDateKey}
+            initialStartDate={overview?.timeframe?.startDateKey || customStart}
+            initialEndDate={overview?.timeframe?.endDateKey || customEnd}
+            initialCurrency={selectedCurrency}
+            refreshTrigger={refreshTrigger}
           />
         )}
       </div>
+    </div>
+  );
+}
+
+function TabLoadingSkeleton({ title }: { title: string }) {
+  return (
+    <div className="flex flex-col gap-6 animate-pulse" aria-busy="true" aria-label={`Loading ${title}`}>
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        {[1, 2, 3, 4].map((i) => (
+          <div key={i} className="h-28 rounded-2xl bg-[var(--surface-secondary)]/70 border border-[var(--border)]" />
+        ))}
+      </div>
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div className="lg:col-span-2 h-80 rounded-2xl bg-[var(--surface-secondary)]/70 border border-[var(--border)]" />
+        <div className="h-80 rounded-2xl bg-[var(--surface-secondary)]/70 border border-[var(--border)]" />
+      </div>
+      <div className="h-72 rounded-2xl bg-[var(--surface-secondary)]/70 border border-[var(--border)]" />
     </div>
   );
 }

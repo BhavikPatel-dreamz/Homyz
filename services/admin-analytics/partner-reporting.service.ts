@@ -73,7 +73,7 @@ export const partnerReportingService = {
 
     // 1. Resolve authorized listings strictly via accessibleHostListingWhere
     const authorizedListingsWhere = accessibleHostListingWhere(actor, {
-      status: ListingStatus.PUBLISHED,
+      status: ListingStatus.ACTIVE,
     });
 
     let targetListingScope: any = authorizedListingsWhere;

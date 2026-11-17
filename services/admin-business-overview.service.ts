@@ -193,7 +193,6 @@ export const adminBusinessOverviewService = {
     let activeHostsCount = 0;
     let prevHostsCount = 0;
     let pendingListingsCount = 0;
-    let pendingHostRequestsCount = 0;
     let pendingRefundsCount = 0;
     let openDisputesCount = 0;
     let openSupportCasesCount = 0;
@@ -214,7 +213,6 @@ export const adminBusinessOverviewService = {
         activeHostsCount,
         prevHostsCount,
         pendingListingsCount,
-        pendingHostRequestsCount,
         pendingRefundsCount,
         openDisputesCount,
         openSupportCasesCount,
@@ -290,28 +288,17 @@ export const adminBusinessOverviewService = {
         where: { status: ListingStatus.PENDING_REVIEW },
       }),
 
-      // 10. Operational item 2: Host registration requests pending
-      (async () => {
-        try {
-          return await prisma.hostRegistrationRequest.count({
-            where: { status: { in: ["PENDING", "IN_REVIEW"] } },
-          });
-        } catch {
-          return 0;
-        }
-      })(),
-
-      // 11. Operational item 3: Pending refunds
+      // 10. Operational item 2: Pending refunds
       prisma.bookingRefund.count({
         where: { status: RefundStatus.PENDING },
       }),
 
-      // 12. Operational item 4: Open disputes / incidents
+      // 11. Operational item 3: Open disputes / incidents
       prisma.listingQualityIncident.count({
         where: { status: { in: ["PENDING", "CONFIRMED"] } },
       }),
 
-      // 13. Operational item 5: Open support cases
+      // 12. Operational item 4: Open support cases
       prisma.supportCase.count({
         where: {
           status: {
@@ -325,12 +312,12 @@ export const adminBusinessOverviewService = {
         },
       }),
 
-      // 14. Operational item 6: Failed payments
+      // 13. Operational item 5: Failed payments
       prisma.bookingPayment.count({
         where: { status: PaymentStatus.FAILED },
       }),
 
-      // 15. Operational item 7: Urgent moderation reports
+      // 14. Operational item 6: Urgent moderation reports
       (async () => {
         try {
           return await prisma.moderationReport.count({
@@ -343,7 +330,7 @@ export const adminBusinessOverviewService = {
         }
       })(),
 
-      // 16. Payout distributions breakdown
+      // 15. Payout distributions breakdown
       (async () => {
         try {
           return await prisma.bookingPayoutDistribution.findMany({
@@ -358,7 +345,7 @@ export const adminBusinessOverviewService = {
         }
       })(),
 
-      // 17. Recent authentic bookings for Marketplace Performance
+      // 16. Recent authentic bookings for Marketplace Performance
       prisma.booking.findMany({
         take: 6,
         orderBy: { createdAt: "desc" },
@@ -388,7 +375,7 @@ export const adminBusinessOverviewService = {
         },
       }),
 
-      // 18. Recent audit logs for Recent Activity feed
+      // 17. Recent audit logs for Recent Activity feed
       prisma.auditLog.findMany({
         take: 6,
         orderBy: { createdAt: "desc" },
@@ -528,15 +515,6 @@ export const adminBusinessOverviewService = {
         category: "Listings",
       },
       {
-        id: "host-onboarding",
-        title: "Pending host verifications",
-        count: pendingHostRequestsCount,
-        description: "Host onboarding requests waiting for document verification.",
-        href: "/admin/hosts/onboarding/registration-requests",
-        severity: (pendingHostRequestsCount > 5 ? "urgent" : pendingHostRequestsCount > 0 ? "attention" : "all-clear") as any,
-        category: "Hosts",
-      },
-      {
         id: "pending-refunds",
         title: "Refunds requiring review",
         count: pendingRefundsCount,
@@ -653,8 +631,8 @@ export const adminBusinessOverviewService = {
       // Offline / sandbox fallback
     }
 
-    const topListings = topListingsRaw.map((l) => {
-      const rev = l.bookings.reduce((sum, b) => sum + (b.totalPrice || 0), 0);
+    const topListings = topListingsRaw.map((l: any) => {
+      const rev = (l.bookings || []).reduce((sum: number, b: any) => sum + (b.totalPrice || 0), 0);
       return {
         id: l.id,
         title: l.title,

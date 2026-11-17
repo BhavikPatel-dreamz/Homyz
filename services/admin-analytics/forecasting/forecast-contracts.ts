@@ -48,6 +48,7 @@ export interface DemandForecastResult {
   dataCoveragePercentage: number;
   // Summary Aggregates
   summary: {
+    horizon?: ForecastHorizon;
     totalExpectedGmvCents: number;
     confirmedFutureGmvCents: number;
     projectedAdditionalGmvCents: number;

@@ -36,6 +36,18 @@ export interface NormalizedTimeframe {
  * Shifts a YYYY-MM-DD date key by a given number of calendar years,
  * handling leap years accurately (e.g. Feb 29 clamps to Feb 28 in non-leap years).
  */
+export function parseDateKeyToUtc(key: string): Date {
+  const [y, m, d] = key.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d, 0, 0, 0, 0));
+}
+
+export function formatUtcDateToKey(date: Date): string {
+  const y = date.getUTCFullYear();
+  const m = String(date.getUTCMonth() + 1).padStart(2, "0");
+  const d = String(date.getUTCDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
 export function shiftDateKeyByYears(dateKey: string, yearsDelta: number): string {
   const parts = dateKey.split("-").map(Number);
   const targetYear = parts[0] + yearsDelta;

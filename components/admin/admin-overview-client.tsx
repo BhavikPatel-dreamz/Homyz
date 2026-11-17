@@ -773,8 +773,8 @@ export function AdminOverviewClient({ initialData }: AdminOverviewClientProps) {
                       </td>
                       <td className="py-3 pl-2 text-right whitespace-nowrap">
                         <Link
-                          href={`/admin/bookings?search=${b.id}`}
-                          className="inline-flex items-center text-xs font-medium text-zinc-600 hover:text-amber-700 transition-colors"
+                          href={`/admin/bookings/all?search=${encodeURIComponent(b.id)}&bookingId=${encodeURIComponent(b.id)}`}
+                          className="inline-flex items-center text-xs font-medium text-zinc-600 transition-colors hover:text-amber-700"
                         >
                           View
                         </Link>
@@ -963,4 +963,3 @@ export function AdminOverviewClient({ initialData }: AdminOverviewClientProps) {
     </div>
   );
 }
-

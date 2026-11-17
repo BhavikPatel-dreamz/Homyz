@@ -36,7 +36,7 @@ describe("Phase 12 — End-to-End User Journey Verification (Journeys A through 
 
   const guestUser: AuthUser = {
     id: "usr_guest_p12",
-    role: Role.GUEST,
+    role: Role.USER,
     email: "traveler12@example.com",
     name: "Verified Traveler",
   };
@@ -77,14 +77,10 @@ describe("Phase 12 — End-to-End User Journey Verification (Journeys A through 
             isInclusive: false,
             longStayExemptionNights: null,
             effectiveFrom: "2026-01-01",
-            effectiveTo: null,
-            minimumStayNights: null,
-            maximumStayNights: null,
+            effectiveUntil: null,
             version: 1,
             isActive: true,
-            createdAt: new Date().toISOString(),
-            updatedAt: new Date().toISOString(),
-          },
+          } as any,
         ],
       });
 
@@ -301,7 +297,7 @@ describe("Phase 12 — End-to-End User Journey Verification (Journeys A through 
         idempotencyKey: `idemp_${Date.now()}`,
         syncStatus: "ADJUSTED",
       };
-      (maliciousInbound as Record<string, unknown>).guestCharge = 50000;
+      (maliciousInbound as unknown as Record<string, unknown>).guestCharge = 50000;
 
       const inboundResult = await twoWaySyncService.processInboundErpPayload(maliciousInbound, adminUser);
       assert.equal(inboundResult.success, false);
@@ -319,12 +315,12 @@ describe("Phase 12 — End-to-End User Journey Verification (Journeys A through 
         mode: "RECOMMENDATIONS_ONLY",
         minPriceCents: 20000, // 200.00 SAR Floor
         maxPriceCents: 80000, // 800.00 SAR Ceiling
-        weekendPricingMultiplier: 1.2,
+        weekendAdjustmentEnabled: true,
       });
 
       assert.equal(config.minPriceCents, 20000);
       assert.equal(config.maxPriceCents, 80000);
-      assert.equal(config.weekendPricingMultiplier, 1.2);
+      assert.equal(config.weekendAdjustmentEnabled, true);
     });
   });
 

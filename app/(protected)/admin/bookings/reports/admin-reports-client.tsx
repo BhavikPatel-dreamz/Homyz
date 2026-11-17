@@ -110,16 +110,6 @@ export function AdminReportsClient({
       {/* Top Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-[var(--border)] pb-5">
         <div>
-          <div className="flex items-center gap-2">
-            <Link
-              href="/admin/bookings"
-              className="text-xs font-medium text-[var(--accent)] hover:underline flex items-center gap-1"
-            >
-              ← Bookings Hub
-            </Link>
-            <span className="text-zinc-400">/</span>
-            <span className="text-xs text-[#727272]">Reports</span>
-          </div>
           <h1 className="mt-1">
             Financial & Operational Reports
           </h1>

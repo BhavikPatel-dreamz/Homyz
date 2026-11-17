@@ -72,7 +72,8 @@ export const forecastDataService = {
     try {
       const count = await prisma.listing.count({
         where: {
-          status: ListingStatus.PUBLISHED,
+          status: ListingStatus.ACTIVE,
+          deletedAt: null,
         },
       });
       const activeCount = Math.max(count, 1);

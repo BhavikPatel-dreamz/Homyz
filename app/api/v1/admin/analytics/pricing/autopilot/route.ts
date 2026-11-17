@@ -31,7 +31,6 @@ export const GET = apiHandler(async (req: NextRequest) => {
 export const POST = apiHandler(async (req: NextRequest) => {
   const actor = await requireApiPermission(req, [
     PERMISSIONS.ANALYTICS_VIEW,
-    PERMISSIONS.SYSTEM_MANAGE,
   ]);
 
   const body = await req.json().catch(() => ({}));
@@ -76,7 +75,7 @@ export const POST = apiHandler(async (req: NextRequest) => {
 
   if (action === "ROLLBACK") {
     if (!batchId) throw AppError.badRequest("Field 'batchId' is required.");
-    const result = await pricingAutoPilotService.rollbackBatch(actor, batchId);
+    const result = await pricingAutoPilotService.rollbackBatch(batchId);
     return ok(result);
   }
 

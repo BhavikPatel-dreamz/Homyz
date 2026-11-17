@@ -118,19 +118,19 @@ describe("Phase 8 — Host Pricing Auto-Pilot, ERP Account Mapping, Distributed 
       confirmedBooked
     );
 
-    const bookedProposal = result.proposals.find((p) => p.date === "2026-11-24");
+    const bookedProposal = result.proposals.find((p: any) => p.date === "2026-11-24");
     assert.ok(bookedProposal?.skipped, "Confirmed booked date must be skipped");
     assert.ok(bookedProposal?.skipReason?.includes("Confirmed reservation"));
 
-    const overrideProposal = result.proposals.find((p) => p.date === "2026-11-25");
+    const overrideProposal = result.proposals.find((p: any) => p.date === "2026-11-25");
     assert.ok(overrideProposal?.skipped, "Host manual override must be protected and skipped");
     assert.ok(overrideProposal?.skipReason?.includes("Host manual override"));
 
-    const blackoutProposal = result.proposals.find((p) => p.date === "2026-11-26");
+    const blackoutProposal = result.proposals.find((p: any) => p.date === "2026-11-26");
     assert.ok(blackoutProposal?.skipped, "Blackout date must be skipped");
     assert.ok(blackoutProposal?.skipReason?.includes("Host blackout"));
 
-    const activeProposal = result.proposals.find((p) => p.date === "2026-11-27");
+    const activeProposal = result.proposals.find((p: any) => p.date === "2026-11-27");
     assert.ok(!activeProposal?.skipped, "Unconstrained date must be evaluated");
     assert.ok(activeProposal!.proposedPriceCents >= minCents, "Rate must be >= host floor");
     assert.ok(activeProposal!.proposedPriceCents <= maxCents, "Rate must be <= host ceiling");
@@ -229,7 +229,7 @@ describe("Phase 8 — Host Pricing Auto-Pilot, ERP Account Mapping, Distributed 
     assert.equal(draftA.mappings.length, 8);
 
     // 3. Activate mapping
-    const activatedA = erpAccountMappingService.activateMapping(draftA.mappingId, tenantA);
+    const activatedA = erpAccountMappingService.activateMapping(draftA.mappingId!, tenantA);
     assert.equal(activatedA.status, "ACTIVE");
 
     // 4. Validate category compatibility error
@@ -252,7 +252,7 @@ describe("Phase 8 — Host Pricing Auto-Pilot, ERP Account Mapping, Distributed 
     const tenantB = "tenant_beta_ltd";
     assert.throws(
       () => {
-        erpAccountMappingService.activateMapping(draftA.mappingId, tenantB);
+        erpAccountMappingService.activateMapping(draftA.mappingId!, tenantB);
       },
       /Forbidden: Mapping does not belong to tenant/
     );

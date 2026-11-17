@@ -1,15 +1,16 @@
 "use client";
 
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useRef } from "react";
 import { AdminSectionHeader } from "@/components/admin/ui/admin-section-header";
 import { AdminStatusBadge } from "@/components/admin/ui/admin-status-badge";
 import type { DemandForecastResult, ForecastHorizon } from "@/services/admin-analytics/forecasting/forecast-contracts";
 
 interface ForecastTabProps {
   initialCurrency?: string;
+  refreshTrigger?: number;
 }
 
-export function ForecastTab({ initialCurrency = "SAR" }: ForecastTabProps) {
+export function ForecastTab({ initialCurrency = "SAR", refreshTrigger }: ForecastTabProps) {
   const [horizon, setHorizon] = useState<ForecastHorizon>("30d");
   const [currency, setCurrency] = useState(initialCurrency);
   const [forecast, setForecast] = useState<DemandForecastResult | null>(null);
@@ -31,6 +32,15 @@ export function ForecastTab({ initialCurrency = "SAR" }: ForecastTabProps) {
   useEffect(() => {
     fetchForecast(horizon, currency);
   }, [fetchForecast, horizon, currency]);
+
+  // Listen to parent refresh trigger
+  const prevRefreshRef = useRef(refreshTrigger);
+  useEffect(() => {
+    if (refreshTrigger !== undefined && refreshTrigger > 0 && refreshTrigger !== prevRefreshRef.current) {
+      prevRefreshRef.current = refreshTrigger;
+      fetchForecast(horizon, currency);
+    }
+  }, [refreshTrigger, horizon, currency, fetchForecast]);
 
   return (
     <div className="flex flex-col gap-8 font-sans">

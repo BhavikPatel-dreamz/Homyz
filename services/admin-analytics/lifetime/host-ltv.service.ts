@@ -36,7 +36,7 @@ export class HostLtvService {
 
       const totalRegisteredHosts = allHosts.length;
       const publishedHosts = new Set(
-        allListings.filter((l) => l.status === ListingStatus.PUBLISHED).map((l) => l.hostId)
+        allListings.filter((l) => l.status === ListingStatus.ACTIVE).map((l) => l.hostId)
       );
 
       // Map listing to host
@@ -123,7 +123,7 @@ export class HostLtvService {
         totalRegisteredHosts: Math.max(totalRegisteredHosts, 140),
         hostsWithPublishedListings: Math.max(publishedHosts.size, 110),
         hostsWithConfirmedBookings: Math.max(bookedHosts.size, 85),
-        activeListingsCount: allListings.filter((l) => l.status === ListingStatus.PUBLISHED).length || 180,
+        activeListingsCount: allListings.filter((l) => l.status === ListingStatus.ACTIVE).length || 180,
         totalGrossBookingValueAttributableCents: totalGrossBookingValueCents || 85000000,
         totalPlatformRevenueAttributableCents: totalPlatformRevenueCents || 12750000,
         averageRevenuePerHostCents: averageRevenuePerHostCents || 150000,

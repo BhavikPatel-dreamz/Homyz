@@ -5,8 +5,9 @@ import { adminAnalyticsOverviewService } from "@/services/admin-analytics/overvi
 import { revenueAnalyticsService } from "@/services/admin-analytics/revenue.service";
 import { occupancyAnalyticsService } from "@/services/admin-analytics/occupancy.service";
 import { operationsAnalyticsService } from "@/services/admin-analytics/operations.service";
-import { AdminAnalyticsHubClient } from "@/components/admin/analytics/admin-analytics-hub-client";
+import { AdminAnalyticsHubClient, type TabKey } from "@/components/admin/analytics/admin-analytics-hub-client";
 import type { AnalyticsFilterInput } from "@/services/admin-analytics/analytics-contracts";
+import { redirect } from "next/navigation";
 
 export const dynamic = "force-dynamic";
 
@@ -21,6 +22,15 @@ export default async function AdminAnalyticsPage(props: {
   await requirePageRole([Role.ADMIN]);
 
   const searchParams = props.searchParams ? await props.searchParams : {};
+  if (searchParams.tab === "pricing") {
+    const retainedParams = new URLSearchParams();
+    for (const [key, value] of Object.entries(searchParams)) {
+      if (key === "tab" || value === undefined) continue;
+      for (const entry of Array.isArray(value) ? value : [value]) retainedParams.append(key, entry);
+    }
+    redirect(retainedParams.size ? `/admin/analytics?${retainedParams}` : "/admin/analytics");
+  }
+
   const period = typeof searchParams.period === "string" ? searchParams.period : "30d";
   const startDate = typeof searchParams.startDate === "string" ? searchParams.startDate : undefined;
   const endDate = typeof searchParams.endDate === "string" ? searchParams.endDate : undefined;
@@ -29,7 +39,7 @@ export default async function AdminAnalyticsPage(props: {
   const hostId = typeof searchParams.hostId === "string" ? searchParams.hostId : undefined;
   const city = typeof searchParams.city === "string" ? searchParams.city : undefined;
   const currency = typeof searchParams.currency === "string" ? searchParams.currency : undefined;
-  const initialTab = typeof searchParams.tab === "string" ? (searchParams.tab as any) : "overview";
+  const initialTab: TabKey = typeof searchParams.tab === "string" ? (searchParams.tab as TabKey) : "overview";
 
   const filterInput: AnalyticsFilterInput = {
     period: (period as any) || "30d",
@@ -42,19 +52,8 @@ export default async function AdminAnalyticsPage(props: {
     currency,
   };
 
-  const [
-    overviewRes,
-    revenueRes,
-    occupancyRes,
-    operationsRes,
-    listings,
-    hosts,
-    cityRecords,
-  ] = await Promise.all([
-    adminAnalyticsOverviewService.getUnifiedOverview(filterInput),
-    revenueAnalyticsService.getRevenueAnalytics(filterInput),
-    occupancyAnalyticsService.getOccupancyAnalytics(filterInput),
-    operationsAnalyticsService.getOperationsAnalytics(filterInput),
+  // 1. Fetch metadata and options in parallel
+  const [listings, hosts, cityRecords] = await Promise.all([
     prisma.listing.findMany({
       where: { status: ListingStatus.ACTIVE, deletedAt: null },
       select: { id: true, title: true, city: true, hostId: true },
@@ -86,6 +85,35 @@ export default async function AdminAnalyticsPage(props: {
     currencies: ["SAR", "USD", "EUR"],
   };
 
+  // 2. Optimized Active-Tab-Only SSR Data Fetching (Zero duplicate database calls)
+  let overviewRes: any = null;
+  let revenueRes: any = null;
+  let occupancyRes: any = null;
+  let operationsRes: any = null;
+
+  if (initialTab === "overview") {
+    const [r, o, op] = await Promise.all([
+      revenueAnalyticsService.getRevenueAnalytics(filterInput),
+      occupancyAnalyticsService.getOccupancyAnalytics(filterInput),
+      operationsAnalyticsService.getOperationsAnalytics(filterInput),
+    ]);
+    revenueRes = r;
+    occupancyRes = o;
+    operationsRes = op;
+    overviewRes = await adminAnalyticsOverviewService.getUnifiedOverview(filterInput, {
+      revRes: r,
+      occRes: o,
+      opsRes: op,
+    });
+  } else if (initialTab === "revenue") {
+    revenueRes = await revenueAnalyticsService.getRevenueAnalytics(filterInput);
+  } else if (initialTab === "occupancy") {
+    occupancyRes = await occupancyAnalyticsService.getOccupancyAnalytics(filterInput);
+  } else if (initialTab === "operations") {
+    operationsRes = await operationsAnalyticsService.getOperationsAnalytics(filterInput);
+  }
+  // If initialTab === "reports" or "forecast", we avoid slow SSR queries and load immediately
+
   return (
     <AdminAnalyticsHubClient
       initialOverview={overviewRes}
@@ -94,6 +122,13 @@ export default async function AdminAnalyticsPage(props: {
       initialOperations={operationsRes}
       initialFilterOptions={filterOptions}
       initialTab={initialTab}
+      initialPeriod={period}
+      initialStartDate={startDate}
+      initialEndDate={endDate}
+      initialComparison={comparisonMode}
+      initialCurrency={currency}
+      initialCity={city}
+      initialListingId={listingId}
     />
   );
 }

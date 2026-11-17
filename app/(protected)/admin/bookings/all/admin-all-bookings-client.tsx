@@ -147,6 +147,7 @@ export function AdminAllBookingsClient({
   const currentPage = Math.max(1, Number(searchParams.get("page")) || 1);
   const currentLimit = Math.min(50, Math.max(10, Number(searchParams.get("limit")) || 20));
   const currentSearch = searchParams.get("search") || "";
+  const selectedBookingId = searchParams.get("bookingId");
   const currentSortBy = searchParams.get("sortBy") || "createdAt";
   const currentSortOrder = searchParams.get("sortOrder") || "desc";
 
@@ -260,19 +261,37 @@ export function AdminAllBookingsClient({
     fetchBookings();
   }, [fetchBookings]);
 
+  // Deep links can identify one exact booking. Reuse the table's detail modal
+  // once that filtered record is available instead of stopping at the list.
+  const deepLinkedBooking = useMemo(
+    () => selectedBookingId ? bookings.find(({ id }) => id === selectedBookingId) ?? null : null,
+    [bookings, selectedBookingId],
+  );
+  const detailBooking = selectedBooking || deepLinkedBooking;
+
+  const closeSelectedBooking = useCallback(() => {
+    setSelectedBooking(null);
+    if (!selectedBookingId) return;
+
+    const sp = new URLSearchParams(searchParams.toString());
+    sp.delete("bookingId");
+    const query = sp.toString();
+    router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
+  }, [pathname, router, searchParams, selectedBookingId]);
+
   // Search debounce
   const handleSearchChange = (value: string) => {
     setSearchInput(value);
     if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
     debounceTimerRef.current = setTimeout(() => {
-      updateUrl({ search: value.trim() || undefined, page: 1 });
+      updateUrl({ search: value.trim() || undefined, page: 1, bookingId: undefined });
     }, 400);
   };
 
   const handleClearSearch = () => {
     setSearchInput("");
     if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
-    updateUrl({ search: undefined, page: 1 });
+    updateUrl({ search: undefined, page: 1, bookingId: undefined });
   };
 
   // Tab change
@@ -997,21 +1016,21 @@ export function AdminAllBookingsClient({
       )}
 
       {/* Booking Details Modal (Shared ModalOverlay) */}
-      {selectedBooking && (
+      {detailBooking && (
         <ModalOverlay className="fixed inset-0 z-9999 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4">
           <div className="w-full max-w-lg rounded-2xl bg-[var(--surface)] text-foreground p-6 shadow-2xl border border-[var(--border)] flex flex-col gap-4 animate-in fade-in zoom-in-95 max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between border-b border-[var(--border-subtle)] pb-3">
               <div>
                 <h3 className="text-base font-medium text-foreground">
-                  Booking Details #{selectedBooking.id.slice(-8)}
+                  Booking Details #{detailBooking.id.slice(-8)}
                 </h3>
                 <p className="text-xs text-[var(--muted-foreground)]">
-                  Created {formatDateTime(selectedBooking.createdAt)}
+                  Created {formatDateTime(detailBooking.createdAt)}
                 </p>
               </div>
               <button
                 type="button"
-                onClick={() => setSelectedBooking(null)}
+                onClick={closeSelectedBooking}
                 className="h-8 w-8 rounded-full flex items-center justify-center hover:bg-[var(--surface-secondary)] text-[var(--muted-foreground)] hover:text-foreground transition-colors"
               >
                 ✕
@@ -1023,12 +1042,12 @@ export function AdminAllBookingsClient({
                 <span className="text-[10px] font-medium uppercase tracking-widest text-[var(--muted-foreground)]">
                   Property Information
                 </span>
-                <p className="font-medium text-sm text-foreground">{selectedBooking.listing.title}</p>
+                <p className="font-medium text-sm text-foreground">{detailBooking.listing.title}</p>
                 <p className="text-[var(--muted-foreground)]">
-                  Location: {selectedBooking.listing.city || "—"}, {selectedBooking.listing.country || "—"}
+                  Location: {detailBooking.listing.city || "—"}, {detailBooking.listing.country || "—"}
                 </p>
                 <p className="text-[var(--muted-foreground)]">
-                  Host: {selectedBooking.listing.host.name || selectedBooking.listing.host.email}
+                  Host: {detailBooking.listing.host.name || detailBooking.listing.host.email}
                 </p>
               </div>
 
@@ -1037,12 +1056,12 @@ export function AdminAllBookingsClient({
                   <span className="text-[10px] font-medium uppercase tracking-widest text-[var(--muted-foreground)] block mb-1">
                     Guest Information
                   </span>
-                  <p className="font-medium text-foreground">{selectedBooking.user.name || "Guest"}</p>
-                  <p className="text-[11px] text-[var(--muted-foreground)]">{selectedBooking.user.email}</p>
-                  {selectedBooking.user.phone && (
-                    <p className="text-[11px] text-[var(--muted-foreground)] font-mono">{selectedBooking.user.phone}</p>
+                  <p className="font-medium text-foreground">{detailBooking.user.name || "Guest"}</p>
+                  <p className="text-[11px] text-[var(--muted-foreground)]">{detailBooking.user.email}</p>
+                  {detailBooking.user.phone && (
+                    <p className="text-[11px] text-[var(--muted-foreground)] font-mono">{detailBooking.user.phone}</p>
                   )}
-                  <p className="text-[11px] text-[var(--muted-foreground)] mt-1">{selectedBooking.guests} Guests</p>
+                  <p className="text-[11px] text-[var(--muted-foreground)] mt-1">{detailBooking.guests} Guests</p>
                 </div>
 
                 <div className="rounded-xl bg-[var(--surface-secondary)] p-3 border border-[var(--border-subtle)]">
@@ -1051,14 +1070,14 @@ export function AdminAllBookingsClient({
                   </span>
                   <div className="flex flex-col gap-1">
                     <span className="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-medium bg-[var(--accent)] text-[var(--accent-foreground)] w-fit">
-                      {selectedBooking.status}
+                      {detailBooking.status}
                     </span>
                     <span className="text-[11px] font-mono text-[var(--muted-foreground)]">
-                      {selectedBooking.bookingType}
+                      {detailBooking.bookingType}
                     </span>
                     <span className="text-[10px] text-[var(--muted-foreground)]">
-                      Policy: {selectedBooking.cancellationPolicy || "Standard"}
-                      {selectedBooking.isNonRefundable ? " (Non-refundable)" : ""}
+                      Policy: {detailBooking.cancellationPolicy || "Standard"}
+                      {detailBooking.isNonRefundable ? " (Non-refundable)" : ""}
                     </span>
                   </div>
                 </div>
@@ -1070,10 +1089,10 @@ export function AdminAllBookingsClient({
                     Stay Dates
                   </span>
                   <span className="font-medium">
-                    {formatDate(selectedBooking.startDate)} → {formatDate(selectedBooking.endDate)}
+                    {formatDate(detailBooking.startDate)} → {formatDate(detailBooking.endDate)}
                   </span>
                   <span className="text-[11px] text-[var(--muted-foreground)] block font-sans">
-                    ({getDurationNights(selectedBooking.startDate, selectedBooking.endDate)} nights)
+                    ({getDurationNights(detailBooking.startDate, detailBooking.endDate)} nights)
                   </span>
                 </div>
                 <div className="text-right">
@@ -1081,10 +1100,10 @@ export function AdminAllBookingsClient({
                     Total Amount
                   </span>
                   <span className="text-base font-medium text-amber-600 dark:text-amber-400">
-                    {formatPrice(selectedBooking.totalPrice ?? 0, selectedBooking.currency)}
+                    {formatPrice(detailBooking.totalPrice ?? 0, detailBooking.currency)}
                   </span>
                   <span className="text-[10px] text-[var(--muted-foreground)] block font-sans">
-                    Payment: {selectedBooking.paymentStatus}
+                    Payment: {detailBooking.paymentStatus}
                   </span>
                 </div>
               </div>
@@ -1093,7 +1112,7 @@ export function AdminAllBookingsClient({
             <div className="flex justify-end pt-2 border-t border-[var(--border-subtle)]">
               <button
                 type="button"
-                onClick={() => setSelectedBooking(null)}
+                onClick={closeSelectedBooking}
                 className="rounded-full bg-[var(--primary)] text-primary-foreground px-5 py-2 text-xs font-medium shadow-2xs hover:opacity-90 transition-opacity"
               >
                 Close
@@ -1105,4 +1124,3 @@ export function AdminAllBookingsClient({
     </div>
   );
 }
-

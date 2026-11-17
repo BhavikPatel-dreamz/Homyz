@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 
 export interface FilterOptionsResponse {
   listings: Array<{ id: string; title: string; city: string | null; hostId: string }>;
-  hosts: Array<{ id: string; name: string | null; email: string }>;
+  hosts: Array<{ id: string; name: string | null; email: string | null }>;
   cities: string[];
   currencies: string[];
 }

@@ -115,8 +115,8 @@ export const occupancyAnalyticsService = {
       published: true,
       ...(input.listingId ? { id: input.listingId } : {}),
       ...(input.hostId ? { hostId: input.hostId } : {}),
-      ...(input.city ? { city: { contains: input.city, mode: "insensitive" } } : {}),
-      ...(input.country ? { country: { contains: input.country, mode: "insensitive" } } : {}),
+      ...(input.city ? { city: { contains: input.city, mode: "insensitive" as const } } : {}),
+      ...(input.country ? { country: { contains: input.country, mode: "insensitive" as const } } : {}),
     };
 
     const bookingFilterScope = {
@@ -126,8 +126,8 @@ export const occupancyAnalyticsService = {
       ...(input.hostId || input.city || input.country ? {
         listing: {
           ...(input.hostId ? { hostId: input.hostId } : {}),
-          ...(input.city ? { city: { contains: input.city, mode: "insensitive" } } : {}),
-          ...(input.country ? { country: { contains: input.country, mode: "insensitive" } } : {}),
+          ...(input.city ? { city: { contains: input.city, mode: "insensitive" as const } } : {}),
+          ...(input.country ? { country: { contains: input.country, mode: "insensitive" as const } } : {}),
         },
       } : {}),
     };
@@ -226,7 +226,9 @@ export const occupancyAnalyticsService = {
     }));
 
     const startDateKeyExclusive = shiftBookingDateKey(context.endDateKey, 1);
-    const prevStartDateKeyExclusive = shiftBookingDateKey(context.previousEndDateKey, 1);
+    const prevStartDateKeyExclusive = context.previousEndDateKey
+      ? shiftBookingDateKey(context.previousEndDateKey, 1)
+      : null;
 
     // Current period inventory
     const currentInventory = calculateDashboardInventory({
@@ -237,12 +239,15 @@ export const occupancyAnalyticsService = {
     });
 
     // Previous period inventory
-    const prevInventory = calculateDashboardInventory({
-      listings: inventoryListings,
-      bookings: inventoryPrevBookings,
-      startDateKey: context.previousStartDateKey,
-      endDateKeyExclusive: prevStartDateKeyExclusive,
-    });
+    const prevInventory =
+      context.previousStartDateKey && prevStartDateKeyExclusive
+        ? calculateDashboardInventory({
+            listings: inventoryListings,
+            bookings: inventoryPrevBookings,
+            startDateKey: context.previousStartDateKey,
+            endDateKeyExclusive: prevStartDateKeyExclusive,
+          })
+        : { bookableNights: 0, bookedNights: 0, blockedNights: 0, availableNights: 0, ratePercentage: 0 };
 
     // Daily occupancy points
     const dailyPoints = calculateDashboardInventoryByDate({
@@ -279,15 +284,19 @@ export const occupancyAnalyticsService = {
     }
 
     let prevAccommodationRevenueCents = 0;
-    for (const b of prevBookings) {
-      const bStartKey = bookingDateKey(b.startDate);
-      const bEndKey = bookingDateKey(b.endDate);
-      const overlapStart = bStartKey > context.previousStartDateKey ? bStartKey : context.previousStartDateKey;
-      const overlapEnd = bEndKey < prevStartDateKeyExclusive ? bEndKey : prevStartDateKeyExclusive;
-      const nightsInWindow = Math.max(0, differenceInBookingNights(overlapStart, overlapEnd));
+    if (context.previousStartDateKey && prevStartDateKeyExclusive) {
+      const pStart = context.previousStartDateKey;
+      const pEnd = prevStartDateKeyExclusive;
+      for (const b of prevBookings) {
+        const bStartKey = bookingDateKey(b.startDate);
+        const bEndKey = bookingDateKey(b.endDate);
+        const overlapStart = bStartKey > pStart ? bStartKey : pStart;
+        const overlapEnd = bEndKey < pEnd ? bEndKey : pEnd;
+        const nightsInWindow = Math.max(0, differenceInBookingNights(overlapStart, overlapEnd));
 
-      const nightlyPrice = b.nightlyPrice || (b.totalPrice ? Math.round(b.totalPrice / Math.max(1, differenceInBookingNights(bStartKey, bEndKey))) : 0);
-      prevAccommodationRevenueCents += nightlyPrice * nightsInWindow;
+        const nightlyPrice = b.nightlyPrice || (b.totalPrice ? Math.round(b.totalPrice / Math.max(1, differenceInBookingNights(bStartKey, bEndKey))) : 0);
+        prevAccommodationRevenueCents += nightlyPrice * nightsInWindow;
+      }
     }
 
     // ADR = Revenue / Booked Nights
@@ -308,7 +317,9 @@ export const occupancyAnalyticsService = {
 
     const totalDays = Math.max(1, differenceInBookingNights(context.startDateKey, startDateKeyExclusive));
     const totalCalendarNightsCurrent = listings.length * totalDays;
-    const prevDays = Math.max(1, differenceInBookingNights(context.previousStartDateKey, prevStartDateKeyExclusive));
+    const prevDays = context.previousStartDateKey && prevStartDateKeyExclusive
+      ? Math.max(1, differenceInBookingNights(context.previousStartDateKey, prevStartDateKeyExclusive))
+      : 0;
     const totalCalendarNightsPrev = listings.length * prevDays;
 
     const deltaOptions = { comparisonMode: norm.context.comparisonMode };

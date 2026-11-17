@@ -82,8 +82,8 @@ export const revenueAnalyticsService = {
       ...(input.hostId || input.city || input.country ? {
         listing: {
           ...(input.hostId ? { hostId: input.hostId } : {}),
-          ...(input.city ? { city: { contains: input.city, mode: "insensitive" } } : {}),
-          ...(input.country ? { country: { contains: input.country, mode: "insensitive" } } : {}),
+          ...(input.city ? { city: { contains: input.city, mode: "insensitive" as const } } : {}),
+          ...(input.country ? { country: { contains: input.country, mode: "insensitive" as const } } : {}),
         },
       } : {}),
     };
@@ -97,8 +97,8 @@ export const revenueAnalyticsService = {
       ...(input.hostId ? { recipientUserId: input.hostId } : {}),
       ...(input.city || input.country ? {
         listing: {
-          ...(input.city ? { city: { contains: input.city, mode: "insensitive" } } : {}),
-          ...(input.country ? { country: { contains: input.country, mode: "insensitive" } } : {}),
+          ...(input.city ? { city: { contains: input.city, mode: "insensitive" as const } } : {}),
+          ...(input.country ? { country: { contains: input.country, mode: "insensitive" as const } } : {}),
         },
       } : {}),
     };

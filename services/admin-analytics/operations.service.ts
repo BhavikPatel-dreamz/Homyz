@@ -77,8 +77,8 @@ export const operationsAnalyticsService = {
       ...(input.hostId || input.city || input.country ? {
         listing: {
           ...(input.hostId ? { hostId: input.hostId } : {}),
-          ...(input.city ? { city: { contains: input.city, mode: "insensitive" } } : {}),
-          ...(input.country ? { country: { contains: input.country, mode: "insensitive" } } : {}),
+          ...(input.city ? { city: { contains: input.city, mode: "insensitive" as const } } : {}),
+          ...(input.country ? { country: { contains: input.country, mode: "insensitive" as const } } : {}),
         },
       } : {}),
     };
@@ -261,7 +261,7 @@ export const operationsAnalyticsService = {
     for (const c of sampleCases) {
       if (c.firstResponseDueAt) {
         eligibleFirstResponseCount++;
-        const adminReply = c.messages.find((m) => m.sender?.role === Role.ADMIN);
+        const adminReply = c.messages.find((m: any) => m.sender?.role === Role.ADMIN);
         if (adminReply && adminReply.createdAt <= c.firstResponseDueAt) {
           onTimeFirstResponses++;
         }

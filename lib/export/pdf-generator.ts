@@ -18,21 +18,67 @@ export interface PdfDocumentOptions {
   currency?: string;
   generatedAt?: string;
   footerNote?: string;
+  orientation?: "portrait" | "landscape";
 }
 
 export class SimplePdfDocument {
   private pages: string[] = [];
   private currentPageStreams: string[] = [];
-  private y: number = 780; // Start near top of A4 (841.89)
-  private readonly pageWidth = 595.28;
-  private readonly pageHeight = 841.89;
-  private readonly leftMargin = 40;
-  private readonly rightMargin = 40;
-  private readonly bottomMargin = 50;
-  private readonly usableWidth = 515.28;
+  private y: number = 780;
+  private readonly pageWidth: number;
+  private readonly pageHeight: number;
+  private readonly leftMargin = 36;
+  private readonly rightMargin = 36;
+  private readonly bottomMargin = 42;
+  private readonly usableWidth: number;
 
   constructor(private options: PdfDocumentOptions) {
+    const isLandscape = this.options.orientation === "landscape";
+    this.pageWidth = isLandscape ? 841.89 : 595.28;
+    this.pageHeight = isLandscape ? 595.28 : 841.89;
+    this.usableWidth = this.pageWidth - this.leftMargin - this.rightMargin;
+    this.y = this.pageHeight - 40;
     this.startNewPage();
+  }
+
+  public getUsableWidth(): number {
+    return this.usableWidth;
+  }
+
+  public measureTextWidth(text: string, fontSize: number): number {
+    let w = 0;
+    for (let i = 0; i < text.length; i++) {
+      const ch = text[i];
+      if (ch >= "A" && ch <= "Z") w += fontSize * 0.65;
+      else if (ch === " " || ch === "." || ch === ":" || ch === ",") w += fontSize * 0.28;
+      else if (ch === "i" || ch === "l" || ch === "!" || ch === "|" || ch === "'") w += fontSize * 0.26;
+      else if (ch === "m" || ch === "w" || ch === "M" || ch === "W") w += fontSize * 0.82;
+      else if (ch >= "0" && ch <= "9") w += fontSize * 0.55;
+      else w += fontSize * 0.52;
+    }
+    return w;
+  }
+
+  public wrapText(text: string, maxWidth: number, fontSize: number): string[] {
+    const words = text.split(/\s+/).filter(Boolean);
+    if (words.length === 0) return [""];
+    const lines: string[] = [];
+    let currentLine = words[0];
+
+    for (let i = 1; i < words.length; i++) {
+      const word = words[i];
+      const testLine = `${currentLine} ${word}`;
+      if (this.measureTextWidth(testLine, fontSize) > maxWidth) {
+        lines.push(currentLine);
+        currentLine = word;
+      } else {
+        currentLine = testLine;
+      }
+    }
+    if (currentLine) {
+      lines.push(currentLine);
+    }
+    return lines;
   }
 
   private escapePdfText(text: string): string {
@@ -53,7 +99,7 @@ export class SimplePdfDocument {
       this.pages.push(this.currentPageStreams.join("\n"));
       this.currentPageStreams = [];
     }
-    this.y = 780;
+    this.y = this.pageHeight - 40;
   }
 
   private ensureSpace(heightNeeded: number) {
@@ -63,15 +109,15 @@ export class SimplePdfDocument {
   }
 
   public addHeader() {
-    this.ensureSpace(80);
+    this.ensureSpace(90);
     // Top banner accent line
     this.addRect(this.leftMargin, this.y, this.usableWidth, 2, { fill: [0.1, 0.1, 0.1] });
-    this.y -= 18;
+    this.y -= 16;
 
-    // Brand & Title
+    // Brand & Generation Timestamp
     this.addText("HOMYZ HOST FINANCIAL SERVICES", this.leftMargin, this.y, {
       font: "F2",
-      size: 9,
+      size: 8.5,
       color: [0.4, 0.4, 0.4],
     });
     if (this.options.generatedAt) {
@@ -82,28 +128,51 @@ export class SimplePdfDocument {
         { font: "F1", size: 8, align: "right", color: [0.5, 0.5, 0.5] },
       );
     }
-    this.y -= 22;
+    this.y -= 20;
 
-    this.addText(this.options.title, this.leftMargin, this.y, {
-      font: "F2",
-      size: 20,
-      color: [0.05, 0.05, 0.05],
-    });
-    this.y -= 16;
-
-    const subDetails: string[] = [];
-    if (this.options.subtitle) subDetails.push(this.options.subtitle);
-    if (this.options.periodLabel) subDetails.push(`Period: ${this.options.periodLabel}`);
-    if (this.options.currency) subDetails.push(`Reporting Currency: ${this.options.currency}`);
-    if (this.options.hostName) subDetails.push(`Host: ${this.options.hostName}`);
-
-    if (subDetails.length > 0) {
-      this.addText(subDetails.join("   |   "), this.leftMargin, this.y, {
-        font: "F1",
-        size: 9,
-        color: [0.35, 0.35, 0.35],
+    // Report Title with dynamic sizing and word-wrap to prevent cut off
+    const titleFontSize = this.options.title.length > 42 ? 15 : 18;
+    const titleLines = this.wrapText(this.options.title, this.usableWidth, titleFontSize);
+    titleLines.forEach((tLine) => {
+      this.addText(tLine, this.leftMargin, this.y, {
+        font: "F2",
+        size: titleFontSize,
+        color: [0.05, 0.05, 0.05],
       });
-      this.y -= 14;
+      this.y -= titleFontSize + 4;
+    });
+    this.y -= 2;
+
+    // Subtitle on its own wrapped line
+    if (this.options.subtitle) {
+      const subLines = this.wrapText(this.options.subtitle, this.usableWidth, 8.5);
+      subLines.forEach((sLine) => {
+        this.addText(sLine, this.leftMargin, this.y, {
+          font: "F1",
+          size: 8.5,
+          color: [0.35, 0.35, 0.35],
+        });
+        this.y -= 12;
+      });
+    }
+
+    // Metadata details (Period, Currency, Host) on clean dedicated line
+    const metaDetails: string[] = [];
+    if (this.options.periodLabel) metaDetails.push(`Period: ${this.options.periodLabel}`);
+    if (this.options.currency) metaDetails.push(`Reporting Currency: ${this.options.currency}`);
+    if (this.options.hostName) metaDetails.push(`Host: ${this.options.hostName}`);
+
+    if (metaDetails.length > 0) {
+      const metaText = metaDetails.join("   •   ");
+      const metaLines = this.wrapText(metaText, this.usableWidth, 8);
+      metaLines.forEach((mLine) => {
+        this.addText(mLine, this.leftMargin, this.y, {
+          font: "F1",
+          size: 8,
+          color: [0.45, 0.45, 0.45],
+        });
+        this.y -= 12;
+      });
     }
 
     // Divider line
@@ -111,7 +180,7 @@ export class SimplePdfDocument {
       color: [0.85, 0.85, 0.85],
       width: 0.75,
     });
-    this.y -= 18;
+    this.y -= 16;
   }
 
   public addSectionTitle(title: string) {
@@ -173,36 +242,54 @@ export class SimplePdfDocument {
   }
 
   public addTable<T extends Record<string, any>>(columns: PdfTableColumn[], data: T[]) {
-    // Header row
-    this.ensureSpace(35);
-    const headerHeight = 20;
-    this.addRect(this.leftMargin, this.y - headerHeight, this.usableWidth, headerHeight, {
-      fill: [0.94, 0.94, 0.94],
-    });
+    const renderTableHeader = () => {
+      const headerLinesList = columns.map((col) => this.wrapText(col.header, col.width - 6, 7.5));
+      const maxHeaderLines = Math.max(1, ...headerLinesList.map((l) => l.length));
+      const headerHeight = maxHeaderLines > 1 ? 26 : 20;
 
-    let currentX = this.leftMargin;
-    columns.forEach((col) => {
-      const textX =
-        col.align === "right"
-          ? currentX + col.width - 6
-          : col.align === "center"
-            ? currentX + col.width / 2
-            : currentX + 6;
+      this.ensureSpace(headerHeight + 20);
 
-      this.addText(col.header, textX, this.y - 13, {
-        font: "F2",
-        size: 8,
-        align: col.align,
-        color: [0.25, 0.25, 0.25],
+      this.addRect(this.leftMargin, this.y - headerHeight, this.usableWidth, headerHeight, {
+        fill: [0.93, 0.94, 0.95],
+        stroke: [0.85, 0.86, 0.88],
+        width: 0.5,
       });
-      currentX += col.width;
-    });
 
-    this.y -= headerHeight;
+      let currentX = this.leftMargin;
+      columns.forEach((col, cIdx) => {
+        const lines = headerLinesList[cIdx];
+        const baseOffset = maxHeaderLines === 1 ? 13 : lines.length === 1 ? 16 : 10;
+        lines.forEach((hLine, lIdx) => {
+          const textX =
+            col.align === "right"
+              ? currentX + col.width - 5
+              : col.align === "center"
+                ? currentX + col.width / 2
+                : currentX + 5;
+
+          this.addText(hLine, textX, this.y - baseOffset - lIdx * 9, {
+            font: "F2",
+            size: 7.5,
+            align: col.align,
+            color: [0.2, 0.2, 0.2],
+          });
+        });
+        currentX += col.width;
+      });
+
+      this.y -= headerHeight;
+    };
+
+    renderTableHeader();
 
     // Data rows
     data.forEach((row, rowIndex) => {
-      this.ensureSpace(20);
+      if (this.y - 20 < this.bottomMargin) {
+        this.startNewPage();
+        this.addHeader();
+        renderTableHeader();
+      }
+
       const rowHeight = 18;
       const isEven = rowIndex % 2 === 0;
 
@@ -217,20 +304,31 @@ export class SimplePdfDocument {
         const rawValue = row[col.key];
         const valStr = rawValue !== undefined && rawValue !== null ? String(rawValue) : "";
 
-        // Truncate if too long based on column width
-        const maxChars = Math.max(4, Math.floor(col.width / 4.8));
-        const safeText = valStr.length > maxChars ? `${valStr.slice(0, maxChars - 2)}...` : valStr;
+        const availWidth = col.width - 8;
+        let safeText = valStr;
+
+        // Smart database ID abbreviation: cmvjfd6h...800cv
+        if (col.key.toLowerCase().includes("id") && valStr.length > 16) {
+          if (this.measureTextWidth(valStr, 7.2) > availWidth) {
+            safeText = `${valStr.slice(0, 8)}...${valStr.slice(-4)}`;
+          }
+        } else if (this.measureTextWidth(valStr, 7.2) > availWidth) {
+          while (safeText.length > 3 && this.measureTextWidth(safeText + "...", 7.2) > availWidth) {
+            safeText = safeText.slice(0, -1);
+          }
+          safeText = safeText + "...";
+        }
 
         const textX =
           col.align === "right"
-            ? rowX + col.width - 6
+            ? rowX + col.width - 5
             : col.align === "center"
               ? rowX + col.width / 2
-              : rowX + 6;
+              : rowX + 5;
 
         this.addText(safeText, textX, this.y - 12, {
           font: "F1",
-          size: 7.5,
+          size: 7.2,
           align: col.align,
           color: [0.15, 0.15, 0.15],
         });
@@ -250,19 +348,31 @@ export class SimplePdfDocument {
   }
 
   public addCallout(text: string) {
-    this.ensureSpace(35);
-    const boxHeight = 24;
+    const fontSize = 7.5;
+    const paddingX = 10;
+    const paddingY = 6;
+    const maxWidth = this.usableWidth - paddingX * 2;
+    const lines = this.wrapText(text, maxWidth, fontSize);
+    const lineHeight = 11;
+    const boxHeight = Math.max(22, lines.length * lineHeight + paddingY * 2);
+
+    this.ensureSpace(boxHeight + 8);
     this.addRect(this.leftMargin, this.y - boxHeight, this.usableWidth, boxHeight, {
       fill: [0.97, 0.97, 0.98],
       stroke: [0.85, 0.88, 0.92],
       width: 0.5,
     });
-    this.addText(text, this.leftMargin + 10, this.y - 15, {
-      font: "F1",
-      size: 7.5,
-      color: [0.3, 0.35, 0.45],
+
+    lines.forEach((line, idx) => {
+      const lineY = this.y - paddingY - (idx + 1) * lineHeight + 3;
+      this.addText(line, this.leftMargin + paddingX, lineY, {
+        font: "F1",
+        size: fontSize,
+        color: [0.3, 0.35, 0.45],
+      });
     });
-    this.y -= boxHeight + 10;
+
+    this.y -= boxHeight + 8;
   }
 
   public addNotes(notes: string[]) {

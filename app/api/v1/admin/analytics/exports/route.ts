@@ -23,7 +23,7 @@ export const POST = apiHandler(async (req: NextRequest) => {
     format
   );
 
-  return new NextResponse(exportResult.data, {
+  return new NextResponse(exportResult.data as any, {
     status: 200,
     headers: {
       "Content-Type": exportResult.contentType,

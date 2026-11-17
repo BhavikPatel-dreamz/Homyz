@@ -223,7 +223,7 @@ describe("Phase 11 — Two-Way ERP Sync, Government Tax Integrations & AI Host R
       };
 
       // Include forbidden field in payload string
-      (forbiddenPayload as Record<string, unknown>).bookingAmount = 99999;
+      (forbiddenPayload as unknown as Record<string, unknown>).bookingAmount = 99999;
 
       const result = await twoWaySyncService.processInboundErpPayload(forbiddenPayload, adminUser);
       assert.equal(result.success, false);

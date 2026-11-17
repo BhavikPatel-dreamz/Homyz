@@ -1,7 +1,7 @@
 import { adminBusinessOverviewService } from "@/services/admin-business-overview.service";
-import { revenueAnalyticsService } from "./revenue.service";
-import { occupancyAnalyticsService } from "./occupancy.service";
-import { operationsAnalyticsService } from "./operations.service";
+import { revenueAnalyticsService, type RevenueAnalyticsData } from "./revenue.service";
+import { occupancyAnalyticsService, type OccupancyAnalyticsData } from "./occupancy.service";
+import { operationsAnalyticsService, type OperationsAnalyticsData } from "./operations.service";
 import type {
   AnalyticsFilterInput,
   DataQualityWarning,
@@ -70,22 +70,27 @@ export interface UnifiedOverviewData {
 
 export const adminAnalyticsOverviewService = {
   async getUnifiedOverview(
-    input: AnalyticsFilterInput = {}
+    input: AnalyticsFilterInput = {},
+    precomputed?: {
+      revRes?: UnifiedAnalyticsResponse<RevenueAnalyticsData>;
+      occRes?: UnifiedAnalyticsResponse<OccupancyAnalyticsData>;
+      opsRes?: UnifiedAnalyticsResponse<OperationsAnalyticsData>;
+    }
   ): Promise<UnifiedAnalyticsResponse<UnifiedOverviewData>> {
     const norm = normalizeAnalyticsTimeframe(input);
     const currency = input.currency || "SAR";
     const warnings: DataQualityWarning[] = [];
 
-    // Parallel fetch from domain services
+    // Parallel fetch from domain services or reuse precomputed without duplicate queries
     const [overviewCore, revRes, occRes, opsRes] = await Promise.all([
       adminBusinessOverviewService.getOverview({
         period: (input.period as any) || "30d",
         from: input.startDate,
         to: input.endDate,
       }),
-      revenueAnalyticsService.getRevenueAnalytics(input),
-      occupancyAnalyticsService.getOccupancyAnalytics(input),
-      operationsAnalyticsService.getOperationsAnalytics(input),
+      precomputed?.revRes ? Promise.resolve(precomputed.revRes) : revenueAnalyticsService.getRevenueAnalytics(input),
+      precomputed?.occRes ? Promise.resolve(precomputed.occRes) : occupancyAnalyticsService.getOccupancyAnalytics(input),
+      precomputed?.opsRes ? Promise.resolve(precomputed.opsRes) : operationsAnalyticsService.getOperationsAnalytics(input),
     ]);
 
     const combinedWarnings = [
@@ -96,15 +101,20 @@ export const adminAnalyticsOverviewService = {
     warnings.push(...normalizeDataQualityWarnings(combinedWarnings));
 
     // Build unified daily series
-    const occMap = new Map(occRes.data.dailyTrends.map((d) => [d.dateKey, d.occupancyRatePercentage]));
+    const occMap = new Map<string, number | null>(
+      occRes.data.dailyTrends.map((d: any) => [d.dateKey, d.occupancyRatePercentage])
+    );
 
-    const chartPoints: OverviewDailySeriesPoint[] = overviewCore.chartPoints.map((pt) => ({
-      dateKey: pt.date,
-      label: pt.label,
-      revenueCents: pt.revenueCents,
-      bookingsCount: pt.bookingsCount,
-      occupancyRatePercentage: occMap.get(pt.date) ?? null,
-    }));
+    const chartPoints: OverviewDailySeriesPoint[] = overviewCore.chartPoints.map((pt) => {
+      const occ = occMap.get(pt.date);
+      return {
+        dateKey: pt.date,
+        label: pt.label,
+        revenueCents: pt.revenueCents,
+        bookingsCount: pt.bookingsCount,
+        occupancyRatePercentage: typeof occ === "number" ? occ : null,
+      };
+    });
 
     const isNoComparison = norm.context.comparisonMode === "none";
 
