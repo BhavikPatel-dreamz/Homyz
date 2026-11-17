@@ -976,29 +976,7 @@ export function AdminAnalyticsHubClient({
 
           {/* Right Side: Dimension Filters (Currency, City, Listing) */}
           <div className="flex flex-wrap items-center gap-2">
-            {/* Currency Selector */}
-            <div className="flex items-center gap-1">
-              <label htmlFor="currency-select" className="text-[11px] font-normal text-muted-foreground hidden md:inline">
-                Currency:
-              </label>
-              <select
-                id="currency-select"
-                value={selectedCurrency}
-                disabled={activeTab === "operations"}
-                onChange={(e) => handleCurrencyChange(e.target.value)}
-                className={`px-2.5 py-1.5 text-xs rounded-xl border border-[var(--border)] bg-[var(--surface)] text-foreground focus:outline-hidden font-normal cursor-pointer ${
-                  activeTab === "operations" ? "opacity-50 cursor-not-allowed" : ""
-                }`}
-                title={activeTab === "operations" ? "Currency filter does not apply to operations" : undefined}
-              >
-                {filterOptions.currencies.map((curr) => (
-                  <option key={curr} value={curr}>
-                    {curr}
-                  </option>
-                ))}
-              </select>
-            </div>
-
+           
             {/* City Selector */}
             {filterOptions.cities.length > 0 && (
               <select
