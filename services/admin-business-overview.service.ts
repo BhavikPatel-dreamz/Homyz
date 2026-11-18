@@ -15,6 +15,11 @@ export interface OverviewDateFilter {
   period?: "7d" | "30d" | "this_month" | "90d";
   from?: string;
   to?: string;
+  listingId?: string;
+  hostId?: string;
+  city?: string;
+  country?: string;
+  currency?: string;
 }
 
 export interface AdminBusinessOverviewData {
@@ -173,6 +178,47 @@ function resolvePeriodDates(filter: OverviewDateFilter = {}): {
   return { start, end, prevStart, prevEnd, label, comparisonLabel, period };
 }
 
+function buildListingFilterScope(filter: OverviewDateFilter): Prisma.ListingWhereInput {
+  const scope: Prisma.ListingWhereInput = {
+    deletedAt: null,
+    status: ListingStatus.ACTIVE,
+    published: true,
+  };
+
+  if (filter.listingId) {
+    scope.id = filter.listingId;
+  }
+  if (filter.hostId) {
+    scope.hostId = filter.hostId;
+  }
+  if (filter.city) {
+    scope.city = { contains: filter.city, mode: "insensitive" };
+  }
+  if (filter.country) {
+    scope.country = { contains: filter.country, mode: "insensitive" };
+  }
+  return scope;
+}
+
+function buildBookingFilterScope(filter: OverviewDateFilter): Prisma.BookingWhereInput {
+  const scope: Prisma.BookingWhereInput = {};
+
+  if (filter.listingId) {
+    scope.listingId = filter.listingId;
+  }
+  if (filter.hostId || filter.city || filter.country) {
+    scope.listing = {
+      ...(filter.hostId ? { hostId: filter.hostId } : {}),
+      ...(filter.city ? { city: { contains: filter.city, mode: "insensitive" } } : {}),
+      ...(filter.country ? { country: { contains: filter.country, mode: "insensitive" } } : {}),
+    };
+  }
+  if (filter.currency) {
+    scope.currency = filter.currency;
+  }
+  return scope;
+}
+
 function calcDeltaPct(current: number, previous: number): number | null {
   if (previous <= 0) return current > 0 ? 100 : 0;
   return Math.round(((current - previous) / previous) * 100);
@@ -182,6 +228,9 @@ export const adminBusinessOverviewService = {
   async getOverview(filter: OverviewDateFilter = {}): Promise<AdminBusinessOverviewData> {
     const { start, end, prevStart, prevEnd, label, comparisonLabel, period } = resolvePeriodDates(filter);
     const now = new Date();
+
+    const listingScope = buildListingFilterScope(filter);
+    const bookingScope = buildBookingFilterScope(filter);
 
     // Parallel fetch across core marketplace tables
     let currentBookings: any[] = [];
@@ -226,6 +275,7 @@ export const adminBusinessOverviewService = {
       prisma.booking.findMany({
         where: {
           createdAt: { gte: start, lte: end },
+          ...bookingScope,
         },
         select: {
           id: true,
@@ -244,6 +294,7 @@ export const adminBusinessOverviewService = {
       prisma.booking.findMany({
         where: {
           createdAt: { gte: prevStart, lte: prevEnd },
+          ...bookingScope,
         },
         select: {
           id: true,
@@ -253,52 +304,100 @@ export const adminBusinessOverviewService = {
         },
       }),
 
-      // 3. Active Listings
+      // 3. Active Listings (filtered)
       prisma.listing.count({
-        where: { published: true, status: ListingStatus.ACTIVE },
+        where: listingScope,
       }),
 
-      // 4. Historical active listings baseline
+      // 4. Historical active listings baseline (filtered)
       prisma.listing.count({
-        where: { published: true, createdAt: { lte: prevEnd } },
+        where: {
+          ...listingScope,
+          createdAt: { lte: prevEnd },
+        },
       }),
 
-      // 5. Registered guests
+      // 5. Registered guests (filtered by host if applicable)
       prisma.user.count({
-        where: { role: Role.USER },
+        where: {
+          role: Role.USER,
+          ...(filter.hostId ? { hostBookings: { some: { listing: { hostId: filter.hostId } } } } : {}),
+        },
       }),
 
       // 6. Registered guests baseline
       prisma.user.count({
-        where: { role: Role.USER, createdAt: { lte: prevEnd } },
+        where: {
+          role: Role.USER,
+          createdAt: { lte: prevEnd },
+          ...(filter.hostId ? { hostBookings: { some: { listing: { hostId: filter.hostId } } } } : {}),
+        },
       }),
 
-      // 7. Active hosts
+      // 7. Active hosts (filtered by city/country if applicable)
       prisma.user.count({
-        where: { role: Role.HOST },
+        where: {
+          role: Role.HOST,
+          ...(filter.city || filter.country ? {
+            listings: {
+              some: {
+                ...(filter.city ? { city: { contains: filter.city, mode: "insensitive" } } : {}),
+                ...(filter.country ? { country: { contains: filter.country, mode: "insensitive" } } : {}),
+              },
+            },
+          } : {}),
+        },
       }),
 
       // 8. Active hosts baseline
       prisma.user.count({
-        where: { role: Role.HOST, createdAt: { lte: prevEnd } },
+        where: {
+          role: Role.HOST,
+          createdAt: { lte: prevEnd },
+          ...(filter.city || filter.country ? {
+            listings: {
+              some: {
+                ...(filter.city ? { city: { contains: filter.city, mode: "insensitive" } } : {}),
+                ...(filter.country ? { country: { contains: filter.country, mode: "insensitive" } } : {}),
+              },
+            },
+          } : {}),
+        },
       }),
 
-      // 9. Operational item 1: Pending listing reviews
+      // 9. Operational item 1: Pending listing reviews (filtered)
       prisma.listing.count({
-        where: { status: ListingStatus.PENDING_REVIEW },
+        where: {
+          status: ListingStatus.PENDING_REVIEW,
+          ...listingScope,
+        },
       }),
 
-      // 10. Operational item 2: Pending refunds
+      // 10. Operational item 2: Pending refunds (filtered by booking scope)
       prisma.bookingRefund.count({
-        where: { status: RefundStatus.PENDING },
+        where: {
+          status: RefundStatus.PENDING,
+          ...(filter.listingId || filter.hostId || filter.city || filter.country ? {
+            booking: bookingScope,
+          } : {}),
+        },
       }),
 
-      // 11. Operational item 3: Open disputes / incidents
+      // 11. Operational item 3: Open disputes / incidents (filtered)
       prisma.listingQualityIncident.count({
-        where: { status: { in: ["PENDING", "CONFIRMED"] } },
+        where: {
+          status: { in: ["PENDING", "CONFIRMED"] },
+          ...(filter.listingId ? { listingId: filter.listingId } : {}),
+          ...(filter.city || filter.country ? {
+            listing: {
+              ...(filter.city ? { city: { contains: filter.city, mode: "insensitive" } } : {}),
+              ...(filter.country ? { country: { contains: filter.country, mode: "insensitive" } } : {}),
+            },
+          } : {}),
+        },
       }),
 
-      // 12. Operational item 4: Open support cases
+      // 12. Operational item 4: Open support cases (filtered)
       prisma.supportCase.count({
         where: {
           status: {
@@ -309,12 +408,24 @@ export const adminBusinessOverviewService = {
               SupportCaseStatus.ESCALATED,
             ],
           },
+          ...(filter.listingId ? { listingId: filter.listingId } : {}),
+          ...(filter.city || filter.country ? {
+            listing: {
+              ...(filter.city ? { city: { contains: filter.city, mode: "insensitive" } } : {}),
+              ...(filter.country ? { country: { contains: filter.country, mode: "insensitive" } } : {}),
+            },
+          } : {}),
         },
       }),
 
-      // 13. Operational item 5: Failed payments
+      // 13. Operational item 5: Failed payments (filtered)
       prisma.bookingPayment.count({
-        where: { status: PaymentStatus.FAILED },
+        where: {
+          status: PaymentStatus.FAILED,
+          ...(filter.listingId || filter.hostId || filter.city || filter.country ? {
+            booking: bookingScope,
+          } : {}),
+        },
       }),
 
       // 14. Operational item 6: Urgent moderation reports
@@ -330,10 +441,20 @@ export const adminBusinessOverviewService = {
         }
       })(),
 
-      // 15. Payout distributions breakdown
+      // 15. Payout distributions breakdown (filtered)
       (async () => {
         try {
           return await prisma.bookingPayoutDistribution.findMany({
+            where: {
+              ...(filter.listingId ? { listingId: filter.listingId } : {}),
+              ...(filter.hostId ? { recipientUserId: filter.hostId } : {}),
+              ...(filter.city || filter.country ? {
+                listing: {
+                  ...(filter.city ? { city: { contains: filter.city, mode: "insensitive" } } : {}),
+                  ...(filter.country ? { country: { contains: filter.country, mode: "insensitive" } } : {}),
+                },
+              } : {}),
+            },
             select: {
               amountCents: true,
               status: true,
@@ -345,10 +466,13 @@ export const adminBusinessOverviewService = {
         }
       })(),
 
-      // 16. Recent authentic bookings for Marketplace Performance
+      // 16. Recent authentic bookings for Marketplace Performance (filtered)
       prisma.booking.findMany({
         take: 6,
         orderBy: { createdAt: "desc" },
+        where: {
+          ...bookingScope,
+        },
         select: {
           id: true,
           totalPrice: true,
@@ -608,11 +732,11 @@ export const adminBusinessOverviewService = {
       },
     ];
 
-    // Top Listings by Revenue / Bookings
+    // Top Listings by Revenue / Bookings (filtered)
     let topListingsRaw: any[] = [];
     try {
       topListingsRaw = await prisma.listing.findMany({
-        where: { published: true },
+        where: listingScope,
         take: 4,
         orderBy: { bookings: { _count: "desc" } },
         select: {
@@ -622,7 +746,11 @@ export const adminBusinessOverviewService = {
           country: true,
           photos: true,
           bookings: {
-            where: { status: BookingStatus.CONFIRMED },
+            where: {
+              status: BookingStatus.CONFIRMED,
+              createdAt: { gte: start, lte: end },
+              ...bookingScope,
+            },
             select: { totalPrice: true },
           },
         },

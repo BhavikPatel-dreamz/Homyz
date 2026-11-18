@@ -53,9 +53,14 @@ export default async function AdminAnalyticsPage(props: {
   };
 
   // 1. Fetch metadata and options in parallel
+  const listingWhere: any = { status: ListingStatus.ACTIVE, deletedAt: null };
+  if (city) {
+    listingWhere.city = { contains: city, mode: "insensitive" };
+  }
+
   const [listings, hosts, cityRecords] = await Promise.all([
     prisma.listing.findMany({
-      where: { status: ListingStatus.ACTIVE, deletedAt: null },
+      where: listingWhere,
       select: { id: true, title: true, city: true, hostId: true },
       orderBy: { createdAt: "desc" },
       take: 100,

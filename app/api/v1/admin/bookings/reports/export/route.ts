@@ -17,10 +17,15 @@ export const POST = apiHandler(async (req: NextRequest) => {
   const reportType: ReportType = body.reportType || "BOOKING_REPORT";
 
   const csv = await analyticsAdminService.exportReportToCsv(actor, reportType, {
+    period: body.period,
     startDate: body.startDate || undefined,
     endDate: body.endDate || undefined,
     status: body.status || undefined,
     currency: body.currency || undefined,
+    listingId: body.listingId || undefined,
+    hostId: body.hostId || undefined,
+    city: body.city || undefined,
+    country: body.country || undefined,
   });
 
   const filename = `homyz_${reportType.toLowerCase()}_${new Date().toISOString().slice(0, 10)}.csv`;
@@ -34,4 +39,3 @@ export const POST = apiHandler(async (req: NextRequest) => {
     },
   });
 });
-

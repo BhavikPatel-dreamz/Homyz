@@ -55,6 +55,7 @@ function getCacheKey(config: CustomReportFilterConfig): string {
     config.city || "",
     config.listingId || "",
     config.hostId || "",
+    config.country || "",
   ].join("::");
 }
 
@@ -189,10 +190,11 @@ export const customReportService = {
     const reportType = config.reportType || "EXECUTIVE_SUMMARY";
     const { transactionStart, transactionEnd, stayStartDate, stayEndDate, context } = norm;
 
-    // Common city / listing filter
-    const listingCityFilter = config.city
-      ? { city: { contains: config.city, mode: "insensitive" as const } }
-      : {};
+    // Common listing scope shared by all row-based datasets.
+    const listingLocationFilter = {
+      ...(config.city ? { city: { contains: config.city, mode: "insensitive" as const } } : {}),
+      ...(config.country ? { country: { contains: config.country, mode: "insensitive" as const } } : {}),
+    };
     const listingIdFilter = config.listingId ? { listingId: config.listingId } : {};
     const hostIdFilter = config.hostId ? { hostId: config.hostId } : {};
 
@@ -229,10 +231,10 @@ export const customReportService = {
             createdAt: { gte: transactionStart, lte: transactionEnd },
             ...(config.currency && config.currency !== "ALL" ? { currency } : {}),
             ...listingIdFilter,
-            ...(config.city || config.hostId
+            ...(config.city || config.country || config.hostId
               ? {
                   listing: {
-                    ...listingCityFilter,
+                    ...listingLocationFilter,
                     ...hostIdFilter,
                   },
                 }
@@ -326,14 +328,14 @@ export const customReportService = {
           where: {
             createdAt: { gte: transactionStart, lte: transactionEnd },
             ...(config.currency && config.currency !== "ALL" ? { currency } : {}),
-            ...(config.listingId || config.city || config.hostId
+            ...(config.listingId || config.city || config.country || config.hostId
               ? {
                   booking: {
                     ...listingIdFilter,
                     ...(config.city || config.hostId
                       ? {
                           listing: {
-                            ...listingCityFilter,
+                            ...listingLocationFilter,
                             ...hostIdFilter,
                           },
                         }
@@ -419,9 +421,9 @@ export const customReportService = {
             ...(config.currency && config.currency !== "ALL" ? { currency } : {}),
             ...listingIdFilter,
             ...(config.hostId ? { recipientUserId: config.hostId } : {}),
-            ...(config.city
+            ...(config.city || config.country
               ? {
-                  listing: listingCityFilter,
+                  listing: listingLocationFilter,
                 }
               : {}),
           },
@@ -490,14 +492,14 @@ export const customReportService = {
           where: {
             createdAt: { gte: transactionStart, lte: transactionEnd },
             ...(config.currency && config.currency !== "ALL" ? { currency } : {}),
-            ...(config.listingId || config.city || config.hostId
+            ...(config.listingId || config.city || config.country || config.hostId
               ? {
                   booking: {
                     ...listingIdFilter,
                     ...(config.city || config.hostId
                       ? {
                           listing: {
-                            ...listingCityFilter,
+                            ...listingLocationFilter,
                             ...hostIdFilter,
                           },
                         }
@@ -574,10 +576,10 @@ export const customReportService = {
             updatedAt: { gte: transactionStart, lte: transactionEnd },
             ...(config.currency && config.currency !== "ALL" ? { currency } : {}),
             ...listingIdFilter,
-            ...(config.city || config.hostId
+            ...(config.city || config.country || config.hostId
               ? {
                   listing: {
-                    ...listingCityFilter,
+                  ...listingLocationFilter,
                     ...hostIdFilter,
                   },
                 }
@@ -638,7 +640,7 @@ export const customReportService = {
             deletedAt: null,
             ...(config.listingId ? { id: config.listingId } : {}),
             ...(config.hostId ? { hostId: config.hostId } : {}),
-            ...listingCityFilter,
+            ...listingLocationFilter,
           },
           select: {
             id: true,
@@ -1166,6 +1168,10 @@ export const customReportService = {
           startDate: config.startDate,
           endDate: config.endDate,
           comparisonMode: config.comparisonMode,
+          listingId: config.listingId,
+          hostId: config.hostId,
+          city: config.city,
+          country: config.country,
         });
 
         const op = ops.data;
@@ -1410,7 +1416,10 @@ export const customReportService = {
             startDate: config.startDate,
             endDate: config.endDate,
             comparisonMode: config.comparisonMode,
+            listingId: config.listingId,
+            hostId: config.hostId,
             city: config.city,
+            country: config.country,
             currency,
           }),
           occupancyAnalyticsService.getOccupancyAnalytics({
@@ -1418,13 +1427,20 @@ export const customReportService = {
             startDate: config.startDate,
             endDate: config.endDate,
             comparisonMode: config.comparisonMode,
+            listingId: config.listingId,
+            hostId: config.hostId,
             city: config.city,
+            country: config.country,
           }),
           operationsAnalyticsService.getOperationsAnalytics({
             period: config.period,
             startDate: config.startDate,
             endDate: config.endDate,
             comparisonMode: config.comparisonMode,
+            listingId: config.listingId,
+            hostId: config.hostId,
+            city: config.city,
+            country: config.country,
           }),
         ]);
 

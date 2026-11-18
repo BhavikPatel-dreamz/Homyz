@@ -291,10 +291,12 @@ export const reportExportService = {
         const pdfColumns = computePdfColumnWidths(dataset.columns, usableWidth);
 
         doc.addCallout(
-          `Itemized Ledger Audit (Displaying ${Math.min(dataset.rows.length, 50)} of ${dataset.totalRecords} verified records):`
+          `Itemized Ledger Audit (${dataset.totalRecords} verified records):`
         );
 
-        doc.addTable(pdfColumns, dataset.rows.slice(0, 50));
+        // The document generator repeats its table header on each page, so PDF
+        // exports can include the same complete dataset as CSV and Excel.
+        doc.addTable(pdfColumns, dataset.rows);
 
         if (dataset.dataQualityWarnings && dataset.dataQualityWarnings.length > 0) {
           doc.addCallout("Data Quality & Historical Caveats:");

@@ -5,21 +5,60 @@ import { AdminSectionHeader } from "@/components/admin/ui/admin-section-header";
 import { AdminStatusBadge } from "@/components/admin/ui/admin-status-badge";
 import type { DemandForecastResult, ForecastHorizon } from "@/services/admin-analytics/forecasting/forecast-contracts";
 
+interface GlobalFilters {
+  listingId?: string;
+  hostId?: string;
+  city?: string;
+  country?: string;
+  comparisonMode?: "previous_period" | "previous_year" | "none";
+  currency?: string;
+  period?: string;
+  startDate?: string;
+  endDate?: string;
+}
+
 interface ForecastTabProps {
   initialCurrency?: string;
   refreshTrigger?: number;
+  globalFilters?: GlobalFilters;
 }
 
-export function ForecastTab({ initialCurrency = "SAR", refreshTrigger }: ForecastTabProps) {
+export function ForecastTab({ initialCurrency = "SAR", refreshTrigger, globalFilters }: ForecastTabProps) {
   const [horizon, setHorizon] = useState<ForecastHorizon>("30d");
   const [currency, setCurrency] = useState(initialCurrency);
   const [forecast, setForecast] = useState<DemandForecastResult | null>(null);
   const [loading, setLoading] = useState(false);
 
-  const fetchForecast = useCallback(async (h: ForecastHorizon, cur: string) => {
+  // Sync horizon with globalFilters.period when it changes
+  useEffect(() => {
+    if (globalFilters?.period) {
+      const periodToHorizon: Record<string, ForecastHorizon> = {
+        "7d": "7d",
+        "30d": "30d",
+        "90d": "90d",
+      };
+      const mappedHorizon = periodToHorizon[globalFilters.period];
+      if (mappedHorizon && mappedHorizon !== horizon) {
+        setHorizon(mappedHorizon);
+      }
+    }
+  }, [globalFilters?.period, horizon]);
+
+  // Sync currency with globalFilters
+  useEffect(() => {
+    if (globalFilters?.currency && globalFilters.currency !== currency) {
+      setCurrency(globalFilters.currency);
+    }
+  }, [globalFilters?.currency, currency]);
+
+  const fetchForecast = useCallback(async (h: ForecastHorizon, cur: string, city?: string) => {
     setLoading(true);
     try {
-      const res = await fetch(`/api/v1/admin/analytics/forecast?horizon=${h}&currency=${cur}`);
+      const sp = new URLSearchParams();
+      sp.set("horizon", h);
+      sp.set("currency", cur);
+      if (city) sp.set("city", city);
+      const res = await fetch(`/api/v1/admin/analytics/forecast?${sp.toString()}`);
       if (res.ok) {
         const json = await res.json();
         setForecast(json.data ?? json);
@@ -30,17 +69,17 @@ export function ForecastTab({ initialCurrency = "SAR", refreshTrigger }: Forecas
   }, []);
 
   useEffect(() => {
-    fetchForecast(horizon, currency);
-  }, [fetchForecast, horizon, currency]);
+    fetchForecast(horizon, currency, globalFilters?.city);
+  }, [fetchForecast, horizon, currency, globalFilters?.city]);
 
   // Listen to parent refresh trigger
   const prevRefreshRef = useRef(refreshTrigger);
   useEffect(() => {
     if (refreshTrigger !== undefined && refreshTrigger > 0 && refreshTrigger !== prevRefreshRef.current) {
       prevRefreshRef.current = refreshTrigger;
-      fetchForecast(horizon, currency);
+      fetchForecast(horizon, currency, globalFilters?.city);
     }
-  }, [refreshTrigger, horizon, currency, fetchForecast]);
+  }, [refreshTrigger, horizon, currency, globalFilters?.city, fetchForecast]);
 
   return (
     <div className="flex flex-col gap-8 font-sans">

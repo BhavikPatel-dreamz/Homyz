@@ -17,12 +17,20 @@ export interface FilterOptionsResponse {
 export const GET = apiHandler(async (req: NextRequest) => {
   await requireApiRole(req, [Role.ADMIN]);
 
+  const { searchParams } = new URL(req.url);
+  const city = searchParams.get("city") || undefined;
+
+  const listingWhere: any = {
+    status: ListingStatus.ACTIVE,
+    deletedAt: null,
+  };
+  if (city) {
+    listingWhere.city = { contains: city, mode: "insensitive" };
+  }
+
   const [listings, hosts, cityRecords] = await Promise.all([
     prisma.listing.findMany({
-      where: {
-        status: ListingStatus.ACTIVE,
-        deletedAt: null,
-      },
+      where: listingWhere,
       select: {
         id: true,
         title: true,
@@ -30,7 +38,7 @@ export const GET = apiHandler(async (req: NextRequest) => {
         hostId: true,
       },
       orderBy: { createdAt: "desc" },
-      take: 100,
+      take: 200,
     }),
     prisma.user.findMany({
       where: {

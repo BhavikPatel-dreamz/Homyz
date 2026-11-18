@@ -29,6 +29,9 @@ export const GET = apiHandler(async (req: NextRequest) => {
     endDate: searchParams.get("endDate") || undefined,
     comparisonMode: (searchParams.get("comparisonMode") as any) || "previous_period",
     city: searchParams.get("city") || undefined,
+    listingId: searchParams.get("listingId") || undefined,
+    hostId: searchParams.get("hostId") || undefined,
+    country: searchParams.get("country") || undefined,
     currency: searchParams.get("currency") || "SAR",
   });
 
@@ -75,4 +78,3 @@ export const DELETE = apiHandler(async (req: NextRequest) => {
   await customReportService.deleteSavedReport(actor, id);
   return ok({ deleted: true });
 });
-

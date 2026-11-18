@@ -10,10 +10,9 @@ import { OccupancyTab } from "./tabs/occupancy-tab";
 import { OperationsTab } from "./tabs/operations-tab";
 import { ForecastTab } from "./tabs/forecast-tab";
 import { ReportsTab } from "./tabs/reports-tab";
-import { DataQualityBanner } from "./data-quality-banner";
-import { filterWarningsForTab } from "@/services/admin-analytics/warning-normalization";
 import type {
   ComparisonMode,
+  CustomReportFilterConfig,
   UnifiedAnalyticsResponse,
 } from "@/services/admin-analytics/analytics-contracts";
 import type { UnifiedOverviewData } from "@/services/admin-analytics/overview.service";
@@ -132,6 +131,14 @@ export function AdminAnalyticsHubClient({
   );
 
   const [filterOptions, setFilterOptions] = useState<FilterOptions>(initialFilterOptions);
+
+  // Derived: Filter listings by selected city for dependent dropdown
+  const filteredListings = React.useMemo(() => {
+    if (!selectedCity) return filterOptions.listings;
+    return filterOptions.listings.filter(
+      (l) => l.city?.toLowerCase() === selectedCity.toLowerCase()
+    );
+  }, [filterOptions.listings, selectedCity]);
   const [isMobileFiltersOpen, setIsMobileFiltersOpen] = useState(false);
 
   // In-flight request cancellation ref
@@ -149,34 +156,19 @@ export function AdminAnalyticsHubClient({
     }
   }, [filterOptions.listings.length, filterOptions.cities.length]);
 
-  // Handle browser back/forward navigation
+  // Fetch filtered listings when city changes
   useEffect(() => {
-    const handlePopState = () => {
-      const sp = new URLSearchParams(window.location.search);
-      const tabParam = sp.get("tab");
-      const periodParam = sp.get("period") || "30d";
-      const startParam = sp.get("startDate") || undefined;
-      const endParam = sp.get("endDate") || undefined;
-      const compParam = (sp.get("comparison") as ComparisonMode) || "previous_period";
-      const listingParam = sp.get("listingId") || "";
-      const hostParam = sp.get("hostId") || "";
-      const cityParam = sp.get("city") || "";
-      const currParam = sp.get("currency") || "SAR";
-
-      setActiveTab(isTabKey(tabParam) ? tabParam : "overview");
-      setSelectedPeriod(periodParam);
-      setCustomStart(startParam);
-      setCustomEnd(endParam);
-      setComparisonMode(compParam);
-      setSelectedListingId(listingParam);
-      setSelectedHostId(hostParam);
-      setSelectedCity(cityParam);
-      setSelectedCurrency(currParam);
-    };
-
-    window.addEventListener("popstate", handlePopState);
-    return () => window.removeEventListener("popstate", handlePopState);
-  }, []);
+    if (selectedCity) {
+      fetch(`/api/v1/admin/analytics/options?city=${encodeURIComponent(selectedCity)}`)
+        .then((r) => r.json())
+        .then((json) => {
+          if (json.data?.listings) {
+            setFilterOptions((prev) => ({ ...prev, listings: json.data.listings }));
+          }
+        })
+        .catch(() => {});
+    }
+  }, [selectedCity]);
 
   // Centralized Fetch Engine
   const executeFetch = useCallback(
@@ -191,6 +183,7 @@ export function AdminAnalyticsHubClient({
       city?: string;
       currency?: string;
       force?: boolean;
+      history?: "push" | "replace" | "none";
     } = {}) => {
       if (abortControllerRef.current) {
         abortControllerRef.current.abort();
@@ -208,6 +201,7 @@ export function AdminAnalyticsHubClient({
       const effCity = overrides.city !== undefined ? overrides.city : selectedCity;
       const effCurrency = overrides.currency ?? selectedCurrency;
       const isForced = overrides.force ?? false;
+      const historyMode = overrides.history ?? "push";
 
       // URL Query Sync
       const qp = new URLSearchParams();
@@ -226,7 +220,10 @@ export function AdminAnalyticsHubClient({
       if (effCurrency && effCurrency !== "SAR") qp.set("currency", effCurrency);
 
       const newUrl = qp.toString() ? `/admin/analytics?${qp.toString()}` : "/admin/analytics";
-      window.history.replaceState({ ...window.history.state, as: newUrl, url: newUrl }, "", newUrl);
+      if (historyMode !== "none") {
+        const method = historyMode === "replace" ? "replaceState" : "pushState";
+        window.history[method]({ ...window.history.state, as: newUrl, url: newUrl }, "", newUrl);
+      }
 
       // Inactive or self-managing tabs do not need background dashboard fetches
       if (effTab === "reports" || effTab === "forecast") {
@@ -277,6 +274,7 @@ export function AdminAnalyticsHubClient({
             fetch(`/api/v1/admin/analytics/overview?${qs}`, fetchOptions).then((r) => r.json()),
             fetch(`/api/v1/admin/analytics/occupancy?${qs}`, fetchOptions).then((r) => r.json()),
           ]);
+          if (abortControllerRef.current !== controller) return;
           if (oRes?.data) {
             setOverview(oRes.data);
             cacheRef.current.set(`overview::${qs}`, oRes.data);
@@ -287,18 +285,21 @@ export function AdminAnalyticsHubClient({
           }
         } else if (effTab === "revenue") {
           const rRes = await fetch(`/api/v1/admin/analytics/revenue?${qs}`, fetchOptions).then((r) => r.json());
+          if (abortControllerRef.current !== controller) return;
           if (rRes?.data) {
             setRevenue(rRes.data);
             cacheRef.current.set(`revenue::${qs}`, rRes.data);
           }
         } else if (effTab === "occupancy") {
           const occRes = await fetch(`/api/v1/admin/analytics/occupancy?${qs}`, fetchOptions).then((r) => r.json());
+          if (abortControllerRef.current !== controller) return;
           if (occRes?.data) {
             setOccupancy(occRes.data);
             cacheRef.current.set(`occupancy::${qs}`, occRes.data);
           }
         } else if (effTab === "operations") {
           const opRes = await fetch(`/api/v1/admin/analytics/operations?${qs}`, fetchOptions).then((r) => r.json());
+          if (abortControllerRef.current !== controller) return;
           if (opRes?.data) {
             setOperations(opRes.data);
             cacheRef.current.set(`operations::${qs}`, opRes.data);
@@ -309,7 +310,7 @@ export function AdminAnalyticsHubClient({
           console.warn("Analytics fetch error:", err);
         }
       } finally {
-        setIsFetching(false);
+        if (abortControllerRef.current === controller) setIsFetching(false);
       }
     },
     [
@@ -324,6 +325,59 @@ export function AdminAnalyticsHubClient({
       selectedCurrency,
     ]
   );
+
+  // Ref to hold latest executeFetch for popstate handler (avoids circular dependency)
+  const executeFetchRef = useRef(executeFetch);
+  executeFetchRef.current = executeFetch;
+
+  // Handle browser back/forward navigation
+  useEffect(() => {
+    const handlePopState = () => {
+      const sp = new URLSearchParams(window.location.search);
+      const tabParam = sp.get("tab");
+      const periodParam = sp.get("period") || "30d";
+      const startParam = sp.get("startDate") || undefined;
+      const endParam = sp.get("endDate") || undefined;
+      const compParam = (sp.get("comparison") as ComparisonMode) || "previous_period";
+      const listingParam = sp.get("listingId") || "";
+      const hostParam = sp.get("hostId") || "";
+      const cityParam = sp.get("city") || "";
+      const currParam = sp.get("currency") || "SAR";
+
+      const restoredTab = isTabKey(tabParam) ? tabParam : "overview";
+
+      // Update all filter states
+      setActiveTab(restoredTab);
+      setSelectedPeriod(periodParam);
+      setCustomStart(startParam);
+      setCustomEnd(endParam);
+      setComparisonMode(compParam);
+      setSelectedListingId(listingParam);
+      setSelectedHostId(hostParam);
+      setSelectedCity(cityParam);
+      setSelectedCurrency(currParam);
+
+      // Trigger fetch for the restored tab with restored filters
+      // Use a timeout to allow state updates to process, then fetch
+      setTimeout(() => {
+        executeFetchRef.current({
+          tab: restoredTab,
+          period: periodParam,
+          start: startParam,
+          end: endParam,
+          comparison: compParam,
+          listingId: listingParam || undefined,
+          hostId: hostParam || undefined,
+          city: cityParam || undefined,
+          currency: currParam,
+          history: "none",
+        });
+      }, 0);
+    };
+
+    window.addEventListener("popstate", handlePopState);
+    return () => window.removeEventListener("popstate", handlePopState);
+  }, []);
 
   // Live SSE Real-Time Stream State
   const [isLiveConnected, setIsLiveConnected] = useState(false);
@@ -359,7 +413,7 @@ export function AdminAnalyticsHubClient({
               payload.type === "PAYMENT_CAPTURED" ||
               payload.type === "PAYOUT_COMPLETED"
             ) {
-              executeFetch({});
+              executeFetch({ history: "none" });
             }
           }
         } catch {
@@ -451,31 +505,36 @@ export function AdminAnalyticsHubClient({
     if (newTab === activeTab) return;
     setActiveTab(newTab);
 
-    // Sync URL without page reload
+    // Sync URL without page reload - preserve all filter params
     const qp = new URLSearchParams(window.location.search);
     if (newTab !== "overview") qp.set("tab", newTab);
     else qp.delete("tab");
     const newUrl = qp.toString() ? `/admin/analytics?${qp.toString()}` : "/admin/analytics";
-    window.history.replaceState({ ...window.history.state, as: newUrl, url: newUrl }, "", newUrl);
+    window.history.pushState({ ...window.history.state, as: newUrl, url: newUrl }, "", newUrl);
 
-    // Lazy load the tab data ONLY if it hasn't been fetched yet
-    if (newTab === "overview" && (!overview || !occupancy)) {
-      executeFetch({ tab: "overview" });
-    } else if (newTab === "revenue" && !revenue) {
-      executeFetch({ tab: "revenue" });
-    } else if (newTab === "occupancy" && !occupancy) {
-      executeFetch({ tab: "occupancy" });
-    } else if (newTab === "operations" && !operations) {
-      executeFetch({ tab: "operations" });
+    // Always execute fetch for the new tab - executeFetch checks cache with current filters
+    // and only fetches if cache miss, ensuring filter-consistent data
+    if (newTab === "overview") {
+      executeFetch({ tab: "overview", history: "none" });
+    } else if (newTab === "revenue") {
+      executeFetch({ tab: "revenue", history: "none" });
+    } else if (newTab === "occupancy") {
+      executeFetch({ tab: "occupancy", history: "none" });
+    } else if (newTab === "operations") {
+      executeFetch({ tab: "operations", history: "none" });
     }
+    // forecast and reports tabs manage their own data fetching via refreshTrigger and props
   };
 
   // Date period change handler
   const handlePeriodChange = (period: string, start?: string, end?: string) => {
     setSelectedPeriod(period);
-    if (start !== undefined) setCustomStart(start);
-    if (end !== undefined) setCustomEnd(end);
-    executeFetch({ period, start, end });
+    const isCustom = period === "custom";
+    const nextStart = isCustom ? start : "";
+    const nextEnd = isCustom ? end : "";
+    setCustomStart(isCustom ? start : undefined);
+    setCustomEnd(isCustom ? end : undefined);
+    executeFetch({ period, start: nextStart, end: nextEnd });
   };
 
   // Comparison mode change handler
@@ -498,6 +557,16 @@ export function AdminAnalyticsHubClient({
 
   // City filter change handler
   const handleCityChange = (city: string) => {
+    // If a listing is selected but doesn't belong to the new city, clear it
+    if (city && selectedListingId) {
+      const listing = filterOptions.listings.find((l) => l.id === selectedListingId);
+      if (listing && listing.city?.toLowerCase() !== city.toLowerCase()) {
+        setSelectedListingId("");
+        setSelectedCity(city);
+        executeFetch({ city, listingId: "" });
+        return;
+      }
+    }
     setSelectedCity(city);
     executeFetch({ city });
   };
@@ -549,7 +618,7 @@ export function AdminAnalyticsHubClient({
         activeTab === "occupancy" ||
         activeTab === "operations"
       ) {
-        await executeFetch({ tab: activeTab, force: true });
+        await executeFetch({ tab: activeTab, force: true, history: "none" });
       } else {
         // Child tabs (ForecastTab & ReportsTab) refresh themselves via refreshTrigger
         await new Promise((resolve) => setTimeout(resolve, 600));
@@ -797,16 +866,6 @@ export function AdminAnalyticsHubClient({
       selectedPeriod !== "30d"
   );
 
-  const relevantWarnings = React.useMemo(() => {
-    const combined = [
-      ...(overview?.dataQualityWarnings || []),
-      ...(revenue?.dataQualityWarnings || []),
-      ...(occupancy?.dataQualityWarnings || []),
-      ...(operations?.dataQualityWarnings || []),
-    ];
-    return filterWarningsForTab(combined, activeTab);
-  }, [overview, revenue, occupancy, operations, activeTab]);
-
   return (
     <div className="flex flex-col gap-6 font-sans pb-16">
       {/* 1. Page Header with Clean Title & High-Level Actions */}
@@ -994,19 +1053,24 @@ export function AdminAnalyticsHubClient({
             )}
 
             {/* Listing Selector */}
-            {filterOptions.listings.length > 0 && (
+            {filteredListings.length > 0 && (
               <select
                 value={selectedListingId}
                 onChange={(e) => handleListingChange(e.target.value)}
                 className="px-2.5 py-1.5 text-xs rounded-xl border border-[var(--border)] bg-[var(--surface)] text-foreground focus:outline-hidden font-normal cursor-pointer max-w-[150px] truncate"
               >
                 <option value="">All Listings</option>
-                {filterOptions.listings.map((l) => (
+                {filteredListings.map((l) => (
                   <option key={l.id} value={l.id}>
                     {l.title}
                   </option>
                 ))}
               </select>
+            )}
+            {selectedCity && filteredListings.length === 0 && filterOptions.listings.length > 0 && (
+              <span className="px-2.5 py-1.5 text-xs rounded-xl border border-[var(--border)] bg-[var(--surface-secondary)] text-muted-foreground">
+                No listings in {selectedCity}
+              </span>
             )}
 
             {/* Mobile Filter Drawer Toggle Button */}
@@ -1126,7 +1190,11 @@ export function AdminAnalyticsHubClient({
                 onClick={() => handleListingChange("")}
                 className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[var(--surface-secondary)] border border-[var(--border)] text-foreground hover:bg-[var(--surface-hover)] font-medium cursor-pointer"
               >
-                <span>Listing Filtered</span>
+                <span>
+                  Listing:{" "}
+                  {filterOptions.listings.find((l) => l.id === selectedListingId)?.title ||
+                    selectedListingId}
+                </span>
                 <span className="text-muted-foreground">×</span>
               </button>
             )}
@@ -1153,10 +1221,7 @@ export function AdminAnalyticsHubClient({
         )}
       </div>
 
-      {/* 3. Data Transparency & Historical Warnings */}
-      <DataQualityBanner warnings={relevantWarnings} />
-
-      {/* 4. Navigation Tab Bar with Filter Scope Indicators */}
+      {/* 3. Navigation Tab Bar with Filter Scope Indicators */}
       <div className="flex items-center justify-between gap-4 border-b border-[var(--border)] pb-2 overflow-x-auto">
         <div className="flex items-center gap-1.5 shrink-0">
           {(
@@ -1172,7 +1237,7 @@ export function AdminAnalyticsHubClient({
                     ? operations.data.kpis.overdueCasesCount
                     : null,
               },
-              { id: "forecast", label: "Demand & Forecasting" },
+              // { id: "forecast", label: "Demand & Forecasting" },
               { id: "reports", label: "Reports & Exports" },
             ] as Array<{ id: TabKey; label: string; badge?: number | null }>
           ).map((tab) => (
@@ -1200,7 +1265,9 @@ export function AdminAnalyticsHubClient({
         <div className="hidden lg:flex items-center gap-2 text-xs text-muted-foreground font-normal shrink-0">
           <span>Comparison:</span>
           <span className="px-2 py-0.5 rounded-lg bg-[var(--surface-secondary)] border border-[var(--border)] text-foreground font-medium text-[11px]">
-            {overview?.timeframe?.comparisonLabel || "Previous Period"}
+            {comparisonMode === "none"
+              ? "No Comparison"
+              : overview?.timeframe?.comparisonLabel || "Previous Period"}
           </span>
         </div>
       </div>
@@ -1253,7 +1320,21 @@ export function AdminAnalyticsHubClient({
           ))}
 
         {activeTab === "forecast" && (
-          <ForecastTab initialCurrency={selectedCurrency} refreshTrigger={refreshTrigger} />
+          <ForecastTab
+            initialCurrency={selectedCurrency}
+            refreshTrigger={refreshTrigger}
+            globalFilters={{
+              listingId: selectedListingId,
+              hostId: selectedHostId,
+              city: selectedCity,
+              country: "",
+              comparisonMode: comparisonMode,
+              currency: selectedCurrency,
+              period: selectedPeriod,
+              startDate: customStart,
+              endDate: customEnd,
+            }}
+          />
         )}
 
         {activeTab === "reports" && (
@@ -1262,6 +1343,17 @@ export function AdminAnalyticsHubClient({
             initialEndDate={overview?.timeframe?.endDateKey || customEnd}
             initialCurrency={selectedCurrency}
             refreshTrigger={refreshTrigger}
+            globalFilters={{
+              listingId: selectedListingId,
+              hostId: selectedHostId,
+              city: selectedCity,
+              country: "",
+              comparisonMode: comparisonMode,
+              currency: selectedCurrency,
+              period: selectedPeriod as CustomReportFilterConfig["period"],
+              startDate: customStart,
+              endDate: customEnd,
+            }}
           />
         )}
       </div>

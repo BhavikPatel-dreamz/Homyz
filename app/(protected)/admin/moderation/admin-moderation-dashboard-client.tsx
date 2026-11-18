@@ -196,12 +196,6 @@ export function AdminModerationDashboardClient({
           >
             Appeals Queue ({kpis.pendingAppeals})
           </Link>
-          <Link
-            href="/admin/moderation/jobs"
-            className="rounded-md bg-cyan-700 px-3 py-1.5 text-xs font-medium text-white hover:bg-cyan-800 shadow-sm"
-          >
-            Background Operations
-          </Link>
           <a
             href={exportUrl}
             download

@@ -18,13 +18,17 @@ export const GET = apiHandler(async (req: NextRequest) => {
   const type = (searchParams.get("type") as ReportType) || "BOOKING_REPORT";
 
   const result = await analyticsAdminService.generateReportData(actor, type, {
+    period: searchParams.get("period") as any,
     startDate: searchParams.get("startDate") || undefined,
     endDate: searchParams.get("endDate") || undefined,
     status: searchParams.get("status") || undefined,
     currency: searchParams.get("currency") || undefined,
+    listingId: searchParams.get("listingId") || undefined,
+    hostId: searchParams.get("hostId") || undefined,
+    city: searchParams.get("city") || undefined,
+    country: searchParams.get("country") || undefined,
     limit: Number(searchParams.get("limit")) || 50,
   });
 
   return ok(result);
 });
-

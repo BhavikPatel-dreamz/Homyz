@@ -52,10 +52,10 @@ function getDateRange(query: AnalyticsFilterQuery): { start: Date; end: Date } {
       start.setUTCHours(0, 0, 0, 0);
       break;
     case "7d":
-      start.setUTCDate(now.getUTCDate() - 7);
+      start.setUTCDate(now.getUTCDate() - 6);
       break;
     case "30d":
-      start.setUTCDate(now.getUTCDate() - 30);
+      start.setUTCDate(now.getUTCDate() - 29);
       break;
     case "this_month":
       start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
@@ -65,13 +65,13 @@ function getDateRange(query: AnalyticsFilterQuery): { start: Date; end: Date } {
       end = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 0, 23, 59, 59, 999));
       break;
     case "90d":
-      start.setUTCDate(now.getUTCDate() - 90);
+      start.setUTCDate(now.getUTCDate() - 89);
       break;
     case "this_year":
       start = new Date(Date.UTC(now.getUTCFullYear(), 0, 1));
       break;
     default:
-      start.setUTCDate(now.getUTCDate() - 30);
+      start.setUTCDate(now.getUTCDate() - 29);
   }
 
   return { start, end };
@@ -441,6 +441,7 @@ export class AnalyticsAdminService {
     };
 
     const filters: Prisma.ListingWhereInput[] = [];
+    if (query.listingId) filters.push({ id: query.listingId });
     if (!query.includeInactive) filters.push({ status: ListingStatus.ACTIVE });
     if (!query.includeZeroActivity) filters.push({ bookings: { some: bookingWhere } });
     if (query.hostId) filters.push({ hostId: query.hostId });
@@ -603,6 +604,7 @@ export class AnalyticsAdminService {
 
     const where: Prisma.UserWhereInput = {
       role: Role.HOST,
+      ...(query.hostId ? { id: query.hostId } : {}),
     };
 
     if (query.search?.trim()) {
@@ -635,7 +637,12 @@ export class AnalyticsAdminService {
     const hostIds = hosts.map((host) => host.id);
     const listings: Array<{ id: string; hostId: string }> = hostIds.length
       ? await prisma.listing.findMany({
-          where: { hostId: { in: hostIds } },
+          where: {
+            hostId: { in: hostIds },
+            ...(query.listingId ? { id: query.listingId } : {}),
+            ...(query.city ? { city: { contains: query.city, mode: "insensitive" } } : {}),
+            ...(query.country ? { country: { contains: query.country, mode: "insensitive" } } : {}),
+          },
           select: { id: true, hostId: true },
         })
       : [];
@@ -725,19 +732,28 @@ export class AnalyticsAdminService {
   async generateReportData(
     actor: AuthUser,
     reportType: ReportType,
-    query: { startDate?: string; endDate?: string; status?: string; currency?: string; limit?: number },
+    query: AnalyticsFilterQuery & { status?: string; limit?: number },
   ) {
     assertRole(actor, [Role.ADMIN]);
 
     const limit = Math.min(500, Math.max(1, Number(query.limit) || 100));
-    const start = query.startDate ? new Date(query.startDate) : undefined;
-    const end = query.endDate ? new Date(query.endDate) : undefined;
+    const { start, end } = getDateRange(query);
+    const listingScope: Prisma.ListingWhereInput = {
+      ...(query.hostId ? { hostId: query.hostId } : {}),
+      ...(query.city ? { city: { contains: query.city, mode: "insensitive" } } : {}),
+      ...(query.country ? { country: { contains: query.country, mode: "insensitive" } } : {}),
+    };
+    const scopedBookingWhere: Prisma.BookingWhereInput = {
+      ...(query.listingId ? { listingId: query.listingId } : {}),
+      ...(Object.keys(listingScope).length ? { listing: listingScope } : {}),
+    };
 
     switch (reportType) {
       case "BOOKING_REPORT": {
         const bookings = await prisma.booking.findMany({
           where: {
-            ...(start || end ? { createdAt: { gte: start, lte: end } } : {}),
+            ...scopedBookingWhere,
+            createdAt: { gte: start, lte: end },
             ...(query.status ? { status: query.status as BookingStatus } : {}),
             ...(query.currency ? { currency: query.currency } : {}),
           },
@@ -808,6 +824,7 @@ export class AnalyticsAdminService {
         const cancellations = await prisma.booking.findMany({
           where: {
             status: BookingStatus.CANCELLED,
+            ...scopedBookingWhere,
             ...cancellationDateFilter,
           },
           take: limit,
@@ -839,8 +856,9 @@ export class AnalyticsAdminService {
       case "PAYMENT_REPORT": {
         const payments = await prisma.bookingPayment.findMany({
           where: {
-            ...(start || end ? { createdAt: { gte: start, lte: end } } : {}),
+            createdAt: { gte: start, lte: end },
             ...(query.status ? { status: query.status as PaymentStatus } : {}),
+            ...(Object.keys(scopedBookingWhere).length ? { booking: scopedBookingWhere } : {}),
           },
           take: limit,
           orderBy: { createdAt: "desc" },
@@ -868,8 +886,9 @@ export class AnalyticsAdminService {
       case "REFUND_REPORT": {
         const refunds = await prisma.bookingRefund.findMany({
           where: {
-            ...(start || end ? { createdAt: { gte: start, lte: end } } : {}),
+            createdAt: { gte: start, lte: end },
             ...(query.status ? { status: query.status as RefundStatus } : {}),
+            ...(Object.keys(scopedBookingWhere).length ? { booking: scopedBookingWhere } : {}),
           },
           take: limit,
           orderBy: { createdAt: "desc" },
@@ -903,7 +922,8 @@ export class AnalyticsAdminService {
           listing: { title: string; host: { name: string | null; email: string | null } };
         }> = await prisma.booking.findMany({
           where: {
-            ...(start || end ? { createdAt: { gte: start, lte: end } } : {}),
+            ...scopedBookingWhere,
+            createdAt: { gte: start, lte: end },
             ...(query.currency ? { currency: query.currency } : {}),
           },
           take: limit,
@@ -949,7 +969,11 @@ export class AnalyticsAdminService {
           listing: { title: string };
           reportedBy: { name: string | null; email: string | null } | null;
         }> = await prisma.listingQualityIncident.findMany({
-          where: { createdAt: { gte: start, lte: end } },
+          where: {
+            ...(query.listingId ? { listingId: query.listingId } : {}),
+            ...(Object.keys(listingScope).length ? { listing: listingScope } : {}),
+            createdAt: { gte: start, lte: end },
+          },
           take: limit,
           orderBy: { createdAt: "desc" },
           select: {
@@ -983,9 +1007,13 @@ export class AnalyticsAdminService {
       case "PROPERTY_REPORT": {
         const data = await this.getPropertyPerformanceAnalytics(actor, {
           period: "custom",
-          startDate: query.startDate,
-          endDate: query.endDate,
+          startDate: start.toISOString(),
+          endDate: end.toISOString(),
           currency: query.currency,
+          listingId: query.listingId,
+          hostId: query.hostId,
+          city: query.city,
+          country: query.country,
           includeInactive: true,
           includeZeroActivity: true,
           limit,
@@ -1011,9 +1039,13 @@ export class AnalyticsAdminService {
       case "HOST_REPORT": {
         const data = await this.getHostPerformanceAnalytics(actor, {
           period: "custom",
-          startDate: query.startDate,
-          endDate: query.endDate,
+          startDate: start.toISOString(),
+          endDate: end.toISOString(),
           currency: query.currency,
+          listingId: query.listingId,
+          hostId: query.hostId,
+          city: query.city,
+          country: query.country,
           limit,
         });
         return {
@@ -1043,7 +1075,7 @@ export class AnalyticsAdminService {
   async exportReportToCsv(
     actor: AuthUser,
     reportType: ReportType,
-    query: { startDate?: string; endDate?: string; status?: string; currency?: string; limit?: number },
+    query: AnalyticsFilterQuery & { status?: string; limit?: number },
   ): Promise<string> {
     assertRole(actor, [Role.ADMIN]);
 
@@ -1070,7 +1102,7 @@ export class AnalyticsAdminService {
           actorRole: actor.role,
           reportType,
           rowCount: report.rows.length,
-          query,
+          query: query as unknown as Prisma.InputJsonValue,
         },
       },
     }).catch((err: any) => {

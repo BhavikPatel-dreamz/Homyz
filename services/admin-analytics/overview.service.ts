@@ -87,6 +87,11 @@ export const adminAnalyticsOverviewService = {
         period: (input.period as any) || "30d",
         from: input.startDate,
         to: input.endDate,
+        listingId: input.listingId,
+        hostId: input.hostId,
+        city: input.city,
+        country: input.country,
+        currency: input.currency,
       }),
       precomputed?.revRes ? Promise.resolve(precomputed.revRes) : revenueAnalyticsService.getRevenueAnalytics(input),
       precomputed?.occRes ? Promise.resolve(precomputed.occRes) : occupancyAnalyticsService.getOccupancyAnalytics(input),
@@ -142,15 +147,6 @@ export const adminAnalyticsOverviewService = {
 
     let recentBookings = overviewCore.recentBookings;
     let topListings = overviewCore.topListings;
-
-    if (input.listingId) {
-      topListings = topListings.filter((l) => l.id === input.listingId);
-    }
-    if (input.city) {
-      const cityQuery = input.city.toLowerCase();
-      recentBookings = recentBookings.filter((b) => b.city?.toLowerCase().includes(cityQuery));
-      topListings = topListings.filter((l) => l.city?.toLowerCase().includes(cityQuery));
-    }
 
     return {
       timeframe: norm.context,
