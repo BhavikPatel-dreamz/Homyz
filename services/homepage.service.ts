@@ -21,6 +21,7 @@ import type { SearchContext } from "@/lib/location/search-context";
 import { qualificationService } from "@/services/qualification.service";
 import { getPublishedReviewSummaries } from "@/services/listing.service";
 import { getPrimaryListingBadge } from "@/lib/listings/card-badge";
+import { resolveFeaturedDestinations } from "@/services/featured-destinations.service";
 
 export const SECTION_LIMIT = 12;
 const CANDIDATE_LIMIT = 200;
@@ -118,6 +119,11 @@ export type HomepageData = {
   location: { city: string | null };
   sections: HomepageSection[];
   trendingLocations: TrendingLocation[];
+  featuredDestinations?: {
+    title: string;
+    subtitle: string;
+    layout: "GRID" | "CAROUSEL";
+  } | null;
 };
 
 export type DiscoveryListing = {
@@ -1513,7 +1519,21 @@ async function assembleHomepageData(params: {
   // Sort all sections strictly by priority
   sections.sort((a, b) => a.priority - b.priority);
 
-  const trendingLocations = await loadTrendingLocations();
+  // Keep the established visual section and resolve it from live eligible
+  // inventory. Publishing a CMS revision customizes this default resolver.
+  const featuredDestinations = await resolveFeaturedDestinations();
+  const trendingLocations = featuredDestinations
+    ? featuredDestinations.locations.map((location) => ({
+      id: `featured-${location.key}`,
+      name: location.name,
+      subtitle: location.listingCount > 0
+        ? `${location.country} · ${location.listingCount} ${location.listingCount === 1 ? "stay" : "stays"}`
+        : `${location.country} · Explore destination`,
+      imageUrl: location.imageUrl,
+      href: location.href,
+      count: location.listingCount,
+    }))
+    : await loadTrendingLocations();
   const fallbackCity = searchContext?.city || userLocation.city || allListings.find((l) => l.city)?.city || null;
 
   return {
@@ -1523,6 +1543,9 @@ async function assembleHomepageData(params: {
     location: { city: fallbackCity },
     sections,
     trendingLocations,
+    featuredDestinations: featuredDestinations
+      ? { title: featuredDestinations.title, subtitle: featuredDestinations.subtitle, layout: featuredDestinations.layout }
+      : null,
   };
 }
 
@@ -1535,10 +1558,11 @@ async function getHomepageData(input: {
   initialLoadedSectionsCount?: number;
 } = {}): Promise<HomepageData> {
   const version = await getCounter(CACHE_KEYS.LISTINGS_PUBLIC_VER());
+  const featuredDestinationsVersion = await getCounter(CACHE_KEYS.FEATURED_DESTINATIONS_VER());
   const cacheKeyCity = input.searchContext?.city?.toLowerCase() || input.city?.trim().toLowerCase() || "all";
   const cacheMode = input.searchContext ? "search" : "default";
   const cacheQuery = input.searchContext?.query?.toLowerCase().replace(/[^a-z0-9]/g, "_") || "";
-  const cacheKey = `${CACHE_KEYS.HOMEPAGE_DISCOVERY(version, cacheKeyCity)}:${cacheMode}:${cacheQuery}`;
+  const cacheKey = `${CACHE_KEYS.HOMEPAGE_DISCOVERY(version, cacheKeyCity)}:${cacheMode}:${cacheQuery}:destinations:${featuredDestinationsVersion}`;
 
   // Cache public discovery response
   const publicData = await getOrSetCache<HomepageData>(

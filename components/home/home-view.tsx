@@ -33,6 +33,7 @@ export interface HomeViewProps {
   sections?: HomepageSection[];
   recentSearchSections?: HomepageSection[];
   trendingLocations?: TrendingLocation[];
+  featuredDestinations?: { title: string; subtitle: string; layout: "GRID" | "CAROUSEL" } | null;
   canFavorite?: boolean;
   mode?: "DEFAULT" | "SEARCH";
   searchContext?: SearchContext | null;
@@ -55,6 +56,7 @@ export function HomeView({
   sections = [],
   recentSearchSections = [],
   trendingLocations = [],
+  featuredDestinations = null,
   canFavorite = false,
   mode = "DEFAULT",
   searchContext = null,
@@ -642,16 +644,21 @@ export function HomeView({
             <LazySection priority={false}>
               <section className="mt-8 sm:mt-[72px]">
                 <div className="mb-4 sm:mb-6 flex items-center justify-between gap-3">
-                  <h2 className="text-[20px] sm:text-[22px] font-medium leading-7 sm:leading-8 tracking-[-.35px] text-[#1f1f1f]">
-                    {t("home_trending_destinations", "Trending destinations")}
-                  </h2>
+                  <div>
+                    <h2 className="text-[20px] sm:text-[22px] font-medium leading-7 sm:leading-8 tracking-[-.35px] text-[#1f1f1f]">
+                      {featuredDestinations?.title || t("home_trending_destinations", "Trending destinations")}
+                    </h2>
+                    {featuredDestinations?.subtitle && (
+                      <p className="mt-1 text-sm text-zinc-500">{featuredDestinations.subtitle}</p>
+                    )}
+                  </div>
                 </div>
-                <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
+                <div className={featuredDestinations?.layout === "CAROUSEL" ? "flex gap-3 overflow-x-auto pb-2" : "grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6"}>
                   {trendingLocations.map((location) => (
                     <Link
                       key={location.id}
                       href={location.href}
-                      className="group relative block overflow-hidden rounded-[20px] border border-zinc-200 bg-white transition-transform"
+                      className={`group relative block overflow-hidden rounded-[20px] border border-zinc-200 bg-white transition-transform ${featuredDestinations?.layout === "CAROUSEL" ? "w-[180px] shrink-0 sm:w-[210px]" : ""}`}
                     >
                       <div className="relative aspect-[3/4] w-full overflow-hidden">
                         {/* eslint-disable-next-line @next/next/no-img-element */}

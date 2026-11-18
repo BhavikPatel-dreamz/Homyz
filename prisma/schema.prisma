@@ -3575,6 +3575,13 @@ model Destination {
   countryCode     String // ISO-3166-1 alpha-2 uppercase, e.g. "FR", "US", "SA"
   cityName        String?
   slug            String   @unique // e.g. "country-fr" or "city-fr-paris"
+  // Directory metadata is independent from listings. It lets CMS promote a
+  // real location before that marketplace has any available inventory.
+  region          String?
+  displayTitle    String?
+  description     String?  @db.Text
+  coverImageUrl   String?
+  isActive        Boolean  @default(true)
   latitude        Float?
   longitude       Float?
   parentCountryId String?
@@ -3592,6 +3599,8 @@ model Destination {
   @@index([countryCode])
   @@index([countryName])
   @@index([cityName])
+  @@index([countryCode, cityName])
+  @@index([isActive, cityName])
   @@index([parentCountryId])
 }
 

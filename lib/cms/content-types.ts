@@ -30,10 +30,17 @@ export const HomepageBannerPayloadSchema = z.object({
 
 export const FeaturedCityItemSchema = z.object({
   id: z.string().optional(),
+  destinationId: z.string().optional(),
   name: z.string().min(1, "City name is required"),
   slug: z.string().min(1, "City slug is required"),
   country: z.string().min(1, "Country is required"),
-  imageUrl: z.string().min(1, "City image is required"),
+  countryCode: z.string().length(2).optional(),
+  region: z.string().max(150).optional().default(""),
+  description: z.string().max(1000).optional().default(""),
+  // Images are resolved from eligible live listings at render time. A legacy
+  // image value remains supported for existing CMS revisions, but is never
+  // required for a destination to be publishable.
+  imageUrl: z.string().optional().default(""),
   listingCountLabel: z.string().optional().default(""),
   latitude: z.number().optional(),
   longitude: z.number().optional(),
@@ -44,7 +51,13 @@ export const FeaturedCitiesPayloadSchema = z.object({
   title: z.string().min(1, "Section title is required").max(100),
   subtitle: z.string().max(200).optional().default(""),
   layout: z.enum(["GRID", "CAROUSEL"]).default("CAROUSEL"),
-  cities: z.array(FeaturedCityItemSchema).min(1, "At least one city is required"),
+  enabled: z.boolean().optional().default(true),
+  selectionMode: z.enum(["AUTOMATIC", "MANUAL", "HYBRID"]).optional().default("AUTOMATIC"),
+  maxDestinations: z.number().int().min(1).max(12).optional().default(6),
+  minListingCount: z.number().int().min(1).max(1000).optional().default(1),
+  // Manual entries are intentionally allowed to be empty when automatic mode
+  // owns the full collection.
+  cities: z.array(FeaturedCityItemSchema).default([]),
 });
 
 export const FeaturedListingsPayloadSchema = z.object({

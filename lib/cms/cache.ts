@@ -1,4 +1,6 @@
 import { revalidatePath, revalidateTag } from "next/cache";
+import { incrCounter } from "@/lib/redis/cache";
+import { CACHE_KEYS } from "@/lib/redis/keys";
 
 /**
  * Perform targeted cache invalidation when CMS content is published, unpublished, or rolled back.
@@ -18,6 +20,12 @@ export async function invalidateCmsCache(type: string, slug?: string | null) {
       case "HOMEPAGE_BANNER":
       case "HERO_SECTION":
       case "FEATURED_CITIES":
+        // Homepage discovery is cached in Redis independently of the Next
+        // route cache. Bump its scoped version so a publish/unpublish never
+        // leaves an older destination selection visible until TTL expiry.
+        await incrCounter(CACHE_KEYS.FEATURED_DESTINATIONS_VER());
+        revalidatePath("/");
+        break;
       case "FEATURED_LISTINGS":
       case "ANNOUNCEMENT_BAR":
         revalidatePath("/");

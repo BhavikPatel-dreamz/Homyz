@@ -46,6 +46,8 @@ export const CACHE_KEYS = {
   /** Version-tagged public homepage discovery data. */
   HOMEPAGE_DISCOVERY: (ver: number, city: string) =>
     `${NS}:home:discovery:v${ver}:city:${city}`,
+  /** Versioned CMS featured-destination configuration for homepage discovery. */
+  FEATURED_DESTINATIONS_VER: () => `${NS}:cms:featured_destinations:ver`,
 
   /** Short-lived lease preventing concurrent marketplace-wide daily evaluations. */
   GUEST_FAVORITE_EVALUATION_LOCK: () => `${NS}:guest-favorite:evaluation:lock`,

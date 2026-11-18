@@ -113,13 +113,6 @@ export function GlobalSettingsClient() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-zinc-200 pb-5">
         <div>
-          <div className="flex items-center gap-2">
-            <Link href="/admin/cms" className="text-xs text-zinc-500 hover:text-zinc-900 transition">
-              ← CMS Hub
-            </Link>
-            <span className="text-zinc-300">/</span>
-            <span className="text-xs font-medium text-zinc-700">Global Website Settings</span>
-          </div>
           <h1 className="text-xl sm:text-2xl font-medium text-zinc-900 mt-1">
             Global Website Settings
           </h1>

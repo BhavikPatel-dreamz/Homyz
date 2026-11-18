@@ -227,13 +227,21 @@ export default function CmsManagementPage() {
 
   return (
     <div className="space-y-6">
-      <div className="border-b border-[var(--border)] pb-5">
-        <h1 className="text-xl font-medium text-[var(--foreground)]">
-          CMS Content Management
-        </h1>
-        <p className="mt-1 text-xs sm:text-sm text-[var(--muted-foreground)]">
-          Manage homepage banners, sections, static pages, and marketing content.
-        </p>
+      <div className="flex flex-col gap-3 border-b border-[var(--border)] pb-5 sm:flex-row sm:items-start sm:justify-between">
+        <div>
+          <h1 className="text-xl font-medium text-[var(--foreground)]">
+            CMS Content Management
+          </h1>
+          <p className="mt-1 text-xs sm:text-sm text-[var(--muted-foreground)]">
+            Manage homepage banners, sections, static pages, and marketing content.
+          </p>
+        </div>
+        <Link
+          href="/admin/cms/featured-destinations"
+          className="inline-flex shrink-0 items-center justify-center rounded-xl border border-zinc-300 bg-white px-3 py-2 text-xs font-medium text-zinc-800 hover:bg-zinc-50"
+        >
+          Featured destinations
+        </Link>
       </div>
         {/* Top Control Bar */}
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4 bg-white p-4 rounded-2xl border border-zinc-200 shadow-xs">
@@ -485,4 +493,3 @@ export default function CmsManagementPage() {
     </div>
   );
 }
-
