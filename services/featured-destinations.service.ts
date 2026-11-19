@@ -74,7 +74,7 @@ const DEFAULT_CONFIG: FeaturedDestinationConfig = {
   cities: [],
 };
 
-type ListingStat = { count: number; imageUrl?: string };
+type ListingStat = { count: number };
 
 function cleanText(value: unknown): string {
   return typeof value === "string" ? value.trim().replace(/\s+/g, " ") : "";
@@ -185,10 +185,7 @@ export function normalizeFeaturedDestinationConfig(input: unknown): FeaturedDest
 
 async function getListingStats(): Promise<Map<string, ListingStat>> {
   const where = { published: true, status: ListingStatus.ACTIVE, isPaused: false, deletedAt: null, city: { not: null }, country: { not: null } };
-  const [groups, rows] = await Promise.all([
-    prisma.listing.groupBy({ by: ["city", "country"], where, _count: { _all: true } }),
-    prisma.listing.findMany({ where: { ...where, photos: { isEmpty: false } }, select: { city: true, country: true, photos: true }, orderBy: [{ isFeatured: "desc" }, { createdAt: "desc" }], take: 2000 }),
-  ]);
+  const groups = await prisma.listing.groupBy({ by: ["city", "country"], where, _count: { _all: true } });
   const stats = new Map<string, ListingStat>();
   for (const group of groups) {
     const city = cleanText(group.city);
@@ -198,13 +195,6 @@ async function getListingStats(): Promise<Map<string, ListingStat>> {
     const current = stats.get(key) || { count: 0 };
     current.count += group._count._all;
     stats.set(key, current);
-  }
-  for (const row of rows) {
-    const city = cleanText(row.city);
-    const country = resolveCountry(row.country);
-    if (!city || !country || !row.photos[0]) continue;
-    const stat = stats.get(destinationKey(city, country.code));
-    if (stat && !stat.imageUrl) stat.imageUrl = row.photos[0];
   }
   return stats;
 }
@@ -346,7 +336,11 @@ async function getPublishedConfig(): Promise<FeaturedDestinationConfig | null> {
   return content ? normalizeFeaturedDestinationConfig(content.payload) : null;
 }
 
-async function resolvePinnedDestinations(cities: FeaturedDestinationCity[], stats: Map<string, ListingStat>): Promise<DestinationDirectoryItem[]> {
+async function resolvePinnedDestinations(
+  cities: FeaturedDestinationCity[],
+  stats: Map<string, ListingStat>,
+  imageOverrides: FeaturedDestinationConfig["imageOverrides"],
+): Promise<DestinationDirectoryItem[]> {
   const ids = cities.flatMap((city) => city.destinationId ? [city.destinationId] : []);
   const destinations = ids.length ? await prisma.destination.findMany({ where: { id: { in: ids } } }) : [];
   const byId = new Map(destinations.map((destination) => [destination.id, destination]));
@@ -361,9 +355,11 @@ async function resolvePinnedDestinations(cities: FeaturedDestinationCity[], stat
     if (seen.has(key)) continue;
     seen.add(key);
     const listing = stats.get(key);
-    // The current CMS revision's chosen cover takes precedence over the
-    // canonical image. This keeps draft/publish behavior predictable.
-    resolved.push({ key, destinationId: destination?.id || city.destinationId, name, displayTitle: destination?.displayTitle || undefined, country: destination?.countryName || country.name, countryCode: country.code, region: destination?.region || city.region, slug: destination?.slug || city.slug || destinationSlug(name, country.code), imageUrl: city.imageUrl || destination?.coverImageUrl || DEFAULT_DESTINATION_IMAGE, description: destination?.description || city.description, latitude: destination?.latitude ?? city.latitude, longitude: destination?.longitude ?? city.longitude, listingCount: listing?.count || 0, isActive: destination?.isActive ?? true });
+    // A cover selected in the currently published CMS revision always wins.
+    // Canonical city media is used next; property photos are never used here.
+    const destinationId = destination?.id || city.destinationId;
+    const override = imageOverrides[destinationId || ""] || imageOverrides[key];
+    resolved.push({ key, destinationId, name, displayTitle: destination?.displayTitle || undefined, country: destination?.countryName || country.name, countryCode: country.code, region: destination?.region || city.region, slug: destination?.slug || city.slug || destinationSlug(name, country.code), imageUrl: override || city.imageUrl || destination?.coverImageUrl || DEFAULT_DESTINATION_IMAGE, description: destination?.description || city.description, latitude: destination?.latitude ?? city.latitude, longitude: destination?.longitude ?? city.longitude, listingCount: listing?.count || 0, isActive: destination?.isActive ?? true });
   }
   return resolved;
 }
@@ -380,9 +376,9 @@ export async function resolveFeaturedDestinations(): Promise<ResolvedFeaturedDes
     .filter((item) => item.listingCount >= config.minListingCount)
     .map((item) => ({
       ...item,
-      imageUrl: config.imageOverrides[item.destinationId || item.key] || item.imageUrl,
+      imageUrl: config.imageOverrides[item.destinationId || ""] || config.imageOverrides[item.key] || item.imageUrl,
     }));
-  const pinned = await resolvePinnedDestinations(config.cities, stats);
+  const pinned = await resolvePinnedDestinations(config.cities, stats, config.imageOverrides);
   const selected = selectFeaturedDestinations({
     mode: config.selectionMode,
     maxDestinations: config.maxDestinations,

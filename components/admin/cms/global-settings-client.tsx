@@ -231,7 +231,7 @@ export function GlobalSettingsClient() {
               onChange={(asset) => setSettings({ ...settings, mobileLogoUrl: asset.url, mobileLogoAssetId: asset.assetId })}
               onClear={() => setSettings({ ...settings, mobileLogoUrl: undefined, mobileLogoAssetId: undefined })}
             />
-            {/* <BrandingMediaControl
+            <BrandingMediaControl
               label="Favicon"
               description="Browser tab and bookmark icon. PNG, WebP and AVIF are supported."
               value={settings.faviconUrl === DEFAULT_FAVICON ? undefined : settings.faviconUrl}
@@ -240,7 +240,7 @@ export function GlobalSettingsClient() {
               disabled={!canEdit}
               onChange={(asset) => setSettings({ ...settings, faviconUrl: asset.url, faviconAssetId: asset.assetId })}
               onClear={() => setSettings({ ...settings, faviconUrl: DEFAULT_FAVICON, faviconAssetId: undefined })}
-            /> */}
+            />
             <BrandingMediaControl
               label="Homepage Hero — Desktop"
               description="Wide homepage image for tablet and desktop visitors."

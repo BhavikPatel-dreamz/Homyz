@@ -47,7 +47,7 @@ describe("featured destinations CMS configuration", () => {
     assert.equal("layout" in payload, false);
   });
 
-  it("preserves manual order while allowing listing-derived images at render time", () => {
+  it("preserves manual order when a city cover has not been selected", () => {
     const payload = FeaturedCitiesPayloadSchema.parse({
       title: "Choose your stay",
       selectionMode: "MANUAL",

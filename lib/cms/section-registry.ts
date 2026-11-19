@@ -9,17 +9,184 @@ export type SectionTemplateId =
   | "CITY_GRID_CAROUSEL"
   | "LISTING_CARD_CAROUSEL"
   | "PROMOTIONAL_SPLIT_BANNER"
-  | "FAQ_ACCORDION_SECTION";
+  | "FAQ_ACCORDION_SECTION"
+  // Advanced property row types
+  | "FEATURED_PROPERTIES"
+  | "LUXURY_PREMIUM_STAYS"
+  | "BUDGET_FRIENDLY_PROPERTIES"
+  | "NEWLY_PUBLISHED_STAYS"
+  | "CATEGORY_BASED_STAYS"
+  | "AMENITY_BASED_STAYS"
+  | "DESTINATION_SPECIFIC_PROPERTIES"
+  | "SEASONAL_PROMOTIONAL_COLLECTIONS"
+  | "RECOMMENDED_FOR_YOU"
+  | "RECENTLY_VIEWED"
+  | "POPULAR_NEAR_YOU"
+  | "TRENDING_PROPERTIES"
+  | "TOP_RATED_STAYS"
+  | "NEARBY_PROPERTIES";
+
+export const PropertySelectionMethodSchema = z.enum(["AUTOMATIC", "MANUAL", "HYBRID"]);
+export type PropertySelectionMethod = z.infer<typeof PropertySelectionMethodSchema>;
+
+export const RuleOperatorSchema = z.enum(["EQUALS", "NOT_EQUALS", "CONTAINS", "NOT_CONTAINS", "IN", "NOT_IN", "GREATER_THAN", "LESS_THAN", "GREATER_THAN_OR_EQUAL", "LESS_THAN_OR_EQUAL"]);
+export type RuleOperator = z.infer<typeof RuleOperatorSchema>;
+
+export const RuleFieldSchema = z.enum([
+  "city",
+  "country",
+  "category",
+  "propertyType",
+  "placeCategory",
+  "amenities",
+  "bedrooms",
+  "bathrooms",
+  "guests",
+  "price",
+  "weekdayBasePrice",
+  "rating",
+  "reviewsCount",
+  "isFeatured",
+  "isGuestFavorite",
+  "instantBook",
+]);
+export type RuleField = z.infer<typeof RuleFieldSchema>;
+
+export const RuleConditionSchema = z.object({
+  field: RuleFieldSchema,
+  operator: RuleOperatorSchema,
+  value: z.union([z.string(), z.number(), z.boolean(), z.array(z.string()), z.array(z.number())]),
+});
+export type RuleCondition = z.infer<typeof RuleConditionSchema>;
+
+export const RuleGroupSchema: z.ZodTypeAny = z.object({
+  operator: z.enum(["AND", "OR"]),
+  conditions: z.array(RuleConditionSchema),
+  groups: z.array(z.lazy(() => RuleGroupSchema)).optional(),
+});
+export type RuleGroup = z.infer<typeof RuleGroupSchema>;
+
+export const AudienceTargetingSchema = z.object({
+  allVisitors: z.boolean().default(true),
+  anonymousOnly: z.boolean().default(false),
+  signedInOnly: z.boolean().default(false),
+  countries: z.array(z.string()).default([]),
+  cities: z.array(z.string()).default([]),
+});
+export type AudienceTargeting = z.infer<typeof AudienceTargetingSchema>;
 
 export interface SectionTemplateDefinition {
   id: SectionTemplateId;
   name: string;
   description: string;
-  category: "HERO" | "DESTINATIONS" | "LISTINGS" | "MARKETING" | "SUPPORT";
+  category: "HERO" | "DESTINATIONS" | "LISTINGS" | "MARKETING" | "SUPPORT" | "PERSONALIZED" | "DISCOVERY";
   supportsPropertyQuery: boolean;
   supportsMedia: boolean;
   supportsCta: boolean;
   defaultConfig: Record<string, unknown>;
+  isSystemManaged?: boolean;
+  singleton?: boolean;
+  /** False when the required public resolver data is not available yet. */
+  isAvailable?: boolean;
+  unavailableReason?: string;
+  // Type-specific configuration
+  typeConfig?: SectionTypeConfig;
+}
+
+export interface SectionTypeConfig {
+  // Selection methods supported by this type
+  allowedSelectionMethods: PropertySelectionMethod[];
+  // Default selection method
+  defaultSelectionMethod: PropertySelectionMethod;
+  // Tabs to show in the editor
+  enabledTabs: SectionEditorTab[];
+  // Required fields for validation
+  requiredFields: RequiredField[];
+  // Filters allowed for this type
+  allowedFilters: FilterField[];
+  // Default filters applied by this type
+  defaultFilters: Record<string, unknown>;
+  // Whether this type requires a location
+  requiresLocation: boolean;
+  // Whether this type supports manual pinning
+  supportsManualPinning: boolean;
+  // Whether this type supports hybrid mode
+  supportsHybrid: boolean;
+  // Custom resolver name
+  resolver: SectionResolverType;
+  // Validation rules
+  validationRules?: ValidationRule[];
+}
+
+export type SectionEditorTab = 
+  | "basic" 
+  | "selection" 
+  | "filters" 
+  | "advanced" 
+  | "rules" 
+  | "audience" 
+  | "preview";
+
+export type RequiredField = 
+  | "city" 
+  | "country" 
+  | "category" 
+  | "amenities" 
+  | "minPrice" 
+  | "maxPrice" 
+  | "minRating" 
+  | "minReviewsCount" 
+  | "selectionMethod";
+
+export type FilterField = 
+  | "city" 
+  | "country" 
+  | "category" 
+  | "propertyType" 
+  | "amenities" 
+  | "bedrooms" 
+  | "bathrooms" 
+  | "guests" 
+  | "minPrice" 
+  | "maxPrice" 
+  | "minRating" 
+  | "minReviewsCount" 
+  | "instantBook" 
+  | "isGuestFavorite" 
+  | "featuredOnly" 
+  | "sortBy" 
+  | "limit" 
+  | "selectionMethod" 
+  | "manualListingIds" 
+  | "rules";
+
+export type SectionResolverType = 
+  | "generic" 
+  | "featured" 
+  | "luxury" 
+  | "budget" 
+  | "newly_published" 
+  | "category" 
+  | "amenity" 
+  | "destination" 
+  | "seasonal" 
+  | "trending" 
+  | "top_rated" 
+  | "nearby" 
+  | "personalized_recommended" 
+  | "personalized_recently_viewed" 
+  | "personalized_popular_near_you" 
+  | "system_managed"
+  | "hero"
+  | "city_grid"
+  | "promotional_banner"
+  | "faq";
+
+export interface ValidationRule {
+  field: string;
+  rule: "required" | "min" | "max" | "minLength" | "pattern";
+  value?: number | string;
+  message: string;
 }
 
 export const PropertyQueryConfigSchema = z.object({
@@ -28,32 +195,90 @@ export const PropertyQueryConfigSchema = z.object({
   category: z.string().optional(),
   featuredOnly: z.boolean().default(false),
   manualListingIds: z.array(z.string()).default([]),
+  selectionMethod: PropertySelectionMethodSchema.default("AUTOMATIC"),
   limit: z.number().int().min(1).max(50).default(12),
   sortBy: z.enum(["POPULARITY", "NEWEST", "RATING", "PRICE_ASC", "PRICE_DESC"]).default("POPULARITY"),
   activeOnly: z.boolean().default(true),
+  // Advanced filters
+  amenities: z.array(z.string()).default([]),
+  bedrooms: z.number().int().min(0).max(20).optional(),
+  bathrooms: z.number().int().min(0).max(20).optional(),
+  guests: z.number().int().min(1).max(20).optional(),
+  minPrice: z.number().int().min(0).optional(),
+  maxPrice: z.number().int().min(0).optional(),
+  minRating: z.number().min(0).max(5).optional(),
+  minReviewsCount: z.number().int().min(0).optional(),
+  instantBook: z.boolean().default(false),
+  isGuestFavorite: z.boolean().default(false),
+  // Rule builder
+  rules: RuleGroupSchema.optional(),
+  // Audience targeting
+  audience: AudienceTargetingSchema.optional(),
+  // Scheduling
+  scheduledAt: z.string().datetime().optional(),
+  scheduledUntil: z.string().datetime().optional(),
 });
 
 export const SectionConfigSchema = z.object({
+  id: z.string().min(1).optional(),
   templateId: z.enum([
     "HERO_SEARCH_BANNER",
     "CITY_GRID_CAROUSEL",
     "LISTING_CARD_CAROUSEL",
     "PROMOTIONAL_SPLIT_BANNER",
     "FAQ_ACCORDION_SECTION",
+    // Advanced property row types
+    "FEATURED_PROPERTIES",
+    "LUXURY_PREMIUM_STAYS",
+    "BUDGET_FRIENDLY_PROPERTIES",
+    "NEWLY_PUBLISHED_STAYS",
+    "CATEGORY_BASED_STAYS",
+    "AMENITY_BASED_STAYS",
+    "DESTINATION_SPECIFIC_PROPERTIES",
+    "SEASONAL_PROMOTIONAL_COLLECTIONS",
+    "RECOMMENDED_FOR_YOU",
+    "RECENTLY_VIEWED",
+    "POPULAR_NEAR_YOU",
+    "TRENDING_PROPERTIES",
+    "TOP_RATED_STAYS",
+    "NEARBY_PROPERTIES",
   ]),
   sectionKey: z.string().min(1),
   title: z.string().max(100).optional(),
   subtitle: z.string().max(250).optional(),
+  description: z.string().max(500).optional(),
   displayOrder: z.number().int().default(0),
   isVisible: z.boolean().default(true),
+  placement: z.literal("HOMEPAGE_PROPERTY_ROWS").default("HOMEPAGE_PROPERTY_ROWS"),
   propertyQuery: PropertyQueryConfigSchema.optional(),
   desktopColumns: z.number().int().min(1).max(6).default(4),
   mobileScrollMode: z.enum(["SNAP_HORIZONTAL", "STACKED"]).default("SNAP_HORIZONTAL"),
   ctaText: z.string().max(50).optional(),
   ctaLink: z.string().max(200).optional(),
+  // Advanced settings
+  rowType: z.string().optional(),
+  isSystemManaged: z.boolean().default(false),
 });
 
 export type SectionConfig = z.infer<typeof SectionConfigSchema>;
+
+export const HomepageSectionsConfigurationSchema = z.object({
+  sections: z.array(SectionConfigSchema).superRefine((sections, ctx) => {
+    const keys = new Set<string>();
+    for (const [index, section] of sections.entries()) {
+      if (keys.has(section.sectionKey)) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: [index, "sectionKey"],
+          message: "Each homepage section key must be unique.",
+        });
+      }
+      keys.add(section.sectionKey);
+    }
+  }),
+});
+
+export type HomepageSectionsConfiguration = z.infer<typeof HomepageSectionsConfigurationSchema>;
 
 export const SECTION_TEMPLATE_REGISTRY: Record<SectionTemplateId, SectionTemplateDefinition> = {
   HERO_SEARCH_BANNER: {
@@ -123,13 +348,475 @@ export const SECTION_TEMPLATE_REGISTRY: Record<SectionTemplateId, SectionTemplat
       allowMultipleOpen: false,
     },
   },
+  // Advanced property row types - Editorial & Merchandising
+  FEATURED_PROPERTIES: {
+    id: "FEATURED_PROPERTIES",
+    name: "Featured Properties",
+    description: "Curated collection of featured/highlighted properties",
+    category: "LISTINGS",
+    supportsPropertyQuery: true,
+    supportsMedia: false,
+    supportsCta: true,
+    defaultConfig: {
+      desktopColumns: 4,
+      propertyQuery: {
+        limit: 12,
+        sortBy: "POPULARITY",
+        activeOnly: true,
+        featuredOnly: true,
+      },
+    },
+    typeConfig: {
+      allowedSelectionMethods: ["AUTOMATIC", "MANUAL", "HYBRID"],
+      defaultSelectionMethod: "AUTOMATIC",
+      enabledTabs: ["basic", "selection", "filters", "advanced", "audience", "preview"],
+      requiredFields: [],
+      allowedFilters: ["city", "country", "featuredOnly", "sortBy", "limit", "selectionMethod", "manualListingIds"],
+      defaultFilters: { featuredOnly: true, sortBy: "POPULARITY" },
+      requiresLocation: false,
+      supportsManualPinning: true,
+      supportsHybrid: true,
+      resolver: "featured",
+    },
+  },
+  LUXURY_PREMIUM_STAYS: {
+    id: "LUXURY_PREMIUM_STAYS",
+    name: "Luxury & Premium Stays",
+    description: "High-end properties with premium amenities and pricing",
+    category: "LISTINGS",
+    supportsPropertyQuery: true,
+    supportsMedia: false,
+    supportsCta: true,
+    defaultConfig: {
+      desktopColumns: 4,
+      propertyQuery: {
+        limit: 12,
+        sortBy: "PRICE_DESC",
+        activeOnly: true,
+        minPrice: 50000,
+      },
+    },
+    typeConfig: {
+      allowedSelectionMethods: ["AUTOMATIC"],
+      defaultSelectionMethod: "AUTOMATIC",
+      enabledTabs: ["basic", "filters", "advanced", "audience", "preview"],
+      requiredFields: ["minPrice"],
+      allowedFilters: ["city", "country", "category", "amenities", "minPrice", "minRating", "minReviewsCount", "sortBy", "limit", "selectionMethod", "manualListingIds"],
+      defaultFilters: { minPrice: 50000, sortBy: "PRICE_DESC" },
+      requiresLocation: false,
+      supportsManualPinning: false,
+      supportsHybrid: false,
+      resolver: "luxury",
+    },
+  },
+  BUDGET_FRIENDLY_PROPERTIES: {
+    id: "BUDGET_FRIENDLY_PROPERTIES",
+    name: "Budget-Friendly Properties",
+    description: "Affordable stays with great value",
+    category: "LISTINGS",
+    supportsPropertyQuery: true,
+    supportsMedia: false,
+    supportsCta: true,
+    defaultConfig: {
+      desktopColumns: 4,
+      propertyQuery: {
+        limit: 12,
+        sortBy: "PRICE_ASC",
+        activeOnly: true,
+        maxPrice: 15000,
+      },
+    },
+    typeConfig: {
+      allowedSelectionMethods: ["AUTOMATIC"],
+      defaultSelectionMethod: "AUTOMATIC",
+      enabledTabs: ["basic", "filters", "advanced", "audience", "preview"],
+      requiredFields: ["maxPrice"],
+      allowedFilters: ["city", "country", "minPrice", "maxPrice", "sortBy", "limit", "selectionMethod", "manualListingIds"],
+      defaultFilters: { maxPrice: 15000, sortBy: "PRICE_ASC" },
+      requiresLocation: false,
+      supportsManualPinning: false,
+      supportsHybrid: false,
+      resolver: "budget",
+    },
+  },
+  NEWLY_PUBLISHED_STAYS: {
+    id: "NEWLY_PUBLISHED_STAYS",
+    name: "Newly Published Stays",
+    description: "Recently added properties to the platform",
+    category: "LISTINGS",
+    supportsPropertyQuery: true,
+    supportsMedia: false,
+    supportsCta: true,
+    defaultConfig: {
+      desktopColumns: 4,
+      propertyQuery: {
+        limit: 12,
+        sortBy: "NEWEST",
+        activeOnly: true,
+      },
+    },
+    typeConfig: {
+      allowedSelectionMethods: ["AUTOMATIC"],
+      defaultSelectionMethod: "AUTOMATIC",
+      enabledTabs: ["basic", "filters", "advanced", "audience", "preview"],
+      requiredFields: [],
+      allowedFilters: ["city", "country", "limit"],
+      defaultFilters: { sortBy: "NEWEST" },
+      requiresLocation: false,
+      supportsManualPinning: false,
+      supportsHybrid: false,
+      resolver: "newly_published",
+    },
+  },
+  CATEGORY_BASED_STAYS: {
+    id: "CATEGORY_BASED_STAYS",
+    name: "Category-Based Stays",
+    description: "Properties filtered by specific category/type",
+    category: "LISTINGS",
+    supportsPropertyQuery: true,
+    supportsMedia: false,
+    supportsCta: true,
+    defaultConfig: {
+      desktopColumns: 4,
+      propertyQuery: {
+        limit: 12,
+        sortBy: "POPULARITY",
+        activeOnly: true,
+      },
+    },
+    typeConfig: {
+      allowedSelectionMethods: ["AUTOMATIC"],
+      defaultSelectionMethod: "AUTOMATIC",
+      enabledTabs: ["basic", "filters", "advanced", "audience", "preview"],
+      requiredFields: ["category"],
+      allowedFilters: ["city", "country", "category", "amenities", "sortBy", "limit", "selectionMethod", "manualListingIds"],
+      defaultFilters: { sortBy: "POPULARITY" },
+      requiresLocation: false,
+      supportsManualPinning: false,
+      supportsHybrid: false,
+      resolver: "category",
+    },
+  },
+  AMENITY_BASED_STAYS: {
+    id: "AMENITY_BASED_STAYS",
+    name: "Amenity-Based Stays",
+    description: "Properties with specific amenities (pool, gym, wifi, etc.)",
+    category: "LISTINGS",
+    supportsPropertyQuery: true,
+    supportsMedia: false,
+    supportsCta: true,
+    defaultConfig: {
+      desktopColumns: 4,
+      propertyQuery: {
+        limit: 12,
+        sortBy: "POPULARITY",
+        activeOnly: true,
+      },
+    },
+    typeConfig: {
+      allowedSelectionMethods: ["AUTOMATIC"],
+      defaultSelectionMethod: "AUTOMATIC",
+      enabledTabs: ["basic", "filters", "advanced", "audience", "preview"],
+      requiredFields: ["amenities"],
+      allowedFilters: ["city", "country", "category", "amenities", "sortBy", "limit", "selectionMethod", "manualListingIds"],
+      defaultFilters: { sortBy: "POPULARITY" },
+      requiresLocation: false,
+      supportsManualPinning: false,
+      supportsHybrid: false,
+      resolver: "amenity",
+    },
+  },
+  DESTINATION_SPECIFIC_PROPERTIES: {
+    id: "DESTINATION_SPECIFIC_PROPERTIES",
+    name: "Destination-Specific Properties",
+    description: "Properties in a specific city or region",
+    category: "LISTINGS",
+    supportsPropertyQuery: true,
+    supportsMedia: false,
+    supportsCta: true,
+    defaultConfig: {
+      desktopColumns: 4,
+      propertyQuery: {
+        limit: 12,
+        sortBy: "POPULARITY",
+        activeOnly: true,
+      },
+    },
+    typeConfig: {
+      allowedSelectionMethods: ["AUTOMATIC"],
+      defaultSelectionMethod: "AUTOMATIC",
+      enabledTabs: ["basic", "filters", "advanced", "audience", "preview"],
+      requiredFields: ["city", "country"],
+      allowedFilters: ["city", "country", "sortBy", "limit", "selectionMethod", "manualListingIds"],
+      defaultFilters: { sortBy: "POPULARITY" },
+      requiresLocation: true,
+      supportsManualPinning: false,
+      supportsHybrid: false,
+      resolver: "destination",
+    },
+  },
+  SEASONAL_PROMOTIONAL_COLLECTIONS: {
+    id: "SEASONAL_PROMOTIONAL_COLLECTIONS",
+    name: "Seasonal/Promotional Collections",
+    description: "Time-limited collections for seasons, holidays, or promotions",
+    category: "MARKETING",
+    supportsPropertyQuery: true,
+    supportsMedia: false,
+    supportsCta: true,
+    isAvailable: false,
+    unavailableReason: "Seasonal campaigns are not yet linked to a public listing-eligibility source.",
+    defaultConfig: {
+      desktopColumns: 4,
+      propertyQuery: {
+        limit: 12,
+        sortBy: "POPULARITY",
+        activeOnly: true,
+      },
+    },
+    typeConfig: {
+      allowedSelectionMethods: ["AUTOMATIC", "MANUAL", "HYBRID"],
+      defaultSelectionMethod: "AUTOMATIC",
+      enabledTabs: ["basic", "selection", "filters", "advanced", "audience", "preview"],
+      requiredFields: [],
+      allowedFilters: ["city", "country", "category", "propertyType", "amenities", "bedrooms", "bathrooms", "guests", "minPrice", "maxPrice", "minRating", "minReviewsCount", "instantBook", "isGuestFavorite", "featuredOnly", "sortBy", "limit", "selectionMethod", "manualListingIds", "rules"],
+      defaultFilters: { sortBy: "POPULARITY" },
+      requiresLocation: false,
+      supportsManualPinning: true,
+      supportsHybrid: true,
+      resolver: "seasonal",
+    },
+  },
+  // System-Generated Discovery Rows (singleton, system-managed)
+  RECOMMENDED_FOR_YOU: {
+    id: "RECOMMENDED_FOR_YOU",
+    name: "Recommended for You",
+    description: "Personalized recommendations based on guest behavior",
+    category: "PERSONALIZED",
+    supportsPropertyQuery: false,
+    supportsMedia: false,
+    supportsCta: true,
+    defaultConfig: {
+      desktopColumns: 4,
+    },
+    isSystemManaged: true,
+    singleton: true,
+    typeConfig: {
+      allowedSelectionMethods: [],
+      defaultSelectionMethod: "AUTOMATIC",
+      enabledTabs: ["basic", "audience", "preview"],
+      requiredFields: [],
+      allowedFilters: [],
+      defaultFilters: {},
+      requiresLocation: false,
+      supportsManualPinning: false,
+      supportsHybrid: false,
+      resolver: "personalized_recommended",
+    },
+  },
+  RECENTLY_VIEWED: {
+    id: "RECENTLY_VIEWED",
+    name: "Recently Viewed",
+    description: "Properties the guest has recently viewed",
+    category: "PERSONALIZED",
+    supportsPropertyQuery: false,
+    supportsMedia: false,
+    supportsCta: true,
+    defaultConfig: {
+      desktopColumns: 4,
+    },
+    isSystemManaged: true,
+    singleton: true,
+    typeConfig: {
+      allowedSelectionMethods: [],
+      defaultSelectionMethod: "AUTOMATIC",
+      enabledTabs: ["basic", "audience", "preview"],
+      requiredFields: [],
+      allowedFilters: [],
+      defaultFilters: {},
+      requiresLocation: false,
+      supportsManualPinning: false,
+      supportsHybrid: false,
+      resolver: "personalized_recently_viewed",
+    },
+  },
+  POPULAR_NEAR_YOU: {
+    id: "POPULAR_NEAR_YOU",
+    name: "Popular Near You",
+    description: "Popular properties near the guest's location",
+    category: "DISCOVERY",
+    supportsPropertyQuery: false,
+    supportsMedia: false,
+    supportsCta: true,
+    defaultConfig: {
+      desktopColumns: 4,
+    },
+    isSystemManaged: true,
+    singleton: true,
+    typeConfig: {
+      allowedSelectionMethods: [],
+      defaultSelectionMethod: "AUTOMATIC",
+      enabledTabs: ["basic", "audience", "preview"],
+      requiredFields: [],
+      allowedFilters: [],
+      defaultFilters: {},
+      requiresLocation: false,
+      supportsManualPinning: false,
+      supportsHybrid: false,
+      resolver: "personalized_popular_near_you",
+    },
+  },
+  TRENDING_PROPERTIES: {
+    id: "TRENDING_PROPERTIES",
+    name: "Trending Properties",
+    description: "Currently trending properties based on engagement",
+    category: "DISCOVERY",
+    supportsPropertyQuery: true,
+    supportsMedia: false,
+    supportsCta: true,
+    defaultConfig: {
+      desktopColumns: 4,
+      propertyQuery: {
+        limit: 12,
+        sortBy: "POPULARITY",
+        activeOnly: true,
+      },
+    },
+    typeConfig: {
+      allowedSelectionMethods: ["AUTOMATIC"],
+      defaultSelectionMethod: "AUTOMATIC",
+      enabledTabs: ["basic", "filters", "advanced", "audience", "preview"],
+      requiredFields: [],
+      allowedFilters: ["city", "country", "category", "limit"],
+      defaultFilters: { sortBy: "POPULARITY" },
+      requiresLocation: false,
+      supportsManualPinning: false,
+      supportsHybrid: false,
+      resolver: "trending",
+    },
+  },
+  TOP_RATED_STAYS: {
+    id: "TOP_RATED_STAYS",
+    name: "Top-Rated Stays",
+    description: "Highest rated properties by guest reviews",
+    category: "DISCOVERY",
+    supportsPropertyQuery: true,
+    supportsMedia: false,
+    supportsCta: true,
+    defaultConfig: {
+      desktopColumns: 4,
+      propertyQuery: {
+        limit: 12,
+        sortBy: "RATING",
+        activeOnly: true,
+        minRating: 4.5,
+        minReviewsCount: 10,
+      },
+    },
+    typeConfig: {
+      allowedSelectionMethods: ["AUTOMATIC"],
+      defaultSelectionMethod: "AUTOMATIC",
+      enabledTabs: ["basic", "filters", "advanced", "audience", "preview"],
+      requiredFields: ["minRating", "minReviewsCount"],
+      allowedFilters: ["city", "country", "minRating", "minReviewsCount", "limit"],
+      defaultFilters: { sortBy: "RATING", minRating: 4.5, minReviewsCount: 10 },
+      requiresLocation: false,
+      supportsManualPinning: false,
+      supportsHybrid: false,
+      resolver: "top_rated",
+    },
+  },
+  NEARBY_PROPERTIES: {
+    id: "NEARBY_PROPERTIES",
+    name: "Nearby Properties",
+    description: "Properties near a searched destination",
+    category: "DISCOVERY",
+    supportsPropertyQuery: true,
+    supportsMedia: false,
+    supportsCta: true,
+    isAvailable: false,
+    unavailableReason: "Nearby rows need a guest-location request context, which CMS rows do not currently receive.",
+    defaultConfig: {
+      desktopColumns: 4,
+      propertyQuery: {
+        limit: 12,
+        sortBy: "POPULARITY",
+        activeOnly: true,
+      },
+    },
+    typeConfig: {
+      allowedSelectionMethods: ["AUTOMATIC"],
+      defaultSelectionMethod: "AUTOMATIC",
+      enabledTabs: ["basic", "filters", "advanced", "audience", "preview"],
+      requiredFields: [],
+      allowedFilters: ["city", "country", "category", "propertyType", "amenities", "bedrooms", "bathrooms", "guests", "minPrice", "maxPrice", "minRating", "minReviewsCount", "instantBook", "isGuestFavorite", "featuredOnly", "sortBy", "limit"],
+      defaultFilters: { sortBy: "POPULARITY" },
+      requiresLocation: false,
+      supportsManualPinning: false,
+      supportsHybrid: false,
+      resolver: "nearby",
+    },
+  },
 };
 
 export function listSectionTemplates(): SectionTemplateDefinition[] {
   return Object.values(SECTION_TEMPLATE_REGISTRY);
 }
 
+const DEFAULT_PROPERTY_ROW_TYPE_CONFIG: SectionTypeConfig = {
+  allowedSelectionMethods: ["AUTOMATIC", "MANUAL", "HYBRID"],
+  defaultSelectionMethod: "AUTOMATIC",
+  enabledTabs: ["basic", "selection", "filters", "advanced", "rules", "audience", "preview"],
+  requiredFields: [],
+  allowedFilters: ["city", "country", "category", "propertyType", "amenities", "bedrooms", "bathrooms", "guests", "minPrice", "maxPrice", "minRating", "minReviewsCount", "instantBook", "isGuestFavorite", "featuredOnly", "sortBy", "limit", "selectionMethod", "manualListingIds", "rules"],
+  defaultFilters: { sortBy: "POPULARITY" },
+  requiresLocation: false,
+  supportsManualPinning: true,
+  supportsHybrid: true,
+  resolver: "generic",
+};
+
+export function getSectionTypeConfig(templateId: SectionTemplateId): SectionTypeConfig {
+  return SECTION_TEMPLATE_REGISTRY[templateId].typeConfig ?? DEFAULT_PROPERTY_ROW_TYPE_CONFIG;
+}
+
 export function validateSectionConfig(input: unknown): SectionConfig {
   return SectionConfigSchema.parse(input);
 }
 
+/**
+ * Parses persisted revisions without applying current editor requirements.
+ * Existing drafts must remain editable when a newer registry adds a required
+ * field; strict validation is reserved for save and publish operations.
+ */
+export function parseHomepageSectionsConfiguration(input: unknown): HomepageSectionsConfiguration {
+  return HomepageSectionsConfigurationSchema.parse(input);
+}
+
+export function validateHomepageSectionsConfiguration(input: unknown): HomepageSectionsConfiguration {
+  const configuration = parseHomepageSectionsConfiguration(input);
+  for (const [index, section] of configuration.sections.entries()) {
+    if (!section.propertyQuery) continue;
+    const typeConfig = getSectionTypeConfig(section.templateId);
+    const query = section.propertyQuery;
+
+    if (!typeConfig.allowedSelectionMethods.includes(query.selectionMethod)) {
+      throw new z.ZodError([{
+        code: "custom",
+        path: ["sections", index, "propertyQuery", "selectionMethod"],
+        message: `${section.templateId} does not support ${query.selectionMethod} selection.`,
+      }]);
+    }
+
+    for (const field of typeConfig.requiredFields) {
+      const value = query[field as keyof typeof query];
+      if (value === undefined || value === null || value === "" || (Array.isArray(value) && value.length === 0)) {
+        throw new z.ZodError([{
+          code: "custom",
+          path: ["sections", index, "propertyQuery", field],
+          message: `${section.templateId} requires ${field}.`,
+        }]);
+      }
+    }
+  }
+  return configuration;
+}

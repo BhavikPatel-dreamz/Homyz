@@ -2,7 +2,7 @@ import { prisma } from "@/lib/db/prisma";
 import { getCounter, getOrSetCache } from "@/lib/redis/cache";
 import { CACHE_KEYS } from "@/lib/redis/keys";
 import { CACHE_TTL } from "@/lib/redis/ttl";
-import { BookingStatus, ListingStatus } from "@/generated/prisma/enums";
+import { BookingStatus, CmsContentTypeEnum, ListingStatus } from "@/generated/prisma/enums";
 import {
   getEarliestCheckInKey,
   getMinimumStayForCheckIn,
@@ -22,6 +22,11 @@ import { qualificationService } from "@/services/qualification.service";
 import { getPublishedReviewSummaries } from "@/services/listing.service";
 import { getPrimaryListingBadge } from "@/lib/listings/card-badge";
 import { resolveFeaturedDestinations } from "@/services/featured-destinations.service";
+import { cmsPublicService } from "@/services/cms-public.service";
+import { FeaturedListingsPayloadSchema } from "@/lib/cms/content-types";
+import { homepageSectionsService } from "@/services/homepage-sections.service";
+import { SECTION_TEMPLATE_REGISTRY, getSectionTypeConfig, type SectionTemplateId } from "@/lib/cms/section-registry";
+import { calculateSearchInterestScore, getUserRecentSearches } from "@/services/search-analytics.service";
 
 export const SECTION_LIMIT = 12;
 const CANDIDATE_LIMIT = 200;
@@ -92,6 +97,12 @@ export type HomepageSection = {
   totalCount: number;
   hasMore?: boolean;
   page?: number;
+  /**
+   * Ordered, bounded discovery candidates backing lazy pagination. The client
+   * never consumes this field; the section endpoint rechecks these IDs against
+   * the live eligibility query before returning any page.
+   */
+  listingIds?: string[];
 };
 
 export type TrendingLocation = {
@@ -297,6 +308,8 @@ export type HomepageRequestContext = {
   placeName?: string | null;
   lat?: number | null;
   lng?: number | null;
+  /** Coarse city supplied by a trusted edge only; never accept it from a URL. */
+  ipCity?: string | null;
   ip?: string | null;
   country?: string | null;
 };
@@ -308,6 +321,7 @@ export async function resolvePopularHomesCity(
     const resolved = await reverseGeocodeLocation(lat, lng);
     return normalizeCityName(resolved?.city || null);
   },
+  ipCityResolver: (ip: string) => Promise<string | null> = async () => null,
 ): Promise<{ city: string | null; title: string; enabled: boolean }> {
   if (!config?.enabled) {
     return { city: null, title: "Popular homes", enabled: false };
@@ -320,27 +334,31 @@ export async function resolvePopularHomesCity(
     Number.isFinite(requestContext.lat) && Number.isFinite(requestContext.lng)
       ? await locationResolver(requestContext.lat, requestContext.lng)
       : null;
+  // IP is intentionally useful only when the trusted request boundary has
+  // supplied it. The default resolver does no third-party lookup.
+  const trustedIpCity = normalizeCityName(requestContext.ipCity) ||
+    (requestContext.ip ? normalizeCityName(await ipCityResolver(requestContext.ip)) : null);
+  const resolvedCity = explicitCity || coordsCity || trustedIpCity || staticCity || null;
 
   switch (config.mode) {
     case "USER_LOCATION":
       return {
-        city: explicitCity || coordsCity || staticCity || null,
-        title: (config.title || (explicitCity || coordsCity || staticCity ? `Popular homes in ${explicitCity || coordsCity || staticCity}` : "Popular homes")).trim(),
+        city: resolvedCity,
+        title: (config.title || (resolvedCity ? `Popular homes in ${resolvedCity}` : "Popular homes")).trim(),
         enabled: true,
       };
     case "USER_IP": {
-      const ipAwareCity = explicitCity || coordsCity || staticCity || null;
       return {
-        city: ipAwareCity,
-        title: (config.title || (ipAwareCity ? `Popular homes in ${ipAwareCity}` : "Popular homes")).trim(),
+        city: resolvedCity,
+        title: (config.title || (resolvedCity ? `Popular homes in ${resolvedCity}` : "Popular homes")).trim(),
         enabled: true,
       };
     }
     case "STATIC":
     default:
       return {
-        city: staticCity || explicitCity || coordsCity || null,
-        title: (config.title || (staticCity || explicitCity || coordsCity ? `Popular homes in ${staticCity || explicitCity || coordsCity}` : "Popular homes")).trim(),
+        city: resolvedCity,
+        title: (config.title || (resolvedCity ? `Popular homes in ${resolvedCity}` : "Popular homes")).trim(),
         enabled: true,
       };
   }
@@ -446,6 +464,130 @@ function calculatePopularityScore(listing: DiscoveryListing): number {
   return bookingsCount * 4 + rating * 3 + Math.min(reviewCount, 25) * 0.5 + isFav * 2;
 }
 
+function normalizedAffinity(value?: string | null): string {
+  return (value || "").trim().toLocaleLowerCase();
+}
+
+/**
+ * Builds a bounded, deterministic recommendation order from a guest's own
+ * saved searches and bookings. Anonymous visitors receive the same stable
+ * popularity fallback. It deliberately uses no cross-user behaviour data.
+ */
+async function getRecommendedListings(
+  listings: DiscoveryListing[],
+  userId?: string,
+): Promise<DiscoveryListing[]> {
+  const fallback = listings.slice().sort((a, b) =>
+    calculatePopularityScore(b) - calculatePopularityScore(a) || a.id.localeCompare(b.id),
+  );
+  if (!userId || !listings.length) return fallback;
+
+  try {
+    const [searches, bookings] = await Promise.all([
+      getUserRecentSearches(userId),
+      prisma.booking.findMany({
+        where: { userId, status: { not: BookingStatus.CANCELLED } },
+        orderBy: { createdAt: "desc" },
+        take: 20,
+        select: {
+          createdAt: true,
+          listing: {
+            select: {
+              city: true,
+              country: true,
+              propertyType: true,
+              amenities: true,
+              price: true,
+              weekdayBasePrice: true,
+            },
+          },
+        },
+      }),
+    ]);
+    if (!searches.length && !bookings.length) return fallback;
+
+    const cityWeights = new Map<string, number>();
+    const countryWeights = new Map<string, number>();
+    const propertyTypeWeights = new Map<string, number>();
+    const amenityWeights = new Map<string, number>();
+    const priceSignals: number[] = [];
+    const addWeight = (map: Map<string, number>, value: string | null | undefined, weight: number) => {
+      const key = normalizedAffinity(value);
+      if (key) map.set(key, (map.get(key) || 0) + weight);
+    };
+
+    for (const search of searches) {
+      const weight = calculateSearchInterestScore(search);
+      addWeight(cityWeights, search.city || search.displayName || search.query, weight * 4);
+      addWeight(countryWeights, search.country, weight);
+    }
+    for (let index = 0; index < bookings.length; index += 1) {
+      const booking = bookings[index];
+      const recencyWeight = Math.max(0.5, 3 - index * 0.1);
+      const listing = booking.listing;
+      addWeight(cityWeights, listing.city, recencyWeight * 3);
+      addWeight(countryWeights, listing.country, recencyWeight);
+      addWeight(propertyTypeWeights, listing.propertyType, recencyWeight * 1.5);
+      for (const amenity of listing.amenities || []) addWeight(amenityWeights, amenity, 0.3);
+      const price = listing.weekdayBasePrice ?? listing.price;
+      if (Number.isFinite(price) && price > 0) priceSignals.push(price);
+    }
+    priceSignals.sort((a, b) => a - b);
+    const referencePrice = priceSignals[Math.floor(priceSignals.length / 2)] || null;
+
+    return listings.slice().sort((left, right) => {
+      const score = (listing: DiscoveryListing) => {
+        const city = cityWeights.get(normalizedAffinity(listing.city)) || 0;
+        const country = countryWeights.get(normalizedAffinity(listing.country)) || 0;
+        const propertyType = propertyTypeWeights.get(normalizedAffinity(listing.propertyType)) || 0;
+        const amenities = (listing.amenities || []).reduce(
+          (total, amenity) => total + (amenityWeights.get(normalizedAffinity(amenity)) || 0),
+          0,
+        );
+        const price = listing.weekdayBasePrice ?? listing.price;
+        const priceAffinity = referencePrice && price > 0
+          ? Math.max(0, 2 - Math.abs(price - referencePrice) / referencePrice * 2)
+          : 0;
+        return city + country + propertyType + amenities + priceAffinity + calculatePopularityScore(listing) * 0.2;
+      };
+      return score(right) - score(left) || calculatePopularityScore(right) - calculatePopularityScore(left) || left.id.localeCompare(right.id);
+    });
+  } catch (error) {
+    // Recommendation signals are optional. Public discovery must remain
+    // available if an account-specific read cannot be completed.
+    console.warn("[homepage] Could not resolve private recommendation signals:", error);
+    return fallback;
+  }
+}
+
+async function applyPersonalizedRecommendations(
+  data: HomepageData,
+  userId?: string,
+): Promise<HomepageData> {
+  const recommendation = data.sections.find((section) => section.id === "recommended-for-you");
+  if (!recommendation) return data;
+
+  // Use the complete bounded eligible discovery set, rather than the public
+  // row's de-duplicated preview, so a guest's strongest matches are not lost
+  // merely because a listing also appears in another homepage row.
+  const candidates = await getDiscoveryCandidateListings();
+  const ordered = await getRecommendedListings(candidates, userId);
+  if (ordered.length < MIN_PROPERTY_CAROUSEL) return data;
+  const properties = ordered.slice(0, SECTION_LIMIT).map((listing) => toProperty(listing));
+  return {
+    ...data,
+    sections: data.sections.map((section) => section.id === recommendation.id ? {
+      ...section,
+      properties,
+      items: properties,
+      previewImages: ordered.slice(0, 3).flatMap((listing) => listing.photos).filter(Boolean),
+      totalCount: ordered.length,
+      hasMore: ordered.length > properties.length,
+      listingIds: ordered.map((listing) => listing.id),
+    } : section),
+  };
+}
+
 /**
  * Reusable helper to build a section and deduplicate cards across sections.
  */
@@ -495,6 +637,7 @@ function createSectionBuilder(seenListingIds: Set<string>, sections: HomepageSec
       totalCount: chosen.length,
       hasMore: chosen.length > properties.length,
       page: 1,
+      listingIds: chosen.map((candidate) => candidate.listing.id),
     });
   };
 }
@@ -599,6 +742,571 @@ async function loadVolatileQualifications(
  * Reused by both assembleHomepageData and getRecentSearchSections,
  * preventing duplicate database scans on the same page load.
  */
+const DISCOVERY_LISTING_SELECT = {
+  id: true,
+  customSlug: true,
+  title: true,
+  city: true,
+  district: true,
+  country: true,
+  latitude: true,
+  longitude: true,
+  photos: true,
+  price: true,
+  weekdayBasePrice: true,
+  weekendPrice: true,
+  weekendPremium: true,
+  customPrices: true,
+  discounts: true,
+  guests: true,
+  bedrooms: true,
+  bathrooms: true,
+  propertyType: true,
+  placeCategory: true,
+  amenities: true,
+  description: true,
+  isFeatured: true,
+  isGuestFavorite: true,
+  blockedDates: true,
+  minNights: true,
+  maxNights: true,
+  advanceNotice: true,
+  sameDayCutoff: true,
+  allowSameDayRequests: true,
+  createdAt: true,
+  host: {
+    select: {
+      id: true,
+      name: true,
+      createdAt: true,
+      publicProfile: true,
+      isSuperhost: true,
+    },
+  },
+  bookings: {
+    select: { startDate: true, endDate: true, status: true, createdAt: true },
+  },
+} as const;
+
+const DISCOVERY_ELIGIBILITY_WHERE = {
+  published: true,
+  status: ListingStatus.ACTIVE,
+  isPaused: false,
+  deletedAt: null,
+  photos: { isEmpty: false },
+} as const;
+
+async function enrichDiscoveryListings(
+  listings: Omit<DiscoveryListing, "rating" | "reviewsCount">[],
+): Promise<DiscoveryListing[]> {
+  if (!listings.length) return [];
+  const reviewSummaries = await getPublishedReviewSummaries(listings.map((listing) => listing.id));
+  return listings.map((listing) => {
+    const summary = reviewSummaries.get(listing.id);
+    return {
+      ...listing,
+      rating: summary?.averageRating ?? null,
+      reviewsCount: summary?.totalCount ?? 0,
+    };
+  });
+}
+
+/**
+ * Re-resolves a row's stored candidates from the database. This is intentionally
+ * scoped to the row's IDs, preserving its configured order while excluding a
+ * listing that was unpublished, paused, deleted, or lost its usable image.
+ */
+async function getEligibleDiscoveryListingsByIds(listingIds: string[]): Promise<DiscoveryListing[]> {
+  const uniqueIds = [...new Set(listingIds.filter(Boolean))];
+  if (!uniqueIds.length) return [];
+
+  const expiryThreshold = getExpiryThresholdDate();
+  const listings = await prisma.listing.findMany({
+    where: {
+      ...DISCOVERY_ELIGIBILITY_WHERE,
+      id: { in: uniqueIds },
+    },
+    select: {
+      ...DISCOVERY_LISTING_SELECT,
+      bookings: {
+        where: {
+          OR: [
+            { status: BookingStatus.CONFIRMED },
+            { status: BookingStatus.PENDING, createdAt: { gt: expiryThreshold } },
+          ],
+        },
+        select: DISCOVERY_LISTING_SELECT.bookings.select,
+      },
+    },
+  }) as Omit<DiscoveryListing, "rating" | "reviewsCount">[];
+  const byId = new Map((await enrichDiscoveryListings(listings)).map((listing) => [listing.id, listing]));
+  return uniqueIds.flatMap((id) => {
+    const listing = byId.get(id);
+    return listing ? [listing] : [];
+  });
+}
+
+type CmsListingPayload = ReturnType<typeof FeaturedListingsPayloadSchema.parse>;
+export type ListingSelectionPayload = {
+  city?: string;
+  country?: string;
+  category?: string;
+  limit: number;
+  sortBy: "POPULARITY" | "NEWEST" | "RATING" | "PRICE_ASC" | "PRICE_DESC";
+  featuredOnly: boolean;
+  listingIds?: string[];
+  manualListingIds?: string[];
+  selectionMethod?: "AUTOMATIC" | "MANUAL" | "HYBRID";
+  // Advanced filters
+  amenities?: string[];
+  bedrooms?: number;
+  bathrooms?: number;
+  guests?: number;
+  minPrice?: number;
+  maxPrice?: number;
+  minRating?: number;
+  minReviewsCount?: number;
+  instantBook?: boolean;
+  isGuestFavorite?: boolean;
+  // Rule builder
+  rules?: {
+    operator: "AND" | "OR";
+    conditions: Array<{
+      field: string;
+      operator: string;
+      value: string | number | boolean | string[] | number[];
+    }>;
+    groups?: Array<{
+      operator: "AND" | "OR";
+      conditions: Array<{
+        field: string;
+        operator: string;
+        value: string | number | boolean | string[] | number[];
+      }>;
+      groups?: any[];
+    }>;
+  };
+};
+
+type CmsHomepageRow = {
+  id: string;
+  title: string;
+  subtitle: string;
+  type: "FEATURED_LISTINGS" | "PROPERTY_COLLECTION";
+  listings: DiscoveryListing[];
+  seeAllHref: string;
+};
+
+function sortCmsListings(listings: DiscoveryListing[], sortBy: ListingSelectionPayload["sortBy"]) {
+  const sorted = listings.slice();
+  switch (sortBy) {
+    case "NEWEST":
+      return sorted.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime() || a.id.localeCompare(b.id));
+    case "RATING":
+      return sorted.sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0) || a.id.localeCompare(b.id));
+    case "PRICE_ASC":
+      return sorted.sort((a, b) => (a.weekdayBasePrice ?? a.price) - (b.weekdayBasePrice ?? b.price) || a.id.localeCompare(b.id));
+    case "PRICE_DESC":
+      return sorted.sort((a, b) => (b.weekdayBasePrice ?? b.price) - (a.weekdayBasePrice ?? a.price) || a.id.localeCompare(b.id));
+    case "POPULARITY":
+    default:
+      return sorted.sort((a, b) => calculatePopularityScore(b) - calculatePopularityScore(a) || a.id.localeCompare(b.id));
+  }
+}
+
+function cmsListingsHref(payload: ListingSelectionPayload): string {
+  const params = new URLSearchParams();
+  if (payload.city) params.set("city", payload.city);
+  if (payload.country) params.set("country", payload.country);
+  if (payload.category) params.set("propertyType", payload.category);
+  if (payload.featuredOnly) params.set("featured", "true");
+  const sortBy = {
+    NEWEST: "newest",
+    RATING: "top_rated",
+    PRICE_ASC: "price_low",
+    PRICE_DESC: "price_high",
+    POPULARITY: "recommended",
+  }[payload.sortBy];
+  if (sortBy) params.set("sortBy", sortBy);
+  const query = params.toString();
+  return query ? `/listings?${query}` : "/listings";
+}
+
+async function getAutomaticCmsEligibleListings(
+  payload: ListingSelectionPayload,
+  take = payload.limit,
+): Promise<DiscoveryListing[]> {
+  const category = payload.category?.trim();
+  const where: any = {
+    ...DISCOVERY_ELIGIBILITY_WHERE,
+    ...(payload.city ? { city: { equals: payload.city, mode: "insensitive" } } : {}),
+    ...(payload.country ? { country: { equals: payload.country, mode: "insensitive" } } : {}),
+    ...(payload.featuredOnly ? { isFeatured: true } : {}),
+    ...(category
+      ? {
+          OR: [
+            { propertyType: { equals: category, mode: "insensitive" } },
+            { placeCategory: { equals: category, mode: "insensitive" } },
+          ],
+        }
+      : {}),
+    // Advanced filters
+    ...(payload.amenities && payload.amenities.length > 0
+      ? { amenities: { hasEvery: payload.amenities } }
+      : {}),
+    ...(payload.bedrooms !== undefined ? { bedrooms: { gte: payload.bedrooms } } : {}),
+    ...(payload.bathrooms !== undefined ? { bathrooms: { gte: payload.bathrooms } } : {}),
+    ...(payload.guests !== undefined ? { guests: { gte: payload.guests } } : {}),
+    ...(payload.minPrice !== undefined || payload.maxPrice !== undefined
+      ? {
+          price: {
+            ...(payload.minPrice !== undefined ? { gte: payload.minPrice } : {}),
+            ...(payload.maxPrice !== undefined ? { lte: payload.maxPrice } : {}),
+          },
+        }
+      : {}),
+    ...(payload.instantBook ? { instantBook: true } : {}),
+    ...(payload.isGuestFavorite ? { isGuestFavorite: true } : {}),
+  };
+
+  // Apply rule builder filters if present
+  if (payload.rules) {
+    const ruleWhere = buildRuleWhereClause(payload.rules);
+    Object.assign(where, ruleWhere);
+  }
+
+  // Fetch more listings to account for post-filtering by rating/reviewsCount
+  const fetchTake = Math.min(100, take * 3);
+
+  const listings = await prisma.listing.findMany({
+    where,
+    select: {
+      ...DISCOVERY_LISTING_SELECT,
+      bookings: {
+        where: {
+          OR: [
+            { status: BookingStatus.CONFIRMED },
+            { status: BookingStatus.PENDING, createdAt: { gt: getExpiryThresholdDate() } },
+          ],
+        },
+        select: DISCOVERY_LISTING_SELECT.bookings.select,
+      },
+    },
+    // Stable base ordering is used before in-memory score ordering. The CMS
+    // schema caps a row at 50 cards, so this never scans the listing database.
+    orderBy: [{ isFeatured: "desc" }, { createdAt: "desc" }, { id: "asc" }],
+    take: fetchTake,
+  }) as Omit<DiscoveryListing, "rating" | "reviewsCount">[];
+
+  const enriched = await enrichDiscoveryListings(listings);
+
+  // Post-filter by rating and reviewsCount since these are computed from reviews
+  let filtered = enriched;
+  if (payload.minRating !== undefined) {
+    filtered = filtered.filter((l) => (l.rating ?? 0) >= payload.minRating!);
+  }
+  if (payload.minReviewsCount !== undefined) {
+    filtered = filtered.filter((l) => (l.reviewsCount ?? 0) >= payload.minReviewsCount!);
+  }
+
+  return sortCmsListings(filtered, payload.sortBy).slice(0, take);
+}
+
+function buildRuleWhereClause(rules: ListingSelectionPayload["rules"]): any {
+  if (!rules) return {};
+
+  const processGroup = (group: typeof rules): any => {
+    const conditions: any[] = [];
+
+    for (const condition of group.conditions || []) {
+      const { field, operator, value } = condition;
+      // Skip rating and reviewsCount as they are computed from reviews, not stored on Listing
+      if (field === "rating" || field === "reviewsCount") {
+        continue;
+      }
+      const fieldMap: Record<string, string> = {
+        city: "city",
+        country: "country",
+        category: "propertyType",
+        propertyType: "propertyType",
+        placeCategory: "placeCategory",
+        amenities: "amenities",
+        bedrooms: "bedrooms",
+        bathrooms: "bathrooms",
+        guests: "guests",
+        price: "price",
+        weekdayBasePrice: "weekdayBasePrice",
+        isFeatured: "isFeatured",
+        isGuestFavorite: "isGuestFavorite",
+        instantBook: "instantBook",
+      };
+
+      const prismaField = fieldMap[field] || field;
+      let conditionWhere: any = {};
+
+      switch (operator) {
+        case "EQUALS":
+          conditionWhere[prismaField] = { equals: value, mode: "insensitive" };
+          break;
+        case "NOT_EQUALS":
+          conditionWhere[prismaField] = { not: { equals: value, mode: "insensitive" } };
+          break;
+        case "CONTAINS":
+          conditionWhere[prismaField] = { contains: value, mode: "insensitive" };
+          break;
+        case "NOT_CONTAINS":
+          conditionWhere[prismaField] = { not: { contains: value, mode: "insensitive" } };
+          break;
+        case "IN":
+          conditionWhere[prismaField] = { in: Array.isArray(value) ? value : [value] };
+          break;
+        case "NOT_IN":
+          conditionWhere[prismaField] = { notIn: Array.isArray(value) ? value : [value] };
+          break;
+        case "GREATER_THAN":
+          conditionWhere[prismaField] = { gt: value };
+          break;
+        case "LESS_THAN":
+          conditionWhere[prismaField] = { lt: value };
+          break;
+        case "GREATER_THAN_OR_EQUAL":
+          conditionWhere[prismaField] = { gte: value };
+          break;
+        case "LESS_THAN_OR_EQUAL":
+          conditionWhere[prismaField] = { lte: value };
+          break;
+      }
+
+      conditions.push(conditionWhere);
+    }
+
+    for (const subGroup of group.groups || []) {
+      conditions.push(processGroup(subGroup));
+    }
+
+    if (group.operator === "AND") {
+      return { AND: conditions };
+    } else {
+      return { OR: conditions };
+    }
+  };
+
+  return processGroup(rules);
+}
+
+async function getCmsEligibleListings(payload: ListingSelectionPayload): Promise<DiscoveryListing[]> {
+  const configuredIds = [...new Set((payload.manualListingIds || payload.listingIds || []).filter(Boolean))];
+  const selectionMethod = payload.selectionMethod || (configuredIds.length ? "MANUAL" : "AUTOMATIC");
+  const manual = configuredIds.length ? await getEligibleDiscoveryListingsByIds(configuredIds) : [];
+
+  if (selectionMethod === "MANUAL") return manual.slice(0, payload.limit);
+  const automatic = await getAutomaticCmsEligibleListings(
+    payload,
+    Math.min(50, payload.limit + (selectionMethod === "HYBRID" ? manual.length : 0)),
+  );
+  if (selectionMethod !== "HYBRID") return automatic.slice(0, payload.limit);
+
+  const selectedIds = new Set(manual.map((listing) => listing.id));
+  return [...manual, ...automatic.filter((listing) => !selectedIds.has(listing.id))].slice(0, payload.limit);
+}
+
+export async function resolveCmsSectionListings(
+  templateId: string,
+  query: ListingSelectionPayload
+): Promise<DiscoveryListing[]> {
+  const sectionTemplateId = templateId in SECTION_TEMPLATE_REGISTRY
+    ? templateId as SectionTemplateId
+    : "LISTING_CARD_CAROUSEL";
+  const typeConfig = getSectionTypeConfig(sectionTemplateId);
+  const payload: ListingSelectionPayload = {
+    city: query.city,
+    country: query.country,
+    category: query.category,
+    featuredOnly: query.featuredOnly,
+    limit: query.limit,
+    sortBy: query.sortBy,
+    manualListingIds: query.manualListingIds,
+    selectionMethod: query.selectionMethod && typeConfig.allowedSelectionMethods.includes(query.selectionMethod)
+      ? query.selectionMethod
+      : typeConfig.defaultSelectionMethod,
+    amenities: query.amenities,
+    bedrooms: query.bedrooms,
+    bathrooms: query.bathrooms,
+    guests: query.guests,
+    minPrice: query.minPrice,
+    maxPrice: query.maxPrice,
+    minRating: query.minRating,
+    minReviewsCount: query.minReviewsCount,
+    instantBook: query.instantBook,
+    isGuestFavorite: query.isGuestFavorite,
+    rules: query.rules,
+  };
+
+  switch (sectionTemplateId) {
+    case "FEATURED_PROPERTIES":
+      return getFeaturedPropertiesCmsListings(payload);
+    case "LUXURY_PREMIUM_STAYS":
+      return getLuxuryPremiumCmsListings(payload);
+    case "BUDGET_FRIENDLY_PROPERTIES":
+      return getBudgetFriendlyCmsListings(payload);
+    case "NEWLY_PUBLISHED_STAYS":
+      return getNewlyPublishedCmsListings(payload);
+    case "CATEGORY_BASED_STAYS":
+      return getCategoryBasedCmsListings(payload);
+    case "AMENITY_BASED_STAYS":
+      return getAmenityBasedCmsListings(payload);
+    case "DESTINATION_SPECIFIC_PROPERTIES":
+      return getDestinationSpecificCmsListings(payload);
+    case "SEASONAL_PROMOTIONAL_COLLECTIONS":
+      return getSeasonalPromotionalCmsListings(payload);
+    case "TRENDING_PROPERTIES":
+      return getTrendingCmsListings(payload);
+    case "TOP_RATED_STAYS":
+      return getTopRatedCmsListings(payload);
+    case "NEARBY_PROPERTIES":
+      return getNearbyCmsListings(payload);
+    case "LISTING_CARD_CAROUSEL":
+    default:
+      return getCmsEligibleListings(payload);
+  }
+}
+
+async function getFeaturedPropertiesCmsListings(payload: ListingSelectionPayload): Promise<DiscoveryListing[]> {
+  const featuredPayload = { ...payload, featuredOnly: true };
+  const configuredIds = [...new Set((featuredPayload.manualListingIds || featuredPayload.listingIds || []).filter(Boolean))];
+  const manual = configuredIds.length
+    ? (await getEligibleDiscoveryListingsByIds(configuredIds)).filter((listing) => listing.isFeatured)
+    : [];
+
+  if (featuredPayload.selectionMethod === "MANUAL") return manual.slice(0, featuredPayload.limit);
+  const automatic = await getAutomaticCmsEligibleListings(
+    featuredPayload,
+    Math.min(50, featuredPayload.limit + (featuredPayload.selectionMethod === "HYBRID" ? manual.length : 0)),
+  );
+  if (featuredPayload.selectionMethod !== "HYBRID") return automatic.slice(0, featuredPayload.limit);
+
+  const selectedIds = new Set(manual.map((listing) => listing.id));
+  return [...manual, ...automatic.filter((listing) => !selectedIds.has(listing.id))].slice(0, featuredPayload.limit);
+}
+
+async function getLuxuryPremiumCmsListings(payload: ListingSelectionPayload): Promise<DiscoveryListing[]> {
+  const luxuryPayload = { ...payload, minPrice: payload.minPrice ?? 50000, sortBy: payload.sortBy ?? "PRICE_DESC" };
+  return getCmsEligibleListings(luxuryPayload);
+}
+
+async function getBudgetFriendlyCmsListings(payload: ListingSelectionPayload): Promise<DiscoveryListing[]> {
+  const budgetPayload = { ...payload, maxPrice: payload.maxPrice ?? 15000, sortBy: payload.sortBy ?? "PRICE_ASC" };
+  return getCmsEligibleListings(budgetPayload);
+}
+
+async function getNewlyPublishedCmsListings(payload: ListingSelectionPayload): Promise<DiscoveryListing[]> {
+  const newPayload = { ...payload, sortBy: "NEWEST" };
+  return getCmsEligibleListings(newPayload);
+}
+
+async function getCategoryBasedCmsListings(payload: ListingSelectionPayload): Promise<DiscoveryListing[]> {
+  if (!payload.category) return [];
+  return getCmsEligibleListings(payload);
+}
+
+async function getAmenityBasedCmsListings(payload: ListingSelectionPayload): Promise<DiscoveryListing[]> {
+  if (!payload.amenities || payload.amenities.length === 0) return [];
+  return getCmsEligibleListings(payload);
+}
+
+async function getDestinationSpecificCmsListings(payload: ListingSelectionPayload): Promise<DiscoveryListing[]> {
+  if (!payload.city || !payload.country) return [];
+  return getCmsEligibleListings(payload);
+}
+
+async function getSeasonalPromotionalCmsListings(payload: ListingSelectionPayload): Promise<DiscoveryListing[]> {
+  return getCmsEligibleListings(payload);
+}
+
+async function getTrendingCmsListings(payload: ListingSelectionPayload): Promise<DiscoveryListing[]> {
+  const trendingPayload = { ...payload, sortBy: payload.sortBy ?? "POPULARITY" };
+  return getCmsEligibleListings(trendingPayload);
+}
+
+async function getTopRatedCmsListings(payload: ListingSelectionPayload): Promise<DiscoveryListing[]> {
+  const topRatedPayload = { 
+    ...payload, 
+    sortBy: "RATING",
+    minRating: payload.minRating ?? 4.5,
+    minReviewsCount: payload.minReviewsCount ?? 10,
+  };
+  return getCmsEligibleListings(topRatedPayload);
+}
+
+async function getNearbyCmsListings(payload: ListingSelectionPayload): Promise<DiscoveryListing[]> {
+  return getCmsEligibleListings(payload);
+}
+
+async function resolvePublishedCmsHomepageRows(): Promise<CmsHomepageRow[]> {
+  const managedConfiguration = await homepageSectionsService.getPublishedConfiguration();
+  if (managedConfiguration) {
+    // Include all template IDs that support property queries
+    const propertyQueryTemplates = [
+      "LISTING_CARD_CAROUSEL",
+      "FEATURED_PROPERTIES",
+      "LUXURY_PREMIUM_STAYS",
+      "BUDGET_FRIENDLY_PROPERTIES",
+      "NEWLY_PUBLISHED_STAYS",
+      "CATEGORY_BASED_STAYS",
+      "AMENITY_BASED_STAYS",
+      "DESTINATION_SPECIFIC_PROPERTIES",
+      "SEASONAL_PROMOTIONAL_COLLECTIONS",
+      "TRENDING_PROPERTIES",
+      "TOP_RATED_STAYS",
+      "NEARBY_PROPERTIES",
+    ] as const;
+
+    const managedRows = await Promise.all(managedConfiguration.sections
+      .filter((section) => section.isVisible && propertyQueryTemplates.includes(section.templateId as any) && section.propertyQuery)
+      .sort((a, b) => a.displayOrder - b.displayOrder || a.sectionKey.localeCompare(b.sectionKey))
+      .map(async (section) => {
+        const listings = await resolveCmsSectionListings(section.templateId, section.propertyQuery!);
+        if (!listings.length) return null;
+        return {
+          id: `cms-homepage-section-${section.id || section.sectionKey}`,
+          title: section.title || section.sectionKey,
+          subtitle: section.subtitle || section.description || "",
+          type: "PROPERTY_COLLECTION" as const,
+          listings,
+          seeAllHref: cmsListingsHref(section.propertyQuery!),
+        } satisfies CmsHomepageRow;
+      }));
+    return managedRows.filter((row): row is CmsHomepageRow => row !== null);
+  }
+
+  // Fallback to legacy CMS content for backward compatibility
+  const [featuredListings, propertyCollections] = await Promise.all([
+    cmsPublicService.listPublishedContents(CmsContentTypeEnum.FEATURED_LISTINGS),
+    cmsPublicService.listPublishedContents(CmsContentTypeEnum.PROPERTY_COLLECTION),
+  ]);
+
+  const contentRows = [
+    ...featuredListings.map((content) => ({ content, type: "FEATURED_LISTINGS" as const })),
+    ...propertyCollections.map((content) => ({ content, type: "PROPERTY_COLLECTION" as const })),
+  ];
+  const rows: (CmsHomepageRow | null)[] = await Promise.all(contentRows.map(async ({ content, type }) => {
+    const parsed = FeaturedListingsPayloadSchema.safeParse(content.payload);
+    if (!parsed.success) return null;
+    const listings = await getCmsEligibleListings(parsed.data);
+    if (!listings.length) return null;
+    return {
+      id: `cms-${type.toLowerCase()}-${content.id}`,
+      title: parsed.data.title || content.title,
+      subtitle: parsed.data.subtitle,
+      type,
+      listings,
+      seeAllHref: cmsListingsHref(parsed.data),
+    } satisfies CmsHomepageRow;
+  }));
+
+  return rows.filter((row): row is CmsHomepageRow => row !== null);
+}
+
 export async function getDiscoveryCandidateListings(): Promise<DiscoveryListing[]> {
   const version = await getCounter(CACHE_KEYS.LISTINGS_PUBLIC_VER());
   const cacheKey = `homyz:discovery:candidates:${version}`;
@@ -607,54 +1315,9 @@ export async function getDiscoveryCandidateListings(): Promise<DiscoveryListing[
     async () => {
       const expiryThreshold = getExpiryThresholdDate();
       const listings = (await prisma.listing.findMany({
-        where: {
-          published: true,
-          status: ListingStatus.ACTIVE,
-          isPaused: false,
-          deletedAt: null,
-          photos: { isEmpty: false },
-        },
+        where: DISCOVERY_ELIGIBILITY_WHERE,
         select: {
-          id: true,
-          customSlug: true,
-          title: true,
-          city: true,
-          district: true,
-          country: true,
-          latitude: true,
-          longitude: true,
-          photos: true,
-          price: true,
-          weekdayBasePrice: true,
-          weekendPrice: true,
-          weekendPremium: true,
-          customPrices: true,
-          discounts: true,
-          guests: true,
-          bedrooms: true,
-          bathrooms: true,
-          propertyType: true,
-          placeCategory: true,
-          amenities: true,
-          description: true,
-          isFeatured: true,
-          isGuestFavorite: true,
-          blockedDates: true,
-          minNights: true,
-          maxNights: true,
-          advanceNotice: true,
-          sameDayCutoff: true,
-          allowSameDayRequests: true,
-          createdAt: true,
-          host: {
-            select: {
-              id: true,
-              name: true,
-              createdAt: true,
-              publicProfile: true,
-              isSuperhost: true,
-            },
-          },
+          ...DISCOVERY_LISTING_SELECT,
           bookings: {
             where: {
               OR: [
@@ -662,23 +1325,13 @@ export async function getDiscoveryCandidateListings(): Promise<DiscoveryListing[
                 { status: BookingStatus.PENDING, createdAt: { gt: expiryThreshold } },
               ],
             },
-            select: { startDate: true, endDate: true, status: true, createdAt: true },
+            select: DISCOVERY_LISTING_SELECT.bookings.select,
           },
         },
         orderBy: [{ isFeatured: "desc" }, { createdAt: "desc" }],
         take: CANDIDATE_LIMIT,
       })) as Omit<DiscoveryListing, "rating" | "reviewsCount">[];
-
-      const reviewSummaries = await getPublishedReviewSummaries(listings.map((l) => l.id));
-
-      return listings.map((l) => {
-        const summary = reviewSummaries.get(l.id);
-        return {
-          ...l,
-          rating: summary?.averageRating ?? null,
-          reviewsCount: summary?.totalCount ?? 0,
-        };
-      });
+      return enrichDiscoveryListings(listings);
     },
     { ttl: CACHE_TTL.HOMEPAGE_DISCOVERY },
   );
@@ -838,6 +1491,30 @@ async function assembleHomepageData(params: {
   const sections: HomepageSection[] = [];
   const seenListingIds = new Set<string>();
   const addSection = createSectionBuilder(seenListingIds, sections);
+
+  // Published CMS rows are added first so curated content retains its
+  // configured listing order before the general discovery rows deduplicate
+  // their cards. The public CMS service only exposes published revisions.
+  try {
+    const cmsRows = await resolvePublishedCmsHomepageRows();
+    cmsRows.forEach((row, index) => {
+      addSection({
+        id: row.id,
+        title: row.title,
+        subtitle: row.subtitle || undefined,
+        type: "FEATURED",
+        source: "RECOMMENDATION",
+        priority: 5 + index,
+        candidates: row.listings.map((listing) => ({ listing })),
+        seeAllHref: row.seeAllHref,
+        minItems: 1,
+      });
+    });
+  } catch (error) {
+    // A malformed legacy CMS document must not take down discovery. Invalid
+    // rows are omitted until they are corrected and published again.
+    console.warn("[homepage] Unable to resolve CMS property rows:", error);
+  }
 
   if (isSearchAware && searchContext) {
     // =========================================================================
@@ -1158,7 +1835,7 @@ async function assembleHomepageData(params: {
         type: "PROPERTY",
         source: "RECOMMENDATION",
         priority: 150,
-        candidates: allListings.map((listing) => ({ listing })),
+        candidates: allListings.slice().sort((a, b) => calculatePopularityScore(b) - calculatePopularityScore(a) || a.id.localeCompare(b.id)).map((listing) => ({ listing })),
         seeAllHref: "/listings?sortBy=recommended",
       });
 
@@ -1391,7 +2068,7 @@ async function assembleHomepageData(params: {
         type: "PROPERTY",
         source: "RECOMMENDATION",
         priority: 150,
-        candidates: allListings.map((listing) => ({ listing })),
+        candidates: allListings.slice().sort((a, b) => calculatePopularityScore(b) - calculatePopularityScore(a) || a.id.localeCompare(b.id)).map((listing) => ({ listing })),
         seeAllHref: "/listings?sortBy=recommended",
       });
 
@@ -1564,10 +2241,17 @@ async function getHomepageData(input: {
 } = {}): Promise<HomepageData> {
   const version = await getCounter(CACHE_KEYS.LISTINGS_PUBLIC_VER());
   const featuredDestinationsVersion = await getCounter(CACHE_KEYS.FEATURED_DESTINATIONS_VER());
+  const homepageCmsVersion = await getCounter(CACHE_KEYS.HOMEPAGE_CMS_VER());
   const cacheKeyCity = input.searchContext?.city?.toLowerCase() || input.city?.trim().toLowerCase() || "all";
   const cacheMode = input.searchContext ? "search" : "default";
   const cacheQuery = input.searchContext?.query?.toLowerCase().replace(/[^a-z0-9]/g, "_") || "";
-  const cacheKey = `${CACHE_KEYS.HOMEPAGE_DISCOVERY(version, cacheKeyCity)}:${cacheMode}:${cacheQuery}:destinations:${featuredDestinationsVersion}`;
+  // Location-aware rows are public but must not reuse a city-specific result
+  // for another visitor. Only coarse city-level context participates here;
+  // an IP address itself never becomes part of a cache key.
+  const cacheLocationCity = normalizeCityName(
+    input.requestContext?.city || input.requestContext?.destination || input.requestContext?.placeName || input.requestContext?.ipCity,
+  )?.toLocaleLowerCase().replace(/[^a-z0-9]/g, "_") || "none";
+  const cacheKey = `${CACHE_KEYS.HOMEPAGE_DISCOVERY(version, cacheKeyCity)}:${cacheMode}:${cacheQuery}:location:${cacheLocationCity}:destinations:${featuredDestinationsVersion}:cms:${homepageCmsVersion}`;
 
   // Cache public discovery response
   const publicData = await getOrSetCache<HomepageData>(
@@ -1580,10 +2264,23 @@ async function getHomepageData(input: {
     { ttl: CACHE_TTL.HOMEPAGE_DISCOVERY },
   );
 
-  // The complete homepage response is also cached. Rehydrate the persisted
-  // qualification flags here so cached card DTOs cannot outlive a Guest
-  // Favorite or Superhost status change.
-  const listingIds = [...new Set(publicData.sections.flatMap((section) =>
+  // Property discovery is cached, but the destination section has an
+  // independent CMS lifecycle. Resolve it after the cached read so a publish
+  // is visible even if a process still holds a pre-publish homepage payload.
+  const liveFeaturedDestinations = await resolveFeaturedDestinations();
+  let currentPublicData: HomepageData = {
+    ...publicData,
+    ...toFeaturedDestinationHomepageData(liveFeaturedDestinations),
+  };
+
+  // Personalization is deliberately applied after the shared public cache.
+  // This prevents private search/booking affinity from being stored in or
+  // accidentally served through a public homepage payload.
+  currentPublicData = await applyPersonalizedRecommendations(currentPublicData, input.userId);
+
+  // Rehydrate the volatile qualification flags after personalization so all
+  // card DTOs reflect current Guest Favorite and Superhost eligibility.
+  const listingIds = [...new Set(currentPublicData.sections.flatMap((section) =>
     section.properties.map((property) => property.id),
   ))];
   const qualificationByListingId = await loadVolatileQualifications(listingIds, version);
@@ -1600,20 +2297,11 @@ async function getHomepageData(input: {
         (property.badge === "featured" ? "featured" : null),
     };
   };
-  // Property discovery is cached, but the destination section has an
-  // independent CMS lifecycle. Resolve it after the cached read so a publish
-  // is visible even if a process still holds a pre-publish homepage payload.
-  const liveFeaturedDestinations = await resolveFeaturedDestinations();
-  const currentPublicData: HomepageData = {
-    ...publicData,
-    ...toFeaturedDestinationHomepageData(liveFeaturedDestinations),
-    sections: publicData.sections.map((section) => {
+  currentPublicData = {
+    ...currentPublicData,
+    sections: currentPublicData.sections.map((section) => {
       const properties = section.properties.map(withCurrentQualifications);
-      return {
-        ...section,
-        properties,
-        items: section.items?.map(withCurrentQualifications),
-      };
+      return { ...section, properties, items: section.items?.map(withCurrentQualifications) };
     }),
   };
 
@@ -1711,9 +2399,36 @@ async function getSectionProperties(
 
   const section = fullData.sections.find((s) => s.id === input.sectionId);
   if (section) {
-    const allItems = section.properties || [];
+    // Rows only ship their first SECTION_LIMIT cards in the homepage payload.
+    // Re-resolve the row's ordered candidate IDs from the eligibility query so
+    // later pages are real pages, not slices of that initial 12-card preview.
+    const candidates = section.listingIds?.length
+      ? await getEligibleDiscoveryListingsByIds(section.listingIds)
+      : [];
+    let allItems = candidates.length
+      ? candidates.map((listing) => toProperty(listing))
+      : section.properties || [];
+
+    if (input.userId && allItems.length) {
+      try {
+        const favoriteIds = await favoriteService.getFavoriteListingIds(
+          input.userId,
+          allItems.map((property) => property.id),
+        );
+        allItems = allItems.map((property) => ({
+          ...property,
+          favoriteStatus: favoriteIds.has(property.id),
+          isFavorite: favoriteIds.has(property.id),
+        }));
+      } catch {
+        // Favourites are supplementary to public discovery and must not make a
+        // valid page unavailable if a user-scoped read fails.
+      }
+    }
+
+    const totalCount = allItems.length;
     const pagedItems = allItems.slice(skip, skip + limit);
-    const hasMore = skip + limit < section.totalCount;
+    const hasMore = skip + pagedItems.length < totalCount;
 
     return {
       sectionId: section.id,
@@ -1721,7 +2436,7 @@ async function getSectionProperties(
       properties: pagedItems,
       page,
       limit,
-      totalCount: section.totalCount,
+      totalCount,
       hasMore,
     };
   }
@@ -1958,3 +2673,5 @@ export const homepageService = {
   resolvePopularHomesCity,
   getSectionProperties,
 };
+
+export { enrichDiscoveryListings, getEligibleDiscoveryListingsByIds, sortCmsListings };

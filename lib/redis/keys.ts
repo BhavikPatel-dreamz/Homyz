@@ -48,6 +48,8 @@ export const CACHE_KEYS = {
     `${NS}:home:discovery:v${ver}:city:${city}`,
   /** Versioned CMS featured-destination configuration for homepage discovery. */
   FEATURED_DESTINATIONS_VER: () => `${NS}:cms:featured_destinations:ver`,
+  /** Versioned CMS property rows rendered by homepage discovery. */
+  HOMEPAGE_CMS_VER: () => `${NS}:cms:homepage_rows:ver`,
 
   /** Short-lived lease preventing concurrent marketplace-wide daily evaluations. */
   GUEST_FAVORITE_EVALUATION_LOCK: () => `${NS}:guest-favorite:evaluation:lock`,

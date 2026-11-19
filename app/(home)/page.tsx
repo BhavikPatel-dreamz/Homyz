@@ -65,9 +65,22 @@ export default async function HomePage({
   try {
     const params = await searchParams;
     const headerStore = await headers();
-    const forwardedFor = headerStore.get("x-forwarded-for");
-    const realIp = headerStore.get("x-real-ip");
+    // These values are accepted only when a known edge has already added its
+    // own request marker. Client-supplied forwarded/IP headers are otherwise
+    // untrusted and must not affect homepage location.
+    const isTrustedEdge = process.env.VERCEL === "1" || Boolean(headerStore.get("x-vercel-id")) || Boolean(headerStore.get("cf-ray"));
+    const forwardedFor = isTrustedEdge ? headerStore.get("x-forwarded-for") : null;
+    const realIp = isTrustedEdge ? headerStore.get("x-real-ip") || headerStore.get("cf-connecting-ip") : null;
     const requestIp = forwardedFor ? forwardedFor.split(",")[0].trim() : realIp || null;
+    const trustedIpCityHeader = isTrustedEdge ? headerStore.get("x-vercel-ip-city") || headerStore.get("cf-ipcity") : null;
+    let trustedIpCity: string | null = null;
+    if (trustedIpCityHeader) {
+      try {
+        trustedIpCity = decodeURIComponent(trustedIpCityHeader).trim().slice(0, 80) || null;
+      } catch {
+        trustedIpCity = trustedIpCityHeader.trim().slice(0, 80) || null;
+      }
+    }
 
     const isExplicitClear = params.clear === "true" || params.clear === "1";
     const hasExplicitUrlSearch = Boolean(
@@ -193,7 +206,8 @@ export default async function HomePage({
         placeName: hasSearch ? (params.placeName || resolvedContext?.displayName || null) : null,
         lat: hasSearch && Number.isFinite(parsedLat) ? parsedLat : null,
         lng: hasSearch && Number.isFinite(parsedLng) ? parsedLng : null,
-        ip: requestIp || params.ip || null,
+        ip: requestIp,
+        ipCity: trustedIpCity,
         country: hasSearch ? (params.country || resolvedContext?.country || null) : null,
       },
       deferOffscreenProperties: true,

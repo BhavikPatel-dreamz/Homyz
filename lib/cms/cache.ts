@@ -35,6 +35,14 @@ export async function invalidateCmsCache(type: string, slug?: string | null) {
         revalidatePath("/");
         break;
       case "FEATURED_LISTINGS":
+      case "PROPERTY_COLLECTION":
+        // These published CMS documents are projected into the homepage
+        // discovery payload. Bump only that payload's version so drafts never
+        // leak into an existing Redis response and no unrelated caches are
+        // flushed.
+        await incrCounter(CACHE_KEYS.HOMEPAGE_CMS_VER());
+        revalidatePath("/");
+        break;
       case "ANNOUNCEMENT_BAR":
         revalidatePath("/");
         break;
@@ -56,5 +64,15 @@ export async function invalidateCmsCache(type: string, slug?: string | null) {
     }
   } catch (err) {
     console.warn("[cms-cache] Route cache revalidation warning:", err);
+  }
+}
+
+/** Invalidate only the public discovery payload that projects homepage rows. */
+export async function invalidateHomepagePropertySectionsCache() {
+  try {
+    await incrCounter(CACHE_KEYS.HOMEPAGE_CMS_VER());
+    revalidatePath("/");
+  } catch (err) {
+    console.warn("[cms-cache] Homepage section cache revalidation warning:", err);
   }
 }
