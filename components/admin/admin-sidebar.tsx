@@ -495,20 +495,20 @@ export function AdminSidebar({
     {
       name: "CMS",
       items: [
-        {
-          key: "cms-content",
-          label: "Content Management",
-          href: "/admin/cms",
-          requiredPermission: PERMISSIONS.CMS_VIEW,
-          icon: (
-            <svg className="size-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24">
-              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-              <polyline points="14 2 14 8 20 8" />
-              <line x1="8" y1="13" x2="16" y2="13" />
-              <line x1="8" y1="17" x2="14" y2="17" />
-            </svg>
-          ),
-        },
+        // {
+        //   key: "cms-content",
+        //   label: "Content Management",
+        //   href: "/admin/cms",
+        //   requiredPermission: PERMISSIONS.CMS_VIEW,
+        //   icon: (
+        //     <svg className="size-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24">
+        //       <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+        //       <polyline points="14 2 14 8 20 8" />
+        //       <line x1="8" y1="13" x2="16" y2="13" />
+        //       <line x1="8" y1="17" x2="14" y2="17" />
+        //     </svg>
+        //   ),
+        // },
         {
           key: "cms-sections",
           label: "Homepage Sections",
@@ -536,46 +536,20 @@ export function AdminSidebar({
             </svg>
           ),
         },
-        {
-          key: "cms-featured-cities",
-          label: "Featured Cities",
-          href: "/admin/cms?type=FEATURED_CITIES",
-          requiredPermission: PERMISSIONS.CMS_VIEW,
-          icon: (
-            <svg className="size-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24">
-              <path d="M18 20V4a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v16" />
-              <path d="M14 9v6" />
-              <path d="M10 11v4" />
-              <path d="M6 13v2" />
-            </svg>
-          ),
-        },
-        {
-          key: "cms-featured-listings",
-          label: "Featured Listings",
-          href: "/admin/cms?type=FEATURED_LISTINGS",
-          requiredPermission: PERMISSIONS.CMS_VIEW,
-          icon: (
-            <svg className="size-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24">
-              <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
-              <polyline points="9 22 9 12 15 12 15 22" />
-            </svg>
-          ),
-        },
-        {
-          key: "cms-property-collections",
-          label: "Property Collections",
-          href: "/admin/cms?type=PROPERTY_COLLECTION",
-          requiredPermission: PERMISSIONS.CMS_VIEW,
-          icon: (
-            <svg className="size-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24">
-              <path d="M20 6H4a2 2 0 0 1-2-2V3a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v1a2 2 0 0 1-2 2" />
-              <path d="M4 10v10a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V10" />
-              <path d="M8 6v4" />
-              <path d="M16 6v4" />
-            </svg>
-          ),
-        },
+        // {
+        //   key: "cms-featured-cities",
+        //   label: "Featured Cities",
+        //   href: "/admin/cms?type=FEATURED_CITIES",
+        //   requiredPermission: PERMISSIONS.CMS_VIEW,
+        //   icon: (
+        //     <svg className="size-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24">
+        //       <path d="M18 20V4a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v16" />
+        //       <path d="M14 9v6" />
+        //       <path d="M10 11v4" />
+        //       <path d="M6 13v2" />
+        //     </svg>
+        //   ),
+        // },
         {
           key: "cms-media",
           label: "Media Library",
@@ -590,20 +564,20 @@ export function AdminSidebar({
             </svg>
           ),
         },
-        {
-          key: "cms-footer",
-          label: "Footer Management",
-          href: "/admin/cms/footer",
-          requiredPermission: PERMISSIONS.CMS_VIEW,
-          icon: (
-            <svg className="size-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24">
-              <line x1="2" y1="3" x2="22" y2="3" />
-              <line x1="2" y1="9" x2="22" y2="9" />
-              <line x1="2" y1="15" x2="22" y2="15" />
-              <line x1="2" y1="21" x2="22" y2="21" />
-            </svg>
-          ),
-        },
+        // {
+        //   key: "cms-footer",
+        //   label: "Footer Management",
+        //   href: "/admin/cms/footer",
+        //   requiredPermission: PERMISSIONS.CMS_VIEW,
+        //   icon: (
+        //     <svg className="size-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24">
+        //       <line x1="2" y1="3" x2="22" y2="3" />
+        //       <line x1="2" y1="9" x2="22" y2="9" />
+        //       <line x1="2" y1="15" x2="22" y2="15" />
+        //       <line x1="2" y1="21" x2="22" y2="21" />
+        //     </svg>
+        //   ),
+        // },
         {
           key: "cms-audit",
           label: "Audit History",

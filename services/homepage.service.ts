@@ -1165,6 +1165,29 @@ export async function resolveCmsSectionListings(
       return getTopRatedCmsListings(payload);
     case "NEARBY_PROPERTIES":
       return getNearbyCmsListings(payload);
+    // Discovery row types
+    case "GUEST_FAVOURITES":
+      return getGuestFavouritesCmsListings(payload);
+    case "POPULAR_HOMES":
+      return getPopularHomesCmsListings(payload);
+    case "LUXURY_VILLAS":
+      return getLuxuryVillasCmsListings(payload);
+    case "TOP_RATED_5_STAR_STAYS":
+      return getTopRated5StarCmsListings(payload);
+    case "CITY_APARTMENTS":
+      return getCityApartmentsCmsListings(payload);
+    case "COZY_CABINS":
+      return getCozyCabinsCmsListings(payload);
+    case "FAMILY_FRIENDLY_HOMES":
+      return getFamilyFriendlyHomesCmsListings(payload);
+    case "RECOMMENDED_STAYS":
+      return getRecommendedStaysCmsListings(payload);
+    case "SUPERHOST_STAYS":
+      return getSuperhostStaysCmsListings(payload);
+    case "GREAT_VALUE_STAYS":
+      return getGreatValueStaysCmsListings(payload);
+    case "TRENDING_STAYS":
+      return getTrendingStaysCmsListings(payload);
     case "LISTING_CARD_CAROUSEL":
     default:
       return getCmsEligibleListings(payload);
@@ -1242,6 +1265,95 @@ async function getNearbyCmsListings(payload: ListingSelectionPayload): Promise<D
   return getCmsEligibleListings(payload);
 }
 
+// Discovery row type resolvers
+async function getGuestFavouritesCmsListings(payload: ListingSelectionPayload): Promise<DiscoveryListing[]> {
+  // Filter for guest favorite qualified listings
+  const allListings = await getDiscoveryCandidateListings();
+  const guestFavourites = allListings.filter((l) => qualificationService.isGuestFavorite(l));
+  // Apply other filters from payload
+  let filtered = guestFavourites;
+  if (payload.city) filtered = filtered.filter((l) => l.city?.toLowerCase() === payload.city!.toLowerCase());
+  if (payload.country) filtered = filtered.filter((l) => l.country?.toLowerCase() === payload.country!.toLowerCase());
+  // Sort
+  filtered.sort((a, b) => calculatePopularityScore(b) - calculatePopularityScore(a));
+  return filtered.slice(0, payload.limit);
+}
+
+async function getPopularHomesCmsListings(payload: ListingSelectionPayload): Promise<DiscoveryListing[]> {
+  // Use the generic resolver with popularity sort
+  const popularPayload = { ...payload, sortBy: payload.sortBy ?? "POPULARITY" };
+  return getCmsEligibleListings(popularPayload);
+}
+
+async function getLuxuryVillasCmsListings(payload: ListingSelectionPayload): Promise<DiscoveryListing[]> {
+  const luxuryPayload = { 
+    ...payload, 
+    minPrice: payload.minPrice ?? 25000, 
+    sortBy: payload.sortBy ?? "PRICE_DESC" 
+  };
+  return getCmsEligibleListings(luxuryPayload);
+}
+
+async function getTopRated5StarCmsListings(payload: ListingSelectionPayload): Promise<DiscoveryListing[]> {
+  const topRatedPayload = { 
+    ...payload, 
+    sortBy: "RATING",
+    minRating: payload.minRating ?? 4.7,
+  };
+  return getCmsEligibleListings(topRatedPayload);
+}
+
+async function getCityApartmentsCmsListings(payload: ListingSelectionPayload): Promise<DiscoveryListing[]> {
+  if (!payload.category) return [];
+  return getCmsEligibleListings(payload);
+}
+
+async function getCozyCabinsCmsListings(payload: ListingSelectionPayload): Promise<DiscoveryListing[]> {
+  if (!payload.category) return [];
+  return getCmsEligibleListings(payload);
+}
+
+async function getFamilyFriendlyHomesCmsListings(payload: ListingSelectionPayload): Promise<DiscoveryListing[]> {
+  const familyPayload = { 
+    ...payload, 
+    guests: payload.guests ?? 4,
+    sortBy: payload.sortBy ?? "POPULARITY" 
+  };
+  return getCmsEligibleListings(familyPayload);
+}
+
+async function getRecommendedStaysCmsListings(payload: ListingSelectionPayload): Promise<DiscoveryListing[]> {
+  const recommendedPayload = { ...payload, sortBy: payload.sortBy ?? "POPULARITY" };
+  return getCmsEligibleListings(recommendedPayload);
+}
+
+async function getSuperhostStaysCmsListings(payload: ListingSelectionPayload): Promise<DiscoveryListing[]> {
+  // Filter for superhost listings
+  const allListings = await getDiscoveryCandidateListings();
+  const superhostListings = allListings.filter((l) => qualificationService.isSuperhost(l.host));
+  // Apply other filters from payload
+  let filtered = superhostListings;
+  if (payload.city) filtered = filtered.filter((l) => l.city?.toLowerCase() === payload.city!.toLowerCase());
+  if (payload.country) filtered = filtered.filter((l) => l.country?.toLowerCase() === payload.country!.toLowerCase());
+  // Sort
+  filtered.sort((a, b) => calculatePopularityScore(b) - calculatePopularityScore(a));
+  return filtered.slice(0, payload.limit);
+}
+
+async function getGreatValueStaysCmsListings(payload: ListingSelectionPayload): Promise<DiscoveryListing[]> {
+  const valuePayload = { 
+    ...payload, 
+    maxPrice: payload.maxPrice ?? 18000, 
+    sortBy: payload.sortBy ?? "POPULARITY" 
+  };
+  return getCmsEligibleListings(valuePayload);
+}
+
+async function getTrendingStaysCmsListings(payload: ListingSelectionPayload): Promise<DiscoveryListing[]> {
+  const trendingPayload = { ...payload, sortBy: payload.sortBy ?? "POPULARITY" };
+  return getCmsEligibleListings(trendingPayload);
+}
+
 async function resolvePublishedCmsHomepageRows(): Promise<CmsHomepageRow[]> {
   const managedConfiguration = await homepageSectionsService.getPublishedConfiguration();
   if (managedConfiguration) {
@@ -1259,6 +1371,18 @@ async function resolvePublishedCmsHomepageRows(): Promise<CmsHomepageRow[]> {
       "TRENDING_PROPERTIES",
       "TOP_RATED_STAYS",
       "NEARBY_PROPERTIES",
+      // Discovery row types
+      "GUEST_FAVOURITES",
+      "POPULAR_HOMES",
+      "LUXURY_VILLAS",
+      "TOP_RATED_5_STAR_STAYS",
+      "CITY_APARTMENTS",
+      "COZY_CABINS",
+      "FAMILY_FRIENDLY_HOMES",
+      "RECOMMENDED_STAYS",
+      "SUPERHOST_STAYS",
+      "GREAT_VALUE_STAYS",
+      "TRENDING_STAYS",
     ] as const;
 
     const managedRows = await Promise.all(managedConfiguration.sections
@@ -1492,29 +1616,110 @@ async function assembleHomepageData(params: {
   const seenListingIds = new Set<string>();
   const addSection = createSectionBuilder(seenListingIds, sections);
 
-  // Published CMS rows are added first so curated content retains its
-  // configured listing order before the general discovery rows deduplicate
-  // their cards. The public CMS service only exposes published revisions.
+  // Load published CMS configuration for discovery rows
+  let cmsDiscoverySections: Map<string, CmsHomepageRow> = new Map();
   try {
     const cmsRows = await resolvePublishedCmsHomepageRows();
+    // Map by templateId for discovery row types
+    const discoveryTemplateIds = new Set([
+      "GUEST_FAVOURITES",
+      "POPULAR_HOMES",
+      "LUXURY_VILLAS",
+      "TOP_RATED_5_STAR_STAYS",
+      "CITY_APARTMENTS",
+      "COZY_CABINS",
+      "FAMILY_FRIENDLY_HOMES",
+      "RECOMMENDED_STAYS",
+      "SUPERHOST_STAYS",
+      "GREAT_VALUE_STAYS",
+      "TRENDING_STAYS",
+      "NEWLY_PUBLISHED_STAYS",
+    ]);
+    for (const row of cmsRows) {
+      // Extract templateId from row id or use a mapping
+      // For now, match by title/id patterns
+      const templateId = mapRowIdToTemplateId(row.id);
+      if (discoveryTemplateIds.has(templateId)) {
+        cmsDiscoverySections.set(templateId, row);
+      }
+    }
+    // Add all CMS rows first (custom collections)
     cmsRows.forEach((row, index) => {
-      addSection({
-        id: row.id,
-        title: row.title,
-        subtitle: row.subtitle || undefined,
-        type: "FEATURED",
-        source: "RECOMMENDATION",
-        priority: 5 + index,
-        candidates: row.listings.map((listing) => ({ listing })),
-        seeAllHref: row.seeAllHref,
-        minItems: 1,
-      });
+      if (!discoveryTemplateIds.has(mapRowIdToTemplateId(row.id))) {
+        addSection({
+          id: row.id,
+          title: row.title,
+          subtitle: row.subtitle || undefined,
+          type: "FEATURED",
+          source: "RECOMMENDATION",
+          priority: 5 + index,
+          candidates: row.listings.map((listing) => ({ listing })),
+          seeAllHref: row.seeAllHref,
+          minItems: 1,
+        });
+      }
     });
   } catch (error) {
-    // A malformed legacy CMS document must not take down discovery. Invalid
-    // rows are omitted until they are corrected and published again.
     console.warn("[homepage] Unable to resolve CMS property rows:", error);
   }
+
+  // Map CMS row IDs to template IDs for discovery rows
+  function mapRowIdToTemplateId(rowId: string): string {
+    if (rowId.includes("guest-favourite") || rowId.includes("guest_favourite")) return "GUEST_FAVOURITES";
+    if (rowId.includes("popular-home") || rowId.includes("popular_home")) return "POPULAR_HOMES";
+    if (rowId.includes("luxury-villa") || rowId.includes("luxury_villa")) return "LUXURY_VILLAS";
+    if (rowId.includes("top-rated-5-star") || rowId.includes("top_rated_5_star")) return "TOP_RATED_5_STAR_STAYS";
+    if (rowId.includes("city-apartment") || rowId.includes("city_apartment")) return "CITY_APARTMENTS";
+    if (rowId.includes("cozy-cabin") || rowId.includes("cozy_cabin")) return "COZY_CABINS";
+    if (rowId.includes("family-friendly") || rowId.includes("family_friendly")) return "FAMILY_FRIENDLY_HOMES";
+    if (rowId.includes("recommended-stay") || rowId.includes("recommended_stay")) return "RECOMMENDED_STAYS";
+    if (rowId.includes("superhost-stay") || rowId.includes("superhost_stay")) return "SUPERHOST_STAYS";
+    if (rowId.includes("great-value") || rowId.includes("great_value")) return "GREAT_VALUE_STAYS";
+    if (rowId.includes("trending-stay") || rowId.includes("trending_stay")) return "TRENDING_STAYS";
+    if (rowId.includes("newly-added") || rowId.includes("newly_added") || rowId.includes("newly-published") || rowId.includes("newly_published")) return "NEWLY_PUBLISHED_STAYS";
+    return "";
+  }
+
+  // Helper to add a discovery row, checking CMS config first
+  const addDiscoveryRow = async (templateId: string, defaultSection: Omit<Parameters<typeof addSection>[0], "candidates"> & { 
+    candidates?: Parameters<typeof addSection>[0]["candidates"];
+    getCandidates: () => Promise<Array<{ listing: DiscoveryListing }>>;
+  }) => {
+    const cmsRow = cmsDiscoverySections.get(templateId);
+    if (cmsRow) {
+      // Use CMS configuration
+      const candidates = await defaultSection.getCandidates();
+      if (candidates.length >= MIN_PROPERTY_CAROUSEL) {
+        addSection({
+          id: cmsRow.id,
+          title: cmsRow.title,
+          subtitle: cmsRow.subtitle || undefined,
+          type: defaultSection.type,
+          source: defaultSection.source,
+          priority: defaultSection.priority,
+          candidates,
+          seeAllHref: cmsRow.seeAllHref,
+          minItems: 1,
+        });
+      }
+    } else {
+      // Use hardcoded default
+      const candidates = await defaultSection.getCandidates();
+      if (candidates.length >= MIN_PROPERTY_CAROUSEL) {
+        addSection({
+          id: defaultSection.id,
+          title: defaultSection.title,
+          subtitle: defaultSection.subtitle,
+          type: defaultSection.type,
+          source: defaultSection.source,
+          priority: defaultSection.priority,
+          candidates,
+          seeAllHref: defaultSection.seeAllHref,
+          minItems: defaultSection.minItems,
+        });
+      }
+    }
+  };
 
   if (isSearchAware && searchContext) {
     // =========================================================================
@@ -1909,7 +2114,7 @@ async function assembleHomepageData(params: {
     // Add all discovery rows to SEARCH mode under "Others" (priority >= 100)
     addCuratedDiscoverySections(100);
 
-  } else {
+} else {
     // =========================================================================
     // DEFAULT HOMEPAGE ENGINE (User has not searched anything yet)
     // =========================================================================
@@ -1918,296 +2123,292 @@ async function assembleHomepageData(params: {
       ...requestContext,
     });
 
-    // Curated discovery sections for DEFAULT mode
-    const addCuratedDiscoverySections = (priorityBase: number = 0) => {
-      // 1. Popular homes / Most popular stays (Centralized Popularity Score)
-      const hasCityPopularHomes = sections.some((s) => s.id === "popular-homes");
-      const popularRankedListings = allListings.slice().sort(
-        (a, b) => calculatePopularityScore(b) - calculatePopularityScore(a),
-      );
-      addSection({
-        id: hasCityPopularHomes ? "most-popular-stays" : "popular-homes-global",
-        title: hasCityPopularHomes ? "Most popular stays" : "Popular homes",
-        type: "FEATURED",
-        source: "RECOMMENDATION",
-        priority: priorityBase > 0 ? 122 : 85,
-        candidates: popularRankedListings.map((listing) => ({ listing })),
-        seeAllHref: "/listings?sortBy=most_reviewed",
-      });
-
-      // 2. Luxury villas & private estates
-      const villaCandidates = allListings
-        .filter((l) => {
-          const pt = (l.propertyType || "").toUpperCase();
-          const titleLower = l.title.toLowerCase();
-          const hasPool = Boolean(l.amenities && (l.amenities.includes("private_pool") || l.amenities.includes("pool")));
-          return (
-            pt === "VILLA" ||
-            pt === "ESTATE" ||
-            titleLower.includes("villa") ||
-            titleLower.includes("estate") ||
-            hasPool ||
-            (l.price >= 25000 && l.guests >= 4)
-          );
-        })
-        .sort((a, b) => b.price - a.price);
-
-      if (villaCandidates.length >= MIN_PROPERTY_CAROUSEL) {
-        addSection({
-          id: "luxury-villas",
-          title: "Luxury villas & private estates",
-          type: "PROPERTY",
-          source: "RECOMMENDATION",
-          priority: 125,
-          candidates: villaCandidates.map((listing) => ({ listing })),
-          seeAllHref: "/listings?propertyType=VILLA",
-        });
-      }
-
-      // 3. Top-rated 5-star stays
-      const topRatedCandidates = allListings
-        .slice()
-        .filter((l) => typeof l.rating === "number" && l.rating >= 4.7)
-        .sort((a, b) => (b.rating || 0) - (a.rating || 0));
-
-      if (topRatedCandidates.length >= MIN_PROPERTY_CAROUSEL) {
-        addSection({
-          id: "top-rated-stays",
-          title: "Top-rated 5-star stays",
-          type: "PROPERTY",
-          source: "RECOMMENDATION",
-          priority: 130,
-          candidates: topRatedCandidates.map((listing) => ({ listing })),
-          seeAllHref: "/listings?sortBy=top_rated",
-        });
-      }
-
-      // 4. City lofts & modern apartments
-      const apartmentCandidates = allListings.filter((l) => {
-        const pt = (l.propertyType || "").toUpperCase();
-        const titleLower = l.title.toLowerCase();
-        return (
-          pt === "APARTMENT" ||
-          pt === "LOFT" ||
-          pt === "STUDIO" ||
-          pt === "PENTHOUSE" ||
-          titleLower.includes("apartment") ||
-          titleLower.includes("loft") ||
-          titleLower.includes("studio") ||
-          titleLower.includes("penthouse") ||
-          titleLower.includes("flat")
-        );
-      });
-
-      if (apartmentCandidates.length >= MIN_PROPERTY_CAROUSEL) {
-        addSection({
-          id: "city-apartments",
-          title: "City lofts & modern apartments",
-          type: "PROPERTY",
-          source: "RECOMMENDATION",
-          priority: 135,
-          candidates: apartmentCandidates.map((listing) => ({ listing })),
-          seeAllHref: "/listings?propertyType=APARTMENT",
-        });
-      }
-
-      // 5. Cozy cabins & countryside retreats
-      const cabinCandidates = allListings.filter((l) => {
-        const pt = (l.propertyType || "").toUpperCase();
-        const titleLower = l.title.toLowerCase();
-        const descLower = (l.description || "").toLowerCase();
-        return (
-          pt === "CABIN" ||
-          pt === "GUEST_HOUSE" ||
-          pt === "COTTAGE" ||
-          pt === "HOUSE" ||
-          titleLower.includes("cabin") ||
-          titleLower.includes("cottage") ||
-          titleLower.includes("chalet") ||
-          titleLower.includes("retreat") ||
-          titleLower.includes("countryside") ||
-          titleLower.includes("woodland") ||
-          descLower.includes("cabin") ||
-          descLower.includes("cottage")
-        );
-      });
-
-      if (cabinCandidates.length >= MIN_PROPERTY_CAROUSEL) {
-        addSection({
-          id: "cozy-cabins",
-          title: "Cozy cabins & countryside retreats",
-          type: "PROPERTY",
-          source: "RECOMMENDATION",
-          priority: 140,
-          candidates: cabinCandidates.map((listing) => ({ listing })),
-          seeAllHref: "/listings?propertyType=CABIN",
-        });
-      }
-
-      // 6. Spacious family-friendly homes
-      const familyCandidates = allListings
-        .filter((l) => l.guests >= 4 || (typeof l.bedrooms === "number" && l.bedrooms >= 2))
-        .sort((a, b) => b.guests - a.guests);
-
-      if (familyCandidates.length >= MIN_PROPERTY_CAROUSEL) {
-        addSection({
-          id: "family-friendly-homes",
-          title: "Spacious family-friendly homes",
-          type: "PROPERTY",
-          source: "RECOMMENDATION",
-          priority: 145,
-          candidates: familyCandidates.map((listing) => ({ listing })),
-          seeAllHref: "/listings?guests=4",
-        });
-      }
-
-      // 7. Recommended stays (Priority 150)
-      addSection({
-        id: "recommended-for-you",
-        title: "Recommended stays",
-        type: "PROPERTY",
-        source: "RECOMMENDATION",
-        priority: 150,
-        candidates: allListings.slice().sort((a, b) => calculatePopularityScore(b) - calculatePopularityScore(a) || a.id.localeCompare(b.id)).map((listing) => ({ listing })),
-        seeAllHref: "/listings?sortBy=recommended",
-      });
-
-      // 8. Stays hosted by Superhosts
-      const superhostCandidates = allListings.filter((l) => qualificationService.isSuperhost(l.host));
-      if (superhostCandidates.length >= MIN_PROPERTY_CAROUSEL) {
-        addSection({
-          id: "superhost-stays",
-          title: "Stays hosted by Superhosts",
-          type: "PROPERTY",
-          source: "RECOMMENDATION",
-          priority: 155,
-          candidates: superhostCandidates.map((listing) => ({ listing })),
-          seeAllHref: "/listings?featured=true",
-        });
-      }
-
-      // 9. Great value stays
-      const sortedByPrice = allListings
-        .slice()
-        .sort((a, b) => (a.weekdayBasePrice ?? a.price) - (b.weekdayBasePrice ?? b.price));
-      const affordableCutoff = sortedByPrice[Math.floor(sortedByPrice.length * 0.5)]?.price || 18000;
-      const greatValueCandidates = allListings
-        .filter((l) => (l.weekdayBasePrice ?? l.price) <= affordableCutoff)
-        .sort((a, b) => calculatePopularityScore(b) - calculatePopularityScore(a));
-
-      if (greatValueCandidates.length >= MIN_PROPERTY_CAROUSEL) {
-        addSection({
-          id: "great-value-stays",
-          title: "Great value stays",
-          type: "PROPERTY",
-          source: "RECOMMENDATION",
-          priority: 160,
-          candidates: greatValueCandidates.map((listing) => ({ listing })),
-          seeAllHref: "/listings?sortBy=price_low",
-        });
-      }
-
-      // 10. Newly added stays
-      const newlyAdded = allListings
-        .slice()
-        .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
-
-      if (newlyAdded.length >= MIN_PROPERTY_CAROUSEL) {
-        addSection({
-          id: "newly-added-stays",
-          title: "Newly added stays",
-          type: "PROPERTY",
-          source: "RECOMMENDATION",
-          priority: 165,
-          candidates: newlyAdded.map((listing) => ({ listing })),
-          seeAllHref: "/listings?sortBy=newest",
-        });
-      }
-    };
-
     // 1. Priority 50: Guest favourites
-    const guestFavourites = allListings.filter((l) => qualificationService.isGuestFavorite(l));
-    if (guestFavourites.length >= MIN_PROPERTY_CAROUSEL) {
-      addSection({
-        id: "guest-favourites",
-        title: "Guest favourites",
-        type: "FEATURED",
-        source: "RECOMMENDATION",
-        priority: 50,
-        candidates: guestFavourites.map((listing) => ({ listing })),
-        seeAllHref: "/listings?featured=true",
-      });
-    }
+    await addDiscoveryRow("GUEST_FAVOURITES", {
+      id: "guest-favourites",
+      title: "Guest favourites",
+      type: "FEATURED",
+      source: "RECOMMENDATION",
+      priority: 50,
+      seeAllHref: "/listings?featured=true",
+      getCandidates: async () => {
+        const guestFavourites = allListings.filter((l) => qualificationService.isGuestFavorite(l));
+        return guestFavourites.map((listing) => ({ listing }));
+      },
+    });
 
     // 2. Priority 80: Popular homes in nearby / prominent cities
     if (popularHomesResolution.enabled && popularHomesResolution.city) {
-      const popularCityListings = allListings.filter(
-        (l) => l.city?.toLowerCase() === popularHomesResolution.city!.toLowerCase(),
-      );
-      if (popularCityListings.length >= MIN_PROPERTY_CAROUSEL) {
-        addSection({
-          id: "popular-homes",
-          title: popularHomesResolution.title || `Popular homes in ${popularHomesResolution.city}`,
-          type: "FEATURED",
-          source: "NEARBY",
-          priority: 80,
-          candidates: popularCityListings.map((listing) => ({
-            listing,
-          })),
-          seeAllHref: `/listings?city=${encodeURIComponent(popularHomesResolution.city)}`,
-        });
-      }
+      await addDiscoveryRow("POPULAR_HOMES", {
+        id: "popular-homes",
+        title: popularHomesResolution.title || `Popular homes in ${popularHomesResolution.city}`,
+        type: "FEATURED",
+        source: "NEARBY",
+        priority: 80,
+        seeAllHref: `/listings?city=${encodeURIComponent(popularHomesResolution.city)}`,
+        getCandidates: async () => {
+          const popularCityListings = allListings.filter(
+            (l) => l.city?.toLowerCase() === popularHomesResolution.city!.toLowerCase(),
+          );
+          return popularCityListings.map((listing) => ({ listing }));
+        },
+      });
     }
 
     // 3. Priority 100: Popular stays near you (if current location detected)
     if (userLocation.city) {
-      const nearUserListings = allListings.filter(
-        (l) => l.city?.toLowerCase() === userLocation.city!.toLowerCase(),
-      );
-      addSection({
+      await addDiscoveryRow("POPULAR_HOMES", {
         id: "popular-stays-near-you",
         title: `Popular stays near ${userLocation.city}`,
         subtitle: "Based on your current location",
         type: "LOCATION",
         source: "CURRENT_LOCATION",
         priority: 100,
-        candidates: nearUserListings.map((listing) => ({ listing })),
         seeAllHref: `/listings?city=${encodeURIComponent(userLocation.city)}`,
+        getCandidates: async () => {
+          const nearUserListings = allListings.filter(
+            (l) => l.city?.toLowerCase() === userLocation.city!.toLowerCase(),
+          );
+          return nearUserListings.map((listing) => ({ listing }));
+        },
       });
     }
 
     // 4. Priority 110: Trending in your country (if country known)
     if (userLocation.country) {
-      const inCountryListings = allListings.filter(
-        (l) => l.country?.toLowerCase() === userLocation.country!.toLowerCase(),
-      );
-      addSection({
+      await addDiscoveryRow("TRENDING_STAYS", {
         id: "trending-in-country",
         title: `Trending in ${userLocation.country}`,
         type: "PROPERTY",
         source: "TRENDING",
         priority: 110,
-        candidates: inCountryListings.map((listing) => ({ listing })),
         seeAllHref: `/listings?country=${encodeURIComponent(userLocation.country)}`,
+        getCandidates: async () => {
+          const inCountryListings = allListings.filter(
+            (l) => l.country?.toLowerCase() === userLocation.country!.toLowerCase(),
+          );
+          return inCountryListings.map((listing) => ({ listing }));
+        },
       });
     }
 
     // 5. Priority 120: Trending stays (scored centrally)
-    const trendingListings = allListings.slice().sort(
-      (a, b) => calculateTrendingScore(b) - calculateTrendingScore(a),
-    );
-    addSection({
+    await addDiscoveryRow("TRENDING_STAYS", {
       id: "trending-stays",
       title: "Trending properties",
       type: "PROPERTY",
       source: "TRENDING",
       priority: 120,
-      candidates: trendingListings.map((listing) => ({ listing })),
       seeAllHref: "/listings?sortBy=top_rated",
+      getCandidates: async () => {
+        const trendingListings = allListings.slice().sort(
+          (a, b) => calculateTrendingScore(b) - calculateTrendingScore(a),
+        );
+        return trendingListings.map((listing) => ({ listing }));
+      },
     });
 
-    // 6. Curated discovery rows for DEFAULT mode (Popular homes, Villas, Top-rated, City lofts, Cabins, Family homes, Recommended, Superhosts, Great value, Newly added)
-    addCuratedDiscoverySections(0);
+    // 6. Curated discovery rows for DEFAULT mode
+    // Popular homes / Most popular stays
+    await addDiscoveryRow("POPULAR_HOMES", {
+      id: "popular-homes-global",
+      title: "Popular homes",
+      type: "FEATURED",
+      source: "RECOMMENDATION",
+      priority: 85,
+      seeAllHref: "/listings?sortBy=most_reviewed",
+      getCandidates: async () => {
+        const popularRankedListings = allListings.slice().sort(
+          (a, b) => calculatePopularityScore(b) - calculatePopularityScore(a),
+        );
+        return popularRankedListings.map((listing) => ({ listing }));
+      },
+    });
+
+    // Luxury villas & private estates
+    await addDiscoveryRow("LUXURY_VILLAS", {
+      id: "luxury-villas",
+      title: "Luxury villas & private estates",
+      type: "PROPERTY",
+      source: "RECOMMENDATION",
+      priority: 125,
+      seeAllHref: "/listings?propertyType=VILLA",
+      getCandidates: async () => {
+        const villaCandidates = allListings
+          .filter((l) => {
+            const pt = (l.propertyType || "").toUpperCase();
+            const titleLower = l.title.toLowerCase();
+            const hasPool = Boolean(l.amenities && (l.amenities.includes("private_pool") || l.amenities.includes("pool")));
+            return (
+              pt === "VILLA" ||
+              pt === "ESTATE" ||
+              titleLower.includes("villa") ||
+              titleLower.includes("estate") ||
+              hasPool ||
+              (l.price >= 25000 && l.guests >= 4)
+            );
+          })
+          .sort((a, b) => b.price - a.price);
+        return villaCandidates.map((listing) => ({ listing }));
+      },
+    });
+
+    // Top-rated 5-star stays
+    await addDiscoveryRow("TOP_RATED_5_STAR_STAYS", {
+      id: "top-rated-stays",
+      title: "Top-rated 5-star stays",
+      type: "PROPERTY",
+      source: "RECOMMENDATION",
+      priority: 130,
+      seeAllHref: "/listings?sortBy=top_rated",
+      getCandidates: async () => {
+        const topRatedCandidates = allListings
+          .slice()
+          .filter((l) => typeof l.rating === "number" && l.rating >= 4.7)
+          .sort((a, b) => (b.rating || 0) - (a.rating || 0));
+        return topRatedCandidates.map((listing) => ({ listing }));
+      },
+    });
+
+    // City lofts & modern apartments
+    await addDiscoveryRow("CITY_APARTMENTS", {
+      id: "city-apartments",
+      title: "City lofts & modern apartments",
+      type: "PROPERTY",
+      source: "RECOMMENDATION",
+      priority: 135,
+      seeAllHref: "/listings?propertyType=APARTMENT",
+      getCandidates: async () => {
+        const apartmentCandidates = allListings.filter((l) => {
+          const pt = (l.propertyType || "").toUpperCase();
+          const titleLower = l.title.toLowerCase();
+          return (
+            pt === "APARTMENT" ||
+            pt === "LOFT" ||
+            pt === "STUDIO" ||
+            pt === "PENTHOUSE" ||
+            titleLower.includes("apartment") ||
+            titleLower.includes("loft") ||
+            titleLower.includes("studio") ||
+            titleLower.includes("penthouse") ||
+            titleLower.includes("flat")
+          );
+        });
+        return apartmentCandidates.map((listing) => ({ listing }));
+      },
+    });
+
+    // Cozy cabins & countryside retreats
+    await addDiscoveryRow("COZY_CABINS", {
+      id: "cozy-cabins",
+      title: "Cozy cabins & countryside retreats",
+      type: "PROPERTY",
+      source: "RECOMMENDATION",
+      priority: 140,
+      seeAllHref: "/listings?propertyType=CABIN",
+      getCandidates: async () => {
+        const cabinCandidates = allListings.filter((l) => {
+          const pt = (l.propertyType || "").toUpperCase();
+          const titleLower = l.title.toLowerCase();
+          const descLower = (l.description || "").toLowerCase();
+          return (
+            pt === "CABIN" ||
+            pt === "GUEST_HOUSE" ||
+            pt === "COTTAGE" ||
+            pt === "HOUSE" ||
+            titleLower.includes("cabin") ||
+            titleLower.includes("cottage") ||
+            titleLower.includes("chalet") ||
+            titleLower.includes("retreat") ||
+            titleLower.includes("countryside") ||
+            titleLower.includes("woodland") ||
+            descLower.includes("cabin") ||
+            descLower.includes("cottage")
+          );
+        });
+        return cabinCandidates.map((listing) => ({ listing }));
+      },
+    });
+
+    // Spacious family-friendly homes
+    await addDiscoveryRow("FAMILY_FRIENDLY_HOMES", {
+      id: "family-friendly-homes",
+      title: "Spacious family-friendly homes",
+      type: "PROPERTY",
+      source: "RECOMMENDATION",
+      priority: 145,
+      seeAllHref: "/listings?guests=4",
+      getCandidates: async () => {
+        const familyCandidates = allListings
+          .filter((l) => l.guests >= 4 || (typeof l.bedrooms === "number" && l.bedrooms >= 2))
+          .sort((a, b) => b.guests - a.guests);
+        return familyCandidates.map((listing) => ({ listing }));
+      },
+    });
+
+    // Recommended stays
+    await addDiscoveryRow("RECOMMENDED_STAYS", {
+      id: "recommended-for-you",
+      title: "Recommended stays",
+      type: "PROPERTY",
+      source: "RECOMMENDATION",
+      priority: 150,
+      seeAllHref: "/listings?sortBy=recommended",
+      getCandidates: async () => {
+        const recommendedCandidates = allListings.slice().sort((a, b) => calculatePopularityScore(b) - calculatePopularityScore(a) || a.id.localeCompare(b.id));
+        return recommendedCandidates.map((listing) => ({ listing }));
+      },
+    });
+
+    // Stays hosted by Superhosts
+    await addDiscoveryRow("SUPERHOST_STAYS", {
+      id: "superhost-stays",
+      title: "Stays hosted by Superhosts",
+      type: "PROPERTY",
+      source: "RECOMMENDATION",
+      priority: 155,
+      seeAllHref: "/listings?featured=true",
+      getCandidates: async () => {
+        const superhostCandidates = allListings.filter((l) => qualificationService.isSuperhost(l.host));
+        return superhostCandidates.map((listing) => ({ listing }));
+      },
+    });
+
+    // Great value stays
+    await addDiscoveryRow("GREAT_VALUE_STAYS", {
+      id: "great-value-stays",
+      title: "Great value stays",
+      type: "PROPERTY",
+      source: "RECOMMENDATION",
+      priority: 160,
+      seeAllHref: "/listings?sortBy=price_low",
+      getCandidates: async () => {
+        const sortedByPrice = allListings
+          .slice()
+          .sort((a, b) => (a.weekdayBasePrice ?? a.price) - (b.weekdayBasePrice ?? b.price));
+        const affordableCutoff = sortedByPrice[Math.floor(sortedByPrice.length * 0.5)]?.price || 18000;
+        const greatValueCandidates = allListings
+          .filter((l) => (l.weekdayBasePrice ?? l.price) <= affordableCutoff)
+          .sort((a, b) => calculatePopularityScore(b) - calculatePopularityScore(a));
+        return greatValueCandidates.map((listing) => ({ listing }));
+      },
+    });
+
+    // Newly added stays
+    await addDiscoveryRow("NEWLY_PUBLISHED_STAYS", {
+      id: "newly-added-stays",
+      title: "Newly added stays",
+      type: "PROPERTY",
+      source: "RECOMMENDATION",
+      priority: 165,
+      seeAllHref: "/listings?sortBy=newest",
+      getCandidates: async () => {
+        const newlyAdded = allListings
+          .slice()
+          .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+        return newlyAdded.map((listing) => ({ listing }));
+      },
+    });
   }
 
   // Sort all sections strictly by priority

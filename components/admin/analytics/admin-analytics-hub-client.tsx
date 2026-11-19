@@ -996,7 +996,7 @@ export function AdminAnalyticsHubClient({
             />
 
             {/* Comparison Mode Pill Switcher */}
-            <div className="hidden sm:inline-flex items-center gap-1 rounded-xl bg-[var(--surface-secondary)] p-1 border border-[var(--border)] text-xs">
+            {/* <div className="hidden sm:inline-flex items-center gap-1 rounded-xl bg-[var(--surface-secondary)] p-1 border border-[var(--border)] text-xs">
               <button
                 type="button"
                 onClick={() => handleComparisonChange("previous_period")}
@@ -1030,7 +1030,7 @@ export function AdminAnalyticsHubClient({
               >
                 No Comparison
               </button>
-            </div>
+            </div> */}
           </div>
 
           {/* Right Side: Dimension Filters (Currency, City, Listing) */}
