@@ -15,14 +15,22 @@ export async function invalidateCmsCache(type: string, slug?: string | null) {
       revalidateTag(`cms-${type.toLowerCase()}-${slug}`, "max");
     }
 
+  } catch (err) {
+    // Tag invalidation is supplementary here: the homepage's Redis cache is
+    // keyed by a version counter below, so a tag failure must not prevent the
+    // authoritative public data from being refreshed.
+    console.warn("[cms-cache] Tag revalidation warning:", err);
+  }
+
+  try {
     // Invalidate affected frontend pages
     switch (type) {
       case "HOMEPAGE_BANNER":
       case "HERO_SECTION":
       case "FEATURED_CITIES":
-        // Homepage discovery is cached in Redis independently of the Next
-        // route cache. Bump its scoped version so a publish/unpublish never
-        // leaves an older destination selection visible until TTL expiry.
+        // Homepage discovery has its own Redis cache. A scoped version bump
+        // makes every process resolve a fresh entry without scanning or
+        // clearing unrelated discovery keys.
         await incrCounter(CACHE_KEYS.FEATURED_DESTINATIONS_VER());
         revalidatePath("/");
         break;
@@ -47,6 +55,6 @@ export async function invalidateCmsCache(type: string, slug?: string | null) {
         break;
     }
   } catch (err) {
-    console.warn("[cms-cache] Cache revalidation warning:", err);
+    console.warn("[cms-cache] Route cache revalidation warning:", err);
   }
 }

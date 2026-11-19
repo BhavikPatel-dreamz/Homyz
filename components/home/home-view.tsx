@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useState, useTransition } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { AppHeader } from "@/components/dashboard/app-header";
@@ -33,7 +33,7 @@ export interface HomeViewProps {
   sections?: HomepageSection[];
   recentSearchSections?: HomepageSection[];
   trendingLocations?: TrendingLocation[];
-  featuredDestinations?: { title: string; subtitle: string; layout: "GRID" | "CAROUSEL" } | null;
+  featuredDestinations?: { title: string; subtitle: string } | null;
   canFavorite?: boolean;
   mode?: "DEFAULT" | "SEARCH";
   searchContext?: SearchContext | null;
@@ -75,7 +75,86 @@ export function HomeView({
   const activeContext = isCleared ? null : (clientActiveContext ?? searchContext);
   const [showContinueSearchingBar, setShowContinueSearchingBar] = useState(false);
   const [clientPastSearchSections, setClientPastSearchSections] = useState<HomepageSection[]>([]);
+  const [destinationActiveIndex, setDestinationActiveIndex] = useState(0);
+  const [destinationPageCount, setDestinationPageCount] = useState(1);
+  const [destinationTrack, setDestinationTrack] = useState<HTMLDivElement | null>(null);
+  const destinationTrackRef = useRef<HTMLDivElement>(null);
+  const destinationSlideStepRef = useRef(260);
+  const destinationScrollRafRef = useRef<number | null>(null);
   const pastSearchSections = clientPastSearchSections.length > 0 ? clientPastSearchSections : recentSearchSections;
+
+  const setDestinationTrackRef = useCallback((node: HTMLDivElement | null) => {
+    destinationTrackRef.current = node;
+    setDestinationTrack(node);
+  }, []);
+
+  const updateDestinationCarousel = useCallback(() => {
+    const track = destinationTrack;
+    const firstCard = track?.firstElementChild as HTMLElement | null;
+    if (!track || !firstCard) return;
+
+    const styles = window.getComputedStyle(track);
+    const step = firstCard.offsetWidth + Number.parseFloat(styles.columnGap || "12");
+    if (!step) return;
+
+    destinationSlideStepRef.current = step;
+    const maxScroll = Math.max(0, track.scrollWidth - track.clientWidth);
+    const pageCount = Math.max(1, Math.round(maxScroll / step) + 1);
+    const activeIndex = Math.min(pageCount - 1, Math.max(0, Math.round(track.scrollLeft / step)));
+
+    setDestinationPageCount((current) => current === pageCount ? current : pageCount);
+    setDestinationActiveIndex((current) => current === activeIndex ? current : activeIndex);
+  }, [destinationTrack]);
+
+  useEffect(() => {
+    const track = destinationTrack;
+    if (!track || trendingLocations.length === 0) return;
+
+    const initialFrame = requestAnimationFrame(updateDestinationCarousel);
+    const observer = new ResizeObserver(updateDestinationCarousel);
+    observer.observe(track);
+    return () => {
+      observer.disconnect();
+      cancelAnimationFrame(initialFrame);
+      if (destinationScrollRafRef.current != null) {
+        cancelAnimationFrame(destinationScrollRafRef.current);
+      }
+    };
+  }, [destinationTrack, trendingLocations.length, updateDestinationCarousel]);
+
+  const handleDestinationScroll = useCallback(() => {
+    if (destinationScrollRafRef.current != null) return;
+    destinationScrollRafRef.current = requestAnimationFrame(() => {
+      destinationScrollRafRef.current = null;
+      updateDestinationCarousel();
+    });
+  }, [updateDestinationCarousel]);
+
+  const moveDestinationCarousel = (direction: -1 | 1) => {
+    const track = destinationTrackRef.current;
+    if (!track) return;
+    const maxScroll = Math.max(0, track.scrollWidth - track.clientWidth);
+    const step = destinationSlideStepRef.current;
+    if (maxScroll <= 0 || !step) return;
+
+    if (direction === -1 && track.scrollLeft <= 15) {
+      track.scrollTo({ left: maxScroll, behavior: "smooth" });
+    } else if (direction === 1 && track.scrollLeft >= maxScroll - 15) {
+      track.scrollTo({ left: 0, behavior: "smooth" });
+    } else {
+      track.scrollBy({ left: direction * step, behavior: "smooth" });
+    }
+  };
+
+  const goToDestinationPosition = (index: number) => {
+    const track = destinationTrackRef.current;
+    if (!track) return;
+    const maxScroll = Math.max(0, track.scrollWidth - track.clientWidth);
+    track.scrollTo({
+      left: Math.min(index * destinationSlideStepRef.current, maxScroll),
+      behavior: "smooth",
+    });
+  };
 
   // Load client-persisted search contexts & recently viewed properties on mount without blocking initial paint
   useEffect(() => {
@@ -643,7 +722,7 @@ export function HomeView({
           {trendingLocations.length > 0 && (
             <LazySection priority={false}>
               <section className="mt-8 sm:mt-[72px]">
-                <div className="mb-4 sm:mb-6 flex items-center justify-between gap-3">
+                <div className="mb-4 flex items-center justify-between gap-3 sm:mb-6">
                   <div>
                     <h2 className="text-[20px] sm:text-[22px] font-medium leading-7 sm:leading-8 tracking-[-.35px] text-[#1f1f1f]">
                       {featuredDestinations?.title || t("home_trending_destinations", "Trending destinations")}
@@ -652,13 +731,41 @@ export function HomeView({
                       <p className="mt-1 text-sm text-zinc-500">{featuredDestinations.subtitle}</p>
                     )}
                   </div>
+                  {destinationPageCount > 1 && (
+                    <div className="flex shrink-0 items-center gap-2 sm:gap-3">
+                      <button
+                        type="button"
+                        onClick={() => moveDestinationCarousel(-1)}
+                        aria-label="Previous destinations"
+                        className="flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full border border-zinc-300 bg-white text-zinc-800 transition-[width,background-color] duration-200 hover:bg-zinc-100 sm:size-10 sm:border-[#727272] sm:text-[#1f1f1f] sm:hover:w-[60px] sm:hover:bg-[#f3f4f5] sm:focus-visible:w-[60px] sm:focus-visible:bg-[#f3f4f5] sm:focus-visible:outline-none sm:focus-visible:ring-2 sm:focus-visible:ring-[#1f1f1f] sm:focus-visible:ring-offset-2 sm:active:w-[60px]"
+                      >
+                        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className="size-4 sm:size-5" stroke="currentColor" strokeWidth="1.75">
+                          <path d="m15 18-6-6 6-6" strokeLinecap="round" strokeLinejoin="round" />
+                        </svg>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => moveDestinationCarousel(1)}
+                        aria-label="Next destinations"
+                        className="flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full border border-zinc-300 bg-white text-zinc-800 transition-[width,background-color] duration-200 hover:bg-zinc-100 sm:size-10 sm:border-[#727272] sm:text-[#1f1f1f] sm:hover:w-[60px] sm:hover:bg-[#f3f4f5] sm:focus-visible:w-[60px] sm:focus-visible:bg-[#f3f4f5] sm:focus-visible:outline-none sm:focus-visible:ring-2 sm:focus-visible:ring-[#1f1f1f] sm:focus-visible:ring-offset-2 sm:active:w-[60px]"
+                      >
+                        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className="size-4 sm:size-5" stroke="currentColor" strokeWidth="1.75">
+                          <path d="m9 18 6-6-6-6" strokeLinecap="round" strokeLinejoin="round" />
+                        </svg>
+                      </button>
+                    </div>
+                  )}
                 </div>
-                <div className={featuredDestinations?.layout === "CAROUSEL" ? "flex gap-3 overflow-x-auto pb-2" : "grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6"}>
+                <div
+                  ref={setDestinationTrackRef}
+                  onScroll={handleDestinationScroll}
+                  className="no-scrollbar grid snap-x snap-mandatory grid-flow-col auto-cols-[calc((100%-0.75rem)/2)] gap-3 overflow-x-auto overscroll-x-contain sm:auto-cols-[calc((100%-1.5rem)/3)] md:auto-cols-[calc((100%-2.25rem)/4)] lg:auto-cols-[calc((100%-4.5rem)/7)]"
+                >
                   {trendingLocations.map((location) => (
                     <Link
                       key={location.id}
                       href={location.href}
-                      className={`group relative block overflow-hidden rounded-[20px] border border-zinc-200 bg-white transition-transform ${featuredDestinations?.layout === "CAROUSEL" ? "w-[180px] shrink-0 sm:w-[210px]" : ""}`}
+                      className="group relative block min-w-0 snap-start overflow-hidden rounded-[20px] border border-zinc-200 bg-white transition-transform"
                     >
                       <div className="relative aspect-[3/4] w-full overflow-hidden">
                         {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -678,6 +785,23 @@ export function HomeView({
                     </Link>
                   ))}
                 </div>
+                {destinationPageCount > 1 && (
+                  <div className="mt-4 flex items-center justify-center gap-1.5 sm:mt-7 sm:gap-2">
+                    {Array.from({ length: Math.min(destinationPageCount, 6) }).map((_, index) => (
+                      <button
+                        key={index}
+                        type="button"
+                        aria-label={`Go to destination position ${index + 1}`}
+                        aria-current={index === Math.min(destinationActiveIndex, 5) ? "true" : undefined}
+                        onClick={() => goToDestinationPosition(index)}
+                        className={`cursor-pointer transition-all duration-300 ${index === Math.min(destinationActiveIndex, 5)
+                          ? "h-5 w-1.5 rounded-full bg-[#EBA900] sm:h-7 sm:w-2"
+                          : "h-3.5 w-1.5 rounded-full bg-[#ddddde] hover:bg-[#EBA900] sm:h-5 sm:w-2"
+                        }`}
+                      />
+                    ))}
+                  </div>
+                )}
               </section>
             </LazySection>
           )}

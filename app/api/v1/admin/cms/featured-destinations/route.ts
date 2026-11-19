@@ -22,9 +22,12 @@ export const GET = apiHandler(async (req) => {
 export const POST = apiHandler(async (req) => {
   const actor = await requireApiPermission(req, PERMISSIONS.CMS_EDIT);
   const body = await req.json();
-  const configuration = await materializeFeaturedDestinationConfig(
-    normalizeFeaturedDestinationConfig(body.configuration),
-  );
+  const normalizedConfig = normalizeFeaturedDestinationConfig(body.configuration);
+  // In AUTOMATIC mode, cities are not manually selected; clear them to avoid stale Manual/Hybrid selections.
+  const configuration = await materializeFeaturedDestinationConfig({
+    ...normalizedConfig,
+    cities: normalizedConfig.selectionMode === "AUTOMATIC" ? [] : normalizedConfig.cities,
+  });
   const expectedVersionNumber = typeof body.expectedVersionNumber === "number"
     ? body.expectedVersionNumber
     : undefined;

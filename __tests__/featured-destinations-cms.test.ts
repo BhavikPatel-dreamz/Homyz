@@ -17,6 +17,36 @@ describe("featured destinations CMS configuration", () => {
     assert.equal(payload.enabled, true);
   });
 
+  it("allows enough destinations for three desktop pages", () => {
+    const payload = FeaturedCitiesPayloadSchema.parse({
+      title: "Trending destinations",
+      maxDestinations: 21,
+      cities: [],
+    });
+
+    assert.equal(payload.maxDestinations, 21);
+  });
+
+  it("keeps selected covers in the draft payload", () => {
+    const payload = FeaturedCitiesPayloadSchema.parse({
+      title: "Trending destinations",
+      imageOverrides: { "destination-1": "/uploads/destinations/riyadh.jpg" },
+      cities: [],
+    });
+
+    assert.equal(payload.imageOverrides["destination-1"], "/uploads/destinations/riyadh.jpg");
+  });
+
+  it("accepts legacy layout values without persisting layout in new revisions", () => {
+    const payload = FeaturedCitiesPayloadSchema.parse({
+      title: "Trending destinations",
+      layout: "GRID",
+      cities: [],
+    });
+
+    assert.equal("layout" in payload, false);
+  });
+
   it("preserves manual order while allowing listing-derived images at render time", () => {
     const payload = FeaturedCitiesPayloadSchema.parse({
       title: "Choose your stay",

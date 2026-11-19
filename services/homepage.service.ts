@@ -122,9 +122,26 @@ export type HomepageData = {
   featuredDestinations?: {
     title: string;
     subtitle: string;
-    layout: "GRID" | "CAROUSEL";
   } | null;
 };
+
+function toFeaturedDestinationHomepageData(featuredDestinations: Awaited<ReturnType<typeof resolveFeaturedDestinations>>) {
+  return {
+    trendingLocations: featuredDestinations?.locations.map((location) => ({
+      id: `featured-${location.key}`,
+      name: location.name,
+      subtitle: location.listingCount > 0
+        ? `${location.country} · ${location.listingCount} ${location.listingCount === 1 ? "stay" : "stays"}`
+        : `${location.country} · Explore destination`,
+      imageUrl: location.imageUrl,
+      href: location.href,
+      count: location.listingCount,
+    })) || [],
+    featuredDestinations: featuredDestinations
+      ? { title: featuredDestinations.title, subtitle: featuredDestinations.subtitle }
+      : null,
+  };
+}
 
 export type DiscoveryListing = {
   id: string;
@@ -1522,18 +1539,8 @@ async function assembleHomepageData(params: {
   // Keep the established visual section and resolve it from live eligible
   // inventory. Publishing a CMS revision customizes this default resolver.
   const featuredDestinations = await resolveFeaturedDestinations();
-  const trendingLocations = featuredDestinations
-    ? featuredDestinations.locations.map((location) => ({
-      id: `featured-${location.key}`,
-      name: location.name,
-      subtitle: location.listingCount > 0
-        ? `${location.country} · ${location.listingCount} ${location.listingCount === 1 ? "stay" : "stays"}`
-        : `${location.country} · Explore destination`,
-      imageUrl: location.imageUrl,
-      href: location.href,
-      count: location.listingCount,
-    }))
-    : await loadTrendingLocations();
+  const { trendingLocations, featuredDestinations: featuredDestinationMetadata } =
+    toFeaturedDestinationHomepageData(featuredDestinations);
   const fallbackCity = searchContext?.city || userLocation.city || allListings.find((l) => l.city)?.city || null;
 
   return {
@@ -1543,9 +1550,7 @@ async function assembleHomepageData(params: {
     location: { city: fallbackCity },
     sections,
     trendingLocations,
-    featuredDestinations: featuredDestinations
-      ? { title: featuredDestinations.title, subtitle: featuredDestinations.subtitle, layout: featuredDestinations.layout }
-      : null,
+    featuredDestinations: featuredDestinationMetadata,
   };
 }
 
@@ -1595,8 +1600,13 @@ async function getHomepageData(input: {
         (property.badge === "featured" ? "featured" : null),
     };
   };
+  // Property discovery is cached, but the destination section has an
+  // independent CMS lifecycle. Resolve it after the cached read so a publish
+  // is visible even if a process still holds a pre-publish homepage payload.
+  const liveFeaturedDestinations = await resolveFeaturedDestinations();
   const currentPublicData: HomepageData = {
     ...publicData,
+    ...toFeaturedDestinationHomepageData(liveFeaturedDestinations),
     sections: publicData.sections.map((section) => {
       const properties = section.properties.map(withCurrentQualifications);
       return {

@@ -36,6 +36,15 @@ export interface UpdateDraftInput {
   expectedVersionNumber?: number; // Optimistic concurrency check
 }
 
+/**
+ * Creates a new immutable revision and makes that exact revision public in a
+ * single database transaction. This is used by editor flows whose Publish
+ * button is also expected to save the form currently on screen.
+ */
+export interface SaveAndPublishInput extends CreateContentInput {
+  expectedVersionNumber?: number;
+}
+
 export interface ListContentOptions {
   page?: number;
   limit?: number;
@@ -339,6 +348,125 @@ class CmsService {
   }
 
   /**
+   * Save the supplied snapshot as a new draft revision and publish that same
+   * revision atomically. It deliberately does not publish whichever revision
+   * happens to be newest after a separate save request completes.
+   */
+  async saveAndPublish(actor: AuthUser, input: SaveAndPublishInput) {
+    const locale = input.locale || "en";
+    const slug = input.slug?.trim() || null;
+    const validatedPayload = validateContentPayload(input.type, input.payload);
+
+    const result = await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
+      const existing = await tx.cmsContent.findFirst({
+        where: {
+          type: input.type,
+          slug,
+          locale,
+          status: { not: CmsContentStatus.ARCHIVED },
+        },
+        include: {
+          versions: {
+            orderBy: { versionNumber: "desc" },
+            take: 1,
+          },
+        },
+      });
+
+      const latestVersion = existing?.versions[0];
+      if (
+        input.expectedVersionNumber !== undefined &&
+        latestVersion &&
+        latestVersion.versionNumber !== input.expectedVersionNumber
+      ) {
+        throw AppError.conflict(
+          `Concurrency conflict: You are editing version ${input.expectedVersionNumber}, but latest version is ${latestVersion.versionNumber}. Please reload and review recent changes.`,
+        );
+      }
+
+      const content = existing || await tx.cmsContent.create({
+        data: {
+          type: input.type,
+          title: input.title,
+          slug,
+          locale,
+          status: CmsContentStatus.DRAFT,
+          metadata: input.metadata ? input.metadata as Prisma.InputJsonValue : undefined,
+          createdById: actor.id,
+          updatedById: actor.id,
+        },
+      });
+      const versionNumber = (latestVersion?.versionNumber || 0) + 1;
+      const version = await tx.cmsContentVersion.create({
+        data: {
+          contentId: content.id,
+          versionNumber,
+          title: input.title,
+          slug,
+          locale,
+          payload: validatedPayload as Prisma.InputJsonValue,
+          changeSummary: input.changeSummary || `Published revision #${versionNumber}`,
+          createdById: actor.id,
+        },
+      });
+      const publishedAt = new Date();
+      await tx.cmsPublication.upsert({
+        where: { contentId: content.id },
+        create: {
+          contentId: content.id,
+          versionId: version.id,
+          publishedById: actor.id,
+          publishedAt,
+        },
+        update: {
+          versionId: version.id,
+          publishedById: actor.id,
+          publishedAt,
+        },
+      });
+      const updatedContent = await tx.cmsContent.update({
+        where: { id: content.id },
+        data: {
+          title: input.title,
+          slug,
+          locale,
+          draftVersionId: version.id,
+          publishedVersionId: version.id,
+          status: CmsContentStatus.PUBLISHED,
+          updatedById: actor.id,
+        },
+        include: {
+          publication: {
+            include: {
+              version: true,
+              publishedBy: { select: { id: true, name: true, email: true } },
+            },
+          },
+        },
+      });
+
+      await auditService.record({
+        actorId: actor.id,
+        actorEmail: actor.email,
+        action: existing ? "CMS_CONTENT_PUBLISH" : "CMS_CONTENT_CREATE",
+        resourceType: "CMS_CONTENT",
+        resourceId: content.id,
+        description: `Saved and published "${input.title}" at revision #${versionNumber}`,
+        metadata: { type: input.type, slug, versionNumber, versionId: version.id },
+      });
+
+      return { updatedContent, versionId: version.id, contentType: input.type, contentSlug: slug };
+    });
+
+    await cmsMediaService.syncVersionMediaReferences(result.versionId, validatedPayload).catch((e) =>
+      console.warn("[CMS] syncVersionMediaReferences warning:", e),
+    );
+    await invalidateCmsCache(result.contentType, result.contentSlug);
+
+    return result.updatedContent;
+  }
+
+  /**
    * Publish a specific revision (or latest draft if unspecified) atomically
    */
   async publishRevision(actor: AuthUser, contentId: string, versionId?: string) {
@@ -366,7 +494,7 @@ class CmsService {
     // Re-validate target version payload to ensure integrity
     validateContentPayload(content.type, targetVersion.payload);
 
-    return prisma.$transaction(async (tx: Prisma.TransactionClient) => {
+    const result = await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
       // 1. Upsert publication record
       const publication = await tx.cmsPublication.upsert({
         where: { contentId },
@@ -415,11 +543,13 @@ class CmsService {
         },
       });
 
-      // 4. Invalidate cache tags and paths
-      await invalidateCmsCache(content.type, content.slug);
-
-      return updatedContent;
+      return { updatedContent, contentType: content.type, contentSlug: content.slug };
     });
+
+    // 4. Invalidate cache tags and paths AFTER transaction commits
+    await invalidateCmsCache(result.contentType, result.contentSlug);
+
+    return result.updatedContent;
   }
 
   /**
@@ -439,7 +569,7 @@ class CmsService {
       throw AppError.badRequest("Content is not currently published");
     }
 
-    return prisma.$transaction(async (tx: Prisma.TransactionClient) => {
+    const result = await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
       // 1. Remove publication record
       await tx.cmsPublication.deleteMany({
         where: { contentId },
@@ -465,11 +595,13 @@ class CmsService {
         description: `Unpublished "${updatedContent.title}"`,
       });
 
-      // 4. Invalidate cache
-      await invalidateCmsCache(content.type, content.slug);
-
-      return updatedContent;
+      return { updatedContent, contentType: content.type, contentSlug: content.slug };
     });
+
+    // 4. Invalidate cache AFTER transaction commits
+    await invalidateCmsCache(result.contentType, result.contentSlug);
+
+    return result.updatedContent;
   }
 
   /**
@@ -497,7 +629,7 @@ class CmsService {
     const latestVersion = content.versions[0];
     const nextVersionNumber = latestVersion ? latestVersion.versionNumber + 1 : 1;
 
-    return prisma.$transaction(async (tx: Prisma.TransactionClient) => {
+    const result = await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
       // 1. Create brand new version containing historical snapshot
       const restoredVersion = await tx.cmsContentVersion.create({
         data: {
@@ -559,18 +691,24 @@ class CmsService {
             publishedVersionId: restoredVersion.id,
           },
         });
-
-        await invalidateCmsCache(content.type, content.slug);
       }
 
-      return tx.cmsContent.findUnique({
+      const result = await tx.cmsContent.findUnique({
         where: { id: contentId },
         include: {
           publication: { include: { version: true } },
           versions: { orderBy: { versionNumber: "desc" } },
         },
       });
+
+      return { ...result, contentType: content.type, contentSlug: content.slug, shouldInvalidateCache: publishImmediately };
     });
+
+    if (result.shouldInvalidateCache) {
+      await invalidateCmsCache(result.contentType, result.contentSlug);
+    }
+
+    return result;
   }
 
   /**
@@ -586,7 +724,7 @@ class CmsService {
       throw AppError.notFound("CMS content not found");
     }
 
-    return prisma.$transaction(async (tx: Prisma.TransactionClient) => {
+    const result = await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
       if (content.publication) {
         await tx.cmsPublication.deleteMany({ where: { contentId } });
       }
@@ -609,9 +747,11 @@ class CmsService {
         description: `Archived content "${updated.title}"`,
       });
 
-      await invalidateCmsCache(content.type, content.slug);
-      return updated;
+      return { updated, contentType: content.type, contentSlug: content.slug };
     });
+
+    await invalidateCmsCache(result.contentType, result.contentSlug);
+    return result.updated;
   }
 
   /**

@@ -50,11 +50,11 @@ export const FeaturedCityItemSchema = z.object({
 export const FeaturedCitiesPayloadSchema = z.object({
   title: z.string().min(1, "Section title is required").max(100),
   subtitle: z.string().max(200).optional().default(""),
-  layout: z.enum(["GRID", "CAROUSEL"]).default("CAROUSEL"),
   enabled: z.boolean().optional().default(true),
   selectionMode: z.enum(["AUTOMATIC", "MANUAL", "HYBRID"]).optional().default("AUTOMATIC"),
-  maxDestinations: z.number().int().min(1).max(12).optional().default(6),
+  maxDestinations: z.number().int().min(1).max(21).optional().default(6),
   minListingCount: z.number().int().min(1).max(1000).optional().default(1),
+  imageOverrides: z.record(z.string(), z.string()).optional().default({}),
   // Manual entries are intentionally allowed to be empty when automatic mode
   // owns the full collection.
   cities: z.array(FeaturedCityItemSchema).default([]),
@@ -352,7 +352,7 @@ export const CONTENT_TYPE_REGISTRY: Record<CmsContentTypeEnum, ContentTypeDefini
   [CmsContentTypeEnum.FEATURED_CITIES]: {
     type: CmsContentTypeEnum.FEATURED_CITIES,
     displayName: "Featured Cities Section",
-    description: "Curated destination grid or carousel showcasing top cities",
+    description: "Curated destination carousel showcasing top cities",
     schema: FeaturedCitiesPayloadSchema,
     supportsSlug: false,
     supportsScheduling: true,
@@ -360,7 +360,6 @@ export const CONTENT_TYPE_REGISTRY: Record<CmsContentTypeEnum, ContentTypeDefini
     defaultPayload: {
       title: "Explore Popular Destinations",
       subtitle: "Discover the best stays in top destinations",
-      layout: "CAROUSEL",
       cities: [
         { name: "Riyadh", slug: "riyadh", country: "Saudi Arabia", imageUrl: "/images/home/hero.png", priority: 1 },
         { name: "Jeddah", slug: "jeddah", country: "Saudi Arabia", imageUrl: "/images/home/hero.png", priority: 2 },
