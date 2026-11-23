@@ -524,6 +524,19 @@ export function AdminSidebar({
           ),
         },
         {
+          key: "cms-campaigns",
+          label: "Promotions & Campaigns",
+          href: "/admin/cms/campaigns",
+          requiredPermission: PERMISSIONS.CMS_VIEW,
+          icon: (
+            <svg className="size-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24">
+              <path d="M3 11v2a2 2 0 0 0 2 2h2l5 4V5L7 9H5a2 2 0 0 0-2 2Z" />
+              <path d="M16 8a5 5 0 0 1 0 8" />
+              <path d="M19 5a9 9 0 0 1 0 14" />
+            </svg>
+          ),
+        },
+        {
           key: "featured-destinations",
           label: "Featured Destinations",
           href: "/admin/cms/featured-destinations",

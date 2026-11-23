@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { CmsContentTypeEnum } from "@/generated/prisma/enums";
+import { CampaignPayloadSchema } from "@/lib/cms/campaign-registry";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Content Type Schemas & Registry
@@ -72,19 +73,24 @@ export const FeaturedListingsPayloadSchema = z.object({
   featuredOnly: z.boolean().default(false),
 });
 
-export const PromotionalCampaignPayloadSchema = z.object({
-  campaignName: z.string().min(1, "Campaign name is required").max(100),
-  headline: z.string().min(1, "Headline is required").max(200),
-  subheadline: z.string().max(500).optional().default(""),
-  promoCode: z.string().max(50).optional().default(""),
-  discountPercent: z.number().min(0).max(100).optional(),
-  imageUrl: z.string().min(1, "Campaign image is required"),
-  ctaText: z.string().max(50).optional().default("Book Now"),
-  ctaUrl: z.string().max(200).optional().default("/"),
-  startDate: z.string().datetime().optional(),
-  endDate: z.string().datetime().optional(),
-  termsUrl: z.string().optional().default(""),
-});
+// Campaigns use a dedicated, versioned payload. The legacy branch keeps
+// pre-Phase 04.1 CMS records readable until an editor saves them again.
+export const PromotionalCampaignPayloadSchema = z.union([
+  CampaignPayloadSchema,
+  z.object({
+    campaignName: z.string().min(1).max(100),
+    headline: z.string().min(1).max(200),
+    subheadline: z.string().max(500).optional().default(""),
+    promoCode: z.string().max(50).optional().default(""),
+    discountPercent: z.number().min(0).max(100).optional(),
+    imageUrl: z.string().min(1),
+    ctaText: z.string().max(50).optional().default("Book Now"),
+    ctaUrl: z.string().max(200).optional().default("/"),
+    startDate: z.string().datetime().optional(),
+    endDate: z.string().datetime().optional(),
+    termsUrl: z.string().optional().default(""),
+  }),
+]);
 
 export const FaqItemPayloadSchema = z.object({
   question: z.string().min(1, "Question is required").max(300),
@@ -411,11 +417,21 @@ export const CONTENT_TYPE_REGISTRY: Record<CmsContentTypeEnum, ContentTypeDefini
     supportsScheduling: true,
     supportsPreview: true,
     defaultPayload: {
-      campaignName: "National Day Special",
-      headline: "Celebrate with Special Rates",
-      subheadline: "Save up to 20% on selected properties",
-      imageUrl: "/images/home/hero.png",
-      ctaText: "Explore Offers",
+      campaignType: "GENERAL_MARKETING",
+      internalName: "New marketing campaign",
+      publicTitle: "Discover your next stay",
+      subtitle: "",
+      description: "",
+      internalNotes: "",
+      imageUrl: "",
+      imageAlt: "",
+      headline: "",
+      promotionalLabel: "",
+      supportingText: "",
+      cta: { label: "", referenceType: "NONE", referenceId: "" },
+      listingIds: [],
+      schedule: { startAt: null, endAt: null, timezone: "UTC", startImmediately: false },
+      funding: { fundingType: "NO_DISCOUNT", currency: "SAR", integrationPending: true },
     },
     allowedPlacements: ["CAMPAIGN_PAGE", "HOMEPAGE_BANNER"],
   },

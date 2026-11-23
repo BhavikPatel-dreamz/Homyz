@@ -23,7 +23,7 @@ interface MediaAsset {
 interface CmsMediaPickerModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onSelect: (asset: { url: string; altText?: string; title?: string }) => void;
+  onSelect: (asset: { id: string; url: string; altText?: string; title?: string }) => void;
   currentUrl?: string;
   title?: string;
 }
@@ -114,6 +114,7 @@ export function CmsMediaPickerModal({
   const handleConfirmSelect = () => {
     if (selectedAsset) {
       onSelect({
+        id: selectedAsset.id,
         url: selectedAsset.url,
         altText: selectedAsset.altText || selectedAsset.title || undefined,
         title: selectedAsset.title || undefined,
@@ -273,4 +274,3 @@ export function CmsMediaPickerModal({
     </ModalOverlay>
   );
 }
-
