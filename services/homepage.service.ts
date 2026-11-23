@@ -28,6 +28,9 @@ import { FeaturedListingsPayloadSchema } from "@/lib/cms/content-types";
 import { homepageSectionsService } from "@/services/homepage-sections.service";
 import { SECTION_TEMPLATE_REGISTRY, getSectionTypeConfig, type SectionTemplateId } from "@/lib/cms/section-registry";
 import { calculateSearchInterestScore, getUserRecentSearches } from "@/services/search-analytics.service";
+import { getVisitorCountryFromRequest } from "@/services/visitor-country.service";
+import { getListingStats } from "@/services/featured-destinations.service";
+import { Country } from "country-state-city";
 
 export const SECTION_LIMIT = 12;
 const CANDIDATE_LIMIT = 200;
@@ -565,27 +568,49 @@ async function applyPersonalizedRecommendations(
   data: HomepageData,
   userId?: string,
 ): Promise<HomepageData> {
-  const recommendation = data.sections.find((section) => section.id === "recommended-for-you");
-  if (!recommendation) return data;
+  const configuration = await homepageSectionsService.getPublishedConfiguration();
+  const countryRecommendationIds = new Set(
+    configuration?.sections
+      .filter((section) => section.isVisible && section.templateId === "RECOMMENDED_IN_COUNTRY")
+      .map((section) => `cms-homepage-section-${section.id || section.sectionKey}`) || [],
+  );
+  const recommendationIds = new Set([
+    ...countryRecommendationIds,
+    ...data.sections
+      .filter((section) => section.id === "recommended-for-you")
+      .map((section) => section.id),
+  ]);
+  if (!recommendationIds.size) return data;
 
-  // Use the complete bounded eligible discovery set, rather than the public
-  // row's de-duplicated preview, so a guest's strongest matches are not lost
-  // merely because a listing also appears in another homepage row.
-  const candidates = await getDiscoveryCandidateListings();
-  const ordered = await getRecommendedListings(candidates, userId);
-  if (ordered.length < MIN_PROPERTY_CAROUSEL) return data;
-  const properties = ordered.slice(0, SECTION_LIMIT).map((listing) => toProperty(listing));
+  const orderedBySectionId = new Map<string, DiscoveryListing[]>();
+  for (const section of data.sections) {
+    if (!recommendationIds.has(section.id)) continue;
+    // Country rows already contain only the resolved visitor-country IDs from
+    // the shared cache. Rank only those IDs after the cache read, so private
+    // guest signals cannot leak between users or countries.
+    const candidates = section.id === "recommended-for-you"
+      ? await getDiscoveryCandidateListings()
+      : await getEligibleDiscoveryListingsByIds(section.listingIds || []);
+    const ordered = await getRecommendedListings(candidates, userId);
+    if (ordered.length) orderedBySectionId.set(section.id, ordered);
+  }
+
   return {
     ...data,
-    sections: data.sections.map((section) => section.id === recommendation.id ? {
-      ...section,
-      properties,
-      items: properties,
-      previewImages: ordered.slice(0, 3).flatMap((listing) => listing.photos).filter(Boolean),
-      totalCount: ordered.length,
-      hasMore: ordered.length > properties.length,
-      listingIds: ordered.map((listing) => listing.id),
-    } : section),
+    sections: data.sections.map((section) => {
+      const ordered = orderedBySectionId.get(section.id);
+      if (!ordered) return section;
+      const properties = ordered.slice(0, SECTION_LIMIT).map((listing) => toProperty(listing));
+      return {
+        ...section,
+        properties,
+        items: properties,
+        previewImages: ordered.slice(0, 3).flatMap((listing) => listing.photos).filter(Boolean),
+        totalCount: ordered.length,
+        hasMore: ordered.length > properties.length,
+        listingIds: ordered.map((listing) => listing.id),
+      };
+    }),
   };
 }
 
@@ -853,6 +878,8 @@ type CmsListingPayload = ReturnType<typeof FeaturedListingsPayloadSchema.parse>;
 export type ListingSelectionPayload = {
   city?: string;
   country?: string;
+  /** Canonical ISO country code used when country text has legacy display suffixes. */
+  countryCode?: string;
   category?: string;
   limit: number;
   sortBy: "POPULARITY" | "NEWEST" | "RATING" | "PRICE_ASC" | "PRICE_DESC";
@@ -936,19 +963,34 @@ async function getAutomaticCmsEligibleListings(
   take = payload.limit,
 ): Promise<DiscoveryListing[]> {
   const category = payload.category?.trim();
+  const country = payload.country?.trim();
+  const countryCode = payload.countryCode?.trim().toUpperCase();
+  const andFilters: any[] = [];
+  if (country) {
+    andFilters.push(countryCode
+      ? {
+          OR: [
+            { country: { equals: country, mode: "insensitive" } },
+            // Legacy listing forms persisted the display value (for example,
+            // "India - IN"). It is still the same canonical ISO country.
+            { country: { endsWith: ` - ${countryCode}`, mode: "insensitive" } },
+          ],
+        }
+      : { country: { equals: country, mode: "insensitive" } });
+  }
+  if (category) {
+    andFilters.push({
+      OR: [
+        { propertyType: { equals: category, mode: "insensitive" } },
+        { placeCategory: { equals: category, mode: "insensitive" } },
+      ],
+    });
+  }
   const where: any = {
     ...DISCOVERY_ELIGIBILITY_WHERE,
     ...(payload.city ? { city: { equals: payload.city, mode: "insensitive" } } : {}),
-    ...(payload.country ? { country: { equals: payload.country, mode: "insensitive" } } : {}),
     ...(payload.featuredOnly ? { isFeatured: true } : {}),
-    ...(category
-      ? {
-          OR: [
-            { propertyType: { equals: category, mode: "insensitive" } },
-            { placeCategory: { equals: category, mode: "insensitive" } },
-          ],
-        }
-      : {}),
+    ...(andFilters.length ? { AND: andFilters } : {}),
     // Advanced filters
     ...(payload.amenities && payload.amenities.length > 0
       ? { amenities: { hasEvery: payload.amenities } }
@@ -972,7 +1014,18 @@ async function getAutomaticCmsEligibleListings(
   // Apply rule builder filters if present
   if (payload.rules) {
     const ruleWhere = buildRuleWhereClause(payload.rules);
-    Object.assign(where, ruleWhere);
+    // Country/category constraints and custom rule groups are both mandatory.
+    // Merging with Object.assign would replace the country AND group and could
+    // let a country-aware row escape its resolved visitor country.
+    if (ruleWhere.AND || ruleWhere.OR) {
+      const ruleGroups = [
+        ...(ruleWhere.AND || []),
+        ...(ruleWhere.OR ? [{ OR: ruleWhere.OR }] : []),
+      ];
+      where.AND = [...(where.AND || []), ...ruleGroups];
+    } else {
+      Object.assign(where, ruleWhere);
+    }
   }
 
   // Fetch more listings to account for post-filtering by rating/reviewsCount
@@ -1115,7 +1168,7 @@ async function getCmsEligibleListings(payload: ListingSelectionPayload): Promise
 export async function resolveCmsSectionListings(
   templateId: string,
   query: ListingSelectionPayload,
-  options: { limit?: number } = {},
+  options: { limit?: number; visitorCountryCode?: string | null } = {},
 ): Promise<DiscoveryListing[]> {
   const sectionTemplateId = templateId in SECTION_TEMPLATE_REGISTRY
     ? templateId as SectionTemplateId
@@ -1191,6 +1244,13 @@ export async function resolveCmsSectionListings(
       return getGreatValueStaysCmsListings(payload);
     case "TRENDING_STAYS":
       return getTrendingStaysCmsListings(payload);
+    // Country-aware discovery row types (property rows)
+    case "POPULAR_HOMES_IN_COUNTRY":
+      return getPopularHomesInCountryCmsListings(payload, options.visitorCountryCode);
+    case "NEWLY_ADDED_IN_COUNTRY":
+      return getNewlyAddedInCountryCmsListings(payload, options.visitorCountryCode);
+    case "RECOMMENDED_IN_COUNTRY":
+      return getRecommendedInCountryCmsListings(payload, options.visitorCountryCode);
     case "LISTING_CARD_CAROUSEL":
     default:
       return getCmsEligibleListings(payload);
@@ -1349,7 +1409,290 @@ async function getTrendingStaysCmsListings(payload: ListingSelectionPayload): Pr
   return getCmsEligibleListings(trendingPayload);
 }
 
-async function resolvePublishedCmsHomepageRows(): Promise<CmsHomepageRow[]> {
+/**
+ * These templates are dynamic collections, not fixed country collections.
+ * Listing.country is stored as the canonical country name, while request
+ * location uses ISO-3166 alpha-2 codes, so always translate the resolved
+ * visitor code before querying. A persisted query.country is deliberately
+ * ignored here: it is an admin preview/filter value and must not pin a
+ * "Your Country" row to a different visitor's inventory.
+ */
+function getVisitorCountryListingValue(visitorCountryCode?: string | null): string | null {
+  if (!visitorCountryCode) return null;
+  return Country.getCountryByCode(visitorCountryCode.trim().toUpperCase())?.name || null;
+}
+
+async function getPopularHomesInCountryCmsListings(payload: ListingSelectionPayload, visitorCountryCode?: string | null): Promise<DiscoveryListing[]> {
+  const country = getVisitorCountryListingValue(visitorCountryCode);
+  if (!country) return [];
+  const sortBy = (payload.sortBy ?? "POPULARITY") as ListingSelectionPayload["sortBy"];
+  const countryPayload = { ...payload, country, countryCode: visitorCountryCode || undefined, sortBy };
+  return getCmsEligibleListings(countryPayload);
+}
+
+async function getNewlyAddedInCountryCmsListings(payload: ListingSelectionPayload, visitorCountryCode?: string | null): Promise<DiscoveryListing[]> {
+  const country = getVisitorCountryListingValue(visitorCountryCode);
+  if (!country) return [];
+  const countryPayload = { ...payload, country, countryCode: visitorCountryCode || undefined, sortBy: "NEWEST" as const };
+  return getCmsEligibleListings(countryPayload);
+}
+
+async function getRecommendedInCountryCmsListings(payload: ListingSelectionPayload, visitorCountryCode?: string | null): Promise<DiscoveryListing[]> {
+  const country = getVisitorCountryListingValue(visitorCountryCode);
+  if (!country) return [];
+  const sortBy = (payload.sortBy ?? "POPULARITY") as ListingSelectionPayload["sortBy"];
+  const countryPayload = { ...payload, country, countryCode: visitorCountryCode || undefined, sortBy };
+  return getCmsEligibleListings(countryPayload);
+}
+
+export interface NearbyDestinationItem {
+  id: string;
+  name: string;
+  country: string;
+  countryCode: string;
+  city: string;
+  imageUrl: string;
+  listingCount: number;
+  distanceKm?: number;
+  href: string;
+}
+
+export interface MostBookedCityItem {
+  id: string;
+  name: string;
+  country: string;
+  countryCode: string;
+  city: string;
+  imageUrl: string;
+  bookingCount: number;
+  href: string;
+}
+
+export interface TouristDestinationItem {
+  id: string;
+  name: string;
+  country: string;
+  countryCode: string;
+  city: string;
+  imageUrl: string;
+  listingCount: number;
+  isVerified: boolean;
+  href: string;
+}
+
+async function getNearbyDestinationsForCountry(
+  visitorCountryCode: string | null,
+  visitorCity: string | null,
+  visitorLat: number | null,
+  visitorLng: number | null,
+  maxDistanceKm: number = 300,
+  minListingCount: number = 1,
+  maxDestinations: number = 8,
+): Promise<NearbyDestinationItem[]> {
+  if (!visitorCountryCode) return [];
+
+  const allListings = await getDiscoveryCandidateListings();
+  const countryListings = allListings.filter((l) => l.country?.toLowerCase() === visitorCountryCode.toLowerCase());
+
+  if (!countryListings.length) return [];
+
+  let originLat = visitorLat;
+  let originLng = visitorLng;
+  let originCity = visitorCity;
+
+  if ((originLat == null || originLng == null) && originCity) {
+    const targetCity = originCity;
+    const cityListings = countryListings.filter((l) => l.city?.toLowerCase() === targetCity.toLowerCase() && l.latitude != null && l.longitude != null);
+    if (cityListings.length) {
+      originLat = cityListings.reduce((sum, l) => sum + (l.latitude as number), 0) / cityListings.length;
+      originLng = cityListings.reduce((sum, l) => sum + (l.longitude as number), 0) / cityListings.length;
+    }
+  }
+
+  if (originLat == null || originLng == null) {
+    const firstWithCoords = countryListings.find((l) => l.latitude != null && l.longitude != null);
+    if (firstWithCoords) {
+      originLat = firstWithCoords.latitude!;
+      originLng = firstWithCoords.longitude!;
+      originCity = firstWithCoords.city || null;
+    }
+  }
+
+  if (originLat == null || originLng == null) {
+    return [];
+  }
+
+  const cityGroups = new Map<string, { city: string; country: string; listings: DiscoveryListing[]; lat: number; lng: number }>();
+  for (const listing of countryListings) {
+    const city = listing.city?.trim();
+    if (!city || listing.latitude == null || listing.longitude == null) continue;
+    if (city.toLowerCase() === originCity?.toLowerCase()) continue;
+
+    const key = `${visitorCountryCode.toLowerCase()}:${city.toLowerCase()}`;
+    const group = cityGroups.get(key) ?? { city, country: listing.country || visitorCountryCode, listings: [], lat: 0, lng: 0 };
+    group.listings.push(listing);
+    group.lat = group.listings.reduce((sum, l) => sum + (l.latitude as number), 0) / group.listings.length;
+    group.lng = group.listings.reduce((sum, l) => sum + (l.longitude as number), 0) / group.listings.length;
+    cityGroups.set(key, group);
+  }
+
+  const destinationItems: NearbyDestinationItem[] = [];
+  for (const [, group] of cityGroups) {
+    if (group.listings.length < minListingCount) continue;
+    const distanceKm = calculateDistance(originLat, originLng, group.lat, group.lng);
+    if (distanceKm < 5 || distanceKm > maxDistanceKm) continue;
+
+    const sampleListing = group.listings[0];
+    const countryObj = Country.getCountryByCode(visitorCountryCode);
+    destinationItems.push({
+      id: `nearby-${visitorCountryCode.toLowerCase()}-${group.city.toLowerCase().replace(/\s+/g, "-")}`,
+      name: group.city,
+      country: countryObj?.name || visitorCountryCode,
+      countryCode: visitorCountryCode,
+      city: group.city,
+      imageUrl: sampleListing.photos[0] ?? "/images/home/hero-banner.png",
+      listingCount: group.listings.length,
+      distanceKm: Math.round(distanceKm),
+      href: `/listings?city=${encodeURIComponent(group.city)}&destination=${encodeURIComponent(group.city)}&country=${encodeURIComponent(visitorCountryCode)}&countryCode=${visitorCountryCode}`,
+    });
+  }
+
+  destinationItems.sort((a, b) => (a.distanceKm ?? 999) - (b.distanceKm ?? 999));
+  return destinationItems.slice(0, maxDestinations);
+}
+
+async function getMostBookedCitiesForCountry(
+  visitorCountryCode: string | null,
+  minBookingCount: number = 5,
+  bookingWindowDays: number = 90,
+  maxDestinations: number = 8,
+): Promise<MostBookedCityItem[]> {
+  if (!visitorCountryCode) return [];
+
+  const { BookingStatus } = await import("@/generated/prisma/enums");
+  const { getExpiryThresholdDate } = await import("@/lib/booking/booking-expiry");
+  const { prisma } = await import("@/lib/db/prisma");
+
+  const windowStart = new Date();
+  windowStart.setDate(windowStart.getDate() - bookingWindowDays);
+
+  const bookings = await prisma.booking.findMany({
+    where: {
+      status: BookingStatus.CONFIRMED,
+      createdAt: { gte: windowStart },
+      listing: {
+        country: { equals: visitorCountryCode, mode: "insensitive" },
+        published: true,
+        status: "ACTIVE",
+        isPaused: false,
+        deletedAt: null,
+      },
+    },
+    select: {
+      listing: { select: { city: true, country: true, photos: true } },
+    },
+  });
+
+  const cityBookingCounts = new Map<string, { city: string; country: string; countryCode: string; count: number; samplePhotos: string[] }>();
+  for (const booking of bookings) {
+    const city = booking.listing.city?.trim();
+    if (!city) continue;
+    const key = `${visitorCountryCode.toLowerCase()}:${city.toLowerCase()}`;
+    const current = cityBookingCounts.get(key) ?? { city, country: booking.listing.country || visitorCountryCode, countryCode: visitorCountryCode, count: 0, samplePhotos: booking.listing.photos || [] };
+    current.count += 1;
+    cityBookingCounts.set(key, current);
+  }
+
+  const qualifiedCities = [...cityBookingCounts.values()].filter((c) => c.count >= minBookingCount);
+  if (!qualifiedCities.length) return [];
+
+  qualifiedCities.sort((a, b) => b.count - a.count || a.city.localeCompare(b.city));
+
+  return qualifiedCities.slice(0, maxDestinations).map((c) => ({
+    id: `most-booked-${c.countryCode.toLowerCase()}-${c.city.toLowerCase().replace(/\s+/g, "-")}`,
+    name: c.city,
+    country: c.country,
+    countryCode: c.countryCode,
+    city: c.city,
+    imageUrl: c.samplePhotos[0] ?? "/images/home/hero-banner.png",
+    bookingCount: c.count,
+    href: `/listings?city=${encodeURIComponent(c.city)}&destination=${encodeURIComponent(c.city)}&country=${encodeURIComponent(c.countryCode)}&countryCode=${c.countryCode}`,
+  }));
+}
+
+async function getTouristDestinationsForCountry(
+  visitorCountryCode: string | null,
+  minListingCount: number = 1,
+  maxDestinations: number = 8,
+  onlyVerified: boolean = true,
+): Promise<TouristDestinationItem[]> {
+  if (!visitorCountryCode) return [];
+
+  const { prisma } = await import("@/lib/db/prisma");
+  const { getListingStats } = await import("@/services/featured-destinations.service");
+
+  const stats = await getListingStats();
+  const countryStats = [...stats.entries()]
+    .filter(([key]) => key.startsWith(`${visitorCountryCode.toUpperCase()}::`))
+    .filter(([, stat]) => stat.count >= minListingCount);
+
+  if (!countryStats.length) return [];
+
+  const keys = countryStats.map(([key]) => key);
+  const destinations = keys.length
+    ? await prisma.destination.findMany({
+        where: {
+          cityName: { not: null },
+          countryCode: visitorCountryCode,
+          isActive: true,
+          OR: keys.map((key) => {
+            const [, normalizedName] = key.split("::");
+            return { cityName: { equals: normalizedName.replace(/\b\w/g, (l) => l.toUpperCase()), mode: "insensitive" as const } };
+          }),
+        },
+        select: { id: true, cityName: true, countryCode: true, coverImageUrl: true, slug: true, isActive: true },
+      })
+    : [];
+
+  const destinationByKey = new Map<string, { id: string; coverImageUrl: string | null; slug: string; isActive: boolean }>();
+  for (const d of destinations) {
+    if (d.cityName) {
+      const key = `destinationKey` in globalThis ? (globalThis as any).destinationKey(d.cityName, d.countryCode) : `${d.countryCode.toUpperCase()}::${d.cityName.toLowerCase().replace(/\s*\([^)]*\)\s*/g, " ").replace(/\s*[-–]\s*[a-z]{2,3}$/i, "").split(",")[0].trim().toLocaleLowerCase()}`;
+      destinationByKey.set(key, { id: d.id, coverImageUrl: d.coverImageUrl, slug: d.slug, isActive: d.isActive });
+    }
+  }
+
+  const countryObj = Country.getCountryByCode(visitorCountryCode);
+  const items: TouristDestinationItem[] = [];
+
+  for (const [key, stat] of countryStats) {
+    const [, normalizedName] = key.split("::");
+    const name = normalizedName.replace(/\b\w/g, (l) => l.toUpperCase());
+    const dest = destinationByKey.get(key);
+    const isVerified = !!dest?.id;
+
+    if (onlyVerified && !isVerified) continue;
+
+    items.push({
+      id: `tourist-${visitorCountryCode.toLowerCase()}-${normalizedName.replace(/\s+/g, "-")}`,
+      name,
+      country: countryObj?.name || visitorCountryCode,
+      countryCode: visitorCountryCode,
+      city: name,
+      imageUrl: dest?.coverImageUrl || "/images/home/hero-banner.png",
+      listingCount: stat.count,
+      isVerified,
+      href: `/listings?city=${encodeURIComponent(name)}&destination=${encodeURIComponent(name)}&country=${encodeURIComponent(visitorCountryCode)}&countryCode=${visitorCountryCode}`,
+    });
+  }
+
+  items.sort((a, b) => b.listingCount - a.listingCount || a.name.localeCompare(b.name));
+  return items.slice(0, maxDestinations);
+}
+
+async function resolvePublishedCmsHomepageRows(
+  visitorCountryCode?: string | null,
+): Promise<CmsHomepageRow[]> {
   const managedConfiguration = await homepageSectionsService.getPublishedConfiguration();
   if (managedConfiguration) {
     // Include all template IDs that support property queries
@@ -1378,6 +1721,10 @@ async function resolvePublishedCmsHomepageRows(): Promise<CmsHomepageRow[]> {
       "SUPERHOST_STAYS",
       "GREAT_VALUE_STAYS",
       "TRENDING_STAYS",
+      // Country-aware property row types
+      "POPULAR_HOMES_IN_COUNTRY",
+      "NEWLY_ADDED_IN_COUNTRY",
+      "RECOMMENDED_IN_COUNTRY",
     ] as const;
 
     const managedRows = await Promise.all(managedConfiguration.sections
@@ -1389,6 +1736,7 @@ async function resolvePublishedCmsHomepageRows(): Promise<CmsHomepageRow[]> {
         // list remain the source of truth for View All and lazy pagination.
         const listings = await resolveCmsSectionListings(section.templateId, section.propertyQuery!, {
           limit: Number.POSITIVE_INFINITY,
+          visitorCountryCode,
         });
         if (!listings.length) return null;
         const cmsSectionId = section.id || section.sectionKey;
@@ -1399,6 +1747,7 @@ async function resolvePublishedCmsHomepageRows(): Promise<CmsHomepageRow[]> {
           title: section.title || section.sectionKey,
           subtitle: section.subtitle || section.description || "",
           type: "PROPERTY_COLLECTION" as const,
+          priority: section.displayOrder,
           listings,
           totalCount: listings.length,
           listingIds: listings.map((listing) => listing.id),
@@ -1458,6 +1807,9 @@ export async function getPublishedCmsSectionResults(input: {
   sectionId: string;
   page?: number;
   limit?: number;
+  /** The request-scoped country keeps dynamic country rows dynamic on View all. */
+  visitorCountryCode?: string | null;
+  requestHeaders?: Headers;
 }): Promise<CmsSectionResults | null> {
   const configuration = await homepageSectionsService.getPublishedConfiguration();
   const section = configuration?.sections.find((candidate) =>
@@ -1466,10 +1818,15 @@ export async function getPublishedCmsSectionResults(input: {
   );
   if (!section?.propertyQuery || !(section.templateId in SECTION_TEMPLATE_REGISTRY)) return null;
 
+  const visitorCountryCode = input.visitorCountryCode ?? (
+    await getVisitorCountryFromRequest(input.requestHeaders)
+  ).countryCode;
+
   const page = Math.max(1, input.page || 1);
   const limit = Math.max(1, Math.min(100, input.limit || 20));
   const listings = await resolveCmsSectionListings(section.templateId, section.propertyQuery, {
     limit: Number.POSITIVE_INFINITY,
+    visitorCountryCode,
   });
   const listingIds = listings.map((listing) => listing.id);
   const skip = (page - 1) * limit;
@@ -1648,8 +2005,12 @@ async function assembleHomepageData(params: {
   searchContext?: SearchContext | null;
   requestContext?: HomepageRequestContext;
   userId?: string;
+  visitorCountryCode?: string | null;
+  visitorCity?: string | null;
+  visitorLat?: number | null;
+  visitorLng?: number | null;
 }): Promise<HomepageData> {
-  const { searchContext, requestContext } = params;
+  const { searchContext, requestContext, visitorCountryCode, visitorCity, visitorLat, visitorLng } = params;
   const isSearchAware = Boolean(
     searchContext &&
     (searchContext.query || searchContext.city || (searchContext.latitude != null && searchContext.longitude != null)),
@@ -1672,7 +2033,7 @@ async function assembleHomepageData(params: {
 
   // Load published CMS configuration - render each row exactly once in displayOrder
   try {
-    const cmsRows = await resolvePublishedCmsHomepageRows();
+    const cmsRows = await resolvePublishedCmsHomepageRows(visitorCountryCode);
     
     // Sort by displayOrder, then by sectionKey for stable ordering
     const sortedRows = [...cmsRows].sort((a, b) => 
@@ -1691,13 +2052,106 @@ async function assembleHomepageData(params: {
           candidates: row.listings.map((listing) => ({ listing })),
           seeAllHref: row.seeAllHref,
           minItems: 1,
-          totalCount: row.totalCount,
+          totalCount: row.listings.length,
           listingIds: row.listingIds,
         });
       }
     }
   } catch (error) {
     console.warn("[homepage] Unable to resolve CMS property rows:", error);
+  }
+
+  // Add country-aware destination sections (NEARBY_DESTINATIONS, MOST_BOOKED_CITIES, TOURIST_DESTINATIONS)
+  // These are not property rows but destination carousels - add them separately
+  if (!isSearchAware && visitorCountryCode) {
+    const config = await homepageSectionsService.getPublishedConfiguration();
+    if (config) {
+      const destinationSections = config.sections.filter(
+        (s) => s.isVisible && s.propertyQuery && ["NEARBY_DESTINATIONS", "MOST_BOOKED_CITIES", "TOURIST_DESTINATIONS"].includes(s.templateId)
+      );
+
+      for (const section of destinationSections.sort((a, b) => a.displayOrder - b.displayOrder)) {
+        const query = section.propertyQuery!;
+        let destinationItems: Array<{ id: string; name: string; imageUrl: string; href: string; count?: number; distanceKm?: number; bookingCount?: number; isVerified?: boolean }> = [];
+
+        if (section.templateId === "NEARBY_DESTINATIONS") {
+          const maxDistanceKm = (query as any).maxDistanceKm ?? 300;
+          const minListingCount = (query as any).minListingCount ?? 1;
+          const maxDestinations = (query as any).maxDestinations ?? 8;
+          const nearby = await getNearbyDestinationsForCountry(
+            visitorCountryCode,
+            visitorCity ?? null,
+            visitorLat ?? null,
+            visitorLng ?? null,
+            maxDistanceKm,
+            minListingCount,
+            maxDestinations,
+          );
+          destinationItems = nearby.map((d) => ({
+            id: d.id,
+            name: d.name,
+            imageUrl: d.imageUrl,
+            href: d.href,
+            count: d.listingCount,
+            distanceKm: d.distanceKm,
+          }));
+        } else if (section.templateId === "MOST_BOOKED_CITIES") {
+          const minBookingCount = (query as any).minBookingCount ?? 5;
+          const bookingWindowDays = (query as any).bookingWindowDays ?? 90;
+          const maxDestinations = (query as any).maxDestinations ?? 8;
+          const mostBooked = await getMostBookedCitiesForCountry(
+            visitorCountryCode,
+            minBookingCount,
+            bookingWindowDays,
+            maxDestinations,
+          );
+          destinationItems = mostBooked.map((d) => ({
+            id: d.id,
+            name: d.name,
+            imageUrl: d.imageUrl,
+            href: d.href,
+            bookingCount: d.bookingCount,
+          }));
+        } else if (section.templateId === "TOURIST_DESTINATIONS") {
+          const minListingCount = (query as any).minListingCount ?? 1;
+          const maxDestinations = (query as any).maxDestinations ?? 8;
+          const onlyVerified = (query as any).onlyVerified ?? true;
+          const tourist = await getTouristDestinationsForCountry(
+            visitorCountryCode,
+            minListingCount,
+            maxDestinations,
+            onlyVerified,
+          );
+          destinationItems = tourist.map((d) => ({
+            id: d.id,
+            name: d.name,
+            imageUrl: d.imageUrl,
+            href: d.href,
+            count: d.listingCount,
+            isVerified: d.isVerified,
+          }));
+        }
+
+        if (destinationItems.length >= 3) {
+          sections.push({
+            id: `cms-homepage-section-${section.id || section.sectionKey}`,
+            title: section.title || section.sectionKey,
+            subtitle: section.subtitle || section.description || "",
+            type: "DESTINATION",
+            source: "RECOMMENDATION",
+            priority: section.displayOrder,
+            properties: [],
+            items: [],
+            seeAllHref: `/listings?country=${encodeURIComponent(visitorCountryCode)}&countryCode=${visitorCountryCode}`,
+            previewImages: destinationItems.slice(0, 3).map((d) => d.imageUrl),
+            totalCount: destinationItems.length,
+            hasMore: destinationItems.length > 8,
+            page: 1,
+            listingIds: [],
+          } as any);
+        }
+      }
+    }
   }
 
   if (isSearchAware && searchContext) {
@@ -1911,6 +2365,7 @@ async function getHomepageData(input: {
   userId?: string;
   searchContext?: SearchContext | null;
   requestContext?: HomepageRequestContext;
+  requestHeaders?: Headers;
   deferOffscreenProperties?: boolean;
   initialLoadedSectionsCount?: number;
 } = {}): Promise<HomepageData> {
@@ -1926,7 +2381,19 @@ async function getHomepageData(input: {
   const cacheLocationCity = normalizeCityName(
     input.requestContext?.city || input.requestContext?.destination || input.requestContext?.placeName || input.requestContext?.ipCity,
   )?.toLocaleLowerCase().replace(/[^a-z0-9]/g, "_") || "none";
-  const cacheKey = `${CACHE_KEYS.HOMEPAGE_DISCOVERY(version, cacheKeyCity)}:${cacheMode}:${cacheQuery}:location:${cacheLocationCity}:destinations:${featuredDestinationsVersion}:cms:${homepageCmsVersion}`;
+
+  // Resolve visitor country for country-aware sections (before cache key)
+  const visitorLocation = await getVisitorCountryFromRequest(
+    input.requestHeaders,
+    input.requestContext?.country,
+    input.requestContext?.lat != null && input.requestContext?.lng != null
+      ? { lat: input.requestContext.lat, lng: input.requestContext.lng }
+      : null,
+  );
+
+  // Partition cache by resolved visitor country for country-aware sections
+  const cacheCountryCode = visitorLocation.countryCode?.toLocaleLowerCase() || "none";
+  const cacheKey = `${CACHE_KEYS.HOMEPAGE_DISCOVERY(version, cacheKeyCity)}:${cacheMode}:${cacheQuery}:location:${cacheLocationCity}:country:${cacheCountryCode}:destinations:${featuredDestinationsVersion}:cms:${homepageCmsVersion}`;
 
   // Cache public discovery response
   const publicData = await getOrSetCache<HomepageData>(
@@ -1935,6 +2402,10 @@ async function getHomepageData(input: {
       searchContext: input.searchContext,
       requestContext: input.requestContext,
       userId: input.userId,
+      visitorCountryCode: visitorLocation.countryCode,
+      visitorCity: visitorLocation.city,
+      visitorLat: visitorLocation.latitude,
+      visitorLng: visitorLocation.longitude,
     }),
     { ttl: CACHE_TTL.HOMEPAGE_DISCOVERY },
   );

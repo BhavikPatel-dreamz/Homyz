@@ -46,6 +46,9 @@ export const CACHE_KEYS = {
   /** Version-tagged public homepage discovery data. */
   HOMEPAGE_DISCOVERY: (ver: number, city: string) =>
     `${NS}:home:discovery:v${ver}:city:${city}`,
+  /** Homepage discovery data partitioned by country code for country-aware sections. */
+  HOMEPAGE_DISCOVERY_BY_COUNTRY: (ver: number, city: string, countryCode: string) =>
+    `${NS}:home:discovery:v${ver}:city:${city}:country:${countryCode.toLowerCase()}`,
   /** Versioned CMS featured-destination configuration for homepage discovery. */
   FEATURED_DESTINATIONS_VER: () => `${NS}:cms:featured_destinations:ver`,
   /** Versioned CMS property rows rendered by homepage discovery. */

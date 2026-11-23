@@ -183,7 +183,7 @@ export function normalizeFeaturedDestinationConfig(input: unknown): FeaturedDest
   };
 }
 
-async function getListingStats(): Promise<Map<string, ListingStat>> {
+export async function getListingStats(): Promise<Map<string, ListingStat>> {
   const where = { published: true, status: ListingStatus.ACTIVE, isPaused: false, deletedAt: null, city: { not: null }, country: { not: null } };
   const groups = await prisma.listing.groupBy({ by: ["city", "country"], where, _count: { _all: true } });
   const stats = new Map<string, ListingStat>();

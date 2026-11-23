@@ -9,7 +9,7 @@ import { ListingsResultsClient } from "./listings-results-client";
 import { getSessionUser } from "@/lib/auth/session";
 import { favoriteService } from "@/services/favorite.service";
 import { parsePublicListingSort } from "@/lib/listings/public-sort";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { LAST_SEARCH_COOKIE, parseServerLastSearch } from "@/lib/storage/client-history";
 import { publicListingSearchFiltersSchema } from "@/lib/validation/public-listing-search";
 import { MobileBottomNav } from "@/components/home/mobile-bottom-nav";
@@ -231,6 +231,7 @@ export default async function ListingsSearchPage({ searchParams }: SearchPagePro
         sectionId: cmsSectionId,
         page,
         limit: LIMIT,
+        requestHeaders: await headers(),
       });
       if (cmsSection) {
         result = {

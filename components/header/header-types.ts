@@ -24,6 +24,7 @@ export interface SelectedLocationData {
   city: string;
   state?: string;
   country: string;
+  countryCode?: string | null;
   locality?: string;
   latitude: number;
   longitude: number;
@@ -59,4 +60,3 @@ export interface RecentSearchItem {
   placeId?: string | null;
   locationType?: string | null;
 }
-

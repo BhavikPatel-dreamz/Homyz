@@ -42,6 +42,7 @@ export const GET = apiHandler(async (req) => {
       sectionId: cmsSectionId,
       page,
       limit,
+      requestHeaders: req.headers,
     });
     const items = section
       ? await listingService.getPublicCardsByIds(section.listingIds, limit)

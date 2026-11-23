@@ -28,6 +28,7 @@ import { ContinueSearchingBar } from "./continue-searching-bar";
 import { useLanguage } from "@/lib/i18n/language-context";
 import { getPrimaryListingBadge } from "@/lib/listings/card-badge";
 import { MobileBottomNav } from "./mobile-bottom-nav";
+import { getBrowserPublicCountry, persistVisitorCountry } from "@/lib/location/visitor-country-client";
 
 export interface HomeViewProps {
   sections?: HomepageSection[];
@@ -82,6 +83,67 @@ export function HomeView({
   const destinationSlideStepRef = useRef(260);
   const destinationScrollRafRef = useRef<number | null>(null);
   const pastSearchSections = clientPastSearchSections.length > 0 ? clientPastSearchSections : recentSearchSections;
+
+  // A localhost request never reaches a deployment edge, so its server-side
+  // IP is always local even if Chrome is connected through a VPN. Prefer the
+  // browser's public (VPN) country there; production continues to use trusted
+  // edge headers and a user-selected/device country as before.
+  useEffect(() => {
+    const refreshForCountryChange = () => router.refresh();
+    window.addEventListener("homyz:visitor-country-change", refreshForCountryChange);
+
+    const syncStoredOrPermittedLocation = async () => {
+      const hostname = window.location.hostname;
+      const isLocalDevelopment = hostname === "localhost" || hostname === "127.0.0.1" || hostname === "[::1]";
+      if (isLocalDevelopment) {
+        const vpnCountry = await getBrowserPublicCountry();
+        if (vpnCountry) {
+          persistVisitorCountry(vpnCountry);
+          // Do not overwrite the fresh VPN country with an old localStorage
+          // selection on every development refresh.
+          return;
+        }
+      }
+
+      try {
+        const stored = localStorage.getItem("homyz_selected_location");
+        if (stored) {
+          const location = JSON.parse(stored) as { country?: string; countryCode?: string; city?: string };
+          if (persistVisitorCountry(location)) return;
+        }
+      } catch {
+        // A malformed local preference must never block homepage rendering.
+      }
+
+      if (!navigator.geolocation || !navigator.permissions) return;
+      try {
+        const permission = await navigator.permissions.query({ name: "geolocation" });
+        if (permission.state !== "granted") return;
+        navigator.geolocation.getCurrentPosition(async ({ coords }) => {
+          try {
+            const response = await fetch(
+              `/api/v1/listings/reverse-geocode?lat=${coords.latitude}&lng=${coords.longitude}`,
+            );
+            if (!response.ok) return;
+            const json = await response.json();
+            const location = json.data || json;
+            persistVisitorCountry({
+              country: location.country,
+              countryCode: location.countryCode,
+              city: location.city,
+            });
+          } catch {
+            // Device location is an optional enhancement; edge/fallback remains available.
+          }
+        }, () => undefined, { timeout: 8000, maximumAge: 60_000 });
+      } catch {
+        // The Permissions API is not available in every browser.
+      }
+    };
+
+    void syncStoredOrPermittedLocation();
+    return () => window.removeEventListener("homyz:visitor-country-change", refreshForCountryChange);
+  }, [router]);
 
   const setDestinationTrackRef = useCallback((node: HTMLDivElement | null) => {
     destinationTrackRef.current = node;

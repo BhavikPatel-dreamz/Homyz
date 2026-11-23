@@ -36,7 +36,14 @@ export type SectionTemplateId =
   | "RECOMMENDED_STAYS"
   | "SUPERHOST_STAYS"
   | "GREAT_VALUE_STAYS"
-  | "TRENDING_STAYS";
+  | "TRENDING_STAYS"
+  // Country-aware discovery row types
+  | "NEARBY_DESTINATIONS"
+  | "MOST_BOOKED_CITIES"
+  | "TOURIST_DESTINATIONS"
+  | "POPULAR_HOMES_IN_COUNTRY"
+  | "NEWLY_ADDED_IN_COUNTRY"
+  | "RECOMMENDED_IN_COUNTRY";
 
 export const PropertySelectionMethodSchema = z.enum(["AUTOMATIC", "MANUAL", "HYBRID"]);
 export type PropertySelectionMethod = z.infer<typeof PropertySelectionMethodSchema>;
@@ -175,7 +182,13 @@ export type FilterField =
   | "limit" 
   | "selectionMethod" 
   | "manualListingIds" 
-  | "rules";
+  | "rules"
+  | "maxDistanceKm"
+  | "minListingCount"
+  | "maxDestinations"
+  | "minBookingCount"
+  | "bookingWindowDays"
+  | "onlyVerified";
 
 export type SectionResolverType = 
   | "generic" 
@@ -208,7 +221,13 @@ export type SectionResolverType =
   | "recommended_stays"
   | "superhost_stays"
   | "great_value_stays"
-  | "trending_stays";
+  | "trending_stays"
+  | "nearby_destinations"
+  | "most_booked_cities"
+  | "tourist_destinations"
+  | "popular_homes_in_country"
+  | "newly_added_in_country"
+  | "recommended_in_country";
 
 export interface ValidationRule {
   field: string;
@@ -282,6 +301,13 @@ export const SectionConfigSchema = z.object({
     "SUPERHOST_STAYS",
     "GREAT_VALUE_STAYS",
     "TRENDING_STAYS",
+    // Country-aware discovery row types
+    "NEARBY_DESTINATIONS",
+    "MOST_BOOKED_CITIES",
+    "TOURIST_DESTINATIONS",
+    "POPULAR_HOMES_IN_COUNTRY",
+    "NEWLY_ADDED_IN_COUNTRY",
+    "RECOMMENDED_IN_COUNTRY",
   ]),
   sectionKey: z.string().min(1),
   title: z.string().max(100).optional(),
@@ -1120,6 +1146,182 @@ export const SECTION_TEMPLATE_REGISTRY: Record<SectionTemplateId, SectionTemplat
       supportsManualPinning: false,
       supportsHybrid: false,
       resolver: "trending_stays",
+    },
+  },
+  NEARBY_DESTINATIONS: {
+    id: "NEARBY_DESTINATIONS",
+    name: "Nearby Destinations",
+    description: "Destination cities near the visitor's location within their country",
+    category: "DESTINATIONS",
+    supportsPropertyQuery: false,
+    supportsMedia: true,
+    supportsCta: true,
+    defaultConfig: {
+      desktopColumns: 4,
+      maxDestinations: 8,
+      minListingCount: 1,
+      maxDistanceKm: 300,
+      showDistance: true,
+      showListingCount: true,
+    },
+    isAvailable: true,
+    typeConfig: {
+      allowedSelectionMethods: ["AUTOMATIC"],
+      defaultSelectionMethod: "AUTOMATIC",
+      enabledTabs: ["basic", "filters", "audience", "preview"],
+      requiredFields: [],
+      allowedFilters: ["country", "maxDistanceKm", "minListingCount", "maxDestinations"],
+      defaultFilters: { maxDistanceKm: 300, minListingCount: 1, maxDestinations: 8 },
+      requiresLocation: true,
+      supportsManualPinning: false,
+      supportsHybrid: false,
+      resolver: "nearby_destinations",
+    },
+  },
+  MOST_BOOKED_CITIES: {
+    id: "MOST_BOOKED_CITIES",
+    name: "Most Booked Cities",
+    description: "Cities with the highest booking activity in the visitor's country",
+    category: "DESTINATIONS",
+    supportsPropertyQuery: false,
+    supportsMedia: true,
+    supportsCta: true,
+    defaultConfig: {
+      desktopColumns: 4,
+      maxDestinations: 8,
+      minBookingCount: 5,
+      bookingWindowDays: 90,
+      showBookingCount: true,
+      fallbackToPopular: true,
+    },
+    isAvailable: true,
+    typeConfig: {
+      allowedSelectionMethods: ["AUTOMATIC"],
+      defaultSelectionMethod: "AUTOMATIC",
+      enabledTabs: ["basic", "filters", "audience", "preview"],
+      requiredFields: [],
+      allowedFilters: ["country", "minBookingCount", "bookingWindowDays", "maxDestinations"],
+      defaultFilters: { minBookingCount: 5, bookingWindowDays: 90, maxDestinations: 8 },
+      requiresLocation: true,
+      supportsManualPinning: false,
+      supportsHybrid: false,
+      resolver: "most_booked_cities",
+    },
+  },
+  TOURIST_DESTINATIONS: {
+    id: "TOURIST_DESTINATIONS",
+    name: "Tourist Destinations",
+    description: "Admin-verified tourist destinations within the visitor's country",
+    category: "DESTINATIONS",
+    supportsPropertyQuery: false,
+    supportsMedia: true,
+    supportsCta: true,
+    defaultConfig: {
+      desktopColumns: 4,
+      maxDestinations: 8,
+      minListingCount: 1,
+      onlyVerified: true,
+      showListingCount: true,
+    },
+    isAvailable: true,
+    typeConfig: {
+      allowedSelectionMethods: ["AUTOMATIC", "MANUAL", "HYBRID"],
+      defaultSelectionMethod: "AUTOMATIC",
+      enabledTabs: ["basic", "selection", "filters", "audience", "preview"],
+      requiredFields: [],
+      allowedFilters: ["country", "minListingCount", "maxDestinations", "onlyVerified"],
+      defaultFilters: { minListingCount: 1, maxDestinations: 8, onlyVerified: true },
+      requiresLocation: true,
+      supportsManualPinning: true,
+      supportsHybrid: true,
+      resolver: "tourist_destinations",
+    },
+  },
+  POPULAR_HOMES_IN_COUNTRY: {
+    id: "POPULAR_HOMES_IN_COUNTRY",
+    name: "Popular Homes in Your Country",
+    description: "Most popular properties in the visitor's country",
+    category: "DISCOVERY",
+    supportsPropertyQuery: true,
+    supportsMedia: false,
+    supportsCta: true,
+    defaultConfig: {
+      desktopColumns: 4,
+      propertyQuery: {
+        limit: 12,
+        sortBy: "POPULARITY",
+        activeOnly: true,
+      },
+    },
+    typeConfig: {
+      allowedSelectionMethods: ["AUTOMATIC", "MANUAL", "HYBRID"],
+      defaultSelectionMethod: "AUTOMATIC",
+      enabledTabs: ["basic", "selection", "filters", "advanced", "audience", "preview"],
+      requiredFields: [],
+      allowedFilters: ["country", "category", "limit", "sortBy", "selectionMethod", "manualListingIds"],
+      defaultFilters: { sortBy: "POPULARITY" },
+      requiresLocation: true,
+      supportsManualPinning: true,
+      supportsHybrid: true,
+      resolver: "popular_homes_in_country",
+    },
+  },
+  NEWLY_ADDED_IN_COUNTRY: {
+    id: "NEWLY_ADDED_IN_COUNTRY",
+    name: "Newly Added in Your Country",
+    description: "Recently published properties in the visitor's country",
+    category: "DISCOVERY",
+    supportsPropertyQuery: true,
+    supportsMedia: false,
+    supportsCta: true,
+    defaultConfig: {
+      desktopColumns: 4,
+      propertyQuery: {
+        limit: 12,
+        sortBy: "NEWEST",
+        activeOnly: true,
+      },
+    },
+    typeConfig: {
+      allowedSelectionMethods: ["AUTOMATIC"],
+      defaultSelectionMethod: "AUTOMATIC",
+      enabledTabs: ["basic", "filters", "advanced", "audience", "preview"],
+      requiredFields: [],
+      allowedFilters: ["country", "limit"],
+      defaultFilters: { sortBy: "NEWEST" },
+      requiresLocation: true,
+      supportsManualPinning: false,
+      supportsHybrid: false,
+      resolver: "newly_added_in_country",
+    },
+  },
+  RECOMMENDED_IN_COUNTRY: {
+    id: "RECOMMENDED_IN_COUNTRY",
+    name: "Recommended in Your Country",
+    description: "Recommended properties in the visitor's country based on popularity",
+    category: "DISCOVERY",
+    supportsPropertyQuery: true,
+    supportsMedia: false,
+    supportsCta: true,
+    defaultConfig: {
+      desktopColumns: 4,
+      propertyQuery: {
+        limit: 12,
+        sortBy: "POPULARITY",
+        activeOnly: true,
+      },
+    },
+    typeConfig: {
+      allowedSelectionMethods: ["AUTOMATIC"],
+      defaultSelectionMethod: "AUTOMATIC",
+      enabledTabs: ["basic", "filters", "advanced", "audience", "preview"],
+      requiredFields: [],
+      allowedFilters: ["country", "limit", "sortBy"],
+      defaultFilters: { sortBy: "POPULARITY" },
+      requiresLocation: true,
+      supportsManualPinning: false,
+      supportsHybrid: false,
+      resolver: "recommended_in_country",
     },
   },
 };

@@ -100,6 +100,17 @@ type PreviewListing = {
   reviewsCount: number;
   propertyType: string | null;
 };
+type CountryAwarePreview = {
+  status: "ready" | "unavailable" | "error";
+  countryCode: string | null;
+  count?: number;
+};
+
+const COUNTRY_AWARE_PROPERTY_TEMPLATES = new Set<SectionTemplateId>([
+  "POPULAR_HOMES_IN_COUNTRY",
+  "NEWLY_ADDED_IN_COUNTRY",
+  "RECOMMENDED_IN_COUNTRY",
+]);
 
 const emptyConfiguration: Configuration = { sections: [] };
 const normalize = (config: Configuration): Configuration => ({
@@ -195,6 +206,13 @@ const ROW_TYPE_LABELS: Record<string, { label: string; color: string; icon: stri
   SUPERHOST_STAYS: { label: "Stays Hosted by Superhosts", color: "bg-amber-100 text-amber-800", icon: "🌟" },
   GREAT_VALUE_STAYS: { label: "Great Value Stays", color: "bg-green-100 text-green-800", icon: "💎" },
   TRENDING_STAYS: { label: "Trending Stays", color: "bg-red-100 text-red-800", icon: "📈" },
+  // Country-aware discovery row types
+  NEARBY_DESTINATIONS: { label: "Nearby Destinations", color: "bg-teal-100 text-teal-800", icon: "🗺️" },
+  MOST_BOOKED_CITIES: { label: "Most Booked Cities", color: "bg-purple-100 text-purple-800", icon: "📊" },
+  TOURIST_DESTINATIONS: { label: "Tourist Destinations", color: "bg-amber-100 text-amber-800", icon: "🏛️" },
+  POPULAR_HOMES_IN_COUNTRY: { label: "Popular Homes in Your Country", color: "bg-blue-100 text-blue-800", icon: "🏘️" },
+  NEWLY_ADDED_IN_COUNTRY: { label: "Newly Added in Your Country", color: "bg-indigo-100 text-indigo-800", icon: "🆕" },
+  RECOMMENDED_IN_COUNTRY: { label: "Recommended in Your Country", color: "bg-cyan-100 text-cyan-800", icon: "🎯" },
 };
 
 // Type config lookup for templates
@@ -560,6 +578,78 @@ const TEMPLATE_TYPE_CONFIGS: Record<SectionTemplateId, SectionTypeConfig> = {
     supportsHybrid: false,
     resolver: "trending_stays",
   },
+  NEARBY_DESTINATIONS: {
+    allowedSelectionMethods: ["AUTOMATIC"],
+    defaultSelectionMethod: "AUTOMATIC",
+    enabledTabs: ["basic", "filters", "audience", "preview"],
+    requiredFields: [],
+    allowedFilters: ["country", "maxDistanceKm", "minListingCount", "maxDestinations"],
+    defaultFilters: { maxDistanceKm: 300, minListingCount: 1, maxDestinations: 8 },
+    requiresLocation: true,
+    supportsManualPinning: false,
+    supportsHybrid: false,
+    resolver: "nearby_destinations",
+  },
+  MOST_BOOKED_CITIES: {
+    allowedSelectionMethods: ["AUTOMATIC"],
+    defaultSelectionMethod: "AUTOMATIC",
+    enabledTabs: ["basic", "filters", "audience", "preview"],
+    requiredFields: [],
+    allowedFilters: ["country", "minBookingCount", "bookingWindowDays", "maxDestinations"],
+    defaultFilters: { minBookingCount: 5, bookingWindowDays: 90, maxDestinations: 8 },
+    requiresLocation: true,
+    supportsManualPinning: false,
+    supportsHybrid: false,
+    resolver: "most_booked_cities",
+  },
+  TOURIST_DESTINATIONS: {
+    allowedSelectionMethods: ["AUTOMATIC", "MANUAL", "HYBRID"],
+    defaultSelectionMethod: "AUTOMATIC",
+    enabledTabs: ["basic", "selection", "filters", "audience", "preview"],
+    requiredFields: [],
+    allowedFilters: ["country", "minListingCount", "maxDestinations", "onlyVerified"],
+    defaultFilters: { minListingCount: 1, maxDestinations: 8, onlyVerified: true },
+    requiresLocation: true,
+    supportsManualPinning: true,
+    supportsHybrid: true,
+    resolver: "tourist_destinations",
+  },
+  POPULAR_HOMES_IN_COUNTRY: {
+    allowedSelectionMethods: ["AUTOMATIC", "MANUAL", "HYBRID"],
+    defaultSelectionMethod: "AUTOMATIC",
+    enabledTabs: ["basic", "selection", "filters", "advanced", "audience", "preview"],
+    requiredFields: [],
+    allowedFilters: ["country", "category", "limit", "sortBy", "selectionMethod", "manualListingIds"],
+    defaultFilters: { sortBy: "POPULARITY" },
+    requiresLocation: true,
+    supportsManualPinning: true,
+    supportsHybrid: true,
+    resolver: "popular_homes_in_country",
+  },
+  NEWLY_ADDED_IN_COUNTRY: {
+    allowedSelectionMethods: ["AUTOMATIC"],
+    defaultSelectionMethod: "AUTOMATIC",
+    enabledTabs: ["basic", "filters", "advanced", "audience", "preview"],
+    requiredFields: [],
+    allowedFilters: ["country", "limit"],
+    defaultFilters: { sortBy: "NEWEST" },
+    requiresLocation: true,
+    supportsManualPinning: false,
+    supportsHybrid: false,
+    resolver: "newly_added_in_country",
+  },
+  RECOMMENDED_IN_COUNTRY: {
+    allowedSelectionMethods: ["AUTOMATIC"],
+    defaultSelectionMethod: "AUTOMATIC",
+    enabledTabs: ["basic", "filters", "advanced", "audience", "preview"],
+    requiredFields: [],
+    allowedFilters: ["country", "limit", "sortBy"],
+    defaultFilters: { sortBy: "POPULARITY" },
+    requiresLocation: true,
+    supportsManualPinning: false,
+    supportsHybrid: false,
+    resolver: "recommended_in_country",
+  },
 };
 
 function getTemplateTypeConfig(templateId: SectionTemplateId): SectionTypeConfig {
@@ -634,6 +724,13 @@ function getTemplateName(templateId: SectionTemplateId): string {
     SUPERHOST_STAYS: "Stays Hosted by Superhosts",
     GREAT_VALUE_STAYS: "Great Value Stays",
     TRENDING_STAYS: "Trending Stays",
+    // Country-aware discovery row types
+    NEARBY_DESTINATIONS: "Nearby Destinations",
+    MOST_BOOKED_CITIES: "Most Booked Cities",
+    TOURIST_DESTINATIONS: "Tourist Destinations",
+    POPULAR_HOMES_IN_COUNTRY: "Popular Homes in Your Country",
+    NEWLY_ADDED_IN_COUNTRY: "Newly Added in Your Country",
+    RECOMMENDED_IN_COUNTRY: "Recommended in Your Country",
   };
   return names[templateId] || templateId;
 }
@@ -803,6 +900,7 @@ function SectionRow({
   setDraggedId,
   validationErrors,
   matchingCount = 0,
+  countryPreview,
 }: {
   section: Section;
   index: number;
@@ -816,6 +914,7 @@ function SectionRow({
   setDraggedId: (id: string | null) => void;
   validationErrors?: string[];
   matchingCount?: number;
+  countryPreview?: CountryAwarePreview;
 }) {
   const query = section.propertyQuery;
   const method = SELECTION_METHOD_OPTIONS.find((m) => m.value === query.selectionMethod);
@@ -825,6 +924,7 @@ function SectionRow({
   const isSystemManaged = section.templateId === "RECOMMENDED_FOR_YOU" || 
     section.templateId === "RECENTLY_VIEWED" || 
     section.templateId === "POPULAR_NEAR_YOU";
+  const isCountryAware = COUNTRY_AWARE_PROPERTY_TEMPLATES.has(section.templateId);
 
   const handleDragStart = (e: React.DragEvent) => {
     e.dataTransfer.effectAllowed = "move";
@@ -922,7 +1022,20 @@ function SectionRow({
               {query.selectionMethod !== "AUTOMATIC" && pinnedCount > 0 && (
                 <span className="flex items-center gap-1 text-zinc-700">{pinnedCount} pinned</span>
               )}
-              {matchingCount > 0 && (
+              {isCountryAware && countryPreview?.status === "ready" && typeof countryPreview.count === "number" && (
+                <span className="flex items-center gap-1 text-emerald-700 font-medium" title="Matching eligible properties using the current visitor-country preview">
+                  <svg className="w-3 h-3" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                  </svg>
+                  {countryPreview.count} matching ({countryPreview.countryCode || "—"} preview)
+                </span>
+              )}
+              {isCountryAware && countryPreview && countryPreview.status !== "ready" && (
+                <span className="text-amber-700 font-medium" title="Country preview could not be resolved">
+                  Country preview {countryPreview.status}
+                </span>
+              )}
+              {!isCountryAware && matchingCount > 0 && (
                 <span className="flex items-center gap-1 text-emerald-700 font-medium" title="Matching eligible properties from published resolver">
                   <svg className="w-3 h-3" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
@@ -2029,8 +2142,10 @@ export function HomepageSectionsClient() {
   const [previewSectionId, setPreviewSectionId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [publishLoading, setPublishLoading] = useState(false);
+  const [clearingCache, setClearingCache] = useState(false);
   // Section matching counts from published resolver (same as homepage)
   const [sectionCounts, setSectionCounts] = useState<Record<string, number>>({});
+  const [countryPreviews, setCountryPreviews] = useState<Record<string, CountryAwarePreview>>({});
   const noticeTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const errorTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   // Section type selector modal
@@ -2061,6 +2176,7 @@ export function HomepageSectionsClient() {
           if (countsResponse.ok) {
             const countsData = await countsResponse.json();
             setSectionCounts(countsData.data?.counts || {});
+            setCountryPreviews(countsData.data?.previews || {});
           }
         } catch (countsError) {
           console.warn("[cms-sections] Failed to fetch section counts:", countsError);
@@ -2240,6 +2356,16 @@ export function HomepageSectionsClient() {
       setPublishedConfiguration(state.publishedConfiguration ? normalize(state.publishedConfiguration) : null);
       setRevision(state.draftRevisionNumber);
       setStatus(state.status);
+      
+      // Show cache clearing state
+      setClearingCache(true);
+      
+      // Wait for cache invalidation to propagate before showing success
+      const cacheClearDelay = publish ? 1500 : 500;
+      await new Promise(resolve => setTimeout(resolve, cacheClearDelay));
+      
+      setClearingCache(false);
+      
       const message = publish ? "Homepage sections published successfully. Changes are now live on the homepage." : "Draft saved successfully. Changes will appear on the homepage after publishing.";
       setNotice(message);
       noticeTimeoutRef.current = setTimeout(() => setNotice(null), 5000);
@@ -2250,6 +2376,7 @@ export function HomepageSectionsClient() {
     } finally {
       setSaving(false);
       setPublishLoading(false);
+      setClearingCache(false);
     }
   }, [configuration, revision, flushEditorChanges]);
 
@@ -2270,6 +2397,15 @@ export function HomepageSectionsClient() {
       const state = payload.data || payload;
       setPublishedConfiguration(state.publishedConfiguration ? normalize(state.publishedConfiguration) : null);
       setStatus(state.status);
+      
+      // Show cache clearing state
+      setClearingCache(true);
+      
+      // Wait for cache invalidation to propagate before showing success
+      await new Promise(resolve => setTimeout(resolve, 500));
+      
+      setClearingCache(false);
+      
       const message = "Homepage section configuration unpublished. Draft changes are preserved.";
       setNotice(message);
       noticeTimeoutRef.current = setTimeout(() => setNotice(null), 5000);
@@ -2279,6 +2415,7 @@ export function HomepageSectionsClient() {
       errorTimeoutRef.current = setTimeout(() => setError(null), 8000);
     } finally {
       setSaving(false);
+      setClearingCache(false);
     }
   }, []);
 
@@ -2342,13 +2479,19 @@ export function HomepageSectionsClient() {
             title={configurationErrors[0] || "Fix validation errors before saving"}
             className="rounded-xl border border-zinc-300 px-4 py-2 text-xs font-medium text-zinc-800 hover:bg-zinc-50 disabled:opacity-50 flex items-center gap-1.5"
           >
-            {saving && (
+            {saving && !clearingCache && (
               <svg className="animate-spin h-4 w-4" viewBox="0 0 24 24">
                 <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none" />
                 <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
               </svg>
             )}
-            Save Draft
+            {clearingCache && (
+              <svg className="animate-spin h-4 w-4 text-amber-600" viewBox="0 0 24 24">
+                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none" />
+                <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
+              </svg>
+            )}
+            {clearingCache ? "Clearing cache…" : "Save Draft"}
           </button>
           <button
             type="button"
@@ -2357,22 +2500,34 @@ export function HomepageSectionsClient() {
             title={configurationErrors[0] || "Fix validation errors before publishing"}
             className="rounded-xl bg-zinc-900 px-4 py-2 text-xs font-medium text-white hover:bg-zinc-800 disabled:opacity-50 flex items-center gap-1.5"
           >
-            {publishLoading && (
+            {publishLoading && !clearingCache && (
               <svg className="animate-spin h-4 w-4" viewBox="0 0 24 24">
                 <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none" />
                 <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
               </svg>
             )}
-            {publishLoading ? "Publishing…" : status === "PUBLISHED" ? "Publish Changes" : "Publish"}
+            {clearingCache && (
+              <svg className="animate-spin h-4 w-4 text-amber-600" viewBox="0 0 24 24">
+                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none" />
+                <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
+              </svg>
+            )}
+            {clearingCache ? "Clearing cache…" : publishLoading ? "Publishing…" : status === "PUBLISHED" ? "Publish Changes" : "Publish"}
           </button>
           {status === "PUBLISHED" && (
             <button
               type="button"
               onClick={() => void unpublish()}
               disabled={saving || publishLoading}
-              className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-2 text-xs font-medium text-rose-700 disabled:opacity-50"
+              className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-2 text-xs font-medium text-rose-700 disabled:opacity-50 flex items-center gap-1.5"
             >
-              Unpublish
+              {clearingCache && (
+                <svg className="animate-spin h-4 w-4 text-amber-600" viewBox="0 0 24 24">
+                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none" />
+                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
+                </svg>
+              )}
+              {clearingCache ? "Clearing cache…" : "Unpublish"}
             </button>
           )}
         </div>
@@ -2465,7 +2620,8 @@ export function HomepageSectionsClient() {
               draggedId={draggedId}
               setDraggedId={setDraggedId}
               validationErrors={getSectionValidationErrors(section)}
-              matchingCount={sectionCounts[section.id] || sectionCounts[section.sectionKey] || 0}
+              matchingCount={sectionCounts[section.id] ?? sectionCounts[section.sectionKey] ?? 0}
+              countryPreview={countryPreviews[section.id] || countryPreviews[section.sectionKey]}
             />
           ))}
         </div>

@@ -27,6 +27,7 @@ import {
   LEGACY_RECENT_KEY,
 } from "@/lib/storage/client-history";
 import { useLanguage } from "@/lib/i18n/language-context";
+import { persistVisitorCountry } from "@/lib/location/visitor-country-client";
 
 export const initialDatePreferences: DatePreferences = {
   mode: "dates",
@@ -372,18 +373,21 @@ function HeaderSearchInnerProvider({ children }: { children: ReactNode }) {
       } else {
         const displayLabel = item.name || item.city;
         setDestination(displayLabel);
-        setSelectedLocation({
+        const selected = {
           name: item.name || item.city,
           fullAddress: item.fullLabel || item.subtitle || item.city,
           city: item.city,
           state: item.state || item.region || "",
           country: item.country || "",
+          countryCode: item.countryCode,
           locality: item.locality || undefined,
           latitude: item.latitude,
           longitude: item.longitude,
           locationType: item.locationType || item.type || "city",
           providerPlaceId: item.providerPlaceId || `place:${item.city}`,
-        });
+        };
+        setSelectedLocation(selected);
+        persistVisitorCountry(selected);
       }
       setSuggestions(null);
       // Seamlessly advance to the date field
@@ -404,7 +408,8 @@ function HeaderSearchInnerProvider({ children }: { children: ReactNode }) {
           try {
             const res = await fetch(`/api/v1/listings/reverse-geocode?lat=${latitude}&lng=${longitude}`);
             if (res.ok) {
-              const data = await res.json();
+              const response = await res.json();
+              const data = response.data || response;
               const locName = data.city || data.name || "Current Location";
               setDestination(locName);
               setSelectedLocation({
@@ -412,10 +417,16 @@ function HeaderSearchInnerProvider({ children }: { children: ReactNode }) {
                 fullAddress: data.fullAddress || locName,
                 city: data.city || locName,
                 country: data.country || "",
+                countryCode: data.countryCode || null,
                 latitude,
                 longitude,
                 locationType: "current_location",
                 providerPlaceId: `coords:${latitude.toFixed(4)},${longitude.toFixed(4)}`,
+              });
+              persistVisitorCountry({
+                country: data.country || "",
+                countryCode: data.countryCode || null,
+                city: data.city || locName,
               });
               setSuggestions(null);
               setActiveField("when");

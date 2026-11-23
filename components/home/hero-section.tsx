@@ -9,6 +9,7 @@ import { formatFlexibleDateSummary, MobileDatePicker, initialDatePreferences, ty
 import { useLanguage } from "@/lib/i18n/language-context";
 import { useBranding } from "@/components/branding/branding-provider";
 import { BRANDING_FALLBACKS } from "@/lib/branding/config";
+import { persistVisitorCountry } from "@/lib/location/visitor-country-client";
 
 const emptyMobileGuests = { adults: 0, children: 0, infants: 0, pets: 0 };
 const mobileGuestRows = [
@@ -66,6 +67,7 @@ export interface SelectedLocationData {
   city: string;
   state?: string;
   country: string;
+  countryCode?: string | null;
   locality?: string;
   latitude: number;
   longitude: number;
@@ -457,6 +459,7 @@ export function HeroSection({ onSearch, isSearching: externalIsSearching = false
         let placeName = "Nearby stays";
         let city = "";
         let country = "";
+        let countryCode = "";
 
         try {
           const res = await fetch(`/api/v1/listings/reverse-geocode?lat=${latitude}&lng=${longitude}`);
@@ -467,6 +470,7 @@ export function HeroSection({ onSearch, isSearching: externalIsSearching = false
               placeName = payload.name || payload.city;
               city = payload.city || "";
               country = payload.country || "";
+              countryCode = payload.countryCode || "";
             }
           }
         } catch { }
@@ -476,6 +480,7 @@ export function HeroSection({ onSearch, isSearching: externalIsSearching = false
           fullAddress: `${placeName}${country ? `, ${country}` : ""}`,
           city: city || placeName,
           country: country,
+          countryCode,
           latitude,
           longitude,
           locationType: "current_location",
@@ -487,6 +492,7 @@ export function HeroSection({ onSearch, isSearching: externalIsSearching = false
         try {
           localStorage.setItem("homyz_selected_location", JSON.stringify(loc));
         } catch { }
+        persistVisitorCountry(loc);
 
         setIsLocating(false);
         setDesktopPanel(null);
@@ -627,6 +633,7 @@ export function HeroSection({ onSearch, isSearching: externalIsSearching = false
           city: matched.raw.city,
           state: matched.raw.state || matched.raw.region || "",
           country: matched.raw.country || "",
+          countryCode: matched.raw.countryCode,
           locality: matched.raw.locality || undefined,
           latitude: matched.raw.latitude,
           longitude: matched.raw.longitude,
@@ -637,6 +644,7 @@ export function HeroSection({ onSearch, isSearching: externalIsSearching = false
         try {
           localStorage.setItem("homyz_selected_location", JSON.stringify(loc));
         } catch { }
+        persistVisitorCountry(loc);
       }
     } else {
       const displayLabel = item.name || item.city;
@@ -647,6 +655,7 @@ export function HeroSection({ onSearch, isSearching: externalIsSearching = false
         city: item.city,
         state: item.state || item.region || "",
         country: item.country || "",
+        countryCode: item.countryCode,
         locality: item.locality || undefined,
         latitude: item.latitude,
         longitude: item.longitude,
@@ -657,6 +666,7 @@ export function HeroSection({ onSearch, isSearching: externalIsSearching = false
       try {
         localStorage.setItem("homyz_selected_location", JSON.stringify(loc));
       } catch { }
+      persistVisitorCountry(loc);
     }
     setSuggestions({ primaryCity: null, places: [], districts: [], cities: [], properties: [] });
     setSuggestIndex(-1);

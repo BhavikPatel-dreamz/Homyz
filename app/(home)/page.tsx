@@ -210,6 +210,7 @@ export default async function HomePage({
         ipCity: trustedIpCity,
         country: hasSearch ? (params.country || resolvedContext?.country || null) : null,
       },
+      requestHeaders: headerStore,
       deferOffscreenProperties: true,
       initialLoadedSectionsCount: 2,
     });

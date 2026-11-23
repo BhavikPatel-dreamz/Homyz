@@ -6,6 +6,7 @@ import { ListingStatus } from "@/generated/prisma/enums";
 import { prisma } from "@/lib/db/prisma";
 import { getExpiryThresholdDate } from "@/lib/booking/booking-expiry";
 import { resolveCmsSectionListings, sortCmsListings, type ListingSelectionPayload, enrichDiscoveryListings, getEligibleDiscoveryListingsByIds } from "@/services/homepage.service";
+import { getVisitorCountryFromRequest } from "@/services/visitor-country.service";
 
 export const POST = apiHandler(async (req) => {
   await requireApiPermission(req, PERMISSIONS.CMS_VIEW);
@@ -35,7 +36,10 @@ export const POST = apiHandler(async (req) => {
     rules: body.rules,
   };
 
-  const listings = await resolveCmsSectionListings(templateId || "LISTING_CARD_CAROUSEL", payload);
+  const visitorLocation = await getVisitorCountryFromRequest(req.headers);
+  const listings = await resolveCmsSectionListings(templateId || "LISTING_CARD_CAROUSEL", payload, {
+    visitorCountryCode: visitorLocation.countryCode,
+  });
 
   const enriched = await enrichDiscoveryListings(listings);
 
