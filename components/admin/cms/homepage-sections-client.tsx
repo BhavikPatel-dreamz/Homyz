@@ -7,6 +7,14 @@ import { PropertyCategorySelect } from "@/components/admin/cms/property-category
 import { getSectionTypeConfig as getRegistrySectionTypeConfig } from "@/lib/cms/section-registry";
 import type { SectionTemplateId } from "@/lib/cms/section-registry";
 import type { SectionTypeConfig, SectionEditorTab, RequiredField, FilterField, SectionResolverType } from "@/lib/cms/section-registry";
+import {
+  AdminPageSkeleton,
+  AdminSectionRowSkeleton,
+  AdminSectionsPanelSkeleton,
+  EditorModalSkeleton,
+  ModalFieldSkeleton,
+  PreviewListingsSkeleton,
+} from "@/components/admin/cms/homepage-sections-skeleton";
 
 type SortBy = "POPULARITY" | "NEWEST" | "RATING" | "PRICE_ASC" | "PRICE_DESC";
 type SelectionMethod = "AUTOMATIC" | "MANUAL" | "HYBRID";
@@ -187,13 +195,13 @@ const ROW_TYPE_LABELS: Record<string, { label: string; color: string; icon: stri
   CATEGORY_BASED_STAYS: { label: "Category-Based", color: "bg-pink-100 text-pink-800", icon: "🏷️" },
   AMENITY_BASED_STAYS: { label: "Amenity-Based", color: "bg-teal-100 text-teal-800", icon: "🏊" },
   DESTINATION_SPECIFIC_PROPERTIES: { label: "Destination-Specific", color: "bg-orange-100 text-orange-800", icon: "📍" },
-  SEASONAL_PROMOTIONAL_COLLECTIONS: { label: "Seasonal/Promo", color: "bg-rose-100 text-rose-800", icon: "🎄" },
+  // SEASONAL_PROMOTIONAL_COLLECTIONS: { label: "Seasonal/Promo", color: "bg-rose-100 text-rose-800", icon: "🎄" },
   RECOMMENDED_FOR_YOU: { label: "Recommended for You", color: "bg-cyan-100 text-cyan-800", icon: "🎯" },
   RECENTLY_VIEWED: { label: "Recently Viewed", color: "bg-sky-100 text-sky-800", icon: "👁️" },
   POPULAR_NEAR_YOU: { label: "Popular Near You", color: "bg-lime-100 text-lime-800", icon: "📍" },
   TRENDING_PROPERTIES: { label: "Trending Properties", color: "bg-red-100 text-red-800", icon: "📈" },
   TOP_RATED_STAYS: { label: "Top-Rated Stays", color: "bg-yellow-100 text-yellow-800", icon: "⭐" },
-  NEARBY_PROPERTIES: { label: "Nearby Properties", color: "bg-violet-100 text-violet-800", icon: "🗺️" },
+  // NEARBY_PROPERTIES: { label: "Nearby Properties", color: "bg-violet-100 text-violet-800", icon: "🗺️" },
   // Discovery row types
   GUEST_FAVOURITES: { label: "Guest Favourites", color: "bg-emerald-100 text-emerald-800", icon: "🏆" },
   POPULAR_HOMES: { label: "Popular Homes", color: "bg-blue-100 text-blue-800", icon: "🏘️" },
@@ -901,6 +909,7 @@ function SectionRow({
   validationErrors,
   matchingCount = 0,
   countryPreview,
+  countsLoading = false,
 }: {
   section: Section;
   index: number;
@@ -915,6 +924,7 @@ function SectionRow({
   validationErrors?: string[];
   matchingCount?: number;
   countryPreview?: CountryAwarePreview;
+  countsLoading?: boolean;
 }) {
   const query = section.propertyQuery;
   const method = SELECTION_METHOD_OPTIONS.find((m) => m.value === query.selectionMethod);
@@ -1035,7 +1045,13 @@ function SectionRow({
                   Country preview {countryPreview.status}
                 </span>
               )}
-              {!isCountryAware && matchingCount > 0 && (
+              {countsLoading && !isCountryAware && (
+                <span className="flex items-center gap-1 animate-pulse" aria-hidden="true">
+                  <div className="w-3 h-3 bg-zinc-200 rounded" />
+                  <div className="h-4 w-24 bg-zinc-200 rounded" />
+                </span>
+              )}
+              {!countsLoading && !isCountryAware && matchingCount > 0 && (
                 <span className="flex items-center gap-1 text-emerald-700 font-medium" title="Matching eligible properties from published resolver">
                   <svg className="w-3 h-3" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
@@ -1176,6 +1192,7 @@ function SectionEditorPanel({
   const [manualSearch, setManualSearch] = useState("");
   const [manualChoices, setManualChoices] = useState<ListingChoice[]>([]);
   const [manualSearchLoading, setManualSearchLoading] = useState(false);
+  const [editorLoading, setEditorLoading] = useState(false);
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
   const [validationErrors, setValidationErrors] = useState<Record<string, string>>({});
   // Rule builder state
@@ -1213,6 +1230,7 @@ function SectionEditorPanel({
 
   useEffect(() => {
     let mounted = true;
+    setEditorLoading(true);
     const initializeLocation = async () => {
       let resolvedCountryCode = countryCode;
       if (query.country && !countryCode) {
@@ -1256,7 +1274,9 @@ function SectionEditorPanel({
         } catch {}
       }
     };
-    initializeLocation();
+    initializeLocation().finally(() => {
+      if (mounted) setEditorLoading(false);
+    });
     return () => { mounted = false; };
   }, [query.country, query.city, countryCode, cityId]);
 
@@ -1649,6 +1669,7 @@ function SectionEditorPanel({
       {previewError && (
         <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">{previewError}</div>
       )}
+      {previewLoading && <PreviewListingsSkeleton count={8} />}
       {previewListings.length === 0 && !previewLoading && !previewError && (
         <div className="rounded-xl border border-dashed border-zinc-200 p-8 text-center">
           <svg className="w-12 h-12 mx-auto text-zinc-300" fill="none" stroke="currentColor" strokeWidth="1.5" viewBox="0 0 24 24">
@@ -1660,7 +1681,7 @@ function SectionEditorPanel({
           </p>
         </div>
       )}
-      {previewListings.length > 0 && (
+      {previewListings.length > 0 && !previewLoading && (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {previewListings.slice(0, 8).map((listing) => (
             <div key={listing.id} className="rounded-xl border border-zinc-200 bg-white overflow-hidden">
@@ -2092,18 +2113,35 @@ function SectionEditorPanel({
   );
 
   // Render the editor content (shared between mobile and desktop)
-  const renderEditorContent = () => (
-    <div className="space-y-6">
-      {renderValidationError(validationErrors)}
-      {activeTab === "basic" && renderBasicTab()}
-      {activeTab === "selection" && renderSelectionTab()}
-      {activeTab === "filters" && renderFiltersTab()}
-      {activeTab === "advanced" && renderAdvancedFiltersTab()}
-      {activeTab === "rules" && renderRuleBuilderTab()}
-      {activeTab === "audience" && renderAudienceTab()}
-      {activeTab === "preview" && renderPreviewTab()}
-    </div>
-  );
+  const renderEditorContent = () => {
+    if (editorLoading) {
+      return (
+        <div className="space-y-6 animate-pulse" aria-busy="true" aria-hidden="true">
+          <ModalFieldSkeleton label type="input" />
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <ModalFieldSkeleton label type="select" />
+            <ModalFieldSkeleton label type="select" />
+            <ModalFieldSkeleton label type="input" />
+            <ModalFieldSkeleton label type="select" />
+          </div>
+          <ModalFieldSkeleton label type="textarea" />
+          <PreviewListingsSkeleton count={4} />
+        </div>
+      );
+    }
+    return (
+      <div className="space-y-6">
+        {renderValidationError(validationErrors)}
+        {activeTab === "basic" && renderBasicTab()}
+        {activeTab === "selection" && renderSelectionTab()}
+        {activeTab === "filters" && renderFiltersTab()}
+        {activeTab === "advanced" && renderAdvancedFiltersTab()}
+        {activeTab === "rules" && renderRuleBuilderTab()}
+        {activeTab === "audience" && renderAudienceTab()}
+        {activeTab === "preview" && renderPreviewTab()}
+      </div>
+    );
+  };
 
   // Centered Modal - works on all screen sizes
   const modal = renderSectionEditorModal({
@@ -2131,6 +2169,7 @@ export function HomepageSectionsClient() {
   const [revision, setRevision] = useState<number | null>(null);
   const [status, setStatus] = useState("UNCONFIGURED");
   const [loading, setLoading] = useState(true);
+  const [countsLoading, setCountsLoading] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [draggedId, setDraggedId] = useState<string | null>(null);
@@ -2171,6 +2210,7 @@ export function HomepageSectionsClient() {
 
       // Fetch section counts for published configuration using same resolver as homepage
       if (publishedConfig) {
+        setCountsLoading(true);
         try {
           const countsResponse = await fetch("/api/v1/admin/cms/sections/counts");
           if (countsResponse.ok) {
@@ -2180,6 +2220,8 @@ export function HomepageSectionsClient() {
           }
         } catch (countsError) {
           console.warn("[cms-sections] Failed to fetch section counts:", countsError);
+        } finally {
+          setCountsLoading(false);
         }
       }
     } catch (cause) {
@@ -2457,7 +2499,7 @@ export function HomepageSectionsClient() {
 
   const propertyTemplate = useMemo(() => templates.find((template) => template.id === "LISTING_CARD_CAROUSEL"), [templates]);
 
-  if (loading) return <div className="py-16 text-center text-sm text-zinc-500">Loading homepage sections…</div>;
+  if (loading) return <AdminPageSkeleton />;
 
   return (
     <div className="space-y-6">
@@ -2622,6 +2664,7 @@ export function HomepageSectionsClient() {
               validationErrors={getSectionValidationErrors(section)}
               matchingCount={sectionCounts[section.id] ?? sectionCounts[section.sectionKey] ?? 0}
               countryPreview={countryPreviews[section.id] || countryPreviews[section.sectionKey]}
+              countsLoading={countsLoading}
             />
           ))}
         </div>
