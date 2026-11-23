@@ -617,6 +617,11 @@ function getTemplateName(templateId: SectionTemplateId): string {
     RECOMMENDED_FOR_YOU: "Recommended for You",
     RECENTLY_VIEWED: "Recently Viewed",
     POPULAR_NEAR_YOU: "Popular Near You",
+    // Layout / non-listing templates
+    HERO_SEARCH_BANNER: "Hero Search Banner",
+    CITY_GRID_CAROUSEL: "City Grid Carousel",
+    PROMOTIONAL_SPLIT_BANNER: "Promotional Split Banner",
+    FAQ_ACCORDION_SECTION: "FAQ Accordion Section",
     // Discovery row types
     GUEST_FAVOURITES: "Guest Favourites",
     POPULAR_HOMES: "Popular Homes",
@@ -642,13 +647,13 @@ function isFilterAllowed(field: FilterField, typeConfig: SectionTypeConfig): boo
 }
 
 function getEnabledTabs(typeConfig: SectionTypeConfig): { id: SectionEditorTab; label: string }[] {
-  const allTabs = [
+  const allTabs: { id: SectionEditorTab; label: string }[] = [
     { id: "basic", label: "Basic Information" },
     { id: "selection", label: "Property Selection" },
     { id: "filters", label: "Location & Filters" },
     { id: "advanced", label: "Advanced Filters" },
     { id: "rules", label: "Rule Builder" },
-    // { id: "audience", label: "Audience & Placement" },
+    // { id: "audience", label: "Placement" },
     { id: "preview", label: "Live Preview" },
   ];
   return allTabs.filter((tab) => typeConfig.enabledTabs.includes(tab.id));
@@ -797,6 +802,7 @@ function SectionRow({
   draggedId,
   setDraggedId,
   validationErrors,
+  matchingCount = 0,
 }: {
   section: Section;
   index: number;
@@ -809,6 +815,7 @@ function SectionRow({
   draggedId: string | null;
   setDraggedId: (id: string | null) => void;
   validationErrors?: string[];
+  matchingCount?: number;
 }) {
   const query = section.propertyQuery;
   const method = SELECTION_METHOD_OPTIONS.find((m) => m.value === query.selectionMethod);
@@ -914,6 +921,14 @@ function SectionRow({
               )}
               {query.selectionMethod !== "AUTOMATIC" && pinnedCount > 0 && (
                 <span className="flex items-center gap-1 text-zinc-700">{pinnedCount} pinned</span>
+              )}
+              {matchingCount > 0 && (
+                <span className="flex items-center gap-1 text-emerald-700 font-medium" title="Matching eligible properties from published resolver">
+                  <svg className="w-3 h-3" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                  </svg>
+                  {matchingCount} matching
+                </span>
               )}
               {(query.amenities && query.amenities.length > 0) && (
                 <span className="flex items-center gap-1 text-zinc-700">🔧 {query.amenities.length} amenities</span>
@@ -2014,6 +2029,8 @@ export function HomepageSectionsClient() {
   const [previewSectionId, setPreviewSectionId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [publishLoading, setPublishLoading] = useState(false);
+  // Section matching counts from published resolver (same as homepage)
+  const [sectionCounts, setSectionCounts] = useState<Record<string, number>>({});
   const noticeTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const errorTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   // Section type selector modal
@@ -2032,9 +2049,23 @@ export function HomepageSectionsClient() {
       const data = (await response.json()).data;
       setTemplates(data.templates || []);
       setConfiguration(normalize(data.homepage.draftConfiguration || emptyConfiguration));
-      setPublishedConfiguration(data.homepage.publishedConfiguration ? normalize(data.homepage.publishedConfiguration) : null);
+      const publishedConfig = data.homepage.publishedConfiguration ? normalize(data.homepage.publishedConfiguration) : null;
+      setPublishedConfiguration(publishedConfig);
       setRevision(data.homepage.draftRevisionNumber);
       setStatus(data.homepage.status || "UNCONFIGURED");
+
+      // Fetch section counts for published configuration using same resolver as homepage
+      if (publishedConfig) {
+        try {
+          const countsResponse = await fetch("/api/v1/admin/cms/sections/counts");
+          if (countsResponse.ok) {
+            const countsData = await countsResponse.json();
+            setSectionCounts(countsData.data?.counts || {});
+          }
+        } catch (countsError) {
+          console.warn("[cms-sections] Failed to fetch section counts:", countsError);
+        }
+      }
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Unable to load homepage sections.");
     } finally {
@@ -2434,6 +2465,7 @@ export function HomepageSectionsClient() {
               draggedId={draggedId}
               setDraggedId={setDraggedId}
               validationErrors={getSectionValidationErrors(section)}
+              matchingCount={sectionCounts[section.id] || sectionCounts[section.sectionKey] || 0}
             />
           ))}
         </div>

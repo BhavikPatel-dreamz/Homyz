@@ -13,6 +13,7 @@ import { cookies } from "next/headers";
 import { LAST_SEARCH_COOKIE, parseServerLastSearch } from "@/lib/storage/client-history";
 import { publicListingSearchFiltersSchema } from "@/lib/validation/public-listing-search";
 import { MobileBottomNav } from "@/components/home/mobile-bottom-nav";
+import { homepageService } from "@/services/homepage.service";
 
 export const dynamic = "force-dynamic";
 
@@ -77,6 +78,7 @@ interface SearchPageProps {
     east?: string;
     west?: string;
     source?: string;
+    cmsSection?: string;
   }>;
 }
 
@@ -93,12 +95,18 @@ export default async function ListingsSearchPage({ searchParams }: SearchPagePro
     return trimmed ? Number(trimmed) : Number.NaN;
   };
 
+  // A CMS collection link must stay self-describing: its URL is shareable and its
+  // filters come from the published section, never from an unrelated earlier
+  // search saved in the visitor's cookie.
+  const isCmsSectionPage = Boolean(sp.cmsSection?.trim());
+  const persistedSearch = isCmsSectionPage ? undefined : serverLastSearch;
+
   // An explicitly supplied URL value always wins over persisted state, including
   // invalid values. That lets validation display a correction instead of silently
   // falling back to an older, unrelated search.
   const destination = firstPresent(sp.location, sp.destination, sp.city);
   const city = firstPresent(sp.city, sp.location, sp.destination);
-  const country = sp.country !== undefined ? sp.country : serverLastSearch?.country || undefined;
+  const country = sp.country !== undefined ? sp.country : persistedSearch?.country || undefined;
   const placeName = firstPresent(sp.placeName, sp.location, sp.destination, sp.city);
   const lat = numberParam(sp.lat);
   const lng = numberParam(sp.lng);
@@ -107,18 +115,18 @@ export default async function ListingsSearchPage({ searchParams }: SearchPagePro
   const locationType = sp.locationType || undefined;
   const explicitCheckIn = firstPresent(sp.checkIn, sp.checkin, sp.startDate);
   const explicitCheckOut = firstPresent(sp.checkOut, sp.checkout, sp.endDate);
-  const checkIn = explicitCheckIn !== undefined ? explicitCheckIn : serverLastSearch?.checkIn || undefined;
-  const checkOut = explicitCheckOut !== undefined ? explicitCheckOut : serverLastSearch?.checkOut || undefined;
+  const checkIn = explicitCheckIn !== undefined ? explicitCheckIn : persistedSearch?.checkIn || undefined;
+  const checkOut = explicitCheckOut !== undefined ? explicitCheckOut : persistedSearch?.checkOut || undefined;
   const dateMode = sp.dateMode === "months" ? "flexible" : sp.dateMode || undefined;
   const dateFlexibility = numberParam(firstPresent(sp.dateFlex, sp.dateFlexibility));
   const flexibleDuration = firstPresent(sp.stay, sp.flexibleDuration);
   const flexibleMonthsRaw = firstPresent(sp.months, sp.flexibleMonths);
   const flexibleMonths = flexibleMonthsRaw?.split(",").map((month) => month.trim()).filter(Boolean);
-  const guests = sp.guests !== undefined ? numberParam(sp.guests) : serverLastSearch?.guests || undefined;
-  const adults = sp.adults !== undefined ? numberParam(sp.adults) : serverLastSearch?.adults || undefined;
-  const children = sp.children !== undefined ? numberParam(sp.children) : serverLastSearch?.children || undefined;
-  const infants = sp.infants !== undefined ? numberParam(sp.infants) : serverLastSearch?.infants || undefined;
-  const pets = sp.pets !== undefined ? numberParam(sp.pets) : serverLastSearch?.pets || undefined;
+  const guests = sp.guests !== undefined ? numberParam(sp.guests) : persistedSearch?.guests || undefined;
+  const adults = sp.adults !== undefined ? numberParam(sp.adults) : persistedSearch?.adults || undefined;
+  const children = sp.children !== undefined ? numberParam(sp.children) : persistedSearch?.children || undefined;
+  const infants = sp.infants !== undefined ? numberParam(sp.infants) : persistedSearch?.infants || undefined;
+  const pets = sp.pets !== undefined ? numberParam(sp.pets) : persistedSearch?.pets || undefined;
   const propertyType = sp.propertyType || undefined;
   const propertyTypes = sp.propertyTypes ? sp.propertyTypes.split(",").filter(Boolean) : undefined;
   const listingType = sp.listingType || undefined;
@@ -134,6 +142,7 @@ export default async function ListingsSearchPage({ searchParams }: SearchPagePro
   const featured = sp.featured === "true" ? true : undefined;
   const sortBy: SortBy | undefined = parsePublicListingSort(sp.sortBy);
   const page = sp.page !== undefined ? numberParam(sp.page) : 1;
+  const cmsSectionId = sp.cmsSection?.trim() || undefined;
 
   // Map bounds (for map-based search, supports both neLat/neLng/swLat/swLng and north/east/south/west)
   const rawNorth = firstPresent(sp.neLat, sp.north);
@@ -205,18 +214,37 @@ export default async function ListingsSearchPage({ searchParams }: SearchPagePro
     limit: LIMIT,
   };
   const searchValidation = publicListingSearchFiltersSchema.safeParse(searchFilters);
-  const searchPromise = !hasError && searchValidation.success
+  const searchPromise = !cmsSectionId && !hasError && searchValidation.success
     ? listingService.searchPublicListings(searchValidation.data)
-    : Promise.reject(
+    : !cmsSectionId
+      ? Promise.reject(
         hasError
           ? new Error(errorMessage)
           : searchValidation.error,
-      );
+      )
+      : null;
 
   try {
-    const [resolvedUser, res] = await Promise.all([userPromise, searchPromise]);
-    user = resolvedUser;
-    result = res;
+    user = await userPromise;
+    if (cmsSectionId) {
+      const cmsSection = await homepageService.getPublishedCmsSectionResults({
+        sectionId: cmsSectionId,
+        page,
+        limit: LIMIT,
+      });
+      if (cmsSection) {
+        result = {
+          items: await listingService.getPublicCardsByIds(cmsSection.listingIds, LIMIT),
+          total: cmsSection.totalCount,
+          page: cmsSection.page,
+          totalPages: Math.max(1, Math.ceil(cmsSection.totalCount / LIMIT)),
+          priceRange: undefined,
+          locationContextName: cmsSection.title,
+        };
+      }
+    } else {
+      result = await searchPromise!;
+    }
   } catch (err) {
     console.error("Search query failed:", err);
     hasError = true;

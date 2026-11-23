@@ -71,12 +71,17 @@ export const RuleConditionSchema = z.object({
 });
 export type RuleCondition = z.infer<typeof RuleConditionSchema>;
 
-export const RuleGroupSchema: z.ZodTypeAny = z.object({
+export interface RuleGroup {
+  operator: "AND" | "OR";
+  conditions: RuleCondition[];
+  groups?: RuleGroup[];
+}
+
+export const RuleGroupSchema: z.ZodType<RuleGroup> = z.object({
   operator: z.enum(["AND", "OR"]),
   conditions: z.array(RuleConditionSchema),
   groups: z.array(z.lazy(() => RuleGroupSchema)).optional(),
 });
-export type RuleGroup = z.infer<typeof RuleGroupSchema>;
 
 export const AudienceTargetingSchema = z.object({
   allVisitors: z.boolean().default(true),
@@ -192,7 +197,18 @@ export type SectionResolverType =
   | "hero"
   | "city_grid"
   | "promotional_banner"
-  | "faq";
+  | "faq"
+  | "guest_favourites"
+  | "popular_homes"
+  | "luxury_villas"
+  | "top_rated_5_star"
+  | "city_apartments"
+  | "cozy_cabins"
+  | "family_friendly_homes"
+  | "recommended_stays"
+  | "superhost_stays"
+  | "great_value_stays"
+  | "trending_stays";
 
 export interface ValidationRule {
   field: string;

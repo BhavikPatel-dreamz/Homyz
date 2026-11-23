@@ -370,7 +370,7 @@ async function getBudgetFriendlyListings(payload: ListingSelectionPayload) {
 
 async function getNewlyPublishedListings(payload: ListingSelectionPayload) {
   // Sort by newest
-  const newPayload = { ...payload, sortBy: "NEWEST" };
+  const newPayload: ListingSelectionPayload = { ...payload, sortBy: "NEWEST" };
   return getAutomaticCmsEligibleListings(newPayload, payload.limit);
 }
 
@@ -418,8 +418,8 @@ async function getTrendingListings(payload: ListingSelectionPayload) {
 
 async function getTopRatedListings(payload: ListingSelectionPayload) {
   // High minRating and minReviewsCount
-  const topRatedPayload = { 
-    ...payload, 
+  const topRatedPayload: ListingSelectionPayload = {
+    ...payload,
     sortBy: "RATING",
     minRating: payload.minRating ?? 4.5,
     minReviewsCount: payload.minReviewsCount ?? 10,

@@ -219,8 +219,9 @@ async function mapCardsWithReviewSummaries(
  * client-side history surfaces so saved snapshots never become an independent
  * source of truth for Guest Favorite or Superhost badges.
  */
-async function getPublicCardsByIds(listingIds: string[]): Promise<PublicListingCardDTO[]> {
-  const ids = [...new Set(listingIds.filter((id) => typeof id === "string" && id.trim()))].slice(0, 12);
+async function getPublicCardsByIds(listingIds: string[], maxItems = 12): Promise<PublicListingCardDTO[]> {
+  const safeMaxItems = Math.max(1, Math.min(100, maxItems));
+  const ids = [...new Set(listingIds.filter((id) => typeof id === "string" && id.trim()))].slice(0, safeMaxItems);
   if (!ids.length) return [];
 
   const records = await prisma.listing.findMany({

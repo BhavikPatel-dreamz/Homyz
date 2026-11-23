@@ -10,6 +10,7 @@ import { Role } from "@/generated/prisma/enums";
 import { parsePublicListingSort } from "@/lib/listings/public-sort";
 import { validatePublicListingSearchFilters } from "@/lib/validation/public-listing-search";
 import { AppError } from "@/lib/api/errors";
+import { homepageService } from "@/services/homepage.service";
 
 // GET /api/v1/listings — public catalogue & search of published listings (paginated).
 export const GET = apiHandler(async (req) => {
@@ -27,6 +28,36 @@ export const GET = apiHandler(async (req) => {
   };
   const { page, limit, skip, take } = parsePagination(sp);
   const countOnly = sp.get("countOnly") === "true";
+  const cmsSectionId = sp.get("cmsSection")?.trim();
+
+  // CMS collection pagination must use the published section resolver. Search
+  // parameters cannot faithfully encode manual IDs, hybrid ordering, or rules.
+  // Precedence policy: `cmsSection` is authoritative for membership and
+  // mandatory filters; the other query parameters are a readable projection of
+  // the same published configuration and can never widen or narrow this set.
+  // An unknown or unpublished section yields an empty result, never a fallback
+  // to unconstrained search.
+  if (cmsSectionId) {
+    const section = await homepageService.getPublishedCmsSectionResults({
+      sectionId: cmsSectionId,
+      page,
+      limit,
+    });
+    const items = section
+      ? await listingService.getPublicCardsByIds(section.listingIds, limit)
+      : [];
+    const total = section?.totalCount ?? 0;
+    const pagination = buildPagination(page, limit, total);
+    return NextResponse.json({
+      success: true,
+      data: items,
+      items,
+      pagination,
+      total,
+      totalPages: pagination.totalPages,
+      locationContextName: section?.title,
+    });
+  }
 
   const destination = firstQueryValue("destination", "location") || undefined;
   const city = firstQueryValue("city") || destination;

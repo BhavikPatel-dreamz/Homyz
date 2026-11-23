@@ -141,8 +141,12 @@ function HomePropertySectionComponent({
   const isRecentlyViewed =
     title === "Recently viewed" ||
     title === t("home_recently_viewed", "Recently viewed");
+  // View All is useful only when this row has more eligible listings than the
+  // ten-card threshold. `totalCount` comes from the section resolver, rather
+  // than the number of cards currently loaded into this carousel.
+  const canViewAll = Boolean(seeAllHref) && (totalCount ?? 0) > 10;
   const isSeeAllCardVisible =
-    Boolean(seeAllHref) &&
+    canViewAll &&
     (showMoreCard !== undefined
       ? showMoreCard
       : showSeeAllCard !== undefined
@@ -293,7 +297,7 @@ function HomePropertySectionComponent({
           <h2 className="max-w-[calc(100vw-7rem)] truncate text-[18px] font-medium leading-6 tracking-[-.25px] text-[#1f1f1f] sm:max-w-none sm:text-[22px] sm:leading-8 sm:font-medium">
             {displayTitle}
           </h2>
-          {seeAllHref && (
+          {canViewAll && seeAllHref && (
             <Link
               href={seeAllHref}
               className="flex size-7 items-center justify-center rounded-full bg-[#F3F4F5] text-[#1f1f1f] transition-colors hover:bg-[#FCDF9C] sm:ml-1 sm:size-8"

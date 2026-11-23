@@ -7,7 +7,7 @@ import {
   validateHomepageSectionsConfiguration,
 } from "@/lib/cms/section-registry";
 import { invalidateHomepagePropertySectionsCache } from "@/lib/cms/cache";
-import type { JsonValue } from "@prisma/client/runtime/library";
+import type { JsonValue } from "@prisma/client/runtime/client";
 
 export const HOMEPAGE_PROPERTY_SECTIONS_KEY = "homepage-property-sections";
 
@@ -107,7 +107,7 @@ async function createRevision(params: {
         id: revisionId,
         homepageId,
         revisionNumber,
-        configuration: params.configuration as JsonValue,
+        configuration: params.configuration as unknown as import("@prisma/client/runtime/client").InputJsonValue,
         changeSummary: params.changeSummary || (params.publish ? "Published homepage section changes" : "Saved homepage section draft"),
         createdById: params.actor.id,
       },
