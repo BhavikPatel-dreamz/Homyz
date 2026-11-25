@@ -22,49 +22,72 @@ export const GET = apiHandler(async (req) => {
   const query = (searchParams.get("q") || "").trim().toLowerCase();
   const countryCode = (searchParams.get("countryCode") || "").trim().toUpperCase();
 
-  if (!query || query.length < 2) {
+  // Require either a country filter or at least 1 search character so we never
+  // return the entire global city dataset unfiltered.
+  if (!countryCode && !query) {
     return ok([]);
   }
 
-  const allCities = City.getAllCities();
-  const results: CityOption[] = [];
+  const sourceCities = countryCode
+    ? City.getCitiesOfCountry(countryCode) ?? []
+    : City.getAllCities();
+
+  const matches: Array<{
+    id: string;
+    name: string;
+    stateCode: string | null;
+    countryCode: string;
+    latitude: number;
+    longitude: number;
+    rank: number;
+  }> = [];
   const seenIds = new Set<string>();
 
-  for (const c of allCities) {
-    if (countryCode && c.countryCode !== countryCode) continue;
-
+  for (const c of sourceCities) {
     const nameLower = c.name.toLowerCase();
-    if (!(nameLower.startsWith(query) || nameLower.includes(query))) continue;
+    if (query && !nameLower.includes(query)) continue;
 
-    const cityId = `${c.countryCode}:${c.name.toLowerCase().replace(/\s+/g, "_")}`;
+    const cityId = `${c.countryCode}:${nameLower.replace(/\s+/g, "_")}`;
     if (seenIds.has(cityId)) continue;
     seenIds.add(cityId);
 
-    const country = Country.getCountryByCode(c.countryCode);
-    const state = c.stateCode ? State.getStateByCodeAndCountry(c.stateCode, c.countryCode) : null;
+    const rank = !query
+      ? 2
+      : nameLower === query
+        ? 0
+        : nameLower.startsWith(query)
+          ? 1
+          : 2;
 
-    results.push({
+    matches.push({
       id: cityId,
       name: c.name,
       stateCode: c.stateCode || null,
-      stateName: state?.name || c.stateCode || null,
       countryCode: c.countryCode,
-      countryName: country?.name || c.countryCode,
       latitude: c.latitude ? parseFloat(c.latitude) : 0,
       longitude: c.longitude ? parseFloat(c.longitude) : 0,
+      rank,
     });
-
-    if (results.length >= 20) break;
   }
 
-  results.sort((a, b) => {
-    const aExact = a.name.toLowerCase() === query ? 0 : 1;
-    const bExact = b.name.toLowerCase() === query ? 0 : 1;
-    if (aExact !== bExact) return aExact - bExact;
-    const aStarts = a.name.toLowerCase().startsWith(query) ? 0 : 1;
-    const bStarts = b.name.toLowerCase().startsWith(query) ? 0 : 1;
-    if (aStarts !== bStarts) return aStarts - bStarts;
-    return a.name.localeCompare(b.name);
+  matches.sort((a, b) => a.rank - b.rank || a.name.localeCompare(b.name));
+
+  const results: CityOption[] = matches.slice(0, 30).map((item) => {
+    const country = Country.getCountryByCode(item.countryCode);
+    const state = item.stateCode
+      ? State.getStateByCodeAndCountry(item.stateCode, item.countryCode)
+      : null;
+
+    return {
+      id: item.id,
+      name: item.name,
+      stateCode: item.stateCode,
+      stateName: state?.name || item.stateCode || null,
+      countryCode: item.countryCode,
+      countryName: country?.name || item.countryCode,
+      latitude: item.latitude,
+      longitude: item.longitude,
+    };
   });
 
   return ok(results);

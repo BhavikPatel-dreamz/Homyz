@@ -38,11 +38,169 @@ export function CampaignAnalyticsClient() {
     finally { setLoading(false); }
   }, [query]);
   useEffect(() => { void load(); }, [load]);
-  return <div className="mx-auto max-w-7xl space-y-6 p-4 sm:p-6 lg:p-8">
-    <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end"><div><h1 className="text-2xl font-medium text-zinc-900">Campaign analytics</h1><p className="mt-1 text-sm text-zinc-500">Discovery is measured from durable campaign events; financial outcomes come from confirmed bookings and redemptions.</p></div><a href={`/api/v1/admin/cms/campaigns/analytics/export?${query}`} className="rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm font-medium text-zinc-800 hover:bg-zinc-50">Export CSV</a></div>
-    <div className="flex flex-wrap gap-3 rounded-xl border border-zinc-200 bg-white p-4"><select value={campaignId} onChange={(event) => setCampaignId(event.target.value)} className="max-w-64 rounded-lg border border-zinc-200 px-3 py-2 text-sm"><option value="">All campaigns</option>{rows.map((row) => <option key={row.campaignId} value={row.campaignId}>{row.campaignName}</option>)}</select><select value={campaignType} onChange={(event) => setCampaignType(event.target.value)} className="rounded-lg border border-zinc-200 px-3 py-2 text-sm"><option value="ALL">All campaign types</option><option value="MARKETING">Marketing</option><option value="AUTOMATIC_DISCOUNT">Automatic discount</option><option value="COUPON">Coupon</option></select><input aria-label="From date" type="date" value={from} onChange={(event) => setFrom(event.target.value)} className="rounded-lg border border-zinc-200 px-3 py-2 text-sm"/><input aria-label="To date" type="date" value={to} onChange={(event) => setTo(event.target.value)} className="rounded-lg border border-zinc-200 px-3 py-2 text-sm"/><button onClick={() => { setCampaignId(""); setFrom(""); setTo(""); setCampaignType("ALL"); }} className="px-2 text-sm text-zinc-600 underline">Reset</button></div>
-    {error && <div className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">{error}</div>}
-    <div className="overflow-x-auto rounded-xl border border-zinc-200 bg-white"><table className="min-w-[1300px] w-full text-left text-sm"><thead className="bg-zinc-50 text-xs uppercase tracking-wide text-zinc-500"><tr><th className="p-3">Campaign</th><th className="p-3">Discovery</th><th className="p-3">Attribution</th><th className="p-3">Redemptions</th><th className="p-3">Discounts</th><th className="p-3">Funding</th><th className="p-3">Budget</th></tr></thead><tbody className="divide-y divide-zinc-100">{loading ? <tr><td colSpan={7} className="p-8 text-center text-zinc-500">Loading analytics…</td></tr> : rows.length === 0 ? <tr><td colSpan={7} className="p-8 text-center text-zinc-500">No campaigns match these filters.</td></tr> : rows.map((row) => <tr key={row.campaignId} className="align-top"><td className="p-3 font-medium text-zinc-900">{row.campaignName}<p className="mt-1 text-xs font-normal text-zinc-500">{row.campaignType}</p></td><td className="p-3 text-zinc-700">{metric(row.impressions)} impressions<br/>{metric(row.clicks)} clicks · {rate(row.clickThroughRate)}</td><td className="p-3 text-zinc-700">{metric(row.bookingInitiations)} initiations<br/>{metric(row.campaignAttributedBookings)} confirmed · {rate(row.bookingConversionRate)}<br/>{money(row.campaignAttributedBookingValue)} value</td><td className="p-3 text-zinc-700">{row.confirmedRedemptions} confirmed<br/>{row.couponRedemptions} coupon</td><td className="p-3 text-zinc-700">{money(row.totalCampaignDiscounts)}</td><td className="p-3 text-zinc-700">Homyz {money(row.homyzFundedContributions)}<br/>Host {money(row.hostFundedContributions)}<br/>Refunds {money(row.refundAdjustments)}</td><td className="p-3 text-zinc-700">Total {money(row.totalCampaignBudget)}<br/>Reserved {money(row.reservedBudget)} · Consumed {money(row.consumedBudget)}<br/>Remaining {money(row.remainingBudget)}</td></tr>)}</tbody></table></div>
-    <p className="text-xs text-zinc-500">Campaign-attributed bookings are confirmed campaign-redemption bookings or a confirmed booking with durable campaign attribution. Historic campaign traffic before this tracking ledger is intentionally shown as “Not tracked yet”.</p>
-  </div>;
+  return (
+    <div className="mx-auto w-full max-w-[1680px] space-y-6">
+      <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
+        <div>
+          <h1 className="text-2xl font-medium text-zinc-900 tracking-tight">Campaign analytics</h1>
+          <p className="mt-1 text-sm text-zinc-500">
+            Discovery is measured from durable campaign events; financial outcomes come from confirmed bookings and redemptions.
+          </p>
+        </div>
+        <a
+          href={`/api/v1/admin/cms/campaigns/analytics/export?${query}`}
+          className="self-start rounded-lg border border-zinc-300 bg-white px-3.5 py-2 text-sm font-medium text-zinc-800 hover:bg-zinc-50 sm:self-auto"
+        >
+          Export CSV
+        </a>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-3 rounded-xl border border-zinc-200 bg-white p-4 shadow-xs">
+        <select
+          value={campaignId}
+          onChange={(event) => setCampaignId(event.target.value)}
+          className="max-w-72 rounded-lg border border-zinc-200 bg-white px-3 py-2 text-sm text-zinc-800"
+        >
+          <option value="">All campaigns</option>
+          {rows.map((row) => (
+            <option key={row.campaignId} value={row.campaignId}>
+              {row.campaignName}
+            </option>
+          ))}
+        </select>
+        <select
+          value={campaignType}
+          onChange={(event) => setCampaignType(event.target.value)}
+          className="rounded-lg border border-zinc-200 bg-white px-3 py-2 text-sm text-zinc-800"
+        >
+          <option value="ALL">All campaign types</option>
+          <option value="MARKETING">Marketing</option>
+          <option value="AUTOMATIC_DISCOUNT">Automatic discount</option>
+          <option value="COUPON">Coupon</option>
+        </select>
+        <input
+          aria-label="From date"
+          type="date"
+          value={from}
+          onChange={(event) => setFrom(event.target.value)}
+          className="rounded-lg border border-zinc-200 px-3 py-2 text-sm text-zinc-800"
+        />
+        <input
+          aria-label="To date"
+          type="date"
+          value={to}
+          onChange={(event) => setTo(event.target.value)}
+          className="rounded-lg border border-zinc-200 px-3 py-2 text-sm text-zinc-800"
+        />
+        <button
+          type="button"
+          onClick={() => {
+            setCampaignId("");
+            setFrom("");
+            setTo("");
+            setCampaignType("ALL");
+          }}
+          className="px-2 text-sm font-medium text-zinc-600 underline hover:text-zinc-900"
+        >
+          Reset
+        </button>
+      </div>
+
+      {error && (
+        <div className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">
+          {error}
+        </div>
+      )}
+
+      <div className="overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-xs">
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[1220px] text-left text-sm">
+            <thead className="border-b border-zinc-200 bg-zinc-50/70 text-xs font-medium uppercase tracking-wider text-zinc-500">
+              <tr>
+                <th className="px-5 py-3.5 min-w-[200px]">Campaign</th>
+                <th className="px-4 py-3.5 whitespace-nowrap">Discovery</th>
+                <th className="px-4 py-3.5 whitespace-nowrap">Attribution</th>
+                <th className="px-4 py-3.5 whitespace-nowrap">Redemptions</th>
+                <th className="px-4 py-3.5 whitespace-nowrap">Discounts</th>
+                <th className="px-4 py-3.5 whitespace-nowrap">Funding</th>
+                <th className="px-5 py-3.5 min-w-[230px]">Budget</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-zinc-100 tabular-nums">
+              {loading ? (
+                <tr>
+                  <td colSpan={7} className="p-8 text-center text-zinc-500">
+                    Loading analytics…
+                  </td>
+                </tr>
+              ) : rows.length === 0 ? (
+                <tr>
+                  <td colSpan={7} className="p-8 text-center text-zinc-500">
+                    No campaigns match these filters.
+                  </td>
+                </tr>
+              ) : (
+                rows.map((row) => (
+                  <tr key={row.campaignId} className="align-top hover:bg-zinc-50/50 transition">
+                    <td className="px-5 py-4 font-medium text-zinc-900">
+                      {row.campaignName}
+                      <p className="mt-1 text-xs font-normal text-zinc-500">{row.campaignType}</p>
+                    </td>
+                    <td className="px-4 py-4 text-zinc-700 leading-relaxed whitespace-nowrap">
+                      <div>{metric(row.impressions)} impressions</div>
+                      <div className="text-zinc-600">
+                        {metric(row.clicks)} clicks · {rate(row.clickThroughRate)}
+                      </div>
+                    </td>
+                    <td className="px-4 py-4 text-zinc-700 leading-relaxed whitespace-nowrap">
+                      <div>{metric(row.bookingInitiations)} initiations</div>
+                      <div>
+                        {metric(row.campaignAttributedBookings)} confirmed ·{" "}
+                        {rate(row.bookingConversionRate)}
+                      </div>
+                      <div className="text-zinc-600">
+                        {money(row.campaignAttributedBookingValue)} value
+                      </div>
+                    </td>
+                    <td className="px-4 py-4 text-zinc-700 leading-relaxed whitespace-nowrap">
+                      <div>{row.confirmedRedemptions} confirmed</div>
+                      <div className="text-zinc-600">{row.couponRedemptions} coupon</div>
+                    </td>
+                    <td className="px-4 py-4 font-medium text-zinc-900 whitespace-nowrap">
+                      {money(row.totalCampaignDiscounts)}
+                    </td>
+                    <td className="px-4 py-4 text-zinc-700 leading-relaxed whitespace-nowrap">
+                      <div>Homyz {money(row.homyzFundedContributions)}</div>
+                      <div>Host {money(row.hostFundedContributions)}</div>
+                      <div className="text-zinc-600">Refunds {money(row.refundAdjustments)}</div>
+                    </td>
+                    <td className="px-5 py-4 text-zinc-700 leading-relaxed whitespace-nowrap">
+                      <div>
+                        <span className="text-zinc-500">Total:</span>{" "}
+                        <span className="font-medium text-zinc-900">{money(row.totalCampaignBudget)}</span>
+                      </div>
+                      <div>
+                        <span className="text-zinc-500">Reserved:</span> {money(row.reservedBudget)} ·{" "}
+                        <span className="text-zinc-500">Consumed:</span> {money(row.consumedBudget)}
+                      </div>
+                      <div>
+                        <span className="text-zinc-500">Remaining:</span>{" "}
+                        <span className="font-medium text-zinc-900">{money(row.remainingBudget)}</span>
+                      </div>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <p className="text-xs text-zinc-500">
+        Campaign-attributed bookings are confirmed campaign-redemption bookings or a confirmed
+        booking with durable campaign attribution. Historic campaign traffic before this tracking
+        ledger is intentionally shown as &ldquo;Not tracked yet&rdquo;.
+      </p>
+    </div>
+  );
 }

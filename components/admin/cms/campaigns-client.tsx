@@ -369,16 +369,16 @@ export function CampaignsClient() {
   const getTypeBadge = (type: CampaignType) => {
     switch (type) {
       case "MARKETING":
-        return <span className="inline-flex items-center rounded-md bg-blue-50 px-2 py-0.5 text-xs font-medium text-blue-700">Marketing</span>;
+        return <span className="inline-flex items-center whitespace-nowrap rounded-md bg-blue-50 px-2.5 py-0.5 text-xs font-medium text-blue-700">Marketing</span>;
       case "AUTOMATIC_DISCOUNT":
-        return <span className="inline-flex items-center rounded-md bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-700">Auto Discount</span>;
+        return <span className="inline-flex items-center whitespace-nowrap rounded-md bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700">Auto Discount</span>;
       case "COUPON":
-        return <span className="inline-flex items-center rounded-md bg-purple-50 px-2 py-0.5 text-xs font-medium text-purple-700">Coupon</span>;
+        return <span className="inline-flex items-center whitespace-nowrap rounded-md bg-purple-50 px-2.5 py-0.5 text-xs font-medium text-purple-700">Coupon</span>;
     }
   };
 
   return (
-    <div className="mx-auto max-w-7xl space-y-6 p-4 sm:p-6 lg:p-8">
+    <div className="mx-auto w-full max-w-[1680px] space-y-6">
       {/* Top Header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
@@ -531,17 +531,17 @@ export function CampaignsClient() {
       {/* Campaign Table */}
       <div className="overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-xs">
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm text-zinc-600">
+          <table className="w-full min-w-[1160px] text-left text-sm text-zinc-600">
             <thead className="border-b border-zinc-200 bg-zinc-50/70 text-xs font-medium uppercase tracking-wider text-zinc-500">
               <tr>
-                <th className="px-5 py-3.5">Campaign</th>
-                <th className="px-4 py-3.5">Type &amp; Properties</th>
-                <th className="px-4 py-3.5">Audience</th>
-                <th className="px-4 py-3.5">Offer &amp; Funding</th>
-                <th className="px-4 py-3.5">Host Participation</th>
-                <th className="px-4 py-3.5">Readiness</th>
-                <th className="px-4 py-3.5">Status &amp; Schedule</th>
-                <th className="px-5 py-3.5 text-right">Actions</th>
+                <th className="px-5 py-3.5 min-w-[230px]">Campaign</th>
+                <th className="px-4 py-3.5 min-w-[170px]">Type &amp; Properties</th>
+                <th className="px-4 py-3.5 whitespace-nowrap">Audience</th>
+                <th className="px-4 py-3.5 min-w-[165px]">Offer &amp; Funding</th>
+                <th className="px-4 py-3.5 min-w-[140px]">Host Participation</th>
+                <th className="px-4 py-3.5 whitespace-nowrap">Readiness</th>
+                <th className="px-4 py-3.5 whitespace-nowrap">Status &amp; Schedule</th>
+                <th className="px-5 py-3.5 text-right whitespace-nowrap">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-zinc-200">

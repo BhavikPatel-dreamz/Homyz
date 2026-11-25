@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
+import { toast } from "@/components/ui/toast";
 import { CountrySelect } from "@/components/admin/cms/country-select";
 import { CitySelect } from "@/components/admin/cms/city-select";
 import { PropertyCategorySelect } from "@/components/admin/cms/property-category-select";
@@ -2210,8 +2211,6 @@ export function HomepageSectionsClient() {
   const [status, setStatus] = useState("UNCONFIGURED");
   const [loading, setLoading] = useState(true);
   const [countsLoading, setCountsLoading] = useState(false);
-  const [notice, setNotice] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
   const [draggedId, setDraggedId] = useState<string | null>(null);
   const [editingSection, setEditingSection] = useState<Section | null>(null);
   const [creatingSection, setCreatingSection] = useState<boolean>(false);
@@ -2225,8 +2224,6 @@ export function HomepageSectionsClient() {
   // Section matching counts from published resolver (same as homepage)
   const [sectionCounts, setSectionCounts] = useState<Record<string, number>>({});
   const [countryPreviews, setCountryPreviews] = useState<Record<string, CountryAwarePreview>>({});
-  const noticeTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const errorTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   // Section type selector modal
   const [showTypeSelector, setShowTypeSelector] = useState(false);
   const [selectedTemplateId, setSelectedTemplateId] = useState<SectionTemplateId | null>(null);
@@ -2267,7 +2264,7 @@ export function HomepageSectionsClient() {
         }
       }
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Unable to load homepage sections.");
+      toast.error(cause instanceof Error ? cause.message : "Unable to load homepage sections.", { title: "Error" });
     } finally {
       setLoading(false);
     }
@@ -2286,7 +2283,7 @@ export function HomepageSectionsClient() {
       ? requested
       : "CAMPAIGN_HERO";
     if (configuration.sections.some((section) => section.campaignId === campaignId && section.templateId === initial)) {
-      setError("This campaign already has a placement using the selected presentation style.");
+      toast.error("This campaign already has a placement using the selected presentation style.", { title: "Error" });
       return;
     }
     setSelectedTemplateId(initial);
@@ -2295,7 +2292,6 @@ export function HomepageSectionsClient() {
 
   const update = useCallback((updater: (current: Configuration) => Configuration) => {
     setConfiguration((current) => normalize(updater(current)));
-    setNotice(null);
   }, []);
   const updateSection = useCallback((id: string, updater: (section: Section) => Section) =>
     update((current) => ({ ...current, sections: current.sections.map((section) => section.id === id ? updater(section) : section) })),
@@ -2441,15 +2437,6 @@ export function HomepageSectionsClient() {
     } else {
       setSaving(true);
     }
-    setError(null);
-    if (noticeTimeoutRef.current) {
-      clearTimeout(noticeTimeoutRef.current);
-      noticeTimeoutRef.current = null;
-    }
-    if (errorTimeoutRef.current) {
-      clearTimeout(errorTimeoutRef.current);
-      errorTimeoutRef.current = null;
-    }
     try {
       flushEditorChanges();
       const response = await fetch(`/api/v1/admin/cms/sections${publish ? "/publish" : ""}`, {
@@ -2476,12 +2463,10 @@ export function HomepageSectionsClient() {
       setClearingCache(false);
       
       const message = publish ? "Homepage sections published successfully. Changes are now live on the homepage." : "Draft saved successfully. Changes will appear on the homepage after publishing.";
-      setNotice(message);
-      noticeTimeoutRef.current = setTimeout(() => setNotice(null), 5000);
+      toast.success(message, { title: "Success", duration: 5000 });
     } catch (cause) {
       const message = cause instanceof Error ? cause.message : "Unable to save homepage sections.";
-      setError(message);
-      errorTimeoutRef.current = setTimeout(() => setError(null), 8000);
+      toast.error(message, { title: "Error", duration: 8000 });
     } finally {
       setSaving(false);
       setPublishLoading(false);
@@ -2490,15 +2475,7 @@ export function HomepageSectionsClient() {
   }, [configuration, revision, flushEditorChanges]);
 
   const unpublish = useCallback(async () => {
-    setSaving(true); setError(null);
-    if (noticeTimeoutRef.current) {
-      clearTimeout(noticeTimeoutRef.current);
-      noticeTimeoutRef.current = null;
-    }
-    if (errorTimeoutRef.current) {
-      clearTimeout(errorTimeoutRef.current);
-      errorTimeoutRef.current = null;
-    }
+    setSaving(true);
     try {
       const response = await fetch("/api/v1/admin/cms/sections/unpublish", { method: "POST" });
       const payload = await response.json().catch(() => ({}));
@@ -2516,12 +2493,10 @@ export function HomepageSectionsClient() {
       setClearingCache(false);
       
       const message = "Homepage section configuration unpublished. Draft changes are preserved.";
-      setNotice(message);
-      noticeTimeoutRef.current = setTimeout(() => setNotice(null), 5000);
+      toast.success(message, { title: "Success", duration: 5000 });
     } catch (cause) {
       const message = cause instanceof Error ? cause.message : "Unable to unpublish homepage sections.";
-      setError(message);
-      errorTimeoutRef.current = setTimeout(() => setError(null), 8000);
+      toast.error(message, { title: "Error", duration: 8000 });
     } finally {
       setSaving(false);
       setClearingCache(false);
@@ -2642,22 +2617,6 @@ export function HomepageSectionsClient() {
         </div>
       </header>
 
-      {error && (
-        <div className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800 flex items-start justify-between gap-4 animate-in slide-in-from-top-2 duration-200">
-          <div className="flex-1">
-            <p className="font-medium">Error</p>
-            <p className="mt-1">{error}</p>
-          </div>
-          <button
-            type="button"
-            onClick={() => { setError(null); if (errorTimeoutRef.current) { clearTimeout(errorTimeoutRef.current); errorTimeoutRef.current = null; } }}
-            className="p-1 text-rose-500 hover:text-rose-700 rounded-lg hover:bg-rose-100 flex-shrink-0"
-            aria-label="Dismiss error"
-          >
-            <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
-          </button>
-        </div>
-      )}
       {configurationErrors.length > 0 && (
         <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900 animate-in slide-in-from-top-2 duration-200">
           <p className="font-medium flex items-center gap-2">
@@ -2667,25 +2626,6 @@ export function HomepageSectionsClient() {
           <ul className="mt-2 list-disc pl-5 text-xs space-y-1">
             {configurationErrors.map((message) => <li key={message}>{message}</li>)}
           </ul>
-        </div>
-      )}
-      {notice && (
-        <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800 flex items-start justify-between gap-4 animate-in slide-in-from-top-2 duration-200">
-          <div className="flex-1">
-            <p className="font-medium flex items-center gap-2">
-              <svg className="w-4 h-4 flex-shrink-0" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/></svg>
-              Success
-            </p>
-            <p className="mt-1">{notice}</p>
-          </div>
-          <button
-            type="button"
-            onClick={() => { setNotice(null); if (noticeTimeoutRef.current) { clearTimeout(noticeTimeoutRef.current); noticeTimeoutRef.current = null; } }}
-            className="p-1 text-emerald-500 hover:text-emerald-700 rounded-lg hover:bg-emerald-100 flex-shrink-0"
-            aria-label="Dismiss notice"
-          >
-            <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
-          </button>
         </div>
       )}
 

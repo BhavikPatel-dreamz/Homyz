@@ -8,6 +8,10 @@ import { PERMISSIONS, hasPermission } from "@/lib/permissions/permissions";
 import type { GlobalSettingsPayload } from "@/lib/cms/content-types";
 import { toast } from "@/components/ui/toast";
 import { BrandingMediaControl } from "./branding-media-control";
+import {
+  GlobalSettingsSkeleton,
+  SETTINGS_CONTAINER_CLASS,
+} from "./global-settings-skeleton";
 
 const DEFAULT_GLOBAL_LOGO = "/images/brand/homyz-logo-dark-v1.svg";
 const DEFAULT_FAVICON = "/favicon.ico";
@@ -93,11 +97,7 @@ export function GlobalSettingsClient() {
   };
 
   if (loading) {
-    return (
-      <div className="py-24 text-center text-zinc-500 text-sm">
-        Loading global website settings...
-      </div>
-    );
+    return <GlobalSettingsSkeleton />;
   }
 
   if (!settings) {
@@ -109,7 +109,7 @@ export function GlobalSettingsClient() {
   }
 
   return (
-    <div className="space-y-6 max-w-5xl">
+    <div className={SETTINGS_CONTAINER_CLASS}>
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-zinc-200 pb-5">
         <div>
