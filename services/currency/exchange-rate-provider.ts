@@ -3,6 +3,7 @@ import type {
   ExchangeRateSnapshot,
   SupportedCurrency,
 } from "./currency-contracts";
+import { SUPPORTED_CURRENCIES } from "./currency-contracts";
 
 /**
  * Standard baseline rates pegged to SAR (Saudi Riyal as base = 1.0)
@@ -11,7 +12,7 @@ import type {
  * Market Reference: 1 EUR = ~4.05 SAR => 1 SAR = 0.2469136 EUR
  * Market Reference: 1 GBP = ~4.80 SAR => 1 SAR = 0.2083333 GBP
  */
-const BASE_SAR_RATES: Record<SupportedCurrency, number> = {
+const BASE_SAR_RATES: Partial<Record<SupportedCurrency, number>> = {
   SAR: 1.0,
   USD: 1 / 3.75, // 0.266666667
   AED: 3.6725 / 3.75, // 0.979333333
@@ -29,7 +30,7 @@ export class MultiSourceExchangeRateProvider implements ExchangeRateProvider {
     if (apiKey) {
       try {
         const res = await fetch(
-          `https://openexchangerates.org/api/latest.json?app_id=${apiKey}&symbols=SAR,USD,EUR,AED,GBP`,
+          `https://openexchangerates.org/api/latest.json?app_id=${apiKey}&symbols=${SUPPORTED_CURRENCIES.join(",")}`,
           { next: { revalidate: 3600 } }
         );
         if (res.ok) {
@@ -37,13 +38,14 @@ export class MultiSourceExchangeRateProvider implements ExchangeRateProvider {
           const usdRates = json.rates;
           const sarPerUsd = usdRates.SAR || 3.75;
 
-          const rates: Record<SupportedCurrency, number> = {
-            SAR: 1.0,
-            USD: 1 / sarPerUsd,
-            AED: (usdRates.AED || 3.6725) / sarPerUsd,
-            EUR: (usdRates.EUR || 0.92) / sarPerUsd,
-            GBP: (usdRates.GBP || 0.78) / sarPerUsd,
-          };
+          const rates: Partial<Record<SupportedCurrency, number>> = { SAR: 1.0 };
+          for (const currency of SUPPORTED_CURRENCIES) {
+            if (currency === "SAR") continue;
+            const rateInUsd = Number(usdRates[currency]);
+            if (Number.isFinite(rateInUsd) && rateInUsd > 0) {
+              rates[currency] = rateInUsd / sarPerUsd;
+            }
+          }
 
           return {
             baseCurrency: base,
@@ -87,4 +89,3 @@ export class MultiSourceExchangeRateProvider implements ExchangeRateProvider {
 }
 
 export const defaultExchangeRateProvider = new MultiSourceExchangeRateProvider();
-

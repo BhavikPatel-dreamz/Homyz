@@ -5,6 +5,10 @@ import { listingService } from "@/services/listing.service";
 import { cookies } from "next/headers";
 import { LAST_SEARCH_COOKIE, parseServerLastSearch } from "@/lib/storage/client-history";
 import { BookingCheckoutClient } from "./booking-checkout-client";
+import { campaignPublicService, type PublicCampaignContext } from "@/services/campaign-public.service";
+import { getSessionUser } from "@/lib/auth/session";
+import { headers } from "next/headers";
+import { getVisitorCountryFromRequest } from "@/services/visitor-country.service";
 
 interface BookPageProps {
   params: Promise<{ id: string }>;
@@ -22,6 +26,7 @@ interface BookPageProps {
     pets?: string;
     nonRefundable?: string;
     specialOfferId?: string;
+    campaign?: string;
   }>;
 }
 
@@ -72,6 +77,20 @@ export default async function BookListingPage({ params, searchParams }: BookPage
   const infants = parseCount(sp.infants ?? serverLastSearch?.infants, 0, 0);
   const pets = parseCount(sp.pets ?? serverLastSearch?.pets, 0, 0);
   const specialOfferId = sp.specialOfferId || serverLastSearch?.specialOfferId || undefined;
+  const campaignId = sp.campaign?.trim() || undefined;
+  let campaign: PublicCampaignContext | null = null;
+  if (campaignId) {
+    const [visitor, user] = await Promise.all([
+      getVisitorCountryFromRequest(await headers()),
+      getSessionUser(),
+    ]);
+    campaign = await campaignPublicService.getPublishedCampaignForListing({
+      campaignId,
+      listingId: listing.id,
+      visitorCountry: visitor.countryCode,
+      guestId: user?.id,
+    });
+  }
 
   return (
     <BookingCheckoutClient
@@ -85,6 +104,7 @@ export default async function BookListingPage({ params, searchParams }: BookPage
       initialPets={pets}
       initialNonRefundable={sp.nonRefundable === "true"}
       initialSpecialOfferId={specialOfferId}
+      initialCampaign={campaign}
     />
   );
 }

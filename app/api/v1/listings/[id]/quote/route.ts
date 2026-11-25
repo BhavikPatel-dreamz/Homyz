@@ -27,6 +27,7 @@ export const GET = apiHandler(async (req, ctx: Ctx) => {
     pets: searchParams.get("pets") || 0,
     nonRefundable: searchParams.get("nonRefundable") || false,
     specialOfferId,
+    couponCode: searchParams.get("couponCode") || undefined,
   });
 
   const quote = await bookingService.getBookingQuote({
@@ -37,6 +38,7 @@ export const GET = apiHandler(async (req, ctx: Ctx) => {
     pets: parsed.pets,
     nonRefundable: parsed.nonRefundable,
     specialOfferId: parsed.specialOfferId,
+    couponCode: parsed.couponCode,
     actor: actor || undefined,
   });
 

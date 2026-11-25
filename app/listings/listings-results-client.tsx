@@ -19,6 +19,7 @@ import { trackListingEvent } from "@/lib/analytics/listing-analytics";
 import { getGoogleMapsUrl, trackGoogleMapsOpen } from "@/lib/location/google-maps";
 import { ListingFilterModal, type ListingFilterValues } from "@/components/listings/listing-filter-modal";
 import Image from "next/image";
+import type { PublicCampaignContext } from "@/services/campaign-public.service";
 
 // Lazy-load the map (Leaflet is heavy & client-only)
 const SearchMap = dynamic(
@@ -96,6 +97,7 @@ interface ListingsResultsClientProps {
   isRadiusExpanded?: boolean;
   /** "home-search" when user navigated here via a real search; undefined for See All / View All / direct links */
   source?: string;
+  campaign?: PublicCampaignContext | null;
 }
 
 const SORT_OPTIONS: { value: SortBy; label: string }[] = [
@@ -415,6 +417,7 @@ export function ListingsResultsClient({
   hasError = false,
   errorMessage,
   source,
+  campaign,
 }: ListingsResultsClientProps) {
   const { currency: selectedCurrency } = useCurrency();
   const { t } = useLanguage();
@@ -1231,6 +1234,20 @@ export function ListingsResultsClient({
         </div>
       )}
 
+      {campaign && (
+        <section className="mb-5 min-h-40 overflow-hidden rounded-2xl border border-zinc-200 bg-zinc-50 sm:flex sm:min-h-44">
+          {campaign.coverImageUrl && <img src={campaign.coverImageUrl} alt={campaign.coverImageAlt} className="h-40 w-full shrink-0 object-cover sm:h-44 sm:w-72" />}
+          <div className="flex flex-1 flex-col justify-center p-4 sm:p-5">
+            {campaign.promotionalLabel && <p className="text-xs font-semibold uppercase tracking-wide text-amber-700">{campaign.promotionalLabel}</p>}
+            <h1 className="mt-1 text-xl font-semibold tracking-tight text-zinc-950">{campaign.heading}</h1>
+            {(campaign.subtitle || campaign.description || campaign.offerDescription) && <p className="mt-1 text-sm text-zinc-600">{campaign.subtitle || campaign.description || campaign.offerDescription}</p>}
+            {campaign.offerDescription && campaign.subtitle && <p className="mt-1 text-xs font-medium text-emerald-700">{campaign.offerDescription}</p>}
+            {campaign.campaignType === "COUPON" && campaign.couponCode && <p className="mt-2 text-xs font-medium text-emerald-700">Coupon: <span className="font-mono tracking-wide">{campaign.couponCode}</span> · Applied automatically at checkout when eligible.</p>}
+            {campaign.minStayNights ? <p className="mt-1 text-xs text-zinc-500">Minimum stay: {campaign.minStayNights} nights.</p> : null}
+          </div>
+        </section>
+      )}
+
       {/* ── Results Summary Bar ── */}
       <ResultsSummaryBar
         total={total}
@@ -1554,6 +1571,8 @@ export function ListingsResultsClient({
                       infants={currentFilters.infants}
                       pets={currentFilters.pets}
                       country={currentFilters.country}
+                      campaignId={campaign?.id}
+                      campaignOffer={campaign?.offerDescription}
                       variant="search-grid"
                       className="h-full flex flex-col"
                     />

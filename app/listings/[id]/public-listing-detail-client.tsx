@@ -30,12 +30,14 @@ import { saveBookingQuote, readBookingQuote, fetchAuthoritativeQuote } from "@/l
 import { getLanguageDisplayNames } from "@/lib/utils/language-options";
 import useWishlist from "@/hooks/useWishlist";
 import { trackListingEvent } from "@/lib/analytics/listing-analytics";
+import { trackCampaignEvent } from "@/lib/analytics/campaign-analytics";
 import { resolveCalendarDatePricing } from "@/lib/pricing/calendar-pricing";
 import {
   getEarliestCheckInKey,
   getMinimumStayForCheckIn,
   isCheckInDateAllowed,
 } from "@/lib/booking/availability";
+import type { PublicCampaignContext } from "@/services/campaign-public.service";
 
 // Reviews and the map sit below the booking decision. Split them out of the
 // initial route bundle, and keep a stable placeholder until each chunk loads.
@@ -206,6 +208,7 @@ interface PublicListingDetailClientProps {
   initialQuote?: BookingQuote | null;
   /** Validation feedback for an explicit URL selection that could not be applied. */
   initialSelectionError?: string;
+  campaign?: PublicCampaignContext | null;
 }
 
 type BookedDateRange = { start: string; end: string };
@@ -597,6 +600,7 @@ export function PublicListingDetailClient({
   initialSpecialOfferId,
   initialQuote,
   initialSelectionError,
+  campaign,
 }: PublicListingDetailClientProps) {
   const { formatPrice } = useCurrency();
   const { t } = useLanguage();
@@ -605,6 +609,12 @@ export function PublicListingDetailClient({
   const wishlist = useWishlist();
   const { data: session, status: sessionStatus } = useSession();
   const isAuthenticated = sessionStatus === "authenticated" && Boolean(session?.user);
+  // The public campaign context is already listing-eligible. The pricing API
+  // receives this code again and remains the financial authority for the
+  // current dates, guest, redemption limits, and any signed-in guest rules.
+  const campaignCouponCode = campaign?.campaignType === "COUPON"
+    ? campaign.couponCode?.trim().toUpperCase() || undefined
+    : undefined;
   const isHostUser = Boolean(
     session?.user?.id &&
     (session.user.id === listing.host?.id || session.user.id === (listing as any).hostId)
@@ -707,10 +717,9 @@ export function PublicListingDetailClient({
   // Initialize with server-computed authoritative quote if available to prevent layout shift and quote flash
   const [quote, setQuote] = useState<BookingQuote | null>(initialQuote ?? null);
   const initialCapacityGuests = (searchAdults ?? Math.max(1, searchGuests ?? 1)) + (searchChildren ?? 0);
-  const initialQueryKey = useMemo(() => {
-    if (!initialQuote || !checkIn || !checkOut) return "";
-    return `${listing.id}:${checkIn}:${checkOut}:${initialCapacityGuests}:${searchPets ?? 0}:false:${initialSpecialOfferId || ""}`;
-  }, []);
+  const initialQueryKey = initialQuote && checkIn && checkOut
+    ? `${listing.id}:${checkIn}:${checkOut}:${initialCapacityGuests}:${searchPets ?? 0}:false:${initialSpecialOfferId || ""}:${campaignCouponCode || ""}`
+    : "";
   const lastQuoteQueryRef = useRef<string>(initialQueryKey);
   const isInstantBook = (quote?.bookingMode ?? listing.bookingMode) === "INSTANT_BOOK";
   const [isQuoteLoading, setIsQuoteLoading] = useState(false);
@@ -880,6 +889,7 @@ export function PublicListingDetailClient({
           pets: nextPets,
           nonRefundable: false,
           specialOfferId: initialSpecialOfferId,
+          couponCode: campaignCouponCode,
         })
         : null,
     );
@@ -898,7 +908,7 @@ export function PublicListingDetailClient({
     setIsAvailabilityLoading(false);
     setAvailabilityMonth(nextCheckIn ? new Date(`${nextCheckIn}T00:00:00`) : new Date(new Date().getFullYear(), new Date().getMonth(), 1));
     setAvailabilityRefreshVersion((version) => version + 1);
-  }, [listing.id, searchCheckIn, searchCheckOut, searchGuests, searchAdults, searchChildren, searchInfants, searchPets, initialSpecialOfferId]);
+  }, [listing.id, searchCheckIn, searchCheckOut, searchGuests, searchAdults, searchChildren, searchInfants, searchPets, initialSpecialOfferId, campaignCouponCode]);
 
   useEffect(() => {
     if (!isAllAmenitiesOpen) return;
@@ -1383,7 +1393,7 @@ export function PublicListingDetailClient({
     }
 
     const effectiveSpecialOffer = initialSpecialOfferId || searchParams.get("specialOfferId") || undefined;
-    const currentQueryKey = `${listing.id}:${checkIn}:${checkOut}:${totalCapacityGuests}:${petsCount}:${isNonRefundable}:${effectiveSpecialOffer || ""}`;
+    const currentQueryKey = `${listing.id}:${checkIn}:${checkOut}:${totalCapacityGuests}:${petsCount}:${isNonRefundable}:${effectiveSpecialOffer || ""}:${campaignCouponCode || ""}`;
 
     if (lastQuoteQueryRef.current === currentQueryKey && quote) {
       return;
@@ -1405,6 +1415,7 @@ export function PublicListingDetailClient({
           pets: petsCount,
           nonRefundable: isNonRefundable,
           specialOfferId: effectiveSpecialOffer,
+          couponCode: campaignCouponCode,
         },
         { signal: controller.signal },
       )
@@ -1444,7 +1455,7 @@ export function PublicListingDetailClient({
       controller.abort();
       clearTimeout(timer);
     };
-  }, [checkIn, checkOut, totalCapacityGuests, adultsCount, petsCount, isNonRefundable, listing.id, listing.city, listing.country, maximumGuests, allowsPets, maxPetsAllowed, initialSpecialOfferId, initialSelectionError, searchParams, bookedDateRanges]);
+  }, [checkIn, checkOut, totalCapacityGuests, adultsCount, petsCount, isNonRefundable, listing.id, listing.city, listing.country, maximumGuests, allowsPets, maxPetsAllowed, initialSpecialOfferId, initialSelectionError, searchParams, bookedDateRanges, campaignCouponCode]);
 
   const isDateRangeValid = Boolean(
     isDateKey(checkIn) && isDateKey(checkOut) && checkOut > checkIn && !overlapsBookedRange(checkIn, checkOut, bookedDateRanges),
@@ -1452,6 +1463,15 @@ export function PublicListingDetailClient({
   const isGuestSelectionValid = Number.isInteger(adultsCount) && adultsCount >= 1 && Number.isInteger(totalCapacityGuests) && totalCapacityGuests >= 1 && totalCapacityGuests <= maximumGuests && Number.isInteger(petsCount) && petsCount >= 0 && petsCount <= maxPetsAllowed;
   const hasValidQuote = Boolean(
     isDateRangeValid && isGuestSelectionValid && quote && !quoteError && !isQuoteLoading && !isAvailabilityLoading && !availabilityError,
+  );
+  const hasDisplayedPriceReduction = Boolean(
+    quote && (
+      ((quote.selectedDiscount || quote.nonRefundableDiscount) && quote.discountAmount > 0 && quote.nights > 0)
+      || (quote.campaignDiscount && quote.campaignDiscount.amount > 0)
+    ),
+  );
+  const campaignDiscountApplied = Boolean(
+    quote?.campaignDiscount?.source === "COUPON" && quote.campaignDiscount.amount > 0,
   );
 
   const clearBookingDates = () => {
@@ -1798,8 +1818,9 @@ export function PublicListingDetailClient({
         pets: petsCount,
         nonRefundable: isNonRefundable,
         specialOfferId: effectiveSpecialOffer,
+        couponCode: campaignCouponCode,
       }, quote);
-      const checkoutUrl = buildBookingCheckoutUrl(
+      const checkoutUrlBase = buildBookingCheckoutUrl(
         listing.customSlug || listing.id,
         {
           location: listing.city || undefined,
@@ -1817,6 +1838,9 @@ export function PublicListingDetailClient({
           bookingMode: quote.bookingMode,
         },
       );
+      const checkoutUrl = campaign
+        ? `${checkoutUrlBase}${checkoutUrlBase.includes("?") ? "&" : "?"}campaign=${encodeURIComponent(campaign.id)}`
+        : checkoutUrlBase;
 
       trackListingEvent({
         eventType: "reserve_clicked",
@@ -1835,6 +1859,7 @@ export function PublicListingDetailClient({
           bookingMode: quote.bookingMode,
         },
       });
+      if (campaign) trackCampaignEvent({ campaignId: campaign.id, eventType: "BOOKING_INITIATED", listingId: listing.id });
 
       trackListingEvent({
         eventType: "booking_flow_started",
@@ -2194,6 +2219,32 @@ export function PublicListingDetailClient({
                     {t("listing_detail_prices_include_all_fees", "Prices include all fees")}
                   </div>
                   <div className="space-y-4 rounded-[30px] border border-zinc-300 bg-[rgba(255,255,255,0.6)] p-6 shadow-[2px_0px_4px_rgba(0,0,0,0.25),0px_2px_4px_rgba(0,0,0,0.25)] sm:p-5">
+                    {campaign && (
+                      <div className="rounded-2xl border border-amber-200 bg-amber-50/90 px-4 py-3 text-sm text-amber-950">
+                        <div className="flex flex-wrap items-start justify-between gap-2">
+                          <div>
+                            <p className="font-semibold">{campaign.promotionalLabel || campaign.heading}</p>
+                            {campaign.offerDescription && campaign.offerDescription.trim().toLocaleLowerCase() !== (campaign.promotionalLabel || campaign.heading).trim().toLocaleLowerCase() && (
+                              <p className="mt-0.5 text-xs text-amber-800">{campaign.offerDescription}</p>
+                            )}
+                          </div>
+                          {campaignCouponCode && <span className="rounded-full border border-amber-300 bg-white px-2.5 py-1 font-mono text-xs font-semibold tracking-wide text-amber-950">{campaignCouponCode}</span>}
+                        </div>
+                        {campaignCouponCode ? (
+                          <p className={`mt-2 text-xs font-medium ${campaignDiscountApplied ? "text-emerald-700" : quote?.couponError ? "text-rose-700" : "text-amber-800"}`} aria-live="polite">
+                            {campaignDiscountApplied
+                              ? `Coupon applied · you save ${formatPrice(quote?.campaignDiscount?.amount || 0, currencyCode)}.`
+                              : quote?.couponError
+                                ? quote.couponError
+                                : checkIn && checkOut
+                                  ? "Checking this coupon against your selected stay…"
+                                  : "Choose dates to calculate your coupon savings."}
+                          </p>
+                        ) : campaign.minStayNights ? (
+                          <p className="mt-2 text-xs text-amber-800">Minimum stay: {campaign.minStayNights} nights.</p>
+                        ) : null}
+                      </div>
+                    )}
                     {bookingSuccess ? (
                       <div className="py-8 text-center space-y-3">
                         <div className="w-12 h-12 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto text-xl font-medium">
@@ -2216,7 +2267,7 @@ export function PublicListingDetailClient({
                       <>
                         <div className="flex items-baseline justify-between border-b border-zinc-100 pb-4">
                           <div>
-                            {(quote?.selectedDiscount || quote?.nonRefundableDiscount) && quote.discountAmount > 0 && quote.nights > 0 ? (
+                            {hasDisplayedPriceReduction && quote ? (
                               <div className="flex items-baseline gap-2">
                                 <span className="text-[20px] font-medium text-[#1F1F1F] underline underline-offset-4">
                                   {formatPrice(quote.discountedDisplayPrice ?? Math.round((quote.accommodationSubtotal ?? (quote.nightlySubtotal - quote.discountAmount)) / quote.nights), currencyCode)}
@@ -2468,6 +2519,13 @@ export function PublicListingDetailClient({
                               </div>
                             )}
 
+                            {quote.campaignDiscount && (
+                              <div className="flex items-center justify-between text-emerald-700 font-medium">
+                                <span>{quote.campaignDiscount.source === "COUPON" && campaignCouponCode ? `Coupon ${campaignCouponCode} · ${quote.campaignDiscount.label}` : quote.campaignDiscount.label}</span>
+                                <span>−{formatPrice(quote.campaignDiscount.amount, currencyCode)}</span>
+                              </div>
+                            )}
+
                             {quote.nonRefundableDiscount && (
                               <div className="flex items-center justify-between text-emerald-700 font-medium">
                                 <span>{quote.nonRefundableDiscount.name} ({quote.nonRefundableDiscount.percentage}%)</span>
@@ -2504,13 +2562,13 @@ export function PublicListingDetailClient({
                                 </div>
 
                                 <div className="pt-2 border-t border-zinc-200 flex items-center justify-between text-lg font-medium text-[#1f1f1f]">
-                                  <span>{t("listing_detail_total", "Total")}</span>
+                                  <span>{campaignDiscountApplied ? "Final total" : t("listing_detail_total", "Total")}</span>
                                   <span>{formatPrice((quote.guestTotal ?? quote.totalPrice) || 0, listing.currency ?? getCurrencyForCountry(listing.country))}</span>
                                 </div>
                               </>
                             ) : (
                               <div className="pt-2 border-t border-zinc-200 flex items-center justify-between text-lg font-medium text-[#1f1f1f]">
-                                <span>{t("listing_detail_total", "Total")}</span>
+                                <span>{campaignDiscountApplied ? "Final total" : t("listing_detail_total", "Total")}</span>
                                 <span>{formatPrice((quote.guestTotal ?? quote.totalPrice) || 0, listing.currency ?? getCurrencyForCountry(listing.country))}</span>
                               </div>
                             )}

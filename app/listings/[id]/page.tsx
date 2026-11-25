@@ -7,6 +7,10 @@ import { PublicListingDetailClient } from "./public-listing-detail-client";
 import { cookies } from "next/headers";
 import { LAST_SEARCH_COOKIE, parseServerLastSearch } from "@/lib/storage/client-history";
 import { bookingDateKey, isBookingDatePast, parseBookingDate } from "@/lib/booking/booking-date";
+import { campaignPublicService, type PublicCampaignContext } from "@/services/campaign-public.service";
+import { getSessionUser } from "@/lib/auth/session";
+import { getVisitorCountryFromRequest } from "@/services/visitor-country.service";
+import { headers } from "next/headers";
 
 interface ListingDetailPageProps {
   params: Promise<{ id: string }>;
@@ -23,6 +27,7 @@ interface ListingDetailPageProps {
     infants?: string;
     pets?: string;
     specialOfferId?: string;
+    campaign?: string;
   }>;
 }
 
@@ -177,6 +182,7 @@ export default async function PublicListingPage({ params, searchParams }: Listin
   const searchInfants = sp.infants !== undefined ? infantsParam.value : serverLastSearch?.infants || undefined;
   const searchPets = sp.pets !== undefined ? petsParam.value : serverLastSearch?.pets || undefined;
   const specialOfferId = sp.specialOfferId || undefined;
+  const campaignId = sp.campaign?.trim() || undefined;
 
   let listing: Awaited<ReturnType<typeof resolveListing>> | null = null;
 
@@ -193,6 +199,22 @@ export default async function PublicListingPage({ params, searchParams }: Listin
 
   if (!listing) {
     notFound();
+  }
+
+  let campaign: PublicCampaignContext | null = null;
+  let campaignGuest: Awaited<ReturnType<typeof getSessionUser>> | null = null;
+  if (campaignId) {
+    const [visitor, user] = await Promise.all([
+      getVisitorCountryFromRequest(await headers()),
+      getSessionUser(),
+    ]);
+    campaignGuest = user;
+    campaign = await campaignPublicService.getPublishedCampaignForListing({
+      campaignId,
+      listingId: listing.id,
+      visitorCountry: visitor.countryCode,
+      guestId: user?.id,
+    });
   }
 
   // Pre-compute authoritative booking quote server-side when dates are valid
@@ -214,6 +236,8 @@ export default async function PublicListingPage({ params, searchParams }: Listin
         pets: searchPets || 0,
         nonRefundable: false,
         specialOfferId,
+        couponCode: campaign?.campaignType === "COUPON" ? campaign.couponCode || undefined : undefined,
+        actor: campaignGuest || undefined,
       });
     } catch {
       // If dates unavailable or invalid, initialQuote stays null and client handles gracefully
@@ -265,6 +289,7 @@ export default async function PublicListingPage({ params, searchParams }: Listin
         initialSelectionError={initialSelectionError}
         initialSpecialOfferId={specialOfferId}
         initialQuote={initialQuote}
+        campaign={campaign}
       />
     </div>
   );

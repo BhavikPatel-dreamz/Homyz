@@ -39,6 +39,14 @@ import {
   type WinningDiscountResult,
   type DiscountEligibilityResult,
 } from "@/services/pricing.service";
+import {
+  resolveCampaignDiscount,
+  reserveCampaignRedemption,
+  confirmCampaignRedemption,
+  releaseCampaignRedemption,
+  type CampaignDiscountSelection,
+  type CampaignDiscountRejectionCode,
+} from "@/services/campaign-discount.service";
 import { getCurrencyForCountry } from "@/lib/currency";
 import {
   computeBookingStatus,
@@ -172,6 +180,11 @@ export type BookingQuote = {
   discountedDisplayPrice?: number;
   discountType?: string | null;
   discountLabel?: string | null;
+  campaignDiscount?: CampaignDiscountSelection | null;
+  /** Present only after a coupon quote attempt; never includes the coupon. */
+  couponError?: string | null;
+  /** Stable reason for a rejected coupon quote. */
+  couponErrorCode?: CampaignDiscountRejectionCode | null;
 };
 
 type QuoteListing = Prisma.ListingGetPayload<{ include: { taxes: true } }>;
@@ -186,6 +199,7 @@ export async function getBookingQuote(opts: {
   pets?: number;
   nonRefundable?: boolean;
   specialOfferId?: string;
+  couponCode?: string;
   actor?: AuthUser;
   /** Internal fast path for booking submission after the listing was validated. */
   preloadedListing?: QuoteListing;
@@ -361,7 +375,30 @@ export async function getBookingQuote(opts: {
   const hostServiceFeePercentage = await hostServiceFeePromise;
 
   const usesManualAdjustments = listing.smartPricing !== true;
-  const pricing = validatedOffer
+  const pricingInput = {
+    // Pricing consumes date-only strings so it keeps the guest's selected
+    // calendar day intact in every server timezone.
+    checkIn: bookingDateKey(cIn),
+    checkOut: bookingDateKey(cOut),
+    weekdayBasePrice: (listing as any).weekdayBasePrice ?? listing.price,
+    weekendPrice: usesManualAdjustments ? listing.weekendPrice : null,
+    weekendPremium: usesManualAdjustments ? listing.weekendPremium : null,
+    customPrices: (listing as any).customPrices as Record<string, number> | null,
+    cleaningFee: listing.cleaningFee,
+    extraGuestFee: (listing as any).extraGuestFee,
+    baseGuests: (listing.discounts as any)?.baseGuests ?? (listing.discounts as any)?.includedGuests ?? (listing as any).baseGuests,
+    guests: requestedGuests,
+    pets: requestedPets,
+    petFee: listing.petFee,
+    discounts: usesManualAdjustments ? (listing.discounts as Record<string, unknown> | null) : null,
+    includeNewListingPromotion: true,
+    hostServiceFeePercentage,
+    taxRules: [],
+    hostTaxes,
+    nonRefundableDiscountPercentage: opts.nonRefundable ? configuredNonRefundablePercentage : null,
+    currency: getCurrencyForCountry(listing.country),
+  };
+  let pricing = validatedOffer
     ? await calculateSpecialOffer({
         specialOfferAmount: validatedOffer.subtotalPrice,
         nights,
@@ -376,31 +413,41 @@ export async function getBookingQuote(opts: {
         hostTaxes,
         currency: getCurrencyForCountry(listing.country),
       })
-    : await calculateBookingPrice({
-        // Pricing consumes date-only strings so it keeps the guest's selected
-        // calendar day intact in every server timezone.
-        checkIn: bookingDateKey(cIn),
-        checkOut: bookingDateKey(cOut),
-        weekdayBasePrice: (listing as any).weekdayBasePrice ?? listing.price,
-        weekendPrice: usesManualAdjustments ? listing.weekendPrice : null,
-        weekendPremium: usesManualAdjustments ? listing.weekendPremium : null,
-        customPrices: (listing as any).customPrices as Record<string, number> | null,
-        cleaningFee: listing.cleaningFee,
-        extraGuestFee: (listing as any).extraGuestFee,
-        baseGuests: (listing.discounts as any)?.baseGuests ?? (listing.discounts as any)?.includedGuests ?? (listing as any).baseGuests,
-        guests: requestedGuests,
-        pets: requestedPets,
-        petFee: listing.petFee,
-        discounts: usesManualAdjustments ? (listing.discounts as Record<string, unknown> | null) : null,
-        // The new-listing promotion is a real guest-facing discount, so keep
-        // it enabled in the authoritative quote used by detail and checkout.
-        includeNewListingPromotion: true,
-        hostServiceFeePercentage,
-        taxRules: [],
-        hostTaxes,
-        nonRefundableDiscountPercentage: opts.nonRefundable ? configuredNonRefundablePercentage : null,
-        currency: getCurrencyForCountry(listing.country),
+    : await calculateBookingPrice(pricingInput);
+
+  let campaignDiscount: CampaignDiscountSelection | null = null;
+  let couponError: string | null = null;
+  let couponErrorCode: CampaignDiscountRejectionCode | null = null;
+  if (!validatedOffer) {
+    const campaign = await resolveCampaignDiscount({
+      listingId: listing.id,
+      nights,
+      accommodationAmount: pricing.staySubtotal,
+      hostDiscountAmount: pricing.appliedDiscount?.amount ?? 0,
+      currency: pricing.currency,
+      couponCode: opts.couponCode,
+      actor: opts.actor,
+    });
+    campaignDiscount = campaign.selection;
+    couponError = campaign.selection ? null : (campaign.rejectionReason ?? null);
+    couponErrorCode = campaign.selection ? null : (campaign.rejectionCode ?? null);
+    if (campaignDiscount) {
+      pricing = await calculateBookingPrice({
+        ...pricingInput,
+        campaignDiscount: {
+          amount: campaignDiscount.amount,
+          id: campaignDiscount.campaignId,
+          label: campaignDiscount.label,
+          type: campaignDiscount.source,
+        },
+        campaignFunding: campaignDiscount.funding,
+        ignoreHostDiscounts: campaignDiscount.replacesHostDiscount,
       });
+    }
+  } else if (opts.couponCode?.trim()) {
+    couponError = "Cannot combine a coupon with a special offer";
+    couponErrorCode = ErrorCode.COUPON_DISCOUNT_CONFLICT;
+  }
 
   const subtotal = pricing.accommodationSubtotal + pricing.petFee + pricing.cleaningFee + (pricing.extraGuestFee ?? 0);
   const fallbackNightlyTotal = validatedOffer?.subtotalPrice ?? pricing.staySubtotal;
@@ -444,6 +491,9 @@ export async function getBookingQuote(opts: {
     discountedDisplayPrice: pricing.discountedDisplayPrice,
     discountType: pricing.discountType,
     discountLabel: pricing.discountLabel,
+    campaignDiscount,
+    couponError,
+    couponErrorCode,
     winningDiscount: pricing.winningDiscount,
     discountEligibility: pricing.discountEligibility,
     extraGuestFee: pricing.extraGuestFee,
@@ -497,6 +547,7 @@ type CreateBookingRequest = Omit<CreateBookingInput, "nonRefundable"> & {
   nonRefundable?: boolean;
   expectedGuestTotal?: number;
   expectedCurrency?: string;
+  couponCode?: string;
 };
 
 async function create(
@@ -580,9 +631,13 @@ async function create(
       pets: input.pets,
       nonRefundable: input.nonRefundable ?? false,
       specialOfferId: input.specialOfferId,
+      couponCode: input.couponCode,
       actor,
       preloadedListing: listing,
     });
+  if (input.couponCode?.trim() && quote.couponError) {
+    throw AppError.badRequest(quote.couponError);
+  }
   if (
     input.expectedGuestTotal !== undefined
     && (quote.guestTotal !== input.expectedGuestTotal || quote.currency !== input.expectedCurrency)
@@ -686,6 +741,9 @@ async function create(
     if (conflict) throw AppError.conflict("The selected dates are no longer available");
 
     const automaticallyApprove = bookingMode === "INSTANT_BOOK";
+    const campaignRedemptionReference = quote.campaignDiscount
+      ? `campaign_${input.requestSubmissionId || nanoid(16)}`
+      : null;
 
     const createdBooking = await tx.booking.create({ data: {
       submissionId: input.requestSubmissionId,
@@ -713,6 +771,21 @@ async function create(
           label: quote.selectedDiscount.label,
           percentage: quote.selectedDiscount.percentage,
           amount: quote.selectedDiscount.amount,
+        } : null,
+        campaignFinancial: quote.campaignDiscount ? {
+          campaignId: quote.campaignDiscount.campaignId,
+          campaignVersionId: quote.campaignDiscount.campaignVersionId,
+          source: quote.campaignDiscount.source,
+          campaignDiscountAmount: quote.campaignDiscount.amount,
+          campaignCurrency: quote.campaignDiscount.campaignCurrency,
+          campaignDiscountAmountInCampaignCurrency: quote.campaignDiscount.campaignAmount,
+          hostContributionAmount: quote.campaignDiscount.funding.hostContributionAmount,
+          homyzContributionAmount: quote.campaignDiscount.funding.homyzContributionAmount,
+          campaignHostContributionAmount: quote.campaignDiscount.campaignFunding.hostContributionAmount,
+          campaignHomyzContributionAmount: quote.campaignDiscount.campaignFunding.homyzContributionAmount,
+          fundingSource: quote.campaignDiscount.funding.fundingSource,
+          exchangeRate: quote.campaignDiscount.exchangeRate,
+          redemptionReference: campaignRedemptionReference,
         } : null,
         cancellationPolicySnapshot: quote.cancellationPolicy,
         paymentPlan: input.paymentPlan ?? "FULL",
@@ -757,6 +830,16 @@ async function create(
       });
     }
 
+    if (quote.campaignDiscount) {
+      await reserveCampaignRedemption({
+        tx,
+        selection: quote.campaignDiscount,
+        bookingId: createdBooking.id,
+        guestId: actor.id,
+        idempotencyKey: campaignRedemptionReference!,
+      });
+    }
+
     // Persist the canonical payment record atomically with the reservation
     const paymentPolicy = getPaymentPolicy();
     const isMockMode = paymentPolicy.paymentMode === "MOCK";
@@ -784,6 +867,10 @@ async function create(
         },
       },
     });
+
+    if (automaticallyApprove) {
+      await confirmCampaignRedemption({ tx, bookingId: createdBooking.id });
+    }
 
     // Persist the request message and its booking relationship atomically. A
     // booking request must never succeed with a disconnected host message.
@@ -1285,6 +1372,7 @@ async function acceptBookingRequest(
           } as Prisma.InputJsonValue,
         },
       });
+      await releaseCampaignRedemption({ tx, bookingId: booking.id });
 
       // throw AppError.badRequest("This booking request has expired");
       throw AppError.checkoutConflict(
@@ -1387,6 +1475,7 @@ async function acceptBookingRequest(
         priceBreakdown,
       },
     });
+    await confirmCampaignRedemption({ tx, bookingId: updated.id });
 
     const event = await recordBookingConfirmedEvent(tx, updated);
     acceptedBookingAchievementEventId = event.id;
@@ -1562,6 +1651,7 @@ async function rejectBookingRequest(
         priceBreakdown,
       },
     });
+    await releaseCampaignRedemption({ tx, bookingId: updated.id });
 
     return { ...updated, listing: b.listing, user: b.user };
   });
@@ -1660,6 +1750,9 @@ async function approveAllPendingForHost(actor: AuthUser): Promise<{ approved: nu
     where: { id: { in: pendingBookings.map((b: { id: string }) => b.id) }, status: BookingStatus.PENDING },
     data: { status: BookingStatus.CONFIRMED },
   });
+  await Promise.all(pendingBookings.map((booking) => prisma.$transaction(
+    (tx) => confirmCampaignRedemption({ tx, bookingId: booking.id }),
+  )));
   await Promise.all(pendingBookings.map((b: { id: string; userId: string }) => invalidateBookingCache(b.id, b.userId, actor.id)));
   for (const booking of pendingBookings) {
     void recordConfirmedBookingAnalyticsEvent({ bookingId: booking.id, sessionId: null }).catch(() => undefined);
@@ -1755,6 +1848,7 @@ async function expireBookingRequest(
         priceBreakdown,
       },
     });
+    await releaseCampaignRedemption({ tx, bookingId: updated.id });
 
     return { ...updated, listing: b.listing, user: b.user };
   });

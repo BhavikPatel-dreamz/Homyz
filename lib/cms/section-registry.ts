@@ -43,7 +43,25 @@ export type SectionTemplateId =
   | "TOURIST_DESTINATIONS"
   | "POPULAR_HOMES_IN_COUNTRY"
   | "NEWLY_ADDED_IN_COUNTRY"
-  | "RECOMMENDED_IN_COUNTRY";
+  | "RECOMMENDED_IN_COUNTRY"
+  // Campaign presentation types
+  | "CAMPAIGN_HERO"
+  | "CAMPAIGN_PROPERTY_CAROUSEL"
+  | "CAMPAIGN_DESTINATION_SPOTLIGHT"
+  | "CAMPAIGN_HERO_AND_PROPERTY_CAROUSEL";
+
+export type CampaignSectionTemplateId = Extract<SectionTemplateId, `CAMPAIGN_${string}`>;
+
+export const CAMPAIGN_PRESENTATION_TYPES = [
+  "CAMPAIGN_HERO",
+  "CAMPAIGN_PROPERTY_CAROUSEL",
+  "CAMPAIGN_DESTINATION_SPOTLIGHT",
+  "CAMPAIGN_HERO_AND_PROPERTY_CAROUSEL",
+] as const;
+
+export function isCampaignPresentationTemplate(templateId: string): templateId is CampaignSectionTemplateId {
+  return (CAMPAIGN_PRESENTATION_TYPES as readonly string[]).includes(templateId);
+}
 
 export const PropertySelectionMethodSchema = z.enum(["AUTOMATIC", "MANUAL", "HYBRID"]);
 export type PropertySelectionMethod = z.infer<typeof PropertySelectionMethodSchema>;
@@ -308,6 +326,11 @@ export const SectionConfigSchema = z.object({
     "POPULAR_HOMES_IN_COUNTRY",
     "NEWLY_ADDED_IN_COUNTRY",
     "RECOMMENDED_IN_COUNTRY",
+    // Campaign property row types
+    "CAMPAIGN_HERO",
+    "CAMPAIGN_PROPERTY_CAROUSEL",
+    "CAMPAIGN_DESTINATION_SPOTLIGHT",
+    "CAMPAIGN_HERO_AND_PROPERTY_CAROUSEL",
   ]),
   sectionKey: z.string().min(1),
   title: z.string().max(100).optional(),
@@ -316,6 +339,10 @@ export const SectionConfigSchema = z.object({
   displayOrder: z.number().int().default(0),
   isVisible: z.boolean().default(true),
   placement: z.literal("HOMEPAGE_PROPERTY_ROWS").default("HOMEPAGE_PROPERTY_ROWS"),
+  /** Campaign placements inherit selection, audience and offer settings from this campaign. */
+  campaignId: z.string().min(1).optional(),
+  /** A campaign placement may narrow, but never expand, the campaign collection. */
+  maxProperties: z.number().int().min(1).max(50).optional(),
   propertyQuery: PropertyQueryConfigSchema.optional(),
   desktopColumns: z.number().int().min(1).max(6).default(4),
   mobileScrollMode: z.enum(["SNAP_HORIZONTAL", "STACKED"]).default("SNAP_HORIZONTAL"),
@@ -345,6 +372,42 @@ export const HomepageSectionsConfigurationSchema = z.object({
 });
 
 export type HomepageSectionsConfiguration = z.infer<typeof HomepageSectionsConfigurationSchema>;
+
+const CAMPAIGN_PRESENTATION_TYPE_CONFIG: SectionTypeConfig = {
+  // Campaign selection is owned by the published campaign, never by this editor.
+  allowedSelectionMethods: [],
+  defaultSelectionMethod: "AUTOMATIC",
+  enabledTabs: ["basic", "preview"],
+  requiredFields: [],
+  allowedFilters: [],
+  defaultFilters: {},
+  requiresLocation: false,
+  supportsManualPinning: false,
+  supportsHybrid: false,
+  resolver: "generic",
+};
+
+function campaignPresentationTemplate(
+  id: CampaignSectionTemplateId,
+  name: string,
+  description: string,
+  supportsPropertyQuery: boolean,
+): SectionTemplateDefinition {
+  return {
+    id,
+    name,
+    description,
+    category: "MARKETING",
+    supportsPropertyQuery,
+    supportsMedia: true,
+    supportsCta: true,
+    defaultConfig: {
+      desktopColumns: 4,
+      maxProperties: supportsPropertyQuery ? 12 : undefined,
+    },
+    typeConfig: CAMPAIGN_PRESENTATION_TYPE_CONFIG,
+  };
+}
 
 export const SECTION_TEMPLATE_REGISTRY: Record<SectionTemplateId, SectionTemplateDefinition> = {
   HERO_SEARCH_BANNER: {
@@ -1324,6 +1387,30 @@ export const SECTION_TEMPLATE_REGISTRY: Record<SectionTemplateId, SectionTemplat
       resolver: "recommended_in_country",
     },
   },
+  CAMPAIGN_HERO: campaignPresentationTemplate(
+    "CAMPAIGN_HERO",
+    "Campaign Hero Banner",
+    "A campaign cover, public content and CTA. It does not configure properties.",
+    false,
+  ),
+  CAMPAIGN_PROPERTY_CAROUSEL: campaignPresentationTemplate(
+    "CAMPAIGN_PROPERTY_CAROUSEL",
+    "Campaign Property Carousel",
+    "Published campaign properties in campaign selection order.",
+    true,
+  ),
+  CAMPAIGN_DESTINATION_SPOTLIGHT: campaignPresentationTemplate(
+    "CAMPAIGN_DESTINATION_SPOTLIGHT",
+    "Campaign Destination Spotlight",
+    "An editorial campaign feature for the campaign's canonical destination.",
+    false,
+  ),
+  CAMPAIGN_HERO_AND_PROPERTY_CAROUSEL: campaignPresentationTemplate(
+    "CAMPAIGN_HERO_AND_PROPERTY_CAROUSEL",
+    "Hero Banner + Property Carousel",
+    "The campaign hero immediately followed by its eligible property carousel.",
+    true,
+  ),
 };
 
 export function listSectionTemplates(): SectionTemplateDefinition[] {
@@ -1343,12 +1430,63 @@ const DEFAULT_PROPERTY_ROW_TYPE_CONFIG: SectionTypeConfig = {
   resolver: "generic",
 };
 
-export function getSectionTypeConfig(templateId: SectionTemplateId): SectionTypeConfig {
-  return SECTION_TEMPLATE_REGISTRY[templateId].typeConfig ?? DEFAULT_PROPERTY_ROW_TYPE_CONFIG;
+export function getSectionTypeConfig(templateId: SectionTemplateId | string): SectionTypeConfig {
+  return (SECTION_TEMPLATE_REGISTRY as Record<string, SectionTemplateDefinition>)[templateId]?.typeConfig ?? DEFAULT_PROPERTY_ROW_TYPE_CONFIG;
 }
 
 export function validateSectionConfig(input: unknown): SectionConfig {
   return SectionConfigSchema.parse(input);
+}
+
+// These identifiers were written by the first campaign homepage prototype.
+// Campaign placement is now intentionally limited to the four presentation
+// contracts above. Keep old revisions editable by translating their shape at
+// the read boundary; the normalized form is persisted the next time an admin
+// saves the homepage draft.
+const LEGACY_CAMPAIGN_PRESENTATION_MIGRATIONS: Record<string, CampaignSectionTemplateId> = {
+  CAMPAIGN_SEASONAL_DEALS: "CAMPAIGN_HERO_AND_PROPERTY_CAROUSEL",
+  CAMPAIGN_SPECIAL_OFFERS: "CAMPAIGN_HERO",
+  CAMPAIGN_DESTINATION_PROMOTIONS: "CAMPAIGN_DESTINATION_SPOTLIGHT",
+  CAMPAIGN_FEATURED_PROPERTIES: "CAMPAIGN_PROPERTY_CAROUSEL",
+  CAMPAIGN_PROMOTIONAL_COLLECTIONS: "CAMPAIGN_HERO_AND_PROPERTY_CAROUSEL",
+};
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === "object" && !Array.isArray(value);
+}
+
+function normalizePersistedHomepageSectionsConfiguration(input: unknown): unknown {
+  if (!isRecord(input) || !Array.isArray(input.sections)) return input;
+
+  return {
+    ...input,
+    sections: input.sections.map((section) => {
+      if (!isRecord(section) || typeof section.templateId !== "string") return section;
+      const templateId = LEGACY_CAMPAIGN_PRESENTATION_MIGRATIONS[section.templateId];
+      if (!templateId) return section;
+
+      const propertyQuery = isRecord(section.propertyQuery) ? section.propertyQuery : undefined;
+      const embeddedCampaignId = typeof propertyQuery?.campaignId === "string"
+        ? propertyQuery.campaignId
+        : undefined;
+      const normalizedPropertyQuery = { ...(propertyQuery || {}) };
+      delete normalizedPropertyQuery.campaignId;
+      const usesPropertyCarousel = templateId === "CAMPAIGN_PROPERTY_CAROUSEL"
+        || templateId === "CAMPAIGN_HERO_AND_PROPERTY_CAROUSEL";
+
+      return {
+        ...section,
+        templateId,
+        campaignId: typeof section.campaignId === "string" ? section.campaignId : embeddedCampaignId,
+        maxProperties: typeof section.maxProperties === "number"
+          ? section.maxProperties
+          : usesPropertyCarousel && typeof propertyQuery?.limit === "number"
+            ? propertyQuery.limit
+            : undefined,
+        ...(propertyQuery ? { propertyQuery: normalizedPropertyQuery } : {}),
+      };
+    }),
+  };
 }
 
 /**
@@ -1357,12 +1495,24 @@ export function validateSectionConfig(input: unknown): SectionConfig {
  * field; strict validation is reserved for save and publish operations.
  */
 export function parseHomepageSectionsConfiguration(input: unknown): HomepageSectionsConfiguration {
-  return HomepageSectionsConfigurationSchema.parse(input);
+  return HomepageSectionsConfigurationSchema.parse(normalizePersistedHomepageSectionsConfiguration(input));
 }
 
 export function validateHomepageSectionsConfiguration(input: unknown): HomepageSectionsConfiguration {
   const configuration = parseHomepageSectionsConfiguration(input);
   for (const [index, section] of configuration.sections.entries()) {
+    if (isCampaignPresentationTemplate(section.templateId)) {
+      if (!section.campaignId) {
+        throw new z.ZodError([{
+          code: "custom",
+          path: ["sections", index, "campaignId"],
+          message: `${section.templateId} requires a selected campaign.`,
+        }]);
+      }
+      // Campaign presentation types deliberately do not validate generic
+      // propertyQuery.selectionMethod. That query belongs to the campaign.
+      continue;
+    }
     if (!section.propertyQuery) continue;
     const typeConfig = getSectionTypeConfig(section.templateId);
     const query = section.propertyQuery;

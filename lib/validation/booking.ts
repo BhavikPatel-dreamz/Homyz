@@ -18,6 +18,7 @@ export const createBookingSchema = z
     // No provider/tokenization path exists yet. Reject UI-only method names.
     paymentMethod: z.never().optional(),
     specialOfferId: z.string().optional(),
+    couponCode: z.string().trim().min(1).max(50).optional(),
     requestSubmissionId: z.string().uuid().optional(),
     expectedGuestTotal: z.number().int().nonnegative().optional(),
     expectedCurrency: z.string().trim().length(3).transform((value) => value.toUpperCase()).optional(),
@@ -43,6 +44,7 @@ export const requestToBookSchema = z
     message: z.string().trim().min(1).max(HOST_MESSAGE_MAX_LENGTH),
     paymentPlan: z.enum(["FULL", "SPLIT", "PAY_OVER_TIME"]),
     specialOfferId: z.string().optional(),
+    couponCode: z.string().trim().min(1).max(50).optional(),
     requestSubmissionId: z.string().uuid(),
     expectedGuestTotal: z.number().int().nonnegative(),
     expectedCurrency: z.string().trim().length(3).transform((value) => value.toUpperCase()),
@@ -63,6 +65,7 @@ export const quoteBookingSchema = z
     pets: z.coerce.number().int().min(0).max(20).optional(),
     nonRefundable: z.preprocess((value) => value === "true" || value === true, z.boolean()).optional().default(false),
     specialOfferId: z.string().optional(),
+    couponCode: z.string().trim().min(1).max(50).optional(),
   })
   .refine((obj) => obj.endDate > obj.startDate, {
     message: "endDate must be after startDate",

@@ -1654,6 +1654,9 @@ export async function getHostPayoutDetailsForAdmin(
   const calc = calculateBookingPayout(booking, {
     hostPayoutMethods: hostMethods,
   });
+  const financialSnapshot = booking.priceBreakdown && typeof booking.priceBreakdown === "object"
+    ? booking.priceBreakdown as Record<string, unknown>
+    : {};
 
   // Fetch audit history for booking
   const auditLogs = await prisma.auditLog.findMany({
@@ -1684,6 +1687,7 @@ export async function getHostPayoutDetailsForAdmin(
       netHostPayout: calc.netPayout,
       currency: calc.currency,
       hasStoredSnapshot: calc.hasStoredSnapshot,
+      campaignFinancial: financialSnapshot.campaignFinancial ?? null,
     },
     holdDetails: calc.holdDetails,
     executionDetails: calc.executionDetails,

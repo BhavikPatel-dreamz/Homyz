@@ -51,6 +51,18 @@ type BookingSummaryProps = {
   isBreakdownOpen: boolean;
   onBreakdownOpenChange: (open: boolean) => void;
   cancellationCutoff: string;
+  coupon: {
+    code: string;
+    appliedCode: string | null;
+    campaignName?: string | null;
+    savingsAmount?: number | null;
+    isApplying: boolean;
+    error: string | null;
+    notice: string | null;
+    onCodeChange: (value: string) => void;
+    onApply: () => void;
+    onRemove: () => void;
+  };
 };
 
 function SummaryImage({ src, title }: { src: string | null; title: string }) {
@@ -105,7 +117,7 @@ function PriceRows({
   );
 }
 
-export const BookingSummary = memo(function BookingSummary({ state, actions, isBreakdownOpen, onBreakdownOpenChange, cancellationCutoff }: BookingSummaryProps) {
+export const BookingSummary = memo(function BookingSummary({ state, actions, isBreakdownOpen, onBreakdownOpenChange, cancellationCutoff, coupon }: BookingSummaryProps) {
   const { t } = useLanguage();
   const breakdownTriggerRef = useRef<HTMLButtonElement>(null);
   const breakdownCloseRef = useRef<HTMLButtonElement>(null);
@@ -189,6 +201,38 @@ export const BookingSummary = memo(function BookingSummary({ state, actions, isB
             <p className="mt-0.5 text-sm text-[#727272]">{formatCheckoutGuests(stay)}</p>
           </div>
           <button type="button" onClick={actions.onChangeGuests} aria-label={`Change guests, currently ${formatCheckoutGuests(stay)}`} className="min-h-11 shrink-0 rounded-full border border-[#1F1F1F] bg-[#F3F4F5] px-4 text-base font-medium text-[#1f1f1f] transition-colors hover:bg-[#1f1f1f] hover:text-white sm:min-w-[121px] sm:text-lg">{t("book_change", "Change")}</button>
+        </section>
+
+        <section className="border-b border-[#727272] py-5" aria-labelledby="booking-summary-coupon">
+          <h3 id="booking-summary-coupon" className="text-base font-medium text-[#1f1f1f]">Coupon code</h3>
+          {coupon.appliedCode ? (
+            <div className="mt-3 flex items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900">
+              <div>
+                <span><span className="font-medium">{coupon.appliedCode}</span> applied successfully</span>
+                {coupon.campaignName && <p className="mt-0.5 text-xs text-emerald-800">{coupon.campaignName}</p>}
+                {typeof coupon.savingsAmount === "number" && coupon.savingsAmount > 0 && <p className="mt-0.5 text-xs text-emerald-800">You saved {actions.formatMoney(coupon.savingsAmount, 2)}.</p>}
+              </div>
+              <button type="button" onClick={coupon.onRemove} disabled={coupon.isApplying} className="min-h-9 rounded-full border border-emerald-700 px-3 text-xs font-medium hover:bg-emerald-100 disabled:opacity-50">Remove</button>
+            </div>
+          ) : (
+            <div className="mt-3 flex gap-2">
+              <input
+                id="checkout-coupon-code"
+                value={coupon.code}
+                onChange={(event) => coupon.onCodeChange(event.target.value)}
+                onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); coupon.onApply(); } }}
+                disabled={coupon.isApplying}
+                placeholder="Enter code"
+                autoCapitalize="characters"
+                className="min-h-11 min-w-0 flex-1 rounded-lg border border-zinc-300 px-3 text-sm uppercase focus:border-zinc-900 focus:outline-none disabled:bg-zinc-50"
+              />
+              <button type="button" onClick={coupon.onApply} disabled={coupon.isApplying || !coupon.code.trim()} className="min-h-11 rounded-full border border-zinc-900 px-4 text-sm font-medium hover:bg-zinc-900 hover:text-white disabled:cursor-not-allowed disabled:opacity-50">
+                {coupon.isApplying ? "Applying…" : "Apply"}
+              </button>
+            </div>
+          )}
+          {coupon.error && <p role="alert" className="mt-2 text-xs font-medium text-rose-700">{coupon.error}</p>}
+          {!coupon.error && coupon.notice && <p role="status" className="mt-2 text-xs font-medium text-emerald-700">{coupon.notice}</p>}
         </section>
 
         <section className="border-b border-[#727272] py-5" aria-labelledby="booking-summary-price">

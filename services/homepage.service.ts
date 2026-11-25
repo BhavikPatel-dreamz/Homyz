@@ -26,7 +26,11 @@ import { resolveFeaturedDestinations } from "@/services/featured-destinations.se
 import { cmsPublicService } from "@/services/cms-public.service";
 import { FeaturedListingsPayloadSchema } from "@/lib/cms/content-types";
 import { homepageSectionsService } from "@/services/homepage-sections.service";
-import { SECTION_TEMPLATE_REGISTRY, getSectionTypeConfig, type SectionTemplateId } from "@/lib/cms/section-registry";
+import { SECTION_TEMPLATE_REGISTRY, getSectionTypeConfig, isCampaignPresentationTemplate, type SectionTemplateId } from "@/lib/cms/section-registry";
+import { formatDiscountSummary, getCampaignEffectiveStatus, type HostParticipationRecord, validateCampaignPayload } from "@/lib/cms/campaign-registry";
+import { campaignEligibilityService } from "@/services/campaign-eligibility.service";
+import { financialCampaignDiscountsEnabled } from "@/services/campaign-discount.service";
+import { buildCampaignCtaHref } from "@/lib/campaign/cta-navigation";
 import { calculateSearchInterestScore, getUserRecentSearches } from "@/services/search-analytics.service";
 import { getVisitorCountryFromRequest } from "@/services/visitor-country.service";
 import { getListingStats } from "@/services/featured-destinations.service";
@@ -138,6 +142,29 @@ export type HomepageData = {
     title: string;
     subtitle: string;
   } | null;
+  campaignPlacements?: CampaignHomepagePlacement[];
+};
+
+export type CampaignHomepagePlacement = {
+  id: string;
+  campaignId: string;
+  campaignVersionId: string;
+  presentation: "CAMPAIGN_HERO" | "CAMPAIGN_PROPERTY_CAROUSEL" | "CAMPAIGN_DESTINATION_SPOTLIGHT" | "CAMPAIGN_HERO_AND_PROPERTY_CAROUSEL";
+  title: string;
+  subtitle: string;
+  description: string;
+  coverImageUrl: string;
+  coverImageAlt: string;
+  promotionalLabel?: string;
+  offerDescription?: string;
+  campaignType: "MARKETING" | "AUTOMATIC_DISCOUNT" | "COUPON";
+  couponCode?: string;
+  cta?: { label: string; href?: string };
+  destinationReference?: string;
+  properties: HomepageProperty[];
+  /** Authoritative eligible count, not merely the first carousel page. */
+  propertyCount: number;
+  priority: number;
 };
 
 function toFeaturedDestinationHomepageData(featuredDestinations: Awaited<ReturnType<typeof resolveFeaturedDestinations>>) {
@@ -1787,6 +1814,140 @@ async function resolvePublishedCmsHomepageRows(
   return rows.filter((row): row is CmsHomepageRow => row !== null);
 }
 
+/** Resolve the campaign and its listings once, then project the selected presentation. */
+async function resolvePublishedCampaignHomepagePlacements(
+  visitorCountryCode?: string | null,
+): Promise<CampaignHomepagePlacement[]> {
+  const configuration = await homepageSectionsService.getPublishedConfiguration();
+  if (!configuration) return [];
+
+  const sections = configuration.sections
+    .filter((section) => section.isVisible && isCampaignPresentationTemplate(section.templateId) && section.campaignId)
+    .sort((a, b) => a.displayOrder - b.displayOrder || a.sectionKey.localeCompare(b.sectionKey));
+  if (!sections.length) return [];
+
+  const campaignIds = [...new Set(sections.map((section) => section.campaignId!).filter(Boolean))];
+  const campaigns = await prisma.cmsContent.findMany({
+    where: { id: { in: campaignIds }, type: CmsContentTypeEnum.PROMOTIONAL_CAMPAIGN, status: "PUBLISHED" },
+    include: { publication: { include: { version: true } } },
+  });
+  const byId = new Map(campaigns.map((campaign) => [campaign.id, campaign]));
+  const resolved = new Map<string, { payload: ReturnType<typeof validateCampaignPayload>; versionId: string; properties: HomepageProperty[]; propertyCount: number }>();
+
+  for (const campaignId of campaignIds) {
+    const campaign = byId.get(campaignId);
+    const version = campaign?.publication?.version;
+    if (!campaign || !version) continue;
+    const metadata = campaign.metadata && typeof campaign.metadata === "object" && !Array.isArray(campaign.metadata)
+      ? campaign.metadata as Record<string, unknown>
+      : {};
+    let payload: ReturnType<typeof validateCampaignPayload>;
+    try {
+      payload = validateCampaignPayload(version.payload);
+    } catch {
+      continue;
+    }
+    const lifecycle = getCampaignEffectiveStatus({
+      publicationState: campaign.status,
+      paused: metadata.paused === true,
+      schedule: payload.schedule,
+    });
+    if (lifecycle !== "ACTIVE" || !payload.coverImageUrl.trim()) continue;
+    if (payload.audience.audienceType !== "ALL") continue;
+    if (payload.audience.visitorCountries.length && (!visitorCountryCode || !payload.audience.visitorCountries.includes(visitorCountryCode.toUpperCase()))) continue;
+    if (payload.campaignType !== "MARKETING" && !financialCampaignDiscountsEnabled()) continue;
+
+    const hostParticipations = metadata.hostParticipations && typeof metadata.hostParticipations === "object"
+      ? metadata.hostParticipations as Record<string, HostParticipationRecord>
+      : {};
+    const campaignProperties = await campaignEligibilityService.resolveCampaignProperties({
+      campaignPayload: payload,
+      hostParticipations,
+      campaignId,
+      publishedVersionId: version.id,
+      publicOnly: true,
+      limit: 100,
+    });
+    const listings = await getEligibleDiscoveryListingsByIds(campaignProperties.properties.map((property) => property.id));
+    resolved.set(campaignId, {
+      payload,
+      versionId: version.id,
+      properties: listings.map((listing) => toProperty(listing)),
+      propertyCount: campaignProperties.total,
+    });
+  }
+
+  // Resolve all canonical destination CTA references in one query. Accepting
+  // `slug` as a lookup key preserves previously published campaigns while new
+  // campaigns persist the immutable Destination id.
+  const destinationReferences = [...resolved.values()]
+    .flatMap(({ payload }) => payload.cta.targetType === "DESTINATION" && payload.cta.targetReference.trim()
+      ? [payload.cta.targetReference.trim()]
+      : []);
+  const destinations = destinationReferences.length
+    ? await prisma.destination.findMany({
+        where: {
+          isActive: true,
+          OR: [
+            { id: { in: destinationReferences } },
+            { slug: { in: destinationReferences } },
+          ],
+        },
+        select: { id: true, slug: true, cityName: true, countryName: true, countryCode: true },
+      })
+    : [];
+  const destinationsByReference = new Map<string, (typeof destinations)[number]>();
+  for (const destination of destinations) {
+    destinationsByReference.set(destination.id, destination);
+    destinationsByReference.set(destination.slug, destination);
+  }
+
+  return sections.flatMap((section) => {
+    const campaign = resolved.get(section.campaignId!);
+    if (!campaign) return [];
+    const requiresProperties = section.templateId === "CAMPAIGN_PROPERTY_CAROUSEL" || section.templateId === "CAMPAIGN_HERO_AND_PROPERTY_CAROUSEL";
+    const maxProperties = section.maxProperties ?? 12;
+    const properties = campaign.properties.slice(0, maxProperties);
+    if (requiresProperties && !properties.length) return [];
+    if (section.templateId === "CAMPAIGN_DESTINATION_SPOTLIGHT" && campaign.payload.cta.targetType !== "DESTINATION") return [];
+
+    const title = section.title?.trim() || campaign.payload.publicHeading;
+    const subtitle = section.subtitle?.trim() || campaign.payload.subtitle;
+    const destination = campaign.payload.cta.targetType === "DESTINATION"
+      ? destinationsByReference.get(campaign.payload.cta.targetReference.trim())
+      : undefined;
+    const cta = campaign.payload.cta.label.trim()
+      ? { label: campaign.payload.cta.label, href: buildCampaignCtaHref(section.campaignId!, campaign.payload.cta.targetType, campaign.payload.cta.targetReference, destination) }
+      : undefined;
+    return [{
+      id: section.id || section.sectionKey,
+      campaignId: section.campaignId!,
+      campaignVersionId: campaign.versionId,
+      presentation: section.templateId as CampaignHomepagePlacement["presentation"],
+      title,
+      subtitle,
+      description: campaign.payload.description,
+      coverImageUrl: campaign.payload.coverImageUrl,
+      coverImageAlt: campaign.payload.coverImageAlt || title,
+      promotionalLabel: campaign.payload.promotionalLabel || undefined,
+      offerDescription: campaign.payload.campaignType === "MARKETING"
+        ? undefined
+        : campaign.payload.campaignType === "COUPON"
+          ? `${formatDiscountSummary(campaign.payload.offer, campaign.payload.campaignType)} with coupon`
+          : `${formatDiscountSummary(campaign.payload.offer, campaign.payload.campaignType)} eligible stays`,
+      campaignType: campaign.payload.campaignType,
+      couponCode: campaign.payload.campaignType === "COUPON" ? campaign.payload.offer.couponCode || undefined : undefined,
+      cta,
+      destinationReference: section.templateId === "CAMPAIGN_DESTINATION_SPOTLIGHT"
+        ? destination?.cityName || campaign.payload.cta.targetReference
+        : undefined,
+      properties,
+      propertyCount: campaign.propertyCount,
+      priority: section.displayOrder,
+    } satisfies CampaignHomepagePlacement];
+  });
+}
+
 export interface CmsSectionResults {
   sectionId: string;
   title: string;
@@ -2030,6 +2191,7 @@ async function assembleHomepageData(params: {
   const sections: HomepageSection[] = [];
   const seenListingIds = new Set<string>();
   const addSection = createSectionBuilder(seenListingIds, sections);
+  let campaignPlacements: CampaignHomepagePlacement[] = [];
 
   // Load published CMS configuration - render each row exactly once in displayOrder
   try {
@@ -2059,6 +2221,12 @@ async function assembleHomepageData(params: {
     }
   } catch (error) {
     console.warn("[homepage] Unable to resolve CMS property rows:", error);
+  }
+
+  try {
+    campaignPlacements = await resolvePublishedCampaignHomepagePlacements(visitorCountryCode);
+  } catch (error) {
+    console.warn("[homepage] Unable to resolve campaign placements:", error);
   }
 
   // Add country-aware destination sections (NEARBY_DESTINATIONS, MOST_BOOKED_CITIES, TOURIST_DESTINATIONS)
@@ -2355,6 +2523,7 @@ async function assembleHomepageData(params: {
     currentLocation: userLocation,
     location: { city: fallbackCity },
     sections,
+    campaignPlacements,
     trendingLocations,
     featuredDestinations: featuredDestinationMetadata,
   };

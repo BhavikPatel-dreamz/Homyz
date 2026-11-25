@@ -1,11 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { CountrySelect } from "@/components/admin/cms/country-select";
 import { CitySelect } from "@/components/admin/cms/city-select";
 import { PropertyCategorySelect } from "@/components/admin/cms/property-category-select";
 import { getSectionTypeConfig as getRegistrySectionTypeConfig } from "@/lib/cms/section-registry";
-import type { SectionTemplateId } from "@/lib/cms/section-registry";
+import { isCampaignPresentationTemplate, type SectionTemplateId } from "@/lib/cms/section-registry";
 import type { SectionTypeConfig, SectionEditorTab, RequiredField, FilterField, SectionResolverType } from "@/lib/cms/section-registry";
 import {
   AdminPageSkeleton,
@@ -79,6 +80,8 @@ type Section = {
   displayOrder: number;
   isVisible: boolean;
   placement: "HOMEPAGE_PROPERTY_ROWS";
+  campaignId?: string;
+  maxProperties?: number;
   propertyQuery: PropertyQuery;
 };
 type Configuration = { sections: Section[] };
@@ -221,10 +224,14 @@ const ROW_TYPE_LABELS: Record<string, { label: string; color: string; icon: stri
   POPULAR_HOMES_IN_COUNTRY: { label: "Popular Homes in Your Country", color: "bg-blue-100 text-blue-800", icon: "🏘️" },
   NEWLY_ADDED_IN_COUNTRY: { label: "Newly Added in Your Country", color: "bg-indigo-100 text-indigo-800", icon: "🆕" },
   RECOMMENDED_IN_COUNTRY: { label: "Recommended in Your Country", color: "bg-cyan-100 text-cyan-800", icon: "🎯" },
+  CAMPAIGN_HERO: { label: "Campaign Hero Banner", color: "bg-indigo-100 text-indigo-800", icon: "✨" },
+  CAMPAIGN_PROPERTY_CAROUSEL: { label: "Campaign Property Carousel", color: "bg-indigo-100 text-indigo-800", icon: "🏡" },
+  CAMPAIGN_DESTINATION_SPOTLIGHT: { label: "Campaign Destination Spotlight", color: "bg-indigo-100 text-indigo-800", icon: "📍" },
+  CAMPAIGN_HERO_AND_PROPERTY_CAROUSEL: { label: "Hero Banner + Property Carousel", color: "bg-indigo-100 text-indigo-800", icon: "✨" },
 };
 
 // Type config lookup for templates
-const TEMPLATE_TYPE_CONFIGS: Record<SectionTemplateId, SectionTypeConfig> = {
+const TEMPLATE_TYPE_CONFIGS: Partial<Record<SectionTemplateId, SectionTypeConfig>> = {
   LISTING_CARD_CAROUSEL: {
     allowedSelectionMethods: ["AUTOMATIC", "MANUAL", "HYBRID"],
     defaultSelectionMethod: "AUTOMATIC",
@@ -663,7 +670,7 @@ const TEMPLATE_TYPE_CONFIGS: Record<SectionTemplateId, SectionTypeConfig> = {
 function getTemplateTypeConfig(templateId: SectionTemplateId): SectionTypeConfig {
   const registryConfig = getRegistrySectionTypeConfig(templateId);
   if (registryConfig) return registryConfig;
-  return TEMPLATE_TYPE_CONFIGS[templateId] || TEMPLATE_TYPE_CONFIGS.LISTING_CARD_CAROUSEL;
+  return TEMPLATE_TYPE_CONFIGS[templateId] || TEMPLATE_TYPE_CONFIGS.LISTING_CARD_CAROUSEL!;
 }
 
 function getTemplateDefaultQuery(templateId: SectionTemplateId): Partial<PropertyQuery> {
@@ -687,6 +694,9 @@ function getFieldLabel(field: string): string {
 }
 
 function getSectionValidationErrors(section: Section): string[] {
+  if (isCampaignPresentationTemplate(section.templateId)) {
+    return section.campaignId ? [] : ["Select a campaign for this homepage placement."];
+  }
   const typeConfig = getTemplateTypeConfig(section.templateId);
   const errors: string[] = [];
   for (const field of typeConfig.requiredFields) {
@@ -699,7 +709,7 @@ function getSectionValidationErrors(section: Section): string[] {
 }
 
 function getTemplateName(templateId: SectionTemplateId): string {
-  const names: Record<SectionTemplateId, string> = {
+  const names: Partial<Record<SectionTemplateId, string>> = {
     LISTING_CARD_CAROUSEL: "Custom Collection",
     FEATURED_PROPERTIES: "Featured Properties",
     LUXURY_PREMIUM_STAYS: "Luxury & Premium Stays",
@@ -935,6 +945,7 @@ function SectionRow({
     section.templateId === "RECENTLY_VIEWED" || 
     section.templateId === "POPULAR_NEAR_YOU";
   const isCountryAware = COUNTRY_AWARE_PROPERTY_TEMPLATES.has(section.templateId);
+  const isCampaignPlacement = isCampaignPresentationTemplate(section.templateId);
 
   const handleDragStart = (e: React.DragEvent) => {
     e.dataTransfer.effectAllowed = "move";
@@ -1014,6 +1025,12 @@ function SectionRow({
               )}
             </div>
             <div className="mt-1 flex flex-wrap items-center gap-3 text-xs text-zinc-500">
+              {isCampaignPlacement ? (
+                <>
+                  <span className="font-medium text-indigo-700">Campaign: {section.campaignId || "Not selected"}</span>
+                  {(section.templateId === "CAMPAIGN_PROPERTY_CAROUSEL" || section.templateId === "CAMPAIGN_HERO_AND_PROPERTY_CAROUSEL") && <span>Max: {section.maxProperties ?? 12}</span>}
+                </>
+              ) : <>
               <span className="flex items-center gap-1">
                 <span className="px-1.5 py-0.5 rounded bg-zinc-100 font-medium text-zinc-700">{method?.label || query.selectionMethod}</span>
               </span>
@@ -1071,6 +1088,7 @@ function SectionRow({
               {query.rules && (
                 <span className="flex items-center gap-1 text-zinc-700">🔀 Custom rules</span>
               )}
+              </>}
             </div>
             {validationErrors?.length ? (
               <div className="mt-2 flex items-center gap-2 flex-wrap">
@@ -1170,7 +1188,7 @@ function SectionEditorPanel({
   onClose: () => void;
   onSave: (updates: Partial<Section>) => void;
   onAdd?: (newSection: Section) => void;
-  onPreview: (templateId: SectionTemplateId, query: PropertyQuery) => void;
+  onPreview: (section: Section, query: PropertyQuery) => void;
   previewListings: PreviewListing[];
   previewLoading: boolean;
   previewError: string | null;
@@ -1184,6 +1202,7 @@ function SectionEditorPanel({
   const [localSubtitle, setLocalSubtitle] = useState(section.subtitle || "");
   const [localDescription, setLocalDescription] = useState(section.description || "");
   const [localVisible, setLocalVisible] = useState(section.isVisible);
+  const [localMaxProperties, setLocalMaxProperties] = useState(section.maxProperties ?? 12);
   const [activeTab, setActiveTab] = useState<SectionEditorTab>("basic");
   const [countryCode, setCountryCode] = useState("");
   const [cityId, setCityId] = useState("");
@@ -1286,11 +1305,12 @@ function SectionEditorPanel({
       localSubtitle !== section.subtitle ||
       localDescription !== section.description ||
       localVisible !== section.isVisible ||
+      localMaxProperties !== (section.maxProperties ?? 12) ||
       JSON.stringify(localQuery) !== JSON.stringify(query) ||
       JSON.stringify(ruleBuilder) !== JSON.stringify(localQuery.rules) ||
       JSON.stringify(audience) !== JSON.stringify(localQuery.audience);
     setHasUnsavedChanges(changed);
-  }, [localTitle, localSubtitle, localDescription, localVisible, localQuery, section, ruleBuilder, audience]);
+  }, [localTitle, localSubtitle, localDescription, localVisible, localMaxProperties, localQuery, section, ruleBuilder, audience]);
 
   // Validation based on typeConfig
   useEffect(() => {
@@ -1302,7 +1322,7 @@ function SectionEditorPanel({
       }
     }
     // Check if selection method is allowed
-    if (!typeConfig.allowedSelectionMethods.includes(localQuery.selectionMethod)) {
+    if (typeConfig.allowedSelectionMethods.length > 0 && !typeConfig.allowedSelectionMethods.includes(localQuery.selectionMethod)) {
       errors.selectionMethod = "This selection method is not allowed for " + getTemplateName(section.templateId);
     }
     setValidationErrors(errors);
@@ -1371,8 +1391,8 @@ function SectionEditorPanel({
   );
 
   const handlePreview = useCallback(() => {
-    onPreview(section.templateId, localQuery);
-  }, [onPreview, section.templateId, localQuery]);
+    onPreview(section, localQuery);
+  }, [onPreview, section, localQuery]);
 
   const handleSave = useCallback(() => {
     const updates: Partial<Section> = {
@@ -1380,6 +1400,7 @@ function SectionEditorPanel({
       subtitle: localSubtitle,
       description: localDescription,
       isVisible: localVisible,
+      maxProperties: localMaxProperties,
       propertyQuery: {
         ...localQuery,
         rules: ruleBuilder,
@@ -1391,10 +1412,28 @@ function SectionEditorPanel({
     } else {
       onSave(updates);
     }
-  }, [localTitle, localSubtitle, localDescription, localVisible, localQuery, ruleBuilder, audience, onSave, onAdd, isCreating, section]);
+  }, [localTitle, localSubtitle, localDescription, localVisible, localMaxProperties, localQuery, ruleBuilder, audience, onSave, onAdd, isCreating, section]);
 
   const renderBasicTab = () => (
     <div className="space-y-4">
+      {isCampaignPresentationTemplate(section.templateId) && (
+        <div className="rounded-xl border border-indigo-200 bg-indigo-50 p-3 text-sm text-indigo-950">
+          <p className="font-medium">Campaign placement</p>
+          <p className="mt-1 text-xs text-indigo-800">Campaign ID: {section.campaignId || "No campaign selected"}. Property and audience rules are inherited from its published campaign.</p>
+          {(section.templateId === "CAMPAIGN_PROPERTY_CAROUSEL" || section.templateId === "CAMPAIGN_HERO_AND_PROPERTY_CAROUSEL") && (
+            <label className="mt-3 block text-xs font-medium text-indigo-950">Maximum displayed properties
+              <input
+                type="number"
+                min={1}
+                max={50}
+                value={localMaxProperties}
+                onChange={(event) => setLocalMaxProperties(Math.max(1, Math.min(50, Number(event.target.value) || 1)))}
+                className="mt-1 block w-28 rounded-lg border border-indigo-200 bg-white px-2 py-1.5 text-sm"
+              />
+            </label>
+          )}
+        </div>
+      )}
       <div>
         <label className="block text-xs font-medium text-zinc-700 mb-1">Section Heading</label>
         <input
@@ -2163,6 +2202,7 @@ function SectionEditorPanel({
 }
 
 export function HomepageSectionsClient() {
+  const searchParams = useSearchParams();
   const [templates, setTemplates] = useState<Template[]>([]);
   const [configuration, setConfiguration] = useState<Configuration>(emptyConfiguration);
   const [publishedConfiguration, setPublishedConfiguration] = useState<Configuration | null>(null);
@@ -2190,6 +2230,8 @@ export function HomepageSectionsClient() {
   // Section type selector modal
   const [showTypeSelector, setShowTypeSelector] = useState(false);
   const [selectedTemplateId, setSelectedTemplateId] = useState<SectionTemplateId | null>(null);
+  const [pendingCampaignId, setPendingCampaignId] = useState<string | null>(null);
+  const consumedCampaignIntent = useRef<string | null>(null);
   const configurationErrors = useMemo(
     () => configuration.sections.flatMap((section) => getSectionValidationErrors(section)),
     [configuration],
@@ -2234,6 +2276,22 @@ export function HomepageSectionsClient() {
     const task = window.setTimeout(() => { void refresh(); }, 0);
     return () => window.clearTimeout(task);
   }, [refresh]);
+  useEffect(() => {
+    const campaignId = searchParams.get("campaignId")?.trim();
+    if (!campaignId || !templates.length || consumedCampaignIntent.current === campaignId) return;
+    consumedCampaignIntent.current = campaignId;
+    setPendingCampaignId(campaignId);
+    const requested = searchParams.get("presentation");
+    const initial = requested && isCampaignPresentationTemplate(requested)
+      ? requested
+      : "CAMPAIGN_HERO";
+    if (configuration.sections.some((section) => section.campaignId === campaignId && section.templateId === initial)) {
+      setError("This campaign already has a placement using the selected presentation style.");
+      return;
+    }
+    setSelectedTemplateId(initial);
+    setShowTypeSelector(true);
+  }, [searchParams, templates.length, configuration.sections]);
 
   const update = useCallback((updater: (current: Configuration) => Configuration) => {
     setConfiguration((current) => normalize(updater(current)));
@@ -2243,12 +2301,12 @@ export function HomepageSectionsClient() {
     update((current) => ({ ...current, sections: current.sections.map((section) => section.id === id ? updater(section) : section) })),
   [update]);
 
-  const handlePreview = useCallback(async (templateId: SectionTemplateId, query: PropertyQuery) => {
+  const handlePreview = useCallback(async (section: Section, query: PropertyQuery) => {
     setPreviewLoading(true);
     setPreviewError(null);
     try {
       const payload = {
-        templateId,
+        templateId: section.templateId,
         city: query.city,
         country: query.country,
         category: query.category,
@@ -2270,14 +2328,17 @@ export function HomepageSectionsClient() {
         isGuestFavorite: query.isGuestFavorite,
         rules: query.rules,
       };
-      const res = await fetch("/api/v1/admin/cms/sections/preview", {
+      const isCampaign = isCampaignPresentationTemplate(section.templateId);
+      const res = await fetch(isCampaign ? "/api/v1/admin/cms/sections/campaign-preview" : "/api/v1/admin/cms/sections/preview", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
+        body: JSON.stringify(isCampaign
+          ? { campaignId: section.campaignId, maxProperties: section.maxProperties }
+          : payload),
       });
       const json = await res.json();
       if (!res.ok) throw new Error(json.error?.message || json.error || "Preview failed");
-      setPreviewListings(json.data || json || []);
+      setPreviewListings(isCampaign ? (json.data?.properties || []) : (json.data || json || []));
     } catch (cause) {
       setPreviewError(cause instanceof Error ? cause.message : "Preview failed");
       setPreviewListings([]);
@@ -2319,16 +2380,22 @@ export function HomepageSectionsClient() {
         ...newSec.propertyQuery,
         ...defaultQuery,
       },
+      ...(pendingCampaignId ? {
+        campaignId: pendingCampaignId,
+        maxProperties: selectedTemplateId === "CAMPAIGN_PROPERTY_CAROUSEL" || selectedTemplateId === "CAMPAIGN_HERO_AND_PROPERTY_CAROUSEL" ? 12 : undefined,
+      } : {}),
     });
     setPreviewListings([]);
     setPreviewError(null);
     setPreviewSectionId(null);
     setSelectedTemplateId(null);
-  }, [selectedTemplateId, configuration.sections.length, templates]);
+    setPendingCampaignId(null);
+  }, [selectedTemplateId, configuration.sections.length, templates, pendingCampaignId]);
 
   const handleCancelTypeSelection = useCallback(() => {
     setShowTypeSelector(false);
     setSelectedTemplateId(null);
+    setPendingCampaignId(null);
   }, []);
 
   const handleSaveSection = useCallback((updates: Partial<Section>) => {
@@ -2697,16 +2764,16 @@ export function HomepageSectionsClient() {
           <div className="fixed inset-0 bg-black/50" onClick={handleCancelTypeSelection} aria-hidden="true" />
           <div className="relative flex w-full max-w-2xl max-h-[calc(100dvh-2rem)] flex-col overflow-hidden rounded-2xl bg-white shadow-xl">
             <header className="flex flex-none items-center justify-between border-b border-zinc-200 px-6 py-4">
-              <h2 id="type-selector-title" className="text-lg font-medium text-zinc-900">Choose Section Type</h2>
+              <h2 id="type-selector-title" className="text-lg font-medium text-zinc-900">{pendingCampaignId ? "Choose Campaign Presentation" : "Choose Section Type"}</h2>
               <button type="button" onClick={handleCancelTypeSelection} className="p-2 rounded-lg text-zinc-500 hover:bg-zinc-100" aria-label="Close">
                 <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
               </button>
             </header>
             <div className="min-h-0 flex-1 overflow-y-auto px-6 py-4">
-              <p className="mb-4 text-sm text-zinc-500">Select the type of property row you want to create. Each type comes with pre-configured defaults.</p>
+              <p className="mb-4 text-sm text-zinc-500">{pendingCampaignId ? "Choose how the selected campaign should appear. Campaign content, audience, schedule and property rules are inherited." : "Select the type of property row you want to create. Each type comes with pre-configured defaults."}</p>
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {templates
-                  .filter((t) => t.supportsPropertyQuery)
+                  .filter((t) => pendingCampaignId ? isCampaignPresentationTemplate(t.id) : t.supportsPropertyQuery)
                   .map((template) => {
                     const isSystem = template.id === "RECOMMENDED_FOR_YOU" || template.id === "RECENTLY_VIEWED" || template.id === "POPULAR_NEAR_YOU";
                     const isUnavailable = template.isAvailable === false;

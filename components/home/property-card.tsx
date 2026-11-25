@@ -27,6 +27,8 @@ export interface PropertyCardData {
   isGuestFavorite?: boolean;
   isSuperhost?: boolean;
   badge?: "guest_favorite" | "superhost" | "featured" | null;
+  /** A verified campaign offer supplied only for this campaign's eligible listings. */
+  campaignOffer?: string;
   averageRating?: number | string | null;
   rating?: string | number | null;
   reviewCount?: number | null;
@@ -58,6 +60,7 @@ function PropertyCardComponent({
   reviewCount,
   reviewsCount,
   badge,
+  campaignOffer,
   isGuestFavorite,
   isSuperhost,
   city,
@@ -146,7 +149,7 @@ function PropertyCardComponent({
         )}
 
         {/* Badges: Only rendered when qualified by backend formula */}
-        {(showGuestFavorite || showSuperhost || showFeatured) && (
+        {(showGuestFavorite || showSuperhost || showFeatured || campaignOffer) && (
           <div className="pointer-events-none absolute left-2 top-2 z-20 flex max-w-[calc(100%-3rem)] flex-wrap items-center gap-1 sm:left-3 sm:top-3">
             {showGuestFavorite && (
               <span className="inline-flex h-7 items-center rounded-full bg-white/95 px-2.5 text-[10px] font-medium text-[#1F1F1F] shadow-xs backdrop-blur-sm sm:px-3 sm:text-xs">
@@ -166,6 +169,12 @@ function PropertyCardComponent({
             {showFeatured && (
               <span className="inline-flex items-center gap-1 rounded-full bg-white/60 backdrop-blur-md px-2 py-0.5 sm:px-2.5 sm:py-1 text-[10px] sm:text-xs font-medium text-[#1F1F1F] shadow-xs border border-white/60 h-[26px]">
                 {t("home_featured")}
+              </span>
+            )}
+
+            {campaignOffer && (
+              <span className="max-w-full truncate rounded-full bg-amber-100 px-2.5 py-1 text-[10px] font-medium text-amber-950 shadow-xs sm:text-xs" title={campaignOffer}>
+                {campaignOffer}
               </span>
             )}
           </div>

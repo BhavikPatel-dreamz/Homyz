@@ -29,12 +29,15 @@ import { useLanguage } from "@/lib/i18n/language-context";
 import { getPrimaryListingBadge } from "@/lib/listings/card-badge";
 import { MobileBottomNav } from "./mobile-bottom-nav";
 import { getBrowserPublicCountry, persistVisitorCountry } from "@/lib/location/visitor-country-client";
+import { CampaignPlacement } from "./campaign-placement";
+import type { CampaignHomepagePlacement } from "@/services/homepage.service";
 
 export interface HomeViewProps {
   sections?: HomepageSection[];
   recentSearchSections?: HomepageSection[];
   trendingLocations?: TrendingLocation[];
   featuredDestinations?: { title: string; subtitle: string } | null;
+  campaignPlacements?: CampaignHomepagePlacement[];
   canFavorite?: boolean;
   mode?: "DEFAULT" | "SEARCH";
   searchContext?: SearchContext | null;
@@ -58,6 +61,7 @@ export function HomeView({
   recentSearchSections = [],
   trendingLocations = [],
   featuredDestinations = null,
+  campaignPlacements = [],
   canFavorite = false,
   mode = "DEFAULT",
   searchContext = null,
@@ -643,6 +647,15 @@ export function HomeView({
                 context={activeContext}
                 thumbnailUrl={continueSearchThumbnail}
               />
+            </div>
+          )}
+
+          {mode === "DEFAULT" && campaignPlacements.length > 0 && (
+            <div className="mt-8 space-y-6 sm:mt-[72px] sm:space-y-8">
+              {campaignPlacements
+                .slice()
+                .sort((a, b) => a.priority - b.priority || a.id.localeCompare(b.id))
+                .map((placement) => <CampaignPlacement key={placement.id} placement={placement} />)}
             </div>
           )}
 

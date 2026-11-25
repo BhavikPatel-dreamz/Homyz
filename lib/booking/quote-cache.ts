@@ -10,6 +10,7 @@ export type BookingQuoteSelection = {
   pets: number;
   nonRefundable: boolean;
   specialOfferId?: string;
+  couponCode?: string;
 };
 
 function selectionKey(selection: BookingQuoteSelection): string {
@@ -21,6 +22,7 @@ function selectionKey(selection: BookingQuoteSelection): string {
     pets: selection.pets,
     nonRefundable: selection.nonRefundable,
     specialOfferId: selection.specialOfferId || null,
+    couponCode: selection.couponCode || null,
   });
 }
 
@@ -82,7 +84,8 @@ export async function fetchAuthoritativeQuote<T>(
   }
 
   const specialOfferParam = selection.specialOfferId ? `&specialOfferId=${encodeURIComponent(selection.specialOfferId)}` : "";
-  const url = `/api/v1/listings/${selection.listingId}/quote?checkIn=${encodeURIComponent(selection.checkIn)}&checkOut=${encodeURIComponent(selection.checkOut)}&guests=${selection.guests}&pets=${selection.pets}&nonRefundable=${selection.nonRefundable}${specialOfferParam}`;
+  const couponParam = selection.couponCode ? `&couponCode=${encodeURIComponent(selection.couponCode)}` : "";
+  const url = `/api/v1/listings/${selection.listingId}/quote?checkIn=${encodeURIComponent(selection.checkIn)}&checkOut=${encodeURIComponent(selection.checkOut)}&guests=${selection.guests}&pets=${selection.pets}&nonRefundable=${selection.nonRefundable}${specialOfferParam}${couponParam}`;
 
   const requestPromise = (async () => {
     try {

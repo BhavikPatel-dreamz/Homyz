@@ -36,6 +36,7 @@ export async function invalidateCmsCache(type: string, slug?: string | null) {
         break;
       case "FEATURED_LISTINGS":
       case "PROPERTY_COLLECTION":
+      case "PROMOTIONAL_CAMPAIGN":
         // These published CMS documents are projected into the homepage
         // discovery payload. Bump only that payload's version so drafts never
         // leak into an existing Redis response and no unrelated caches are

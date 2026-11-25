@@ -14,6 +14,8 @@ import { LAST_SEARCH_COOKIE, parseServerLastSearch } from "@/lib/storage/client-
 import { publicListingSearchFiltersSchema } from "@/lib/validation/public-listing-search";
 import { MobileBottomNav } from "@/components/home/mobile-bottom-nav";
 import { homepageService } from "@/services/homepage.service";
+import { campaignPublicService, type PublicCampaignContext } from "@/services/campaign-public.service";
+import { getVisitorCountryFromRequest } from "@/services/visitor-country.service";
 
 export const dynamic = "force-dynamic";
 
@@ -79,6 +81,7 @@ interface SearchPageProps {
     west?: string;
     source?: string;
     cmsSection?: string;
+    campaign?: string;
   }>;
 }
 
@@ -98,7 +101,7 @@ export default async function ListingsSearchPage({ searchParams }: SearchPagePro
   // A CMS collection link must stay self-describing: its URL is shareable and its
   // filters come from the published section, never from an unrelated earlier
   // search saved in the visitor's cookie.
-  const isCmsSectionPage = Boolean(sp.cmsSection?.trim());
+  const isCmsSectionPage = Boolean(sp.cmsSection?.trim() || sp.campaign?.trim());
   const persistedSearch = isCmsSectionPage ? undefined : serverLastSearch;
 
   // An explicitly supplied URL value always wins over persisted state, including
@@ -143,6 +146,7 @@ export default async function ListingsSearchPage({ searchParams }: SearchPagePro
   const sortBy: SortBy | undefined = parsePublicListingSort(sp.sortBy);
   const page = sp.page !== undefined ? numberParam(sp.page) : 1;
   const cmsSectionId = sp.cmsSection?.trim() || undefined;
+  const campaignId = sp.campaign?.trim() || undefined;
 
   // Map bounds (for map-based search, supports both neLat/neLng/swLat/swLng and north/east/south/west)
   const rawNorth = firstPresent(sp.neLat, sp.north);
@@ -173,6 +177,7 @@ export default async function ListingsSearchPage({ searchParams }: SearchPagePro
   let hasError = hasSomeMapBounds && !hasAllMapBounds;
   let errorMessage = hasError ? "All four map bounds must be provided together." : undefined;
   let user: Awaited<ReturnType<typeof getSessionUser>> = null;
+  let campaign: PublicCampaignContext | null = null;
   const userPromise = getSessionUser().catch(() => null);
   const searchFilters = {
     destination,
@@ -214,9 +219,9 @@ export default async function ListingsSearchPage({ searchParams }: SearchPagePro
     limit: LIMIT,
   };
   const searchValidation = publicListingSearchFiltersSchema.safeParse(searchFilters);
-  const searchPromise = !cmsSectionId && !hasError && searchValidation.success
+  const searchPromise = !cmsSectionId && !campaignId && !hasError && searchValidation.success
     ? listingService.searchPublicListings(searchValidation.data)
-    : !cmsSectionId
+    : !cmsSectionId && !campaignId
       ? Promise.reject(
         hasError
           ? new Error(errorMessage)
@@ -226,7 +231,32 @@ export default async function ListingsSearchPage({ searchParams }: SearchPagePro
 
   try {
     user = await userPromise;
-    if (cmsSectionId) {
+    if (campaignId) {
+      const visitor = await getVisitorCountryFromRequest(await headers());
+      const campaignResults = await campaignPublicService.getPublishedCampaignResults({
+        campaignId,
+        guestId: user?.id,
+      visitorCountry: visitor.countryCode,
+      destination,
+      country,
+      page,
+        limit: LIMIT,
+      });
+      if (!campaignResults) {
+        hasError = true;
+        errorMessage = "This campaign is no longer available to you.";
+      } else {
+        campaign = campaignResults.campaign;
+        result = {
+          items: await listingService.getPublicCardsByIds(campaignResults.listingIds, LIMIT),
+          total: campaignResults.total,
+          page: campaignResults.page,
+          totalPages: campaignResults.totalPages,
+          priceRange: undefined,
+          locationContextName: campaign.heading,
+        };
+      }
+    } else if (cmsSectionId) {
       const cmsSection = await homepageService.getPublishedCmsSectionResults({
         sectionId: cmsSectionId,
         page,
@@ -353,6 +383,7 @@ export default async function ListingsSearchPage({ searchParams }: SearchPagePro
               hasError={hasError}
               errorMessage={errorMessage}
               source={sp.source}
+              campaign={campaign}
             />
           </Suspense>
         </Container>

@@ -11,6 +11,9 @@ import { parsePublicListingSort } from "@/lib/listings/public-sort";
 import { validatePublicListingSearchFilters } from "@/lib/validation/public-listing-search";
 import { AppError } from "@/lib/api/errors";
 import { homepageService } from "@/services/homepage.service";
+import { campaignPublicService } from "@/services/campaign-public.service";
+import { getVisitorCountryFromRequest } from "@/services/visitor-country.service";
+import { getAuthContext } from "@/lib/auth/context";
 
 // GET /api/v1/listings — public catalogue & search of published listings (paginated).
 export const GET = apiHandler(async (req) => {
@@ -29,6 +32,35 @@ export const GET = apiHandler(async (req) => {
   const { page, limit, skip, take } = parsePagination(sp);
   const countOnly = sp.get("countOnly") === "true";
   const cmsSectionId = sp.get("cmsSection")?.trim();
+  const campaignId = sp.get("campaign")?.trim();
+
+  if (campaignId) {
+    const [actor, visitor] = await Promise.all([
+      getAuthContext(req),
+      getVisitorCountryFromRequest(req.headers),
+    ]);
+    const campaign = await campaignPublicService.getPublishedCampaignResults({
+      campaignId,
+      guestId: actor?.id,
+      visitorCountry: visitor.countryCode,
+      destination: firstQueryValue("destination", "location"),
+      country: firstQueryValue("country", "countryCode"),
+      page,
+      limit,
+    });
+    const items = campaign ? await listingService.getPublicCardsByIds(campaign.listingIds, limit) : [];
+    const total = campaign?.total ?? 0;
+    const pagination = buildPagination(page, limit, total);
+    return NextResponse.json({
+      success: true,
+      data: items,
+      items,
+      pagination,
+      total,
+      totalPages: pagination.totalPages,
+      locationContextName: campaign?.campaign.heading,
+    });
+  }
 
   // CMS collection pagination must use the published section resolver. Search
   // parameters cannot faithfully encode manual IDs, hybrid ordering, or rules.

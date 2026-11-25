@@ -41,6 +41,7 @@ model User {
   createdAdminOverrides                         AdminPermissionOverride[]      @relation("AdminOverridesCreated")
   auditLogs                                     AuditLog[]
   bookings                                      Booking[]
+  campaignRedemptions                           CampaignRedemption[]
   recipientDistributions                        BookingPayoutDistribution[]    @relation("RecipientDistributions")
   bookingVisitEvidence                          BookingVisitEvidence[]
   cleaningTasks                                 CleaningTask[]                 @relation("HostCleaningTasks")
@@ -826,6 +827,7 @@ model Booking {
   listing                     Listing                     @relation(fields: [listingId], references: [id])
   user                        User                        @relation(fields: [userId], references: [id], onDelete: Cascade)
   payments                    BookingPayment[]
+  campaignRedemption          CampaignRedemption?
   payoutDistributions         BookingPayoutDistribution[] @relation("BookingDistributions")
   refunds                     BookingRefund[]
   visitEvidence               BookingVisitEvidence?
@@ -850,6 +852,66 @@ model Booking {
   @@index([status, createdAt])
   @@index([createdAt])
   @@index([listingId, checkInInstructionsViewedAt])
+}
+
+model CampaignRedemption {
+  id                String                   @id @default(cuid())
+  campaignId        String
+  campaignVersionId String
+  bookingId         String?                  @unique
+  guestId           String
+  couponCode        String?
+  status            CampaignRedemptionStatus @default(RESERVED)
+  reservedAmount    Int
+  confirmedAmount   Int?
+  hostContributionAmount  Int @default(0)
+  homyzContributionAmount Int @default(0)
+  restoredHomyzContributionAmount Int @default(0)
+  currency          String                   @default("SAR")
+  /// Campaign budget ledger. These values are always denominated in the
+  /// configured campaign currency, independently from the booking charge.
+  campaignCurrency                      String @default("SAR")
+  campaignReservedAmount                Int    @default(0)
+  campaignHostContributionAmount        Int    @default(0)
+  campaignHomyzContributionAmount       Int    @default(0)
+  restoredCampaignHomyzContributionAmount Int  @default(0)
+  campaignExchangeRate                  Float?
+  campaignExchangeRateSource            String?
+  campaignExchangeRateDateKey           String?
+  campaignExchangeRateTimestamp         DateTime?
+  idempotencyKey    String                   @unique
+  expiresAt         DateTime?
+  confirmedAt       DateTime?
+  releasedAt        DateTime?
+  createdAt         DateTime                 @default(now())
+  updatedAt         DateTime                 @updatedAt
+  booking           Booking?                 @relation(fields: [bookingId], references: [id], onDelete: SetNull)
+  guest             User                     @relation(fields: [guestId], references: [id], onDelete: Cascade)
+
+  @@index([campaignId, status])
+  @@index([campaignId, guestId, status])
+  @@index([guestId, createdAt])
+  @@index([status, expiresAt])
+}
+
+/// Durable, privacy-safe campaign discovery and attribution evidence. Financial
+/// totals remain sourced from CampaignRedemption and Booking; this table only
+/// records the campaign touch-points required to measure the guest funnel.
+model CampaignAnalyticsEvent {
+  id          String   @id @default(cuid())
+  campaignId  String
+  eventType   String
+  listingId   String?
+  bookingId   String?
+  sessionHash String?
+  dedupeKey   String   @unique
+  metadata    Json?
+  occurredAt  DateTime @default(now())
+  createdAt   DateTime @default(now())
+
+  @@index([campaignId, eventType, occurredAt])
+  @@index([campaignId, bookingId])
+  @@index([occurredAt])
 }
 
 model CleaningTask {
@@ -3883,6 +3945,13 @@ enum CmsContentStatus {
   PUBLISHED
   UNPUBLISHED
   ARCHIVED
+}
+
+enum CampaignRedemptionStatus {
+  RESERVED
+  CONFIRMED
+  RELEASED
+  VOIDED
 }
 
 enum CmsContentTypeEnum {

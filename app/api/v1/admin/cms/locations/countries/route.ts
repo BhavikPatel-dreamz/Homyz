@@ -35,7 +35,7 @@ export const GET = apiHandler(async (req) => {
     .map((c): CountryOption => ({
       name: c.name,
       isoCode: c.isoCode,
-      phoneCode: c.phoneCode,
+      phoneCode: c.phonecode,
       latitude: c.latitude ? parseFloat(c.latitude) : 0,
       longitude: c.longitude ? parseFloat(c.longitude) : 0,
     }));

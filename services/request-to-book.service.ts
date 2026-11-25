@@ -131,6 +131,7 @@ async function createRequestToBook(actor: AuthUser, input: RequestToBookInput) {
       pets: input.pets,
       nonRefundable: input.nonRefundable,
       specialOfferId: input.specialOfferId,
+      couponCode: input.couponCode,
       actor,
       preloadedListing: listing,
     });
@@ -169,6 +170,7 @@ async function createRequestToBook(actor: AuthUser, input: RequestToBookInput) {
     pets: input.pets,
     message: input.message,
     specialOfferId: input.specialOfferId,
+    couponCode: input.couponCode,
     nonRefundable: input.nonRefundable,
     tripPurpose: input.tripPurpose,
     paymentPlan: input.paymentPlan,

@@ -49,6 +49,68 @@ const legacyCategoryDraft = parseHomepageSectionsConfiguration({
 });
 assert.equal(legacyCategoryDraft.sections[0].templateId, "CATEGORY_BASED_STAYS");
 
+const campaignTypes = [
+  "CAMPAIGN_HERO",
+  "CAMPAIGN_PROPERTY_CAROUSEL",
+  "CAMPAIGN_DESTINATION_SPOTLIGHT",
+  "CAMPAIGN_HERO_AND_PROPERTY_CAROUSEL",
+] as const;
+const campaignDraft = parseHomepageSectionsConfiguration({
+  sections: campaignTypes.map((templateId, index) => ({
+    templateId,
+    campaignId: `campaign-${index}`,
+    sectionKey: `campaign-${index}`,
+    displayOrder: index,
+    isVisible: true,
+    placement: "HOMEPAGE_PROPERTY_ROWS",
+  })),
+});
+assert.equal(campaignDraft.sections.length, campaignTypes.length);
+for (const templateId of campaignTypes) assert.ok(getSectionTypeConfig(templateId));
+
+const migratedLegacyCampaignDraft = parseHomepageSectionsConfiguration({
+  sections: [{
+    templateId: "CAMPAIGN_FEATURED_PROPERTIES",
+    sectionKey: "legacy-featured-campaign",
+    displayOrder: 0,
+    isVisible: true,
+    placement: "HOMEPAGE_PROPERTY_ROWS",
+    propertyQuery: { ...baseQuery, campaignId: "legacy-campaign", limit: 9 },
+  }],
+});
+assert.equal(migratedLegacyCampaignDraft.sections[0].templateId, "CAMPAIGN_PROPERTY_CAROUSEL");
+assert.equal(migratedLegacyCampaignDraft.sections[0].campaignId, "legacy-campaign");
+assert.equal(migratedLegacyCampaignDraft.sections[0].maxProperties, 9);
+assert.equal("campaignId" in (migratedLegacyCampaignDraft.sections[0].propertyQuery || {}), false);
+
+assert.throws(
+  () => validateHomepageSectionsConfiguration({
+    sections: [{
+      templateId: "CAMPAIGN_HERO",
+      sectionKey: "campaign-hero",
+      displayOrder: 0,
+      isVisible: true,
+      placement: "HOMEPAGE_PROPERTY_ROWS",
+      propertyQuery: baseQuery,
+    }],
+  }),
+  /requires a selected campaign/,
+);
+
+const validCampaignHero = validateHomepageSectionsConfiguration({
+  sections: [{
+    templateId: "CAMPAIGN_HERO",
+    campaignId: "campaign-hero",
+    sectionKey: "campaign-hero",
+    displayOrder: 0,
+    isVisible: true,
+    placement: "HOMEPAGE_PROPERTY_ROWS",
+    // Generic selectionMethod must not be evaluated for campaign editorial placements.
+    propertyQuery: { ...baseQuery, selectionMethod: "MANUAL" },
+  }],
+});
+assert.equal(validCampaignHero.sections[0].campaignId, "campaign-hero");
+
 assert.throws(
   () => validateHomepageSectionsConfiguration({
     sections: [{

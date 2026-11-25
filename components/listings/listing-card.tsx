@@ -10,6 +10,7 @@ import { useCurrency } from "@/lib/currency-context";
 import { useLanguage } from "@/lib/i18n/language-context";
 import type { PublicListingDTO } from "@/services/mappers";
 import { trackListingEvent } from "@/lib/analytics/listing-analytics";
+import { trackCampaignEvent } from "@/lib/analytics/campaign-analytics";
 import { buildListingDetailUrl, getLastSearch } from "@/lib/storage/client-history";
 import {
   toPropertyCardPricingViewModel,
@@ -127,6 +128,9 @@ export interface ListingCardProps {
   favoriteVariant?: "heart" | "remove";
   /** Compact bordered card treatment used by the search-results grid. */
   variant?: "default" | "search-grid";
+  /** Campaign context is preserved to make listing eligibility authoritative on details. */
+  campaignId?: string;
+  campaignOffer?: string;
 }
 
 // ─── Component ─────────────────────────────────────────────────────────────────
@@ -148,6 +152,8 @@ export function ListingCard({
   infants,
   pets,
   country,
+  campaignId,
+  campaignOffer,
   favoriteVariant = "heart",
   variant = "default",
 }: ListingCardProps) {
@@ -399,7 +405,7 @@ export function ListingCard({
     }
   }, [checkIn, checkOut, guests, adults, children, infants, pets, country, isFlexibleSearch]);
 
-  const targetHref = buildListingDetailUrl(
+  const targetHrefBase = buildListingDetailUrl(
     targetIdOrSlug,
     activeContext,
     isFlexibleSearch
@@ -410,6 +416,9 @@ export function ListingCard({
         }
       : undefined,
   );
+  const targetHref = campaignId
+    ? `${targetHrefBase}${targetHrefBase.includes("?") ? "&" : "?"}campaign=${encodeURIComponent(campaignId)}`
+    : targetHrefBase;
   const isSearchGridCard = variant === "search-grid";
   const cardRef = useRef<HTMLAnchorElement>(null);
   const impressionTrackedRef = useRef(false);
@@ -505,6 +514,7 @@ export function ListingCard({
           eventType: "property_card_click",
           propertyId: listing.id,
         });
+        if (campaignId) trackCampaignEvent({ campaignId, eventType: "PROPERTY_CLICK", listingId: listing.id });
       }}
       className={`group relative overflow-hidden text-left ${isSearchGridCard
           ? "flex flex-col h-full rounded-[20px] border border-[#1F1F1F] bg-white focus-within:ring-0 focus-visible:shadow-none"
@@ -566,7 +576,7 @@ export function ListingCard({
         )}
 
         {/* ── Badges (Top Left) ── */}
-        {(showGuestFavorite || showSuperhost || isFeat) && (
+        {(showGuestFavorite || showSuperhost || isFeat || campaignOffer) && (
           <div className="absolute left-3 top-3 z-20 flex flex-wrap items-center gap-1.5 max-w-[calc(100%-4.5rem)] pointer-events-none">
             {showGuestFavorite && (
               <span className="inline-flex items-center rounded-full bg-white px-2.5 py-1 text-[10px] sm:text-xs font-normal text-[#1F1F1F] shadow-md border border-black/5">
@@ -584,6 +594,11 @@ export function ListingCard({
             {isFeat && (
               <span className="inline-flex items-center rounded-full bg-white/90 backdrop-blur-md px-2.5 py-1 text-[10px] sm:text-xs font-normal text-[#1F1F1F] shadow-xs border border-white/60">
                 {t("listings_featured_badge", "Featured")}
+              </span>
+            )}
+            {campaignOffer && (
+              <span className="inline-flex max-w-full truncate rounded-full bg-amber-100 px-2.5 py-1 text-[10px] font-medium text-amber-950 shadow-md sm:text-xs" title={campaignOffer}>
+                {campaignOffer}
               </span>
             )}
           </div>

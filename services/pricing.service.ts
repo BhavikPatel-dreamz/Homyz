@@ -105,6 +105,24 @@ export interface BookingPricingParams {
   nonRefundable?: boolean;
   currency?: string;
   listingId?: string;
+  /**
+   * A campaign discount already selected by the booking quote service. The
+   * amount is always in minor units and is capped again here as a financial
+   * safety boundary before tax and fee calculation.
+   */
+  campaignDiscount?: {
+    amount: number;
+    id: string;
+    label: string;
+    type: "AUTOMATIC" | "COUPON";
+  } | null;
+  /** Funding allocation is supplied only by the campaign eligibility service. */
+  campaignFunding?: {
+    hostContributionAmount: number;
+    homyzContributionAmount: number;
+  } | null;
+  /** Used only when an exclusive campaign beat the existing host discount. */
+  ignoreHostDiscounts?: boolean;
 }
 
 export interface BookingPricingResult {
@@ -159,6 +177,16 @@ export interface BookingPricingResult {
   discountedDisplayPrice: number;
   discountType: string | null;
   discountLabel: string | null;
+  campaignDiscount?: {
+    amount: number;
+    id: string;
+    label: string;
+    type: "AUTOMATIC" | "COUPON";
+  } | null;
+  campaignFunding?: {
+    hostContributionAmount: number;
+    homyzContributionAmount: number;
+  } | null;
 }
 
 
@@ -352,7 +380,7 @@ export async function calculateBookingPrice(params: BookingPricingParams): Promi
     bookingCreatedAt: params.bookingCreatedAt ? new Date(params.bookingCreatedAt) : undefined,
   });
 
-  const standardCandidates: WinningDiscountCandidate[] = discountEligibility.eligibleDiscounts
+  const standardCandidates: WinningDiscountCandidate[] = (params.ignoreHostDiscounts ? [] : discountEligibility.eligibleDiscounts)
     .filter((discount) => discount.key !== "custom_promotion")
     .flatMap((discount) => {
       const percentage = discount.percentage ?? 0;
@@ -376,7 +404,7 @@ export async function calculateBookingPrice(params: BookingPricingParams): Promi
     ? params.discounts as Record<string, unknown>
     : {};
   const rawCustomPromotion = discountsRecordForPromotion.custom_promotion;
-  if (rawCustomPromotion && typeof rawCustomPromotion === "object" && !Array.isArray(rawCustomPromotion)) {
+  if (!params.ignoreHostDiscounts && rawCustomPromotion && typeof rawCustomPromotion === "object" && !Array.isArray(rawCustomPromotion)) {
     const promotion = rawCustomPromotion as Record<string, unknown>;
     const enabled = promotion.enabled !== false;
     const percentage = typeof promotion.percentage === "number"
@@ -468,15 +496,22 @@ export async function calculateBookingPrice(params: BookingPricingParams): Promi
 
   const nonRefundablePercentage = isNonRefundableActive ? nonRefundableConfiguredPercentage : 0;
 
+  const campaignDiscount = params.campaignDiscount && params.campaignDiscount.amount > 0
+    ? {
+        ...params.campaignDiscount,
+        amount: Math.min(afterStandardDiscount, Math.max(0, Math.round(params.campaignDiscount.amount))),
+      }
+    : null;
+  const afterCampaignDiscount = Math.max(0, afterStandardDiscount - (campaignDiscount?.amount ?? 0));
   const nonRefundableDiscount = nonRefundablePercentage > 0
     ? {
         key: "non_refundable" as const,
         name: "Non-refundable booking discount",
         percentage: nonRefundablePercentage,
-        amount: Math.round((afterStandardDiscount * nonRefundablePercentage) / 100),
+        amount: Math.round((afterCampaignDiscount * nonRefundablePercentage) / 100),
       }
     : null;
-  const discountAmount = standardDiscountAmount + (nonRefundableDiscount?.amount ?? 0);
+  const discountAmount = standardDiscountAmount + (campaignDiscount?.amount ?? 0) + (nonRefundableDiscount?.amount ?? 0);
   const discountPercentage = staySubtotal > 0 ? (discountAmount / staySubtotal) * 100 : 0;
   const accommodationSubtotal = Math.max(0, staySubtotal - discountAmount);
 
@@ -518,8 +553,26 @@ export async function calculateBookingPrice(params: BookingPricingParams): Promi
   }
 
   // 4. Host Service Fee (Admin Configured, strictly excluded from Taxable Base)
+  const campaignFunding = campaignDiscount
+    ? (() => {
+        // Never let untrusted/corrupt allocation values create more funding
+        // than the one campaign discount. Homyz's value is the deterministic
+        // remainder boundary; the host bears the rest.
+        const homyzContributionAmount = Math.min(
+          campaignDiscount.amount,
+          Math.max(0, Math.round(params.campaignFunding?.homyzContributionAmount ?? 0)),
+        );
+        return {
+          hostContributionAmount: campaignDiscount.amount - homyzContributionAmount,
+          homyzContributionAmount,
+        };
+      })()
+    : null;
+  // A platform-funded amount restores only the Host's contractual revenue;
+  // host-funded amounts stay discounted. Commission uses that eligible revenue.
+  const hostPayoutAccommodationSubtotal = accommodationSubtotal + (campaignFunding?.homyzContributionAmount ?? 0);
   const hostServiceFeePercentage = params.hostServiceFeePercentage ?? (await getAuthoritativeHostServiceFee());
-  const hostServiceFee = Math.round(accommodationSubtotal * (hostServiceFeePercentage / 100));
+  const hostServiceFee = Math.round(hostPayoutAccommodationSubtotal * (hostServiceFeePercentage / 100));
 
   // 5. Deterministic Tax Calculation (Immune to Host Service Fee)
   const taxResult = TaxCalculator.calculateTaxes({
@@ -546,7 +599,11 @@ export async function calculateBookingPrice(params: BookingPricingParams): Promi
   // 6. Final Guest Total & Host Payout
   const taxableBase = accommodationSubtotal + petFee + cleaningFee + extraGuestFee;
   const guestTotal = taxResult.guestTotal;
-  const payoutBreakdown = taxResult.payoutBreakdown;
+  const payoutBreakdown = {
+    ...taxResult.payoutBreakdown,
+    accommodationSubtotal: hostPayoutAccommodationSubtotal,
+    netHostPayout: Math.max(0, taxResult.payoutBreakdown.netHostPayout + (campaignFunding?.homyzContributionAmount ?? 0)),
+  };
 
   const nightlyBreakdown = breakdown.map((b) => ({
     date: b.date,
@@ -605,6 +662,8 @@ export async function calculateBookingPrice(params: BookingPricingParams): Promi
     discountedDisplayPrice: Math.round(accommodationSubtotal / nights),
     discountType: selectedDiscount ? selectedDiscount.type : null,
     discountLabel: selectedDiscount ? selectedDiscount.label : null,
+    campaignDiscount,
+    campaignFunding,
   };
 
 }

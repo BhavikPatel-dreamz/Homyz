@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { CmsContentTypeEnum } from "@/generated/prisma/enums";
+import { CampaignPayloadSchema } from "@/lib/cms/campaign-registry";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Content Type Schemas & Registry
@@ -72,7 +73,7 @@ export const FeaturedListingsPayloadSchema = z.object({
   featuredOnly: z.boolean().default(false),
 });
 
-export const PromotionalCampaignPayloadSchema = z.object({
+export const LegacyPromotionalCampaignPayloadSchema = z.object({
   campaignName: z.string().min(1, "Campaign name is required").max(100),
   headline: z.string().min(1, "Headline is required").max(200),
   subheadline: z.string().max(500).optional().default(""),
@@ -85,6 +86,11 @@ export const PromotionalCampaignPayloadSchema = z.object({
   endDate: z.string().datetime().optional(),
   termsUrl: z.string().optional().default(""),
 });
+
+export const PromotionalCampaignPayloadSchema = z.union([
+  CampaignPayloadSchema,
+  LegacyPromotionalCampaignPayloadSchema,
+]);
 
 export const FaqItemPayloadSchema = z.object({
   question: z.string().min(1, "Question is required").max(300),

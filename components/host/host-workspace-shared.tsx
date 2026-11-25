@@ -48,6 +48,12 @@ type HostPriceBreakdown = {
   appliedDiscount?: { name?: string } | null;
   nonRefundable?: { amount?: number } | null;
   nonRefundableDiscount?: { amount?: number } | null;
+  campaignFinancial?: {
+    fundingSource?: "HOMYZ" | "HOST" | "SHARED";
+    campaignDiscountAmount?: number;
+    hostContributionAmount?: number;
+    homyzContributionAmount?: number;
+  } | null;
   payoutBreakdown?: {
     accommodationSubtotal?: number;
     extraGuestFee?: number;
@@ -349,6 +355,7 @@ export function ReservationDetails({
           ? { dot: "bg-rose-500", text: "text-rose-700 dark:text-rose-400" }
           : { dot: "bg-zinc-500", text: "text-zinc-700 dark:text-zinc-300" };
   const payout = pb?.payoutBreakdown;
+  const campaignFinancial = pb?.campaignFinancial;
   const payoutAccommodation = payout?.accommodationSubtotal ?? 0;
   const payoutPetFee = payout?.petFee ?? 0;
   const payoutCleaningFee = payout?.cleaningFee ?? pricing.cleaningFee;
@@ -872,6 +879,13 @@ export function ReservationDetails({
                     </dd>
                   </div>
                 </dl>
+                {(campaignFinancial?.campaignDiscountAmount ?? 0) > 0 && (
+                  <div className="mt-3 rounded-lg bg-zinc-50 p-3 text-xs text-zinc-600 dark:bg-zinc-900 dark:text-zinc-300">
+                    <p>{t("host_cal_res_campaign_discount", "Campaign discount")}: {formatPrice(campaignFinancial!.campaignDiscountAmount!, sourceCurrency, 2)}</p>
+                    {(campaignFinancial?.hostContributionAmount ?? 0) > 0 && <p className="mt-1">{t("host_cal_res_campaign_host_funded", "Your campaign contribution")}: {formatPrice(campaignFinancial!.hostContributionAmount!, sourceCurrency, 2)}</p>}
+                    {(campaignFinancial?.homyzContributionAmount ?? 0) > 0 && <p className="mt-1">{t("host_cal_res_campaign_homyz_funded", "Homyz campaign subsidy")}: {formatPrice(campaignFinancial!.homyzContributionAmount!, sourceCurrency, 2)}</p>}
+                  </div>
+                )}
               </section>
             )}
 

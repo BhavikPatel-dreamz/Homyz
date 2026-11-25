@@ -49,6 +49,7 @@ import {
 } from "@/lib/booking/host-message";
 import { createReviewRequestData } from "@/lib/booking/review-request";
 import { readBookingQuote } from "@/lib/booking/quote-cache";
+import type { PublicCampaignContext } from "@/services/campaign-public.service";
 
 interface BookingCheckoutClientProps {
   listing: PublicListingDTO & {
@@ -71,6 +72,7 @@ interface BookingCheckoutClientProps {
   initialPets?: number;
   initialNonRefundable?: boolean;
   initialSpecialOfferId?: string;
+  initialCampaign?: PublicCampaignContext | null;
 }
 
 interface QuoteData extends CheckoutSummaryQuote {
@@ -118,12 +120,13 @@ export function BookingCheckoutClient({
   initialPets = 0,
   initialNonRefundable = false,
   initialSpecialOfferId,
+  initialCampaign = null,
 }: BookingCheckoutClientProps) {
   const { currency: displayCurrency, formatPrice } = useCurrency();
   const { t } = useLanguage();
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { data: session } = useSession();
+  const { data: session, status: sessionStatus } = useSession();
 
   const specialOfferId = initialSpecialOfferId || searchParams?.get("specialOfferId") || undefined;
 
@@ -374,6 +377,15 @@ export function BookingCheckoutClient({
   const [quoteError, setQuoteError] = useState<string | null>(null);
   const [quoteNotice, setQuoteNotice] = useState<string | null>(null);
   const [quoteRefreshKey, setQuoteRefreshKey] = useState(0);
+  const [couponCode, setCouponCode] = useState(() => (
+    initialCampaign?.campaignType === "COUPON" ? initialCampaign.couponCode || "" : ""
+  ));
+  const [appliedCouponCode, setAppliedCouponCode] = useState<string | null>(null);
+  const [couponError, setCouponError] = useState<string | null>(null);
+  const [couponNotice, setCouponNotice] = useState<string | null>(null);
+  const [isCouponLoading, setIsCouponLoading] = useState(false);
+  const [automaticCouponRemoved, setAutomaticCouponRemoved] = useState(false);
+  const automaticCouponAttemptRef = useRef<string | null>(null);
   const isInstantBook = authoritativeBookingMode === "INSTANT_BOOK";
 
   const intentSignature = useMemo(() => JSON.stringify({
@@ -503,10 +515,11 @@ export function BookingCheckoutClient({
     });
 
     const specialOfferParam = specialOfferId ? `&specialOfferId=${encodeURIComponent(specialOfferId)}` : "";
+    const couponParam = appliedCouponCode ? `&couponCode=${encodeURIComponent(appliedCouponCode)}` : "";
 
     const requestTimer = window.setTimeout(() => {
       fetch(
-        `/api/v1/listings/${listing.id}/quote?checkIn=${encodeURIComponent(checkIn)}&checkOut=${encodeURIComponent(checkOut)}&guests=${guestsCount}&pets=${petsCount}&nonRefundable=${isNonRefundable}${specialOfferParam}`,
+        `/api/v1/listings/${listing.id}/quote?checkIn=${encodeURIComponent(checkIn)}&checkOut=${encodeURIComponent(checkOut)}&guests=${guestsCount}&pets=${petsCount}&nonRefundable=${isNonRefundable}${specialOfferParam}${couponParam}`,
         { signal: controller.signal, cache: "no-store" },
       )
       .then(async (res) => ({ ok: res.ok, data: await res.json() }))
@@ -530,6 +543,13 @@ export function BookingCheckoutClient({
           return data.data;
         });
         setAuthoritativeBookingMode(data.data.bookingMode);
+        setCouponError(data.data.couponError || null);
+        if (data.data.couponError && appliedCouponCode) {
+          // A changed booking selection can invalidate a previously valid
+          // coupon. Clear it so the displayed state never claims it is still
+          // applied, while preserving the authoritative reason from the API.
+          setAppliedCouponCode(null);
+        }
         setQuoteError(null);
       })
       .catch((err) => {
@@ -549,7 +569,85 @@ export function BookingCheckoutClient({
   // Guest count is validated for capacity at the API boundary, but does not
   // change the inclusive accommodation price. Avoid refetching the full quote
   // whenever the selector moves between 1 and the listing's max capacity.
-  }, [listing.id, checkIn, checkOut, petsCount, isNonRefundable, specialOfferId, quoteRefreshKey]);
+  }, [listing.id, checkIn, checkOut, petsCount, isNonRefundable, specialOfferId, appliedCouponCode, quoteRefreshKey]);
+
+  const applyCouponCode = async (rawCouponCode: string, options: { automatic?: boolean } = {}) => {
+    const normalizedCouponCode = rawCouponCode.trim().toUpperCase();
+    if (!normalizedCouponCode) return;
+    if (!checkIn || !checkOut || checkIn >= checkOut) {
+      setCouponError("Choose valid dates before applying a coupon.");
+      return;
+    }
+    setIsCouponLoading(true);
+    setCouponError(null);
+    setCouponNotice(null);
+    try {
+      const response = await fetch("/api/v1/bookings/coupon/validate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          listingId: listing.id,
+          startDate: checkIn,
+          endDate: checkOut,
+          guests: guestsCount,
+          pets: petsCount,
+          nonRefundable: isNonRefundable,
+          specialOfferId,
+          couponCode: normalizedCouponCode,
+        }),
+      });
+      const payload = await response.json();
+      if (!response.ok || payload.error || !payload.data) {
+        setCouponError(payload.error?.message || "Invalid coupon code");
+        return;
+      }
+      setCouponCode(normalizedCouponCode);
+      setAppliedCouponCode(normalizedCouponCode);
+      setQuote(payload.data);
+      setAuthoritativeBookingMode(payload.data.bookingMode);
+      setCouponNotice(options.automatic
+        ? "Campaign coupon applied automatically. Your price has been updated."
+        : "Coupon applied. Your price has been updated.");
+    } catch {
+      setCouponError("Unable to validate this coupon. Try again.");
+    } finally {
+      setIsCouponLoading(false);
+    }
+  };
+
+  const applyCoupon = async () => applyCouponCode(couponCode);
+
+  const automaticCouponCode = initialCampaign?.campaignType === "COUPON"
+    ? initialCampaign.couponCode?.trim().toUpperCase() || null
+    : null;
+  const automaticCouponSignature = automaticCouponCode
+    ? [initialCampaign?.id, initialCampaign?.versionId, listing.id, checkIn, checkOut, guestsCount, petsCount, isNonRefundable, specialOfferId].join(":")
+    : null;
+
+  // A campaign link is only an attribution reference. The coupon still goes
+  // through the existing authenticated quote validator, which checks dates,
+  // audience, limits, budget, property eligibility, and host authorization.
+  useEffect(() => {
+    if (!automaticCouponCode || !automaticCouponSignature || automaticCouponRemoved || appliedCouponCode || isCouponLoading) return;
+    if (!checkIn || !checkOut || checkIn >= checkOut) return;
+    if (automaticCouponAttemptRef.current === automaticCouponSignature) return;
+    if (sessionStatus === "loading") return;
+    if (!session?.user) return;
+    automaticCouponAttemptRef.current = automaticCouponSignature;
+    const timer = window.setTimeout(() => {
+      void applyCouponCode(automaticCouponCode, { automatic: true });
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [automaticCouponCode, automaticCouponSignature, automaticCouponRemoved, appliedCouponCode, checkIn, checkOut, isCouponLoading, session?.user, sessionStatus]);
+
+  const removeCoupon = () => {
+    setAutomaticCouponRemoved(true);
+    setAppliedCouponCode(null);
+    setCouponCode("");
+    setCouponError(null);
+    setCouponNotice("Coupon removed. Your price has been restored.");
+    setQuoteRefreshKey((current) => current + 1);
+  };
 
   const checkoutTotalLabel = quote
     ? formatMoney(quote.guestTotal, 2)
@@ -607,7 +705,7 @@ export function BookingCheckoutClient({
       window.requestAnimationFrame(() => paymentTimingGroupRef.current?.focus());
       return;
     }
-    if (isQuoteLoading || quoteError || !quote) {
+    if (isQuoteLoading || quoteError || couponError || !quote) {
       window.requestAnimationFrame(() => quoteErrorRef.current?.focus());
       return;
     }
@@ -729,6 +827,7 @@ export function BookingCheckoutClient({
             requestSubmissionId,
             expectedGuestTotal: quote.guestTotal,
             expectedCurrency: quote.currency,
+            couponCode: appliedCouponCode || undefined,
           }
         : {
             listingId: listing.id,
@@ -747,6 +846,7 @@ export function BookingCheckoutClient({
             requestSubmissionId,
             expectedGuestTotal: quote.guestTotal,
             expectedCurrency: quote.currency,
+            couponCode: appliedCouponCode || undefined,
           };
 
       const res = isInstantBook
@@ -1568,6 +1668,18 @@ export function BookingCheckoutClient({
                   isBreakdownOpen={isBreakdownModalOpen}
                   onBreakdownOpenChange={setIsBreakdownModalOpen}
                   cancellationCutoff={formatCancellationCutoff(checkIn)}
+                  coupon={{
+                    code: couponCode,
+                    appliedCode: appliedCouponCode,
+                    campaignName: quote?.campaignDiscount?.source === "COUPON" ? quote.campaignDiscount.label : null,
+                    savingsAmount: quote?.campaignDiscount?.source === "COUPON" ? quote.campaignDiscount.amount : null,
+                    isApplying: isCouponLoading,
+                    error: couponError,
+                    notice: couponNotice,
+                    onCodeChange: (value) => { setCouponCode(value); setCouponError(null); setCouponNotice(null); },
+                    onApply: applyCoupon,
+                    onRemove: removeCoupon,
+                  }}
                 />
 
               </div>

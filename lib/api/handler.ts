@@ -28,11 +28,13 @@ export function apiHandler<Args extends unknown[]>(
       return await fn(req, ...args);
     } catch (err) {
       if (err instanceof ZodError) {
+        const details = zodToDetails(err);
+        const detailedMessage = details.map((d) => d.message).join("; ") || "Validation failed";
         return fail(
           {
             code: ErrorCode.VALIDATION,
-            message: "Validation failed",
-            details: zodToDetails(err),
+            message: detailedMessage,
+            details,
           },
           422,
         );

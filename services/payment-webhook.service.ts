@@ -7,6 +7,11 @@ import { notificationService } from "@/services/notification.service";
 import { moyasarAdapter } from "@/lib/payment/moyasar-adapter";
 import type { WebhookEventPayload } from "@/lib/payment/provider-interface";
 import { nanoid } from "nanoid";
+import {
+  confirmCampaignRedemption,
+  releaseCampaignRedemption,
+  reconcileCampaignRedemptionRefund,
+} from "@/services/campaign-discount.service";
 
 export interface WebhookProcessResult {
   success: boolean;
@@ -277,6 +282,22 @@ export async function processPaymentWebhook(
       });
     }
 
+    let campaignRefundAdjustment: { homyzBudgetRestored: number; hostContributionReversed: number } | null = null;
+    if (targetPaymentStatus === PaymentStatus.CAPTURED) {
+      await confirmCampaignRedemption({ tx, bookingId: freshPayment.bookingId });
+    } else if (targetPaymentStatus === PaymentStatus.FAILED || targetPaymentStatus === PaymentStatus.VOIDED) {
+      // Failed/voided payment attempts do not spend campaign capacity or the
+      // Homyz subsidy budget. The guarded status transition is idempotent.
+      await releaseCampaignRedemption({ tx, bookingId: freshPayment.bookingId });
+    } else if (targetPaymentStatus === PaymentStatus.REFUNDED || targetPaymentStatus === PaymentStatus.PARTIALLY_REFUNDED) {
+      campaignRefundAdjustment = await reconcileCampaignRedemptionRefund({
+        tx,
+        bookingId: freshPayment.bookingId,
+        totalRefundedAmount: nextRefundedAmount,
+        capturedAmount: Math.max(nextCapturedAmount, freshPayment.capturedAmount, freshPayment.amount),
+      });
+    }
+
     // Atomically persist the processed webhook event in AuditLog to enforce duplicate protection
     await tx.auditLog.create({
       data: {
@@ -294,6 +315,7 @@ export async function processPaymentWebhook(
           targetStatus: targetPaymentStatus,
           amount: paymentAmount,
           currency: paymentCurrency,
+          campaignRefundAdjustment,
         },
       },
     });

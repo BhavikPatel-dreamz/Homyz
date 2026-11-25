@@ -48,6 +48,7 @@ const ROUTE_NAV_KEY: Array<{ prefix: string; key: string; exact?: boolean }> = [
   { prefix: "/admin/roles", key: "roles" },
   { prefix: "/admin/security", key: "security" },
   { prefix: "/admin/cms/sections", key: "cms-sections" },
+  { prefix: "/admin/cms/campaigns", key: "cms-campaigns" },
   { prefix: "/admin/cms/media", key: "cms-media" },
   { prefix: "/admin/cms/footer", key: "cms-footer" },
   { prefix: "/admin/cms/audit", key: "cms-audit" },
@@ -520,6 +521,18 @@ export function AdminSidebar({
               <rect x="14" y="3" width="7" height="7" rx="1" />
               <rect x="3" y="14" width="7" height="7" rx="1" />
               <rect x="14" y="14" width="7" height="7" rx="1" />
+            </svg>
+          ),
+        },
+        {
+          key: "cms-campaigns",
+          label: "Promotions & Campaigns",
+          href: "/admin/cms/campaigns",
+          requiredPermission: PERMISSIONS.CMS_VIEW,
+          icon: (
+            <svg className="size-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24">
+              <path d="m20.59 13.41-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z" />
+              <line x1="7" y1="7" x2="7.01" y2="7" />
             </svg>
           ),
         },

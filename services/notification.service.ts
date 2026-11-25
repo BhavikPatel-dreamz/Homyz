@@ -253,8 +253,8 @@ async function create(data: {
       const created = await prisma.notification.create({ data: { userId: data.userId, type: data.type, title: data.title, message: data.message, entityId: data.entityId || null, entityType: data.entityType || null, link: data.link || null, metadata: data.metadata ?? undefined, deduplicationKey: data.deduplicationKey } });
       await invalidateUserNotifications(data.userId);
       return toDTO(created);
-    } catch (error: any) {
-      if (error?.code === "P2002") {
+    } catch (error: unknown) {
+      if (typeof error === "object" && error !== null && "code" in error && error.code === "P2002") {
         const raced = await prisma.notification.findUnique({ where: { deduplicationKey: data.deduplicationKey } });
         if (raced) return toDTO(raced);
       }
@@ -811,6 +811,50 @@ async function sendMessageNotification(params: {
   });
 }
 
+/**
+ * Delivers (or re-opens) the single durable bell notification for a host
+ * campaign invitation.  The revision is part of the key so changed financial
+ * terms create a fresh actionable notification, while repeated publishing of
+ * the same revision cannot create duplicates.
+ */
+async function sendCampaignInvitationNotification(params: {
+  hostId: string;
+  campaignId: string;
+  campaignVersionId: string;
+  remind?: boolean;
+}): Promise<NotificationDTO> {
+  const deduplicationKey = `campaign-invitation:${params.campaignId}:${params.campaignVersionId}:${params.hostId}`;
+  if (params.remind) {
+    const reopened = await prisma.notification.updateMany({
+      where: { deduplicationKey },
+      data: { isRead: false, readAt: null },
+    });
+    if (reopened.count > 0) {
+      await invalidateUserNotifications(params.hostId);
+      const existing = await prisma.notification.findUnique({ where: { deduplicationKey } });
+      if (existing) return toDTO(existing);
+    }
+  }
+
+  return create({
+    userId: params.hostId,
+    type: NotificationType.PROMOTION,
+    title: "New Campaign Invitation",
+    message: "You have been invited to participate in a Homyz promotional campaign. Review the campaign details and funding terms to accept or decline participation.",
+    entityId: params.campaignId,
+    entityType: "host_campaign_invitation",
+    link: `/host/promotions?campaignId=${encodeURIComponent(params.campaignId)}`,
+    metadata: {
+      role: "host",
+      recipientRole: "host",
+      campaignId: params.campaignId,
+      campaignVersionId: params.campaignVersionId,
+      actionLabel: "View Campaign Invitation",
+    },
+    deduplicationKey,
+  });
+}
+
 export const notificationService = {
   create,
   listForUser,
@@ -822,4 +866,5 @@ export const notificationService = {
   syncRealEventsForUser,
   sendHostMessageNotification,
   sendMessageNotification,
+  sendCampaignInvitationNotification,
 };

@@ -6,8 +6,16 @@ import type {
   RateFreshnessStatus,
   SupportedCurrency,
 } from "./currency-contracts";
+import { isSupportedCurrency, SUPPORTED_CURRENCIES } from "./currency-contracts";
 
-const SUPPORTED_CURRENCIES: SupportedCurrency[] = ["SAR", "USD", "EUR", "AED", "GBP"];
+export type ExchangeRateConversionContext = {
+  snapshot: ExchangeRateSnapshot;
+  convertAmount: (params: {
+    amountCents: number;
+    fromCurrency: string;
+    toCurrency: string;
+  }) => CurrencyConversionResult;
+};
 
 export class ExchangeRateService {
   private provider: ExchangeRateProvider;
@@ -50,7 +58,7 @@ export class ExchangeRateService {
    */
   async getRatesStatus(): Promise<{
     baseCurrency: SupportedCurrency;
-    rates: Record<SupportedCurrency, number>;
+    rates: Partial<Record<SupportedCurrency, number>>;
     freshness: RateFreshnessStatus;
     lastUpdated: string;
     isStale: boolean;
@@ -70,7 +78,73 @@ export class ExchangeRateService {
       freshness,
       lastUpdated: snapshot.fetchedAt,
       isStale: snapshot.isStale,
-      supportedCurrencies: SUPPORTED_CURRENCIES,
+      supportedCurrencies: [...SUPPORTED_CURRENCIES],
+    };
+  }
+
+  /**
+   * Captures one exchange-rate snapshot for an authoritative quote. Campaign
+   * thresholds, discount caps, funding and budget consumption must all use the
+   * same snapshot, rather than independently refreshed rates.
+   */
+  async createConversionContext(params?: { rateDateKey?: string }): Promise<ExchangeRateConversionContext> {
+    const snapshot = params?.rateDateKey
+      ? await this.provider.getHistoricalRates(params.rateDateKey, "SAR")
+      : await this.getRates();
+    return {
+      snapshot,
+      convertAmount: (input) => this.convertWithSnapshot(input, snapshot, params?.rateDateKey),
+    };
+  }
+
+  private convertWithSnapshot(params: {
+    amountCents: number;
+    fromCurrency: string;
+    toCurrency: string;
+  }, snapshot: ExchangeRateSnapshot, rateDateKey?: string): CurrencyConversionResult {
+    const fromCode = params.fromCurrency.trim().toUpperCase();
+    const toCode = params.toCurrency.trim().toUpperCase();
+    if (!isSupportedCurrency(fromCode) || !isSupportedCurrency(toCode)) {
+      throw new Error("A campaign exchange rate is unavailable for this currency pair.");
+    }
+    const amountCents = Math.round(params.amountCents);
+
+    if (fromCode === toCode) {
+      return {
+        originalAmountCents: amountCents,
+        originalCurrency: fromCode,
+        convertedAmountCents: amountCents,
+        targetCurrency: toCode,
+        exchangeRateUsed: 1,
+        rateDateKey: rateDateKey || snapshot.fetchedAt.slice(0, 10),
+        rateTimestamp: snapshot.fetchedAt,
+        rateSource: "IDENTITY",
+        isStaleRate: snapshot.isStale,
+        precision: 2,
+      };
+    }
+
+    const fromRateToSar = snapshot.rates[fromCode];
+    const toRateFromSar = snapshot.rates[toCode];
+    if (
+      !Number.isFinite(fromRateToSar) || !Number.isFinite(toRateFromSar)
+      || !fromRateToSar || !toRateFromSar || fromRateToSar <= 0 || toRateFromSar <= 0
+    ) {
+      throw new Error("A campaign exchange rate is temporarily unavailable for this currency pair.");
+    }
+
+    const effectiveCrossRate = toRateFromSar / fromRateToSar;
+    return {
+      originalAmountCents: amountCents,
+      originalCurrency: fromCode,
+      convertedAmountCents: Math.round(amountCents * effectiveCrossRate),
+      targetCurrency: toCode,
+      exchangeRateUsed: effectiveCrossRate,
+      rateDateKey: rateDateKey || snapshot.fetchedAt.slice(0, 10),
+      rateTimestamp: snapshot.fetchedAt,
+      rateSource: snapshot.source,
+      isStaleRate: snapshot.isStale,
+      precision: 2,
     };
   }
 
@@ -84,53 +158,9 @@ export class ExchangeRateService {
     toCurrency: string;
     rateDateKey?: string;
   }): Promise<CurrencyConversionResult> {
-    const from = (params.fromCurrency.toUpperCase() as SupportedCurrency) || "SAR";
-    const to = (params.toCurrency.toUpperCase() as SupportedCurrency) || "SAR";
-    const amountCents = Math.round(params.amountCents);
-
-    if (from === to) {
-      return {
-        originalAmountCents: amountCents,
-        originalCurrency: from,
-        convertedAmountCents: amountCents,
-        targetCurrency: to,
-        exchangeRateUsed: 1.0,
-        rateDateKey: params.rateDateKey || new Date().toISOString().slice(0, 10),
-        rateTimestamp: new Date().toISOString(),
-        rateSource: "IDENTITY",
-        isStaleRate: false,
-        precision: 2,
-      };
-    }
-
-    const snapshot = params.rateDateKey
-      ? await this.provider.getHistoricalRates(params.rateDateKey, "SAR")
-      : await this.getRates();
-
-    const fromRateToSar = snapshot.rates[from] || 1.0;
-    const toRateFromSar = snapshot.rates[to] || 1.0;
-
-    // Direct effective cross rate: (1 unit of FROM) = (effectiveRate units of TO)
-    // fromRateToSar is units of FROM per 1 SAR => SAR = amount / fromRateToSar
-    // toRateFromSar is units of TO per 1 SAR => TO = SAR * toRateFromSar
-    const effectiveCrossRate = toRateFromSar / fromRateToSar;
-
-    const convertedCents = Math.round(amountCents * effectiveCrossRate);
-
-    return {
-      originalAmountCents: amountCents,
-      originalCurrency: from,
-      convertedAmountCents: convertedCents,
-      targetCurrency: to,
-      exchangeRateUsed: Math.round(effectiveCrossRate * 100000) / 100000,
-      rateDateKey: params.rateDateKey || snapshot.fetchedAt.slice(0, 10),
-      rateTimestamp: snapshot.fetchedAt,
-      rateSource: snapshot.source,
-      isStaleRate: snapshot.isStale,
-      precision: 2,
-    };
+    const context = await this.createConversionContext({ rateDateKey: params.rateDateKey });
+    return context.convertAmount(params);
   }
 }
 
 export const exchangeRateService = new ExchangeRateService();
-

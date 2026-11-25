@@ -26,6 +26,13 @@ export type CheckoutSummaryQuote = {
     percentage: number;
     amount: number;
   } | null;
+  campaignDiscount?: {
+    campaignId: string;
+    campaignVersionId: string;
+    source: "AUTOMATIC" | "COUPON";
+    label: string;
+    amount: number;
+  } | null;
   rateType?: "STANDARD" | "NON_REFUNDABLE" | string;
   isNonRefundable?: boolean;
   nonRefundableDiscount?: {
@@ -141,6 +148,17 @@ export function getCheckoutPriceRows(
     });
   }
 
+  if ((quote.campaignDiscount?.amount ?? 0) > 0) {
+    rows.push({
+      id: "campaign-discount",
+      label: quote.campaignDiscount?.source === "COUPON"
+        ? `Coupon: ${quote.campaignDiscount.label}`
+        : `Campaign: ${quote.campaignDiscount!.label}`,
+      amount: quote.campaignDiscount!.amount,
+      subtract: true,
+    });
+  }
+
   if (isNonRefundable && nonRefundableAmount > 0) {
     rows.push({
       id: "non-refundable-discount",
@@ -148,7 +166,7 @@ export function getCheckoutPriceRows(
       amount: nonRefundableAmount,
       subtract: true,
     });
-  } else if (!promoDiscountAmount && (quote.discountAmount || 0) > 0) {
+  } else if (!promoDiscountAmount && !quote.campaignDiscount && (quote.discountAmount || 0) > 0) {
     rows.push({
       id: "discount",
       label: "Discount",

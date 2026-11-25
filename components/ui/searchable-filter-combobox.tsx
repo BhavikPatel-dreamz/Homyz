@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useId, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 
 export type SearchableFilterOption = {
   value: string;
@@ -22,14 +23,17 @@ type Props = {
   loadOptions?: (search: string, page: number, signal: AbortSignal, selected?: string) => Promise<SearchableFilterPage>;
   /** Distinguishes cached pages when an option source is scoped by another filter. */
   cacheScope?: string;
+  /** Use a body portal when the selector is inside a scrollable modal. */
+  portal?: boolean;
 };
 
 const pageCache = new Map<string, { expiresAt: number; page: SearchableFilterPage }>();
 const CACHE_MS = 60_000;
 
-export function SearchableFilterCombobox({ label, placeholder, value, onChange, options: staticOptions, loadOptions, cacheScope = "" }: Props) {
+export function SearchableFilterCombobox({ label, placeholder, value, onChange, options: staticOptions, loadOptions, cacheScope = "", portal = false }: Props) {
   const id = useId();
   const root = useRef<HTMLDivElement>(null);
+  const menu = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const abort = useRef<AbortController | null>(null);
   const [open, setOpen] = useState(false);
@@ -41,6 +45,7 @@ export function SearchableFilterCombobox({ label, placeholder, value, onChange, 
   const [loading, setLoading] = useState(false);
   const [requestError, setRequestError] = useState<string | null>(null);
   const [active, setActive] = useState(0);
+  const [menuStyle, setMenuStyle] = useState<React.CSSProperties>();
 
   const visibleItems = useMemo(() => {
     if (loadOptions) return items;
@@ -80,7 +85,8 @@ export function SearchableFilterCombobox({ label, placeholder, value, onChange, 
 
   useEffect(() => {
     const onPointerDown = (event: MouseEvent) => {
-      if (root.current && !root.current.contains(event.target as Node)) setOpen(false);
+      const target = event.target as Node;
+      if (root.current && !root.current.contains(target) && !menu.current?.contains(target)) setOpen(false);
     };
     document.addEventListener("mousedown", onPointerDown);
     return () => {
@@ -89,14 +95,42 @@ export function SearchableFilterCombobox({ label, placeholder, value, onChange, 
     };
   }, []);
 
+  const positionPortalMenu = () => {
+    if (!portal || !root.current) return;
+    const bounds = root.current.getBoundingClientRect();
+    const openUpward = window.innerHeight - bounds.bottom < 280 && bounds.top > 280;
+    setOpenUpward(openUpward);
+    setMenuStyle({
+      position: "fixed",
+      left: bounds.left,
+      top: openUpward ? Math.max(8, bounds.top - 288) : bounds.bottom + 6,
+      width: bounds.width,
+      zIndex: 200,
+    });
+  };
+
   useEffect(() => {
     if (!open) return;
+    positionPortalMenu();
     input.current?.focus();
     const timer = window.setTimeout(() => void fetchPage(query, 1), 250);
     return () => window.clearTimeout(timer);
   // fetchPage is intentionally recreated from props; opening/searching is the request boundary.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, query, cacheScope]);
+
+  useEffect(() => {
+    if (!open || !portal) return;
+    const reposition = () => positionPortalMenu();
+    window.addEventListener("resize", reposition);
+    window.addEventListener("scroll", reposition, true);
+    return () => {
+      window.removeEventListener("resize", reposition);
+      window.removeEventListener("scroll", reposition, true);
+    };
+  // Positioning only depends on open state and the trigger's live bounds.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, portal]);
 
   // Resolve a selected URL value without loading every dropdown on page load.
   useEffect(() => {
@@ -116,6 +150,7 @@ export function SearchableFilterCombobox({ label, placeholder, value, onChange, 
     if (!open && root.current) {
       const bounds = root.current.getBoundingClientRect();
       setOpenUpward(window.innerHeight - bounds.bottom < 280 && bounds.top > 280);
+      positionPortalMenu();
     }
     setOpen((current) => !current);
   };
@@ -133,6 +168,35 @@ export function SearchableFilterCombobox({ label, placeholder, value, onChange, 
     if (event.key === "Enter" && visibleItems[active]) { event.preventDefault(); choose(visibleItems[active].value); }
   };
 
+  const dropdown = open && <div
+    ref={menu}
+    style={portal ? menuStyle : undefined}
+    className={`${portal ? "fixed z-[200]" : `absolute z-40 w-full min-w-60 ${openUpward ? "bottom-full mb-1.5" : "mt-1.5"}`} overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)] p-2 shadow-xl`}
+  >
+    <div className="relative">
+      <span className="pointer-events-none absolute left-2.5 top-2 text-[var(--muted-foreground)]">⌕</span>
+      <input
+        ref={input}
+        value={query}
+        onChange={(event) => setQuery(event.target.value)}
+        placeholder={`Search ${label.toLowerCase()}…`}
+        className="h-8 w-full rounded-lg border border-[var(--border)] bg-[var(--surface-secondary)] pl-7 pr-7 text-xs text-foreground outline-none focus:ring-2 focus:ring-[var(--accent)]"
+      />
+      {query && (
+        <button type="button" onClick={() => setQuery("")} className="absolute right-2 top-1/2 -translate-y-1/2 text-xs text-[var(--muted-foreground)] hover:text-foreground cursor-pointer" aria-label="Clear search">✕</button>
+      )}
+    </div>
+    <div role="listbox" className="mt-2 max-h-56 overflow-y-auto">
+      <button type="button" role="option" aria-selected={!value} onClick={() => choose("")} className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-foreground hover:bg-[var(--surface-secondary)]"><span className="min-w-0 flex-1 truncate">{placeholder}</span>{!value && <span className="text-[var(--accent)]">✓</span>}</button>
+      {value && <button type="button" onClick={() => choose("")} className="flex w-full items-center rounded-lg px-2.5 py-2 text-left text-xs font-medium text-[var(--muted-foreground)] hover:bg-[var(--surface-secondary)]">Clear selection</button>}
+      {loading && <p className="px-2.5 py-3 text-xs text-[var(--muted-foreground)]">Loading options…</p>}
+      {!loading && requestError && <button type="button" onClick={() => void fetchPage(query, 1)} className="w-full rounded-lg px-2.5 py-3 text-left text-xs text-rose-600 hover:bg-rose-50 dark:text-rose-300">Could not load options. Retry</button>}
+      {!loading && !requestError && visibleItems.length === 0 && <p className="px-2.5 py-3 text-xs text-[var(--muted-foreground)]">No matching options.</p>}
+      {!loading && !requestError && visibleItems.map((item, index) => <button key={item.value} type="button" role="option" aria-selected={item.value === value} onMouseEnter={() => setActive(index)} onClick={() => choose(item.value)} className={`flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs hover:bg-[var(--surface-secondary)] ${index === active ? "bg-[var(--surface-secondary)]" : ""}`}><span className="min-w-0 flex-1"><span className="block truncate font-medium text-foreground">{item.label}</span>{item.description && <span className="block truncate text-[10px] text-[var(--muted-foreground)]">{item.description}</span>}</span>{item.value === value && <span className="text-[var(--accent)]">✓</span>}</button>)}
+      {!loading && loadOptions && hasMore && <button type="button" onClick={() => void fetchPage(query, page + 1, true)} className="mt-1 w-full rounded-lg px-2.5 py-2 text-left text-xs font-medium text-[var(--accent)] hover:bg-[var(--surface-secondary)]">Load more</button>}
+    </div>
+  </div>;
+
   return (
     <div ref={root} className="relative min-w-0" onKeyDown={onKeyDown}>
       <label htmlFor={`${id}-trigger`} className="mb-1.5 block text-[11px] font-medium text-[var(--muted-foreground)]">{label}</label>
@@ -141,37 +205,8 @@ export function SearchableFilterCombobox({ label, placeholder, value, onChange, 
         {value && <span role="button" tabIndex={0} onClick={(event) => { event.stopPropagation(); choose(""); }} className="rounded p-0.5 text-[var(--muted-foreground)] hover:bg-[var(--surface)]" aria-label={`Clear ${label}`}>×</span>}
         <span className="text-[var(--muted-foreground)]">⌄</span>
       </button>
-      {open && <div className={`absolute z-40 w-full min-w-60 overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)] p-2 shadow-xl ${openUpward ? "bottom-full mb-1.5" : "mt-1.5"}`}>
-        <div className="relative">
-          <span className="pointer-events-none absolute left-2.5 top-2 text-[var(--muted-foreground)]">⌕</span>
-          <input
-            ref={input}
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder={`Search ${label.toLowerCase()}…`}
-            className="h-8 w-full rounded-lg border border-[var(--border)] bg-[var(--surface-secondary)] pl-7 pr-7 text-xs text-foreground outline-none focus:ring-2 focus:ring-[var(--accent)]"
-          />
-          {query && (
-            <button
-              type="button"
-              onClick={() => setQuery("")}
-              className="absolute right-2 top-1/2 -translate-y-1/2 text-xs text-[var(--muted-foreground)] hover:text-foreground cursor-pointer"
-              aria-label="Clear search"
-            >
-              ✕
-            </button>
-          )}
-        </div>
-        <div role="listbox" className="mt-2 max-h-56 overflow-y-auto">
-          <button type="button" role="option" aria-selected={!value} onClick={() => choose("")} className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-foreground hover:bg-[var(--surface-secondary)]"><span className="min-w-0 flex-1 truncate">{placeholder}</span>{!value && <span className="text-[var(--accent)]">✓</span>}</button>
-          {value && <button type="button" onClick={() => choose("")} className="flex w-full items-center rounded-lg px-2.5 py-2 text-left text-xs font-medium text-[var(--muted-foreground)] hover:bg-[var(--surface-secondary)]">Clear selection</button>}
-          {loading && <p className="px-2.5 py-3 text-xs text-[var(--muted-foreground)]">Loading options…</p>}
-          {!loading && requestError && <button type="button" onClick={() => void fetchPage(query, 1)} className="w-full rounded-lg px-2.5 py-3 text-left text-xs text-rose-600 hover:bg-rose-50 dark:text-rose-300">Could not load options. Retry</button>}
-          {!loading && !requestError && visibleItems.length === 0 && <p className="px-2.5 py-3 text-xs text-[var(--muted-foreground)]">No matching options.</p>}
-          {!loading && !requestError && visibleItems.map((item, index) => <button key={item.value} type="button" role="option" aria-selected={item.value === value} onMouseEnter={() => setActive(index)} onClick={() => choose(item.value)} className={`flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs hover:bg-[var(--surface-secondary)] ${index === active ? "bg-[var(--surface-secondary)]" : ""}`}><span className="min-w-0 flex-1"><span className="block truncate font-medium text-foreground">{item.label}</span>{item.description && <span className="block truncate text-[10px] text-[var(--muted-foreground)]">{item.description}</span>}</span>{item.value === value && <span className="text-[var(--accent)]">✓</span>}</button>)}
-          {!loading && loadOptions && hasMore && <button type="button" onClick={() => void fetchPage(query, page + 1, true)} className="mt-1 w-full rounded-lg px-2.5 py-2 text-left text-xs font-medium text-[var(--accent)] hover:bg-[var(--surface-secondary)]">Load more</button>}
-        </div>
-      </div>}
+      {!portal && dropdown}
+      {portal && typeof document !== "undefined" && dropdown ? createPortal(dropdown, document.body) : null}
     </div>
   );
 }
