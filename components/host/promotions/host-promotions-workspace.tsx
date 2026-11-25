@@ -1,39 +1,86 @@
 "use client";
 
-/* eslint-disable @next/next/no-img-element, react-hooks/set-state-in-effect -- Host promotional thumbnails can be user-hosted URLs and initial data load */
+/* eslint-disable @next/next/no-img-element -- Host campaign and property images can be user-hosted or CDN URLs */
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useMemo, useRef } from "react";
+import { useSearchParams } from "next/navigation";
 import type { HostInvitationSummaryItem } from "@/services/campaign-eligibility.service";
+import {
+  AllPropertiesModal,
+  CampaignDetailsModal,
+  ConfirmCampaignActionModal,
+  formatCampaignDateRange,
+  getCampaignStatusMeta,
+  getPropertyAuthBadge,
+} from "./host-promotions-modals";
+
+type PromotionsTab = "ALL" | "PENDING" | "ACTIVE" | "HISTORY";
+
+function isCampaignLiveOrScheduled(inv: HostInvitationSummaryItem): boolean {
+  return inv.effectiveStatus === "ACTIVE" || inv.effectiveStatus === "SCHEDULED";
+}
+
+function isPendingInvitation(inv: HostInvitationSummaryItem): boolean {
+  return isCampaignLiveOrScheduled(inv) && inv.requiresHostAuthorization && inv.status === "PENDING";
+}
+
+function isActiveParticipation(inv: HostInvitationSummaryItem): boolean {
+  return (
+    isCampaignLiveOrScheduled(inv) &&
+    (!inv.requiresHostAuthorization || inv.status === "ACCEPTED")
+  );
+}
+
+function isHistoryItem(inv: HostInvitationSummaryItem): boolean {
+  return !isCampaignLiveOrScheduled(inv) || inv.status === "DECLINED" || inv.status === "WITHDRAWN";
+}
 
 export function HostPromotionsWorkspace() {
+  const searchParams = useSearchParams();
+  const targetCampaignId = searchParams?.get("campaignId")?.trim() || null;
+  const targetInvitationId = searchParams?.get("invitationId")?.trim() || null;
+
   const [invitations, setInvitations] = useState<HostInvitationSummaryItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [actionSuccess, setActionSuccess] = useState<string | null>(null);
+  const [deepLinkNotice, setDeepLinkNotice] = useState<{
+    tone: "info" | "warning";
+    message: string;
+  } | null>(null);
 
-  // Active Tab
-  const [activeTab, setActiveTab] = useState<"INVITATIONS" | "ACTIVE">("INVITATIONS");
-
-  // Selection states per invitation: campaignId -> Set of selected listing IDs
+  const [activeTab, setActiveTab] = useState<PromotionsTab>("ALL");
   const [selectedListingsMap, setSelectedListingsMap] = useState<Record<string, string[]>>({});
-  // Terms acknowledged map per campaign
   const [termsAcknowledgedMap, setTermsAcknowledgedMap] = useState<Record<string, boolean>>({});
-  // Submitting states
+  const [expandedFundingMap, setExpandedFundingMap] = useState<Record<string, boolean>>({});
   const [submittingId, setSubmittingId] = useState<string | null>(null);
+  const [highlightedCampaignId, setHighlightedCampaignId] = useState<string | null>(null);
 
-  const fetchInvitations = useCallback(async () => {
-    setLoading(true);
-    setError(null);
+  // Modals
+  const [detailsModalInvitation, setDetailsModalInvitation] = useState<HostInvitationSummaryItem | null>(null);
+  const [propertiesModalCampaignId, setPropertiesModalCampaignId] = useState<string | null>(null);
+  const [confirmActionModal, setConfirmActionModal] = useState<{
+    invitation: HostInvitationSummaryItem;
+    action: "DECLINE" | "WITHDRAW";
+  } | null>(null);
+
+  const handledDeepLinkRef = useRef<string | null>(null);
+
+  const fetchInvitations = useCallback(async (options?: { showSpinner?: boolean }) => {
+    if (options?.showSpinner) {
+      setLoading(true);
+      setError(null);
+    }
     try {
-      const res = await fetch("/api/v1/host/campaign-invitations");
+      const res = await fetch("/api/v1/host/campaign-invitations", { cache: "no-store" });
       const data = await res.json();
       if (!res.ok) {
-        throw new Error(data?.error?.message || "Failed to load campaign invitations");
+        throw new Error(data?.error?.message || "Failed to load promotions and campaigns.");
       }
       const items: HostInvitationSummaryItem[] = data.data || [];
+      setError(null);
       setInvitations(items);
 
-      // Initialize selected listings maps with already accepted listings or all eligible listings
       const initialMap: Record<string, string[]> = {};
       for (const inv of items) {
         initialMap[inv.campaignId] =
@@ -43,36 +90,147 @@ export function HostPromotionsWorkspace() {
       }
       setSelectedListingsMap(initialMap);
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "An error occurred while loading campaign invitations.");
+      setError(err instanceof Error ? err.message : "An error occurred while loading promotions.");
     } finally {
       setLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    fetchInvitations();
+    const timer = window.setTimeout(() => {
+      void fetchInvitations();
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, [fetchInvitations]);
 
-  const handleToggleListing = (campaignId: string, listingId: string) => {
-    const current = selectedListingsMap[campaignId] || [];
-    const next = current.includes(listingId)
-      ? current.filter((id) => id !== listingId)
-      : [...current, listingId];
-    setSelectedListingsMap({ ...selectedListingsMap, [campaignId]: next });
-  };
+  // Reset deep-link latch whenever query params change
+  useEffect(() => {
+    handledDeepLinkRef.current = null;
+  }, [targetCampaignId, targetInvitationId]);
 
-  const handleToggleSelectAll = (campaignId: string, allIds: string[]) => {
-    const current = selectedListingsMap[campaignId] || [];
-    const allSelected = allIds.every((id) => current.includes(id));
-    setSelectedListingsMap({
-      ...selectedListingsMap,
-      [campaignId]: allSelected ? [] : [...allIds],
+  // Resolve deep-linked campaign (?campaignId=...&invitationId=...)
+  useEffect(() => {
+    if (loading || !targetCampaignId) return;
+    const deepLinkKey = `${targetCampaignId}:${targetInvitationId || ""}`;
+    if (handledDeepLinkRef.current === deepLinkKey) return;
+    handledDeepLinkRef.current = deepLinkKey;
+
+    const match = invitations.find((inv) => inv.campaignId === targetCampaignId);
+
+    if (match) {
+      let scrollTimer: number | undefined;
+      let highlightTimer: number | undefined;
+
+      const applyTimer = window.setTimeout(() => {
+        if (isPendingInvitation(match)) {
+          setActiveTab("PENDING");
+        } else if (isActiveParticipation(match)) {
+          setActiveTab("ACTIVE");
+        } else {
+          setActiveTab("HISTORY");
+        }
+
+        if (targetInvitationId || isPendingInvitation(match)) {
+          setExpandedFundingMap((prev) => ({ ...prev, [match.campaignId]: true }));
+        }
+
+        if (match.effectiveStatus === "EXPIRED") {
+          setDeepLinkNotice({
+            tone: "info",
+            message: `Showing "${match.publicHeading}" in Participation History — this campaign has expired.`,
+          });
+        } else if (match.effectiveStatus === "PAUSED") {
+          setDeepLinkNotice({
+            tone: "warning",
+            message: `"${match.publicHeading}" is currently paused by Homyz.`,
+          });
+        } else if (match.effectiveStatus === "UNPUBLISHED") {
+          setDeepLinkNotice({
+            tone: "info",
+            message: `"${match.publicHeading}" has ended and is stored in your Participation History.`,
+          });
+        } else {
+          setDeepLinkNotice(null);
+        }
+
+        setHighlightedCampaignId(match.campaignId);
+        scrollTimer = window.setTimeout(() => {
+          const el = document.getElementById(`campaign-card-${match.campaignId}`);
+          if (el) {
+            el.scrollIntoView({ behavior: "smooth", block: "center" });
+          }
+        }, 120);
+
+        highlightTimer = window.setTimeout(() => {
+          setHighlightedCampaignId((curr) => (curr === match.campaignId ? null : curr));
+        }, 4500);
+      }, 0);
+
+      return () => {
+        window.clearTimeout(applyTimer);
+        if (scrollTimer !== undefined) window.clearTimeout(scrollTimer);
+        if (highlightTimer !== undefined) window.clearTimeout(highlightTimer);
+      };
+    }
+
+    // Campaign not in active list: check server-validated resolution for edge cases
+    let cancelled = false;
+    fetch(`/api/v1/host/campaign-invitations/${encodeURIComponent(targetCampaignId)}`, {
+      cache: "no-store",
+    })
+      .then(async (res) => ({ ok: res.ok, json: await res.json() }))
+      .then(({ ok, json }) => {
+        if (cancelled) return;
+        const resolution = json?.data;
+        if (!ok || !resolution) {
+          setDeepLinkNotice({
+            tone: "warning",
+            message: "The referenced campaign is no longer available or does not apply to your properties.",
+          });
+          return;
+        }
+        setDeepLinkNotice({
+          tone: resolution.accessible ? "info" : "warning",
+          message:
+            resolution.message ||
+            "The referenced campaign is no longer available or does not apply to your properties.",
+        });
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setDeepLinkNotice({
+            tone: "warning",
+            message: "Unable to resolve the referenced campaign right now.",
+          });
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [loading, invitations, targetCampaignId, targetInvitationId]);
+
+  const handleToggleListing = useCallback((campaignId: string, listingId: string) => {
+    setSelectedListingsMap((prev) => {
+      const current = prev[campaignId] || [];
+      const next = current.includes(listingId)
+        ? current.filter((id) => id !== listingId)
+        : [...current, listingId];
+      return { ...prev, [campaignId]: next };
     });
-  };
+  }, []);
+
+  const handleToggleSelectAll = useCallback((campaignId: string, allIds: string[]) => {
+    setSelectedListingsMap((prev) => {
+      const current = prev[campaignId] || [];
+      const allSelected = allIds.every((id) => current.includes(id));
+      return { ...prev, [campaignId]: allSelected ? [] : [...allIds] };
+    });
+  }, []);
 
   const handleRespond = async (
     invitation: HostInvitationSummaryItem,
-    action: "ACCEPT" | "DECLINE" | "WITHDRAW"
+    action: "ACCEPT" | "DECLINE" | "WITHDRAW",
   ) => {
     setSubmittingId(invitation.campaignId);
     setError(null);
@@ -81,8 +239,8 @@ export function HostPromotionsWorkspace() {
     const selectedIds = selectedListingsMap[invitation.campaignId] || [];
     const termsAcknowledged = Boolean(termsAcknowledgedMap[invitation.campaignId]);
 
-    if (action === "ACCEPT" && invitation.fundingSource !== "HOMYZ" && !termsAcknowledged) {
-      setError("Please acknowledge and authorize your promotional discount contribution before accepting.");
+    if (action === "ACCEPT" && invitation.requiresHostAuthorization && !termsAcknowledged) {
+      setError("Please review and confirm the funding terms before joining this campaign.");
       setSubmittingId(null);
       return;
     }
@@ -106,415 +264,730 @@ export function HostPromotionsWorkspace() {
 
       const data = await res.json();
       if (!res.ok) {
-        throw new Error(data?.error?.message || "Failed to submit response");
+        throw new Error(data?.error?.message || "Failed to update campaign participation.");
       }
 
       setActionSuccess(
         action === "ACCEPT"
-          ? `Participation authorized for ${selectedIds.length} properties in "${invitation.publicHeading}".`
+          ? `Authorized ${selectedIds.length} ${selectedIds.length === 1 ? "property" : "properties"} for "${invitation.publicHeading}".`
           : action === "DECLINE"
-          ? `Declined participation in "${invitation.publicHeading}".`
-          : `Withdrew participation from "${invitation.publicHeading}".`
+          ? `Declined invitation for "${invitation.publicHeading}".`
+          : `Withdrew participation from "${invitation.publicHeading}".`,
       );
+      setConfirmActionModal(null);
 
       await fetchInvitations();
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Failed to submit your campaign response.");
+      setError(err instanceof Error ? err.message : "Failed to update your campaign participation.");
     } finally {
       setSubmittingId(null);
     }
   };
 
-  const pendingCount = invitations.filter((inv) => inv.status === "PENDING" && inv.fundingSource !== "HOMYZ").length;
-  const activeCount = invitations.filter((inv) => inv.status === "ACCEPTED").length;
+  // Counts derived identically for Summary Cards and Tabs
+  const counts = useMemo(() => {
+    const available = invitations.filter(isCampaignLiveOrScheduled).length;
+    const pending = invitations.filter(isPendingInvitation).length;
+    const active = invitations.filter(isActiveParticipation).length;
+    const history = invitations.filter(isHistoryItem).length;
+    return {
+      all: invitations.length,
+      available,
+      pending,
+      active,
+      history,
+    };
+  }, [invitations]);
 
-  const displayedInvitations =
-    activeTab === "ACTIVE"
-      ? invitations.filter((inv) => inv.status === "ACCEPTED")
-      : invitations;
+  const displayedInvitations = useMemo(() => {
+    switch (activeTab) {
+      case "PENDING":
+        return invitations.filter(isPendingInvitation);
+      case "ACTIVE":
+        return invitations.filter(isActiveParticipation);
+      case "HISTORY":
+        return invitations.filter(isHistoryItem);
+      case "ALL":
+      default:
+        return invitations;
+    }
+  }, [activeTab, invitations]);
+
+  const propertiesModalInvitation = useMemo(
+    () => invitations.find((i) => i.campaignId === propertiesModalCampaignId) || null,
+    [invitations, propertiesModalCampaignId],
+  );
+
+  const canEditModalProperties = Boolean(
+    propertiesModalInvitation &&
+      propertiesModalInvitation.requiresHostAuthorization &&
+      isCampaignLiveOrScheduled(propertiesModalInvitation) &&
+      propertiesModalInvitation.status !== "ACCEPTED",
+  );
 
   return (
-    <div className="space-y-6">
-      {/* Top Banner & Title */}
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+    <div className="space-y-8">
+      {/* Page Header */}
+      <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="text-2xl font-medium tracking-tight text-zinc-900">
-            Promotions &amp; Campaign Invitations
+          <h1 className="text-2xl font-medium tracking-tight text-zinc-900 sm:text-3xl">
+            Promotions &amp; Campaigns
           </h1>
-          <p className="mt-1 text-sm text-zinc-500">
-            Review platform campaigns, authorize promotional partnerships, and boost listing bookings.
+          <p className="mt-1.5 text-sm font-normal text-zinc-600 sm:text-base">
+            Discover promotional opportunities and manage your campaign participation.
           </p>
         </div>
 
         <button
           type="button"
-          onClick={fetchInvitations}
+          onClick={() => void fetchInvitations({ showSpinner: true })}
           disabled={loading}
-          className="inline-flex items-center gap-1.5 self-start rounded-xl border border-zinc-200 bg-white px-3.5 py-2 text-xs font-medium text-zinc-700 hover:bg-zinc-50 cursor-pointer disabled:opacity-50"
+          className="inline-flex min-h-10 shrink-0 items-center gap-2 self-start rounded-full border border-zinc-300 bg-white px-4 py-2 text-sm font-medium text-zinc-800 transition hover:bg-zinc-50 disabled:opacity-50 sm:self-auto cursor-pointer"
         >
           <span>{loading ? "Refreshing..." : "↻ Refresh"}</span>
         </button>
-      </div>
+      </header>
 
-      {/* Contractual Guarantee Alert */}
-      <div className="rounded-2xl border border-emerald-200 bg-emerald-50/60 p-4 text-xs text-emerald-900 shadow-xs">
-        <div className="flex items-start gap-3">
-          <div className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-emerald-100 text-emerald-700">
-            🛡️
-          </div>
-          <div>
-            <h4 className="font-medium text-emerald-950">Homyz Contractual Payout Protection</h4>
-            <p className="mt-0.5 text-emerald-800 leading-relaxed">
-              Your host earnings are strictly protected. Homyz will never apply or deduct any host-funded promotional discount without your explicit authorization. Platform-funded campaigns are 100% absorbed by Homyz at zero cost to you.
-            </p>
-          </div>
+      {/* Deep-Link / Unavailable Notice Banner */}
+      {deepLinkNotice && (
+        <div
+          role="status"
+          className={`flex items-start justify-between gap-4 rounded-2xl border p-4 text-sm ${
+            deepLinkNotice.tone === "warning"
+              ? "border-amber-200 bg-amber-50 text-amber-900"
+              : "border-zinc-200 bg-zinc-50 text-zinc-800"
+          }`}
+        >
+          <p className="font-normal leading-relaxed">{deepLinkNotice.message}</p>
+          <button
+            type="button"
+            onClick={() => setDeepLinkNotice(null)}
+            className="shrink-0 text-sm font-medium underline hover:opacity-80 cursor-pointer"
+          >
+            Dismiss
+          </button>
         </div>
-      </div>
+      )}
 
-      {/* Success / Error Banners */}
+      {/* Feedback Alerts */}
       {actionSuccess && (
-        <div className="flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-xs text-emerald-800">
-          <span>✓ {actionSuccess}</span>
-          <button type="button" onClick={() => setActionSuccess(null)} className="text-emerald-700 hover:underline">
+        <div
+          role="status"
+          className="flex items-center justify-between gap-4 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900"
+        >
+          <span className="font-normal">✓ {actionSuccess}</span>
+          <button
+            type="button"
+            onClick={() => setActionSuccess(null)}
+            className="shrink-0 text-sm font-medium text-emerald-800 underline cursor-pointer"
+          >
             Dismiss
           </button>
         </div>
       )}
 
       {error && (
-        <div className="flex items-center justify-between rounded-xl border border-rose-200 bg-rose-50 p-4 text-xs text-rose-800">
-          <span>{error}</span>
-          <button type="button" onClick={() => setError(null)} className="text-rose-700 hover:underline">
+        <div
+          role="alert"
+          className="flex items-center justify-between gap-4 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-900"
+        >
+          <span className="font-normal">{error}</span>
+          <button
+            type="button"
+            onClick={() => setError(null)}
+            className="shrink-0 text-sm font-medium text-rose-800 underline cursor-pointer"
+          >
             Dismiss
           </button>
         </div>
       )}
 
-      {/* KPI Cards */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <div className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-xs">
-          <span className="text-xs font-medium text-zinc-500">Available Campaigns</span>
-          <span className="mt-1 block text-2xl font-medium text-zinc-900">{invitations.length}</span>
-          <p className="mt-1 text-[11px] text-zinc-400">Total campaigns matching your properties</p>
+      {/* Summary Cards */}
+      <section aria-label="Campaign summary" className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <div className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-2xs">
+          <p className="text-sm font-medium text-zinc-600">Available Campaigns</p>
+          <p className="mt-2 text-2xl font-medium text-zinc-900 sm:text-3xl">{counts.available}</p>
+          <p className="mt-1 text-xs font-normal text-zinc-500">
+            Active promotions matching your listings
+          </p>
         </div>
 
-        <div className="rounded-2xl border border-amber-200 bg-amber-50/50 p-5 shadow-xs">
-          <span className="text-xs font-medium text-amber-800">Pending Decision</span>
-          <span className="mt-1 block text-2xl font-medium text-amber-700">{pendingCount}</span>
-          <p className="mt-1 text-[11px] text-amber-700">Invitations requiring your authorization</p>
+        <div className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-2xs">
+          <p className="text-sm font-medium text-zinc-600">Pending Invitations</p>
+          <p className="mt-2 text-2xl font-medium text-amber-700 sm:text-3xl">{counts.pending}</p>
+          <p className="mt-1 text-xs font-normal text-zinc-500">
+            Awaiting your review and confirmation
+          </p>
         </div>
 
-        <div className="rounded-2xl border border-emerald-200 bg-emerald-50/50 p-5 shadow-xs">
-          <span className="text-xs font-medium text-emerald-800">Active Participations</span>
-          <span className="mt-1 block text-2xl font-medium text-emerald-700">{activeCount}</span>
-          <p className="mt-1 text-[11px] text-emerald-700">Campaigns currently featuring your listings</p>
+        <div className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-2xs">
+          <p className="text-sm font-medium text-zinc-600">Active Participations</p>
+          <p className="mt-2 text-2xl font-medium text-emerald-700 sm:text-3xl">{counts.active}</p>
+          <p className="mt-1 text-xs font-normal text-zinc-500">
+            Campaigns currently running on your properties
+          </p>
         </div>
+      </section>
+
+      {/* Tabs Navigation */}
+      <div
+        role="tablist"
+        aria-label="Campaign views"
+        className="flex gap-1 overflow-x-auto border-b border-zinc-200"
+      >
+        {(
+          [
+            { id: "ALL" as const, label: "All Campaigns", count: counts.all },
+            { id: "PENDING" as const, label: "Pending Invitations", count: counts.pending },
+            { id: "ACTIVE" as const, label: "Active Participations", count: counts.active },
+            { id: "HISTORY" as const, label: "Participation History", count: counts.history },
+          ] as const
+        ).map((tab) => {
+          const isSelected = activeTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={isSelected}
+              onClick={() => setActiveTab(tab.id)}
+              className={`shrink-0 border-b-2 px-4 py-3 text-sm font-medium transition cursor-pointer ${
+                isSelected
+                  ? "border-zinc-900 text-zinc-900"
+                  : "border-transparent text-zinc-500 hover:text-zinc-800"
+              }`}
+            >
+              {tab.label} ({tab.count})
+            </button>
+          );
+        })}
       </div>
 
-      {/* Tab Switcher */}
-      <div className="flex border-b border-zinc-200 text-sm">
-        <button
-          type="button"
-          onClick={() => setActiveTab("INVITATIONS")}
-          className={`px-4 py-2.5 font-medium border-b-2 transition cursor-pointer ${
-            activeTab === "INVITATIONS"
-              ? "border-zinc-900 text-zinc-900"
-              : "border-transparent text-zinc-500 hover:text-zinc-700"
-          }`}
-        >
-          All Campaign Invitations ({invitations.length})
-        </button>
-        <button
-          type="button"
-          onClick={() => setActiveTab("ACTIVE")}
-          className={`px-4 py-2.5 font-medium border-b-2 transition cursor-pointer ${
-            activeTab === "ACTIVE"
-              ? "border-zinc-900 text-zinc-900"
-              : "border-transparent text-zinc-500 hover:text-zinc-700"
-          }`}
-        >
-          Active Participations ({activeCount})
-        </button>
-      </div>
-
-      {/* Invitation Cards List */}
+      {/* Campaign List */}
       {loading ? (
-        <div className="space-y-4">
+        <div className="space-y-5" aria-label="Loading campaigns" role="status">
           {[1, 2].map((n) => (
             <div key={n} className="h-64 w-full animate-pulse rounded-2xl bg-zinc-100" />
           ))}
         </div>
       ) : displayedInvitations.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-zinc-200 bg-white p-12 text-center space-y-2">
-          <div className="text-3xl">🎉</div>
-          <h3 className="text-sm font-medium text-zinc-900">
-            {activeTab === "ACTIVE" ? "No active campaign participations" : "No campaign invitations at this time"}
+        <div className="rounded-2xl border border-dashed border-zinc-300 bg-zinc-50/40 px-6 py-14 text-center">
+          <h3 className="text-base font-medium text-zinc-900">
+            {activeTab === "PENDING"
+              ? "No pending invitations"
+              : activeTab === "ACTIVE"
+              ? "No active campaign participations"
+              : activeTab === "HISTORY"
+              ? "No past campaign history yet"
+              : "No promotional campaigns available right now"}
           </h3>
-          <p className="text-xs text-zinc-500 max-w-sm mx-auto">
-            {activeTab === "ACTIVE"
-              ? "You haven't authorized any active campaigns yet. Review your invitations tab to join promotions."
-              : "When Homyz launches promotions matching your property location or category, invitations will appear here."}
+          <p className="mx-auto mt-1.5 max-w-md text-sm font-normal text-zinc-500">
+            {activeTab === "PENDING"
+              ? "You are all caught up on campaign invitations requiring your response."
+              : activeTab === "ACTIVE"
+              ? "Join pending invitations or wait for upcoming platform promotions matching your listings."
+              : activeTab === "HISTORY"
+              ? "Completed, expired, declined, or withdrawn campaigns will appear here."
+              : "When Homyz launches promotions eligible for your listings, they will appear here."}
           </p>
         </div>
       ) : (
         <div className="space-y-6">
           {displayedInvitations.map((inv) => {
-            const isHomyzFunded = inv.fundingSource === "HOMYZ";
-            const isPending = inv.status === "PENDING" && !isHomyzFunded;
-            const isAccepted = inv.status === "ACCEPTED" || isHomyzFunded;
+            const isLiveOrScheduled = isCampaignLiveOrScheduled(inv);
+            const isHomyzFunded = !inv.requiresHostAuthorization || inv.fundingSource === "HOMYZ";
+            const isPending = isPendingInvitation(inv);
+            const isEditableSelection =
+              isLiveOrScheduled &&
+              inv.requiresHostAuthorization &&
+              (inv.status === "PENDING" || inv.status === "DECLINED" || inv.status === "WITHDRAWN");
             const isSubmitting = submittingId === inv.campaignId;
+            const isHighlighted = highlightedCampaignId === inv.campaignId;
 
+            const statusMeta = getCampaignStatusMeta(inv);
             const selectedListingIds = selectedListingsMap[inv.campaignId] || [];
             const allListingIds = inv.eligibleProperties.map((p) => p.id);
-            const isAllSelected = allListingIds.every((id) => selectedListingIds.includes(id));
+            const isAllSelected =
+              allListingIds.length > 0 && allListingIds.every((id) => selectedListingIds.includes(id));
             const termsAcknowledged = Boolean(termsAcknowledgedMap[inv.campaignId]);
+            const isFundingExpanded = Boolean(expandedFundingMap[inv.campaignId]);
+
+            const previewProperties = inv.eligibleProperties.slice(0, 3);
+            const hasMoreProperties = inv.eligibleProperties.length > 3;
+
+            const fundingLabel =
+              inv.fundingSource === "HOMYZ"
+                ? "Homyz-funded"
+                : inv.fundingSource === "HOST"
+                ? "Host-funded"
+                : "Shared-funded";
 
             return (
-              <div
+              <article
                 key={inv.campaignId}
-                className="overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-xs transition hover:border-zinc-300"
+                id={`campaign-card-${inv.campaignId}`}
+                className={`overflow-hidden rounded-2xl border bg-white transition-all duration-300 ${
+                  isHighlighted
+                    ? "border-zinc-900 ring-2 ring-zinc-900/20 shadow-md"
+                    : "border-zinc-200 shadow-2xs hover:border-zinc-300"
+                }`}
               >
-                {/* Campaign Header */}
-                <div className="p-6 border-b border-zinc-100">
-                  <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-                    <div>
-                      <div className="flex flex-wrap items-center gap-2 mb-1.5">
-                        <span className="rounded-full bg-zinc-100 px-2.5 py-0.5 text-[11px] font-medium text-zinc-700">
-                          {inv.campaignType === "AUTOMATIC_DISCOUNT"
-                            ? "Auto Discount"
-                            : inv.campaignType === "COUPON"
-                            ? "Coupon Campaign"
-                            : "Marketing"}
-                        </span>
-                        {inv.promotionalLabel && (
-                          <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-medium text-amber-800">
-                            {inv.promotionalLabel}
-                          </span>
-                        )}
-                        <span
-                          className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium ${
-                            isAccepted
-                              ? "bg-emerald-100 text-emerald-800"
-                              : inv.status === "DECLINED"
-                              ? "bg-rose-100 text-rose-800"
-                              : inv.status === "WITHDRAWN"
-                              ? "bg-zinc-100 text-zinc-700"
-                              : "bg-amber-100 text-amber-800"
-                          }`}
-                        >
-                          {isAccepted
-                            ? "Accepted & Active"
-                            : inv.status === "DECLINED"
-                            ? "Declined"
-                            : inv.status === "WITHDRAWN"
-                            ? "Withdrawn"
-                            : "Decision Pending"}
-                        </span>
+                {/* Card Top Overview */}
+                <div className="flex flex-col gap-5 border-b border-zinc-100 p-5 sm:p-6 md:flex-row">
+                  {/* Cover Image */}
+                  <div className="relative aspect-[16/10] w-full shrink-0 overflow-hidden rounded-xl bg-zinc-100 md:h-40 md:w-60 md:aspect-auto">
+                    {inv.coverImageUrl ? (
+                      <img
+                        src={inv.coverImageUrl}
+                        alt={inv.coverImageAlt || inv.publicHeading}
+                        className="h-full w-full object-cover"
+                      />
+                    ) : (
+                      <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-zinc-100 to-zinc-200 text-xs font-medium text-zinc-500">
+                        {inv.campaignType === "COUPON" ? "Coupon Promotion" : "Homyz Campaign"}
                       </div>
-                      <h2 className="text-lg font-medium text-zinc-900">{inv.publicHeading}</h2>
-                      <p className="text-xs text-zinc-400 mt-0.5">Campaign Name: {inv.campaignName}</p>
-                    </div>
-
-                    <div className="text-left sm:text-right">
-                      <div className="text-sm font-medium text-zinc-900">{inv.discountSummary}</div>
-                      <div className="text-xs text-zinc-500">
-                        {inv.startAt ? new Date(inv.startAt).toLocaleDateString() : "Immediate"}{" "}
-                        {inv.endAt ? `→ ${new Date(inv.endAt).toLocaleDateString()}` : "(No end date)"}
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Financial Terms & Breakdown */}
-                <div className="bg-zinc-50/70 p-6 space-y-4 border-b border-zinc-100">
-                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                    {/* Funding Allocation Card */}
-                    <div className="rounded-xl border border-zinc-200 bg-white p-4 space-y-2">
-                      <h4 className="text-xs font-medium text-zinc-900 uppercase tracking-wide">
-                        Funding Source &amp; Split
-                      </h4>
-                      {isHomyzFunded ? (
-                        <p className="text-xs text-emerald-700 font-medium">
-                          100% Platform Funded by Homyz. Your earnings will not be reduced.
-                        </p>
-                      ) : inv.fundingSource === "HOST" ? (
-                        <p className="text-xs text-zinc-800 font-medium">
-                          100% Host Funded. You fund the entire promotional discount.
-                        </p>
-                      ) : (
-                        <div className="space-y-1 text-xs">
-                          <div className="flex justify-between text-zinc-700">
-                            <span>Your Contribution:</span>
-                            <span className="font-medium text-zinc-900">{inv.hostSharePercent}%</span>
-                          </div>
-                          <div className="flex justify-between text-zinc-700">
-                            <span>Homyz Contribution:</span>
-                            <span className="font-medium text-zinc-900">{inv.platformSharePercent}%</span>
-                          </div>
-                        </div>
-                      )}
-                    </div>
-
-                    {/* Transparent Calculation Example */}
-                    <div className="rounded-xl border border-zinc-200 bg-white p-4 space-y-1 text-xs text-zinc-600">
-                      <h4 className="font-medium text-zinc-900 uppercase tracking-wide text-[11px]">
-                        Calculation Example (1,000 SAR Stay)
-                      </h4>
-                      {isHomyzFunded ? (
-                        <p className="text-[11px] leading-relaxed text-zinc-600">
-                          On a 1,000 SAR booking with 10% off (100 SAR discount): Homyz absorbs all 100 SAR. Your booking base remains 1,000 SAR.
-                        </p>
-                      ) : inv.fundingSource === "HOST" ? (
-                        <p className="text-[11px] leading-relaxed text-zinc-600">
-                          On a 1,000 SAR booking with 10% off (100 SAR discount): You fund 100 SAR. Net booking revenue: 900 SAR.
-                        </p>
-                      ) : (
-                        <p className="text-[11px] leading-relaxed text-zinc-600">
-                          On a 1,000 SAR booking with 10% off (100 SAR discount): Homyz pays {inv.platformSharePercent} SAR, you contribute {inv.hostSharePercent} SAR. Net revenue: {1000 - inv.hostSharePercent} SAR.
-                        </p>
-                      )}
-                    </div>
-                  </div>
-                </div>
-
-                {/* Eligible Properties Selection */}
-                <div className="p-6 space-y-3">
-                  <div className="flex items-center justify-between">
-                    <h4 className="text-xs font-medium text-zinc-900 uppercase tracking-wide">
-                      Participating Listings ({selectedListingIds.length} of {inv.eligibleProperties.length} selected)
-                    </h4>
-                    {isPending && (
-                      <button
-                        type="button"
-                        onClick={() => handleToggleSelectAll(inv.campaignId, allListingIds)}
-                        className="text-xs font-medium text-amber-700 hover:underline cursor-pointer"
-                      >
-                        {isAllSelected ? "Deselect All" : "Select All Properties"}
-                      </button>
                     )}
                   </div>
 
-                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
-                    {inv.eligibleProperties.map((property) => {
-                      const isSelected = selectedListingIds.includes(property.id);
-                      return (
-                        <label
-                          key={property.id}
-                          className={`flex items-center gap-3 rounded-xl border p-3 transition cursor-pointer ${
-                            isSelected
-                              ? "border-amber-400 bg-amber-50/40"
-                              : "border-zinc-200 bg-white hover:border-zinc-300"
-                          }`}
+                  {/* Primary Metadata */}
+                  <div className="flex flex-1 flex-col justify-between gap-4">
+                    <div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span
+                          className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium ${statusMeta.badgeClass}`}
                         >
-                          {isPending && (
-                            <input
-                              type="checkbox"
-                              checked={isSelected}
-                              onChange={() => handleToggleListing(inv.campaignId, property.id)}
-                              className="size-4 rounded border-zinc-300 text-amber-600 focus:ring-amber-500"
-                            />
-                          )}
-                          {property.photo ? (
-                            <img
-                              src={property.photo}
-                              alt=""
-                              className="size-11 rounded-lg object-cover shrink-0"
-                            />
-                          ) : (
-                            <div className="size-11 rounded-lg bg-zinc-100 flex items-center justify-center text-zinc-400 shrink-0">
-                              🏠
-                            </div>
-                          )}
-                          <div className="min-w-0 flex-1 text-xs">
-                            <p className="font-medium text-zinc-900 truncate">{property.title}</p>
-                            <p className="text-[11px] text-zinc-500">
-                              {property.city || "—"}, {property.country || "—"} • {property.price} SAR/night
-                            </p>
-                          </div>
-                        </label>
-                      );
-                    })}
+                          {statusMeta.label}
+                        </span>
+                        <span className="inline-flex items-center rounded-full bg-zinc-100 px-2.5 py-0.5 text-xs font-medium text-zinc-700">
+                          {inv.campaignType === "COUPON" ? "Coupon" : "Auto Discount"}
+                        </span>
+                        {inv.promotionalLabel && (
+                          <span className="inline-flex items-center rounded-full bg-zinc-100 px-2.5 py-0.5 text-xs font-medium text-zinc-700">
+                            {inv.promotionalLabel}
+                          </span>
+                        )}
+                      </div>
+
+                      <h2 className="mt-2.5 text-lg font-medium text-zinc-900 sm:text-xl">
+                        {inv.publicHeading}
+                      </h2>
+                      {inv.subtitle && (
+                        <p className="mt-1 line-clamp-2 text-sm font-normal text-zinc-600">
+                          {inv.subtitle}
+                        </p>
+                      )}
+                    </div>
+
+                    {/* Key Campaign Facts */}
+                    <div className="grid grid-cols-2 gap-x-6 gap-y-2.5 border-t border-zinc-100 pt-3 sm:grid-cols-4">
+                      <div>
+                        <span className="block text-xs font-normal text-zinc-500">Discount</span>
+                        <span className="text-sm font-medium text-zinc-900">{inv.discountSummary}</span>
+                      </div>
+                      <div>
+                        <span className="block text-xs font-normal text-zinc-500">Funding</span>
+                        <span className="text-sm font-medium text-zinc-900">{fundingLabel}</span>
+                      </div>
+                      <div>
+                        <span className="block text-xs font-normal text-zinc-500">Properties</span>
+                        <span className="text-sm font-medium text-zinc-900">
+                          {inv.eligibleProperties.length}{" "}
+                          {inv.eligibleProperties.length === 1 ? "listing" : "listings"}
+                        </span>
+                      </div>
+                      <div>
+                        <span className="block text-xs font-normal text-zinc-500">Validity</span>
+                        <span className="text-sm font-medium text-zinc-900">
+                          {formatCampaignDateRange(inv.startAt, inv.endAt)}
+                        </span>
+                      </div>
+                    </div>
                   </div>
                 </div>
 
-                {/* Action Footer */}
-                <div className="bg-zinc-50 px-6 py-4 border-t border-zinc-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-                  {isPending ? (
-                    <div className="flex items-center gap-2">
-                      <input
-                        type="checkbox"
-                        id={`terms-${inv.campaignId}`}
-                        checked={termsAcknowledged}
-                        onChange={(e) =>
-                          setTermsAcknowledgedMap({
-                            ...termsAcknowledgedMap,
-                            [inv.campaignId]: e.target.checked,
-                          })
-                        }
-                        className="size-4 rounded border-zinc-300 text-amber-600 focus:ring-amber-500 cursor-pointer"
-                      />
-                      <label htmlFor={`terms-${inv.campaignId}`} className="text-xs text-zinc-700 cursor-pointer">
-                        I confirm and authorize the {inv.hostSharePercent}% host funding contribution for selected properties.
-                      </label>
+                {/* Funding & Earnings Summary */}
+                <div className="border-b border-zinc-100 bg-zinc-50/50 px-5 py-4 sm:px-6">
+                  <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                    {isHomyzFunded ? (
+                      <p className="text-sm font-medium text-emerald-800">
+                        100% funded by Homyz. Your contractual earnings are protected.
+                      </p>
+                    ) : inv.fundingSource === "HOST" ? (
+                      <div className="text-sm font-normal text-zinc-700">
+                        <span className="font-medium text-zinc-900">
+                          Guest discount: {inv.discountSummary}
+                        </span>{" "}
+                        · Funded 100% by you
+                        {inv.financialConditions.minStayNights
+                          ? ` · Min. ${inv.financialConditions.minStayNights} nights`
+                          : ""}
+                      </div>
+                    ) : (
+                      <div className="text-sm font-normal text-zinc-700">
+                        <span className="font-medium text-zinc-900">
+                          Guest discount: {inv.discountSummary}
+                        </span>{" "}
+                        · {inv.platformSharePercent}% Homyz · {inv.hostSharePercent}% Host · Sample
+                        base:{" "}
+                        <span className="font-medium text-zinc-900">
+                          {inv.earningsPreview.currency}{" "}
+                          {inv.earningsPreview.estimatedNetAccommodationBase.toLocaleString()}
+                        </span>{" "}
+                        on {inv.earningsPreview.currency}{" "}
+                        {inv.earningsPreview.sampleBookingAmount.toLocaleString()}
+                      </div>
+                    )}
+
+                    <button
+                      type="button"
+                      aria-expanded={isFundingExpanded}
+                      onClick={() =>
+                        setExpandedFundingMap((prev) => ({
+                          ...prev,
+                          [inv.campaignId]: !prev[inv.campaignId],
+                        }))
+                      }
+                      className="self-start shrink-0 text-sm font-medium text-zinc-800 underline hover:text-zinc-600 sm:self-auto cursor-pointer"
+                    >
+                      {isFundingExpanded ? "Hide Funding Details" : "View Funding Details"}
+                    </button>
+                  </div>
+
+                  {isFundingExpanded && (
+                    <div className="mt-4 grid grid-cols-1 gap-4 rounded-2xl border border-zinc-200 bg-white p-4 sm:grid-cols-2">
+                      <div className="space-y-2 text-sm font-normal text-zinc-700">
+                        <h3 className="text-sm font-medium text-zinc-900">
+                          Estimated Earnings Impact
+                        </h3>
+                        {isHomyzFunded ? (
+                          <p className="text-sm font-normal leading-relaxed text-zinc-600">
+                            On a {inv.earningsPreview.currency}{" "}
+                            {inv.earningsPreview.sampleBookingAmount.toLocaleString()} booking,
+                            Homyz covers the full {inv.earningsPreview.currency}{" "}
+                            {inv.earningsPreview.totalDiscountAmount.toLocaleString()} discount. Your
+                            accommodation base remains {inv.earningsPreview.currency}{" "}
+                            {inv.earningsPreview.sampleBookingAmount.toLocaleString()}.
+                          </p>
+                        ) : (
+                          <div className="space-y-1.5 text-sm">
+                            <div className="flex justify-between">
+                              <span className="text-zinc-600">Sample accommodation stay</span>
+                              <span className="font-medium text-zinc-900">
+                                {inv.earningsPreview.currency}{" "}
+                                {inv.earningsPreview.sampleBookingAmount.toLocaleString()}
+                              </span>
+                            </div>
+                            <div className="flex justify-between">
+                              <span className="text-zinc-600">
+                                Homyz share ({inv.platformSharePercent}%)
+                              </span>
+                              <span className="font-medium text-emerald-700">
+                                {inv.earningsPreview.currency}{" "}
+                                {inv.earningsPreview.homyzContributionAmount.toLocaleString()}
+                              </span>
+                            </div>
+                            <div className="flex justify-between">
+                              <span className="text-zinc-600">
+                                Host share ({inv.hostSharePercent}%)
+                              </span>
+                              <span className="font-medium text-zinc-900">
+                                {inv.earningsPreview.currency}{" "}
+                                {inv.earningsPreview.hostContributionAmount.toLocaleString()}
+                              </span>
+                            </div>
+                            <div className="flex justify-between border-t border-zinc-100 pt-1.5">
+                              <span className="font-medium text-zinc-900">
+                                Estimated accommodation base
+                              </span>
+                              <span className="font-medium text-zinc-900">
+                                {inv.earningsPreview.currency}{" "}
+                                {inv.earningsPreview.estimatedNetAccommodationBase.toLocaleString()}
+                              </span>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="space-y-2 text-sm font-normal text-zinc-700">
+                        <h3 className="text-sm font-medium text-zinc-900">Campaign Conditions</h3>
+                        <ul className="space-y-1 text-sm text-zinc-600">
+                          <li>
+                            • Minimum stay:{" "}
+                            {inv.financialConditions.minStayNights
+                              ? `${inv.financialConditions.minStayNights} nights`
+                              : "No minimum stay"}
+                          </li>
+                          <li>
+                            • Minimum booking:{" "}
+                            {inv.financialConditions.minBookingAmount
+                              ? `${inv.financialConditions.currency} ${inv.financialConditions.minBookingAmount.toLocaleString()}`
+                              : "No minimum amount"}
+                          </li>
+                          {inv.financialConditions.maxDiscountPerBooking && (
+                            <li>
+                              • Maximum discount cap: {inv.financialConditions.currency}{" "}
+                              {inv.financialConditions.maxDiscountPerBooking.toLocaleString()}
+                            </li>
+                          )}
+                          <li>
+                            • Discount stacking:{" "}
+                            {inv.financialConditions.allowHostDiscountCombinations
+                              ? "Combines with your listing discounts"
+                              : "Does not combine with your listing discounts"}
+                          </li>
+                        </ul>
+                      </div>
                     </div>
-                  ) : isAccepted ? (
-                    <div className="text-xs text-emerald-700 flex items-center gap-1.5">
-                      <span>✓</span>
-                      <span>Your selected properties are authorized and active in this promotion.</span>
+                  )}
+                </div>
+
+                {/* Participating Properties Preview (max 3 shown initially) */}
+                <div className="space-y-3 p-5 sm:p-6">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h3 className="text-sm font-medium text-zinc-900">
+                      Participating Properties{" "}
+                      <span className="font-normal text-zinc-500">
+                        (
+                        {isEditableSelection
+                          ? `${selectedListingIds.length} of ${inv.eligibleProperties.length} selected`
+                          : `${inv.eligibleProperties.length} applicable`}
+                        )
+                      </span>
+                    </h3>
+
+                    <div className="flex items-center gap-4">
+                      {isEditableSelection && inv.eligibleProperties.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => handleToggleSelectAll(inv.campaignId, allListingIds)}
+                          className="text-sm font-medium text-zinc-800 underline hover:text-zinc-600 cursor-pointer"
+                        >
+                          {isAllSelected ? "Deselect All" : "Select All"}
+                        </button>
+                      )}
+                      {hasMoreProperties && (
+                        <button
+                          type="button"
+                          onClick={() => setPropertiesModalCampaignId(inv.campaignId)}
+                          className="text-sm font-medium text-zinc-900 underline hover:text-zinc-700 cursor-pointer"
+                        >
+                          View All {inv.eligibleProperties.length} Properties
+                        </button>
+                      )}
                     </div>
+                  </div>
+
+                  {inv.eligibleProperties.length === 0 ? (
+                    <p className="text-sm font-normal text-zinc-500">
+                      No active properties currently matched this campaign.
+                    </p>
                   ) : (
-                    <div className="text-xs text-zinc-500">
-                      Status: {inv.status === "DECLINED" ? "Declined by you" : "Withdrawn by you"}
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                      {previewProperties.map((property) => {
+                        const isSelected = selectedListingIds.includes(property.id);
+                        const propBadge = getPropertyAuthBadge(property.authorizationStatus);
+
+                        return (
+                          <label
+                            key={property.id}
+                            className={`flex items-center gap-3 rounded-xl border p-3 transition ${
+                              isEditableSelection ? "cursor-pointer" : ""
+                            } ${
+                              isEditableSelection && isSelected
+                                ? "border-amber-500 bg-amber-50/30"
+                                : "border-zinc-200 bg-white"
+                            }`}
+                          >
+                            {isEditableSelection && (
+                              <input
+                                type="checkbox"
+                                checked={isSelected}
+                                onChange={() => handleToggleListing(inv.campaignId, property.id)}
+                                className="size-4 shrink-0 rounded border-zinc-300 text-zinc-900 focus:ring-zinc-900 cursor-pointer"
+                              />
+                            )}
+                            {property.photo ? (
+                              <img
+                                src={property.photo}
+                                alt=""
+                                className="size-12 shrink-0 rounded-lg object-cover"
+                              />
+                            ) : (
+                              <div className="flex size-12 shrink-0 items-center justify-center rounded-lg bg-zinc-100 text-zinc-400">
+                                🏠
+                              </div>
+                            )}
+                            <div className="min-w-0 flex-1">
+                              <p className="truncate text-sm font-medium text-zinc-900">
+                                {property.title}
+                              </p>
+                              <p className="truncate text-xs font-normal text-zinc-500">
+                                {[property.city, property.country].filter(Boolean).join(", ") ||
+                                  "Location unlisted"}
+                              </p>
+                              <span
+                                className={`mt-1 inline-flex rounded-full px-2 py-0.5 text-[11px] font-medium ${propBadge.badgeClass}`}
+                              >
+                                {propBadge.label}
+                              </span>
+                            </div>
+                          </label>
+                        );
+                      })}
                     </div>
                   )}
 
-                  <div className="flex items-center gap-2 self-end sm:self-auto shrink-0">
-                    {isPending ? (
+                  {hasMoreProperties && (
+                    <div className="pt-1">
+                      <button
+                        type="button"
+                        onClick={() => setPropertiesModalCampaignId(inv.campaignId)}
+                        className="inline-flex items-center gap-1.5 rounded-full border border-zinc-300 bg-white px-4 py-1.5 text-sm font-medium text-zinc-800 hover:bg-zinc-50 cursor-pointer"
+                      >
+                        View All {inv.eligibleProperties.length} Properties
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                {/* Action Footer */}
+                <div className="flex flex-col gap-4 border-t border-zinc-100 bg-zinc-50/80 px-5 py-4 sm:px-6 lg:flex-row lg:items-center lg:justify-between">
+                  {/* Left: Terms acknowledgment or clear status */}
+                  <div className="flex-1">
+                    {!isLiveOrScheduled ? (
+                      <p className="text-sm font-normal text-zinc-600">
+                        {inv.effectiveStatus === "EXPIRED"
+                          ? "This campaign has ended."
+                          : inv.effectiveStatus === "PAUSED"
+                          ? "This campaign is temporarily paused."
+                          : "This campaign is no longer active."}
+                      </p>
+                    ) : isHomyzFunded ? (
+                      <p className="text-sm font-normal text-emerald-800">
+                        Active automatically under platform funding — no action needed.
+                      </p>
+                    ) : isEditableSelection ? (
+                      <label
+                        htmlFor={`terms-${inv.campaignId}`}
+                        className="flex items-start gap-2.5 text-sm font-normal text-zinc-700 cursor-pointer"
+                      >
+                        <input
+                          type="checkbox"
+                          id={`terms-${inv.campaignId}`}
+                          checked={termsAcknowledged}
+                          onChange={(e) =>
+                            setTermsAcknowledgedMap((prev) => ({
+                              ...prev,
+                              [inv.campaignId]: e.target.checked,
+                            }))
+                          }
+                          className="mt-0.5 size-4 shrink-0 rounded border-zinc-300 text-zinc-900 focus:ring-zinc-900 cursor-pointer"
+                        />
+                        <span>
+                          I confirm and authorize the {inv.hostSharePercent}% host funding
+                          contribution for the selected properties.
+                        </span>
+                      </label>
+                    ) : (
+                      <p className="text-sm font-normal text-emerald-800">
+                        ✓ Authorized for {inv.acceptedListingIds.length}{" "}
+                        {inv.acceptedListingIds.length === 1 ? "property" : "properties"}.
+                      </p>
+                    )}
+                  </div>
+
+                  {/* Right: Action Buttons */}
+                  <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => setDetailsModalInvitation(inv)}
+                      className="rounded-full border border-zinc-300 bg-white px-4 py-2 text-sm font-medium text-zinc-800 hover:bg-zinc-100 cursor-pointer"
+                    >
+                      View Campaign Details
+                    </button>
+
+                    {isLiveOrScheduled && inv.requiresHostAuthorization && (
                       <>
-                        <button
-                          type="button"
-                          disabled={isSubmitting}
-                          onClick={() => handleRespond(inv, "DECLINE")}
-                          className="rounded-xl border border-zinc-300 bg-white px-4 py-2 text-xs font-medium text-zinc-700 hover:bg-zinc-50 cursor-pointer disabled:opacity-50"
-                        >
-                          Decline
-                        </button>
-                        <button
-                          type="button"
-                          disabled={isSubmitting || !termsAcknowledged || selectedListingIds.length === 0}
-                          onClick={() => handleRespond(inv, "ACCEPT")}
-                          className="rounded-xl bg-amber-600 px-4 py-2 text-xs font-medium text-white shadow-xs hover:bg-amber-700 cursor-pointer disabled:opacity-50"
-                        >
-                          {isSubmitting ? "Submitting..." : "Accept Invitation"}
-                        </button>
+                        {isPending && (
+                          <button
+                            type="button"
+                            disabled={isSubmitting}
+                            onClick={() =>
+                              setConfirmActionModal({ invitation: inv, action: "DECLINE" })
+                            }
+                            className="rounded-full border border-zinc-300 bg-white px-4 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-100 disabled:opacity-50 cursor-pointer"
+                          >
+                            Decline Invitation
+                          </button>
+                        )}
+
+                        {isEditableSelection && (
+                          <button
+                            type="button"
+                            disabled={
+                              isSubmitting || !termsAcknowledged || selectedListingIds.length === 0
+                            }
+                            onClick={() => void handleRespond(inv, "ACCEPT")}
+                            className="rounded-full bg-zinc-900 px-5 py-2 text-sm font-medium text-white hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-45 cursor-pointer"
+                          >
+                            {isSubmitting ? "Submitting..." : "Accept & Join"}
+                          </button>
+                        )}
+
+                        {inv.status === "ACCEPTED" && (
+                          <button
+                            type="button"
+                            disabled={isSubmitting}
+                            onClick={() =>
+                              setConfirmActionModal({ invitation: inv, action: "WITHDRAW" })
+                            }
+                            className="rounded-full border border-rose-200 bg-white px-4 py-2 text-sm font-medium text-rose-700 hover:bg-rose-50 disabled:opacity-50 cursor-pointer"
+                          >
+                            Withdraw Participation
+                          </button>
+                        )}
                       </>
-                    ) : isAccepted && !isHomyzFunded ? (
-                      <button
-                        type="button"
-                        disabled={isSubmitting}
-                        onClick={() => handleRespond(inv, "WITHDRAW")}
-                        className="rounded-xl border border-rose-200 bg-white px-4 py-2 text-xs font-medium text-rose-700 hover:bg-rose-50 cursor-pointer disabled:opacity-50"
-                      >
-                        {isSubmitting ? "Withdrawing..." : "Withdraw Participation"}
-                      </button>
-                    ) : !isHomyzFunded ? (
-                      <button
-                        type="button"
-                        disabled={isSubmitting}
-                        onClick={() => handleRespond(inv, "ACCEPT")}
-                        className="rounded-xl bg-zinc-900 px-4 py-2 text-xs font-medium text-white hover:bg-zinc-800 cursor-pointer disabled:opacity-50"
-                      >
-                        {isSubmitting ? "Submitting..." : "Re-join Campaign"}
-                      </button>
-                    ) : null}
+                    )}
                   </div>
                 </div>
-              </div>
+              </article>
             );
           })}
         </div>
       )}
+
+      {/* Modals */}
+      <CampaignDetailsModal
+        invitation={detailsModalInvitation}
+        onClose={() => setDetailsModalInvitation(null)}
+        onOpenAllProperties={(inv) => setPropertiesModalCampaignId(inv.campaignId)}
+      />
+
+      <AllPropertiesModal
+        invitation={propertiesModalInvitation}
+        selectedListingIds={
+          propertiesModalInvitation
+            ? selectedListingsMap[propertiesModalInvitation.campaignId] || []
+            : []
+        }
+        canEditSelection={canEditModalProperties}
+        onToggleListing={handleToggleListing}
+        onToggleSelectAll={handleToggleSelectAll}
+        onClose={() => setPropertiesModalCampaignId(null)}
+      />
+
+      <ConfirmCampaignActionModal
+        pendingAction={confirmActionModal}
+        submitting={Boolean(
+          confirmActionModal && submittingId === confirmActionModal.invitation.campaignId,
+        )}
+        onCancel={() => setConfirmActionModal(null)}
+        onConfirm={() => {
+          if (confirmActionModal) {
+            void handleRespond(confirmActionModal.invitation, confirmActionModal.action);
+          }
+        }}
+      />
     </div>
   );
 }
-

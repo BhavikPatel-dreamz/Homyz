@@ -811,6 +811,15 @@ async function sendMessageNotification(params: {
   });
 }
 
+export type CampaignNotificationEvent =
+  | "NEW_INVITATION"
+  | "TERMS_UPDATED"
+  | "REMINDER"
+  | "PARTICIPATION_ACCEPTED"
+  | "CAMPAIGN_ACTIVATED"
+  | "CAMPAIGN_PAUSED"
+  | "CAMPAIGN_ENDED";
+
 /**
  * Delivers (or re-opens) the single durable bell notification for a host
  * campaign invitation.  The revision is part of the key so changed financial
@@ -822,12 +831,24 @@ async function sendCampaignInvitationNotification(params: {
   campaignId: string;
   campaignVersionId: string;
   remind?: boolean;
+  reason?: "NEW_INVITATION" | "TERMS_UPDATED" | "REMINDER";
+  invitationId?: string;
+  campaignName?: string;
 }): Promise<NotificationDTO> {
+  const invitationRef = params.invitationId || `${params.campaignId}:${params.hostId}`;
+  const reason = params.reason || (params.remind ? "REMINDER" : "NEW_INVITATION");
   const deduplicationKey = `campaign-invitation:${params.campaignId}:${params.campaignVersionId}:${params.hostId}`;
+
   if (params.remind) {
+    const reminderLink = `/host/promotions?campaignId=${encodeURIComponent(params.campaignId)}&invitationId=${encodeURIComponent(invitationRef)}`;
     const reopened = await prisma.notification.updateMany({
       where: { deduplicationKey },
-      data: { isRead: false, readAt: null },
+      data: {
+        isRead: false,
+        readAt: null,
+        title: "Campaign Invitation Reminder",
+        link: reminderLink,
+      },
     });
     if (reopened.count > 0) {
       await invalidateUserNotifications(params.hostId);
@@ -836,20 +857,105 @@ async function sendCampaignInvitationNotification(params: {
     }
   }
 
+  const campaignLabel = params.campaignName ? ` "${params.campaignName}"` : "";
+  const isTermsUpdated = reason === "TERMS_UPDATED";
+  const title = isTermsUpdated
+    ? "Updated Campaign Terms — Renewed Authorization Required"
+    : reason === "REMINDER"
+    ? "Campaign Invitation Reminder"
+    : "New Campaign Invitation";
+  const message = isTermsUpdated
+    ? `Financial terms were updated for promotional campaign${campaignLabel}. Review the updated terms and confirm your property authorization.`
+    : reason === "REMINDER"
+    ? `Reminder: You have a pending invitation for promotional campaign${campaignLabel}. Review the funding terms to accept or decline.`
+    : `You have been invited to participate in a Homyz promotional campaign${campaignLabel}. Review the campaign details and funding terms to accept or decline participation.`;
+
+  const link = isTermsUpdated || reason === "REMINDER"
+    ? `/host/promotions?campaignId=${encodeURIComponent(params.campaignId)}&invitationId=${encodeURIComponent(invitationRef)}`
+    : `/host/promotions?campaignId=${encodeURIComponent(params.campaignId)}`;
+
   return create({
     userId: params.hostId,
     type: NotificationType.PROMOTION,
-    title: "New Campaign Invitation",
-    message: "You have been invited to participate in a Homyz promotional campaign. Review the campaign details and funding terms to accept or decline participation.",
+    title,
+    message,
     entityId: params.campaignId,
     entityType: "host_campaign_invitation",
-    link: `/host/promotions?campaignId=${encodeURIComponent(params.campaignId)}`,
+    link,
     metadata: {
       role: "host",
       recipientRole: "host",
       campaignId: params.campaignId,
       campaignVersionId: params.campaignVersionId,
-      actionLabel: "View Campaign Invitation",
+      invitationId: invitationRef,
+      campaignEvent: reason,
+      actionLabel: isTermsUpdated ? "Review Updated Terms" : "View Campaign Invitation",
+    },
+    deduplicationKey,
+  });
+}
+
+async function sendCampaignLifecycleNotification(params: {
+  hostId: string;
+  campaignId: string;
+  campaignName?: string;
+  event: "PARTICIPATION_ACCEPTED" | "CAMPAIGN_ACTIVATED" | "CAMPAIGN_PAUSED" | "CAMPAIGN_ENDED";
+  invitationId?: string;
+  eventScopeKey?: string;
+}): Promise<NotificationDTO | null> {
+  const userExists = await prisma.user.findUnique({
+    where: { id: params.hostId },
+    select: { id: true },
+  });
+  if (!userExists) return null;
+
+  const campaignLabel = params.campaignName ? `"${params.campaignName}"` : "promotional campaign";
+  const invitationRef = params.invitationId || `${params.campaignId}:${params.hostId}`;
+  const scopeKey = params.eventScopeKey || new Date().toISOString().slice(0, 13);
+  const deduplicationKey = `campaign-lifecycle:${params.event}:${params.campaignId}:${params.hostId}:${scopeKey}`;
+
+  let title = "Campaign Update";
+  let message = `There is an update on ${campaignLabel}.`;
+  let actionLabel = "View Campaign";
+
+  switch (params.event) {
+    case "PARTICIPATION_ACCEPTED":
+      title = "Participation Accepted";
+      message = `Your properties are now authorized to participate in ${campaignLabel}.`;
+      actionLabel = "View Active Participation";
+      break;
+    case "CAMPAIGN_ACTIVATED":
+      title = "Campaign Activated";
+      message = `${campaignLabel} has been resumed and is now active for participating properties.`;
+      actionLabel = "View Campaign";
+      break;
+    case "CAMPAIGN_PAUSED":
+      title = "Campaign Paused";
+      message = `${campaignLabel} has been paused by Homyz. Participating properties will not receive new campaign bookings until resumed.`;
+      actionLabel = "View Campaign";
+      break;
+    case "CAMPAIGN_ENDED":
+      title = "Campaign Ended";
+      message = `${campaignLabel} has ended and is now in your participation history.`;
+      actionLabel = "View History";
+      break;
+  }
+
+  return create({
+    userId: params.hostId,
+    type: NotificationType.PROMOTION,
+    title,
+    message,
+    entityId: params.campaignId,
+    entityType: "host_campaign_update",
+    link: `/host/promotions?campaignId=${encodeURIComponent(params.campaignId)}`,
+    metadata: {
+      role: "host",
+      recipientRole: "host",
+      campaignId: params.campaignId,
+      invitationId: invitationRef,
+      campaignEvent: params.event,
+      actionLabel,
     },
     deduplicationKey,
   });
@@ -867,4 +973,5 @@ export const notificationService = {
   sendHostMessageNotification,
   sendMessageNotification,
   sendCampaignInvitationNotification,
+  sendCampaignLifecycleNotification,
 };

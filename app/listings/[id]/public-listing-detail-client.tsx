@@ -2219,32 +2219,6 @@ export function PublicListingDetailClient({
                     {t("listing_detail_prices_include_all_fees", "Prices include all fees")}
                   </div>
                   <div className="space-y-4 rounded-[30px] border border-zinc-300 bg-[rgba(255,255,255,0.6)] p-6 shadow-[2px_0px_4px_rgba(0,0,0,0.25),0px_2px_4px_rgba(0,0,0,0.25)] sm:p-5">
-                    {campaign && (
-                      <div className="rounded-2xl border border-amber-200 bg-amber-50/90 px-4 py-3 text-sm text-amber-950">
-                        <div className="flex flex-wrap items-start justify-between gap-2">
-                          <div>
-                            <p className="font-semibold">{campaign.promotionalLabel || campaign.heading}</p>
-                            {campaign.offerDescription && campaign.offerDescription.trim().toLocaleLowerCase() !== (campaign.promotionalLabel || campaign.heading).trim().toLocaleLowerCase() && (
-                              <p className="mt-0.5 text-xs text-amber-800">{campaign.offerDescription}</p>
-                            )}
-                          </div>
-                          {campaignCouponCode && <span className="rounded-full border border-amber-300 bg-white px-2.5 py-1 font-mono text-xs font-semibold tracking-wide text-amber-950">{campaignCouponCode}</span>}
-                        </div>
-                        {campaignCouponCode ? (
-                          <p className={`mt-2 text-xs font-medium ${campaignDiscountApplied ? "text-emerald-700" : quote?.couponError ? "text-rose-700" : "text-amber-800"}`} aria-live="polite">
-                            {campaignDiscountApplied
-                              ? `Coupon applied · you save ${formatPrice(quote?.campaignDiscount?.amount || 0, currencyCode)}.`
-                              : quote?.couponError
-                                ? quote.couponError
-                                : checkIn && checkOut
-                                  ? "Checking this coupon against your selected stay…"
-                                  : "Choose dates to calculate your coupon savings."}
-                          </p>
-                        ) : campaign.minStayNights ? (
-                          <p className="mt-2 text-xs text-amber-800">Minimum stay: {campaign.minStayNights} nights.</p>
-                        ) : null}
-                      </div>
-                    )}
                     {bookingSuccess ? (
                       <div className="py-8 text-center space-y-3">
                         <div className="w-12 h-12 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto text-xl font-medium">
@@ -2265,29 +2239,102 @@ export function PublicListingDetailClient({
                       </div>
                     ) : (
                       <>
-                        <div className="flex items-baseline justify-between border-b border-zinc-100 pb-4">
-                          <div>
+                        <div className="flex items-center justify-between gap-3 pb-1">
+                          <div className="min-w-0">
                             {hasDisplayedPriceReduction && quote ? (
-                              <div className="flex items-baseline gap-2">
-                                <span className="text-[20px] font-medium text-[#1F1F1F] underline underline-offset-4">
+                              <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                                <span className="text-[24px] font-medium tracking-tight text-[#1F1F1F] tabular-nums">
                                   {formatPrice(quote.discountedDisplayPrice ?? Math.round((quote.accommodationSubtotal ?? (quote.nightlySubtotal - quote.discountAmount)) / quote.nights), currencyCode)}
                                 </span>
-                                <span className="text-sm text-[#727272] line-through font-normal">
+                                <span className="text-sm font-normal text-[#727272] line-through tabular-nums">
                                   {formatPrice(quote.originalDisplayPrice ?? quote.baseNightlyPrice, currencyCode)}
                                 </span>
-                                <span className="text-base text-[#1F1F1F] font-normal"> / night</span>
+                                <span className="text-sm font-normal text-[#727272]">/ night</span>
                               </div>
                             ) : (
-                              <div>
-                                <span className="text-[20px] font-medium text-[#1F1F1F] underline underline-offset-4">{displayPrice ?? "Price unavailable"}</span>
-                                <span className="text-base text-[#1F1F1F] font-normal"> / night</span>
+                              <div className="flex items-baseline gap-1.5">
+                                <span className="text-[24px] font-medium tracking-tight text-[#1F1F1F] tabular-nums">{displayPrice ?? "Price unavailable"}</span>
+                                <span className="text-sm font-normal text-[#727272]">/ night</span>
                               </div>
                             )}
                           </div>
-                          <span className="text-xs text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full font-medium">
+                          <span className="shrink-0 rounded-full border border-emerald-200/70 bg-emerald-50/90 px-3 py-1 text-xs font-medium text-emerald-700">
                             {isInstantBook ? t("listing_detail_instant_book", "Instant Book") : t("listing_detail_host_approval_required", "Host approval required")}
                           </span>
                         </div>
+
+                        {campaign && (
+                          <div
+                            className={`flex items-center justify-between gap-3 rounded-2xl border px-3.5 py-2.5 transition-colors ${
+                              campaignDiscountApplied
+                                ? "border-emerald-200/80 bg-emerald-50/75"
+                                : quote?.couponError
+                                  ? "border-rose-200/80 bg-rose-50/75"
+                                  : "border-zinc-200/90 bg-zinc-50/90"
+                            }`}
+                          >
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              <span
+                                aria-hidden="true"
+                                className={`flex size-8 shrink-0 items-center justify-center rounded-full ${
+                                  campaignDiscountApplied
+                                    ? "bg-emerald-600 text-white"
+                                    : quote?.couponError
+                                      ? "bg-rose-100 text-rose-700"
+                                      : "bg-[#1F1F1F] text-white"
+                                }`}
+                              >
+                                {campaignDiscountApplied ? (
+                                  <svg className="size-4" viewBox="0 0 20 20" fill="currentColor">
+                                    <path fillRule="evenodd" d="M16.704 5.29a1 1 0 0 1 .006 1.414l-7.25 7.3a1 1 0 0 1-1.42 0l-3.75-3.78a1 1 0 1 1 1.42-1.41l3.04 3.065 6.54-6.583a1 1 0 0 1 1.414-.006Z" clipRule="evenodd" />
+                                  </svg>
+                                ) : (
+                                  <svg className="size-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6">
+                                    <path strokeLinecap="round" strokeLinejoin="round" d="M3.5 10.2V4.5a1 1 0 0 1 1-1h5.7a1 1 0 0 1 .7.3l5.8 5.8a1 1 0 0 1 0 1.4l-4.7 4.7a1 1 0 0 1-1.4 0l-5.8-5.8a1 1 0 0 1-.3-.7Z" />
+                                    <circle cx="7" cy="7" r="1" fill="currentColor" stroke="none" />
+                                  </svg>
+                                )}
+                              </span>
+                              <div className="min-w-0">
+                                <p className="truncate text-sm font-medium capitalize text-[#1F1F1F] leading-tight">
+                                  {campaign.promotionalLabel || campaign.heading}
+                                </p>
+                                {campaignCouponCode ? (
+                                  <p
+                                    className={`mt-0.5 truncate text-xs font-medium leading-tight ${
+                                      campaignDiscountApplied
+                                        ? "text-emerald-700"
+                                        : quote?.couponError
+                                          ? "text-rose-700"
+                                          : "text-[#727272]"
+                                    }`}
+                                    aria-live="polite"
+                                  >
+                                    {campaignDiscountApplied
+                                      ? `Applied · You save ${formatPrice(quote?.campaignDiscount?.amount || 0, currencyCode)}`
+                                      : quote?.couponError
+                                        ? quote.couponError
+                                        : checkIn && checkOut
+                                          ? "Checking coupon for your stay…"
+                                          : campaign.offerDescription || "Choose dates to see your savings"}
+                                  </p>
+                                ) : (
+                                  <p className="mt-0.5 truncate text-xs font-normal text-[#727272] leading-tight">
+                                    {campaign.offerDescription ||
+                                      (campaign.minStayNights
+                                        ? `Minimum stay ${campaign.minStayNights} ${campaign.minStayNights === 1 ? "night" : "nights"}`
+                                        : "Special promotional offer")}
+                                  </p>
+                                )}
+                              </div>
+                            </div>
+                            {campaignCouponCode && (
+                              <span className="shrink-0 rounded-full border border-zinc-200 bg-white px-2.5 py-1 font-mono text-[11px] font-medium tracking-wider text-[#1F1F1F] shadow-2xs">
+                                {campaignCouponCode}
+                              </span>
+                            )}
+                          </div>
+                        )}
 
                         {/* Date Pickers */}
                         <div className={`rounded-[10px] border overflow-hidden divide-y divide-[#727272] bg-[#F3F4F5] text-sm transition-colors ${quoteError && (!checkIn || !checkOut) ? "border-rose-400 ring-2 ring-rose-100" : "border-[#727272]"
@@ -2520,9 +2567,15 @@ export function PublicListingDetailClient({
                             )}
 
                             {quote.campaignDiscount && (
-                              <div className="flex items-center justify-between text-emerald-700 font-medium">
-                                <span>{quote.campaignDiscount.source === "COUPON" && campaignCouponCode ? `Coupon ${campaignCouponCode} · ${quote.campaignDiscount.label}` : quote.campaignDiscount.label}</span>
-                                <span>−{formatPrice(quote.campaignDiscount.amount, currencyCode)}</span>
+                              <div className="flex items-center justify-between gap-3 rounded-xl bg-emerald-50/80 px-3 py-2 text-emerald-800 font-medium">
+                                <span className="min-w-0 truncate">
+                                  {quote.campaignDiscount.source === "COUPON" && campaignCouponCode
+                                    ? `Coupon (${campaignCouponCode})`
+                                    : quote.campaignDiscount.label}
+                                </span>
+                                <span className="shrink-0 tabular-nums">
+                                  −{formatPrice(quote.campaignDiscount.amount, currencyCode)}
+                                </span>
                               </div>
                             )}
 
@@ -3067,6 +3120,11 @@ export function PublicListingDetailClient({
               {checkIn && checkOut
                 ? `${new Intl.DateTimeFormat("en", { month: "short", day: "numeric" }).format(new Date(`${checkIn}T00:00:00`))} – ${new Intl.DateTimeFormat("en", { month: "short", day: "numeric" }).format(new Date(`${checkOut}T00:00:00`))}`
                 : "Choose your dates"}
+              {quote?.campaignDiscount && quote.campaignDiscount.amount > 0 && (
+                <span className="ml-1.5 text-emerald-700">
+                  · Save {formatPrice(quote.campaignDiscount.amount, currencyCode)}
+                </span>
+              )}
             </div>
           </div>
 

@@ -5,9 +5,11 @@ import { AppError } from "@/lib/api/errors";
 import { notificationService } from "@/services/notification.service";
 import {
   type AudienceTargeting,
+  type CampaignEffectiveStatus,
   type CampaignOffer,
   type CampaignPayload,
   type CampaignType,
+  type DiscountType,
   type FundingSource,
   type HostParticipationRecord,
   type HostParticipationStatus,
@@ -78,19 +80,44 @@ export interface HostInvitationSummaryItem {
   campaignId: string;
   campaignName: string;
   publicHeading: string;
+  subtitle: string;
+  description: string;
+  coverImageUrl: string;
+  coverImageAlt: string;
   promotionalLabel: string;
   campaignType: CampaignType;
+  effectiveStatus: CampaignEffectiveStatus;
   discountSummary: string;
   fundingSource: "HOMYZ" | "HOST" | "SHARED";
+  requiresHostAuthorization: boolean;
   hostSharePercent: number;
   platformSharePercent: number;
   startAt: string | null;
   endAt: string | null;
-  status: HostParticipationStatus;
+  status: HostParticipationStatus | "NOT_REQUIRED";
+  invitationId: string | null;
   acceptedListingIds: string[];
   declinedListingIds: string[];
   respondedAt: string | null;
   invitationCampaignVersionId: string | null;
+  financialConditions: {
+    discountType: DiscountType | null;
+    discountValue: number | null;
+    currency: string;
+    maxDiscountPerBooking: number | null;
+    minBookingAmount: number | null;
+    minStayNights: number | null;
+    allowHostDiscountCombinations: boolean;
+    couponCode: string | null;
+  };
+  earningsPreview: {
+    sampleBookingAmount: number;
+    totalDiscountAmount: number;
+    homyzContributionAmount: number;
+    hostContributionAmount: number;
+    estimatedNetAccommodationBase: number;
+    currency: string;
+  };
   eligibleProperties: {
     id: string;
     title: string;
@@ -98,6 +125,7 @@ export interface HostInvitationSummaryItem {
     country: string | null;
     price: number;
     photo: string | null;
+    authorizationStatus: "READY" | "ACCEPTED" | "PENDING" | "DECLINED" | "WITHDRAWN" | "PLATFORM_FUNDED";
   }[];
 }
 
@@ -714,7 +742,7 @@ class CampaignEligibilityService {
     }
 
     const now = new Date().toISOString();
-    const notifications: Array<{ hostId: string; remind: boolean }> = [];
+    const notifications: Array<{ hostId: string; remind: boolean; reason: "NEW_INVITATION" | "TERMS_UPDATED" | "REMINDER" }> = [];
     let invitationsCreated = 0;
     let remindersSent = 0;
     let participationSnapshotBackfilled = false;
@@ -771,7 +799,7 @@ class CampaignEligibilityService {
           notes: null,
         };
         invitationsCreated++;
-        notifications.push({ hostId, remind: false });
+        notifications.push({ hostId, remind: false, reason: termsChanged ? "TERMS_UPDATED" : "NEW_INVITATION" });
       } else if (previous.status === "ACCEPTED" && scopeChanged) {
         // Keep consent for listings the Host already accepted. Newly selected
         // listings remain pending until expressly accepted; an editorial
@@ -788,7 +816,7 @@ class CampaignEligibilityService {
           updatedAt: now,
         };
         invitationsCreated++;
-        notifications.push({ hostId, remind: false });
+        notifications.push({ hostId, remind: false, reason: "NEW_INVITATION" });
       } else if (previous.status === "ACCEPTED" && acceptedTermsFingerprint === currentTermsFingerprint) {
         // Backfill the consent scope while preserving a legitimate legacy
         // acceptance across editorial-only revisions.
@@ -803,7 +831,7 @@ class CampaignEligibilityService {
       } else if (input.resend && previous.status === "PENDING") {
         existing[hostId] = { ...previous, lastNotifiedAt: now, updatedAt: now };
         remindersSent++;
-        notifications.push({ hostId, remind: true });
+        notifications.push({ hostId, remind: true, reason: "REMINDER" });
       } else if (previous && !previous.invitationCampaignVersionId) {
         // Backfill the snapshot without changing a legacy host decision.
         existing[hostId] = {
@@ -823,12 +851,15 @@ class CampaignEligibilityService {
         data: { metadata: metadata as Prisma.InputJsonValue },
       });
       await Promise.all(
-        notifications.map(({ hostId, remind }) =>
+        notifications.map(({ hostId, remind, reason }) =>
           notificationService.sendCampaignInvitationNotification({
             hostId,
             campaignId: content.id,
             campaignVersionId: content.publication!.version.id,
             remind,
+            reason,
+            invitationId: `${content.id}:${hostId}`,
+            campaignName: payload.publicHeading || payload.campaignName,
           }),
         ),
       );
@@ -910,8 +941,154 @@ class CampaignEligibilityService {
     };
   }
 
+  private buildCampaignFinancialSummary(payload: CampaignPayload) {
+    const offer = payload.offer;
+    const fundingSource = (offer.fundingSource || "HOMYZ") as FundingSource;
+    const currency = offer.currency || "SAR";
+    const sampleBookingAmount = Math.max(1000, offer.minBookingAmount || 1000);
+    const discountValue = typeof offer.discountValue === "number" ? offer.discountValue : 0;
+
+    let totalDiscountAmount = 0;
+    if (offer.discountType === "PERCENTAGE") {
+      totalDiscountAmount = Math.round((sampleBookingAmount * discountValue) / 100);
+      if (offer.maxDiscountPerBooking && offer.maxDiscountPerBooking > 0) {
+        totalDiscountAmount = Math.min(totalDiscountAmount, Math.round(offer.maxDiscountPerBooking));
+      }
+    } else if (offer.discountType === "FIXED_AMOUNT") {
+      totalDiscountAmount = Math.min(sampleBookingAmount, Math.round(discountValue));
+    }
+
+    const hostSharePercent =
+      fundingSource === "HOMYZ" ? 0 : fundingSource === "HOST" ? 100 : (offer.hostSharePercent ?? 0);
+    const platformSharePercent =
+      fundingSource === "HOMYZ" ? 100 : fundingSource === "HOST" ? 0 : (offer.platformSharePercent ?? 100 - hostSharePercent);
+
+    const hostContributionAmount =
+      fundingSource === "HOMYZ"
+        ? 0
+        : fundingSource === "HOST"
+        ? totalDiscountAmount
+        : Math.round((totalDiscountAmount * hostSharePercent) / 100);
+    const homyzContributionAmount = Math.max(0, totalDiscountAmount - hostContributionAmount);
+    const estimatedNetAccommodationBase = Math.max(0, sampleBookingAmount - hostContributionAmount);
+
+    return {
+      fundingSource,
+      hostSharePercent,
+      platformSharePercent,
+      financialConditions: {
+        discountType: offer.discountType || null,
+        discountValue: offer.discountValue ?? null,
+        currency,
+        maxDiscountPerBooking: offer.maxDiscountPerBooking ?? null,
+        minBookingAmount: offer.minBookingAmount ?? null,
+        minStayNights: offer.minStayNights ?? null,
+        allowHostDiscountCombinations: Boolean(offer.allowHostDiscountCombinations),
+        couponCode: offer.couponCode || null,
+      },
+      earningsPreview: {
+        sampleBookingAmount,
+        totalDiscountAmount,
+        homyzContributionAmount,
+        hostContributionAmount,
+        estimatedNetAccommodationBase,
+        currency,
+      },
+    };
+  }
+
+  private buildHostInvitationItem(params: {
+    content: {
+      id: string;
+      status: CmsContentStatus;
+      metadata: Prisma.JsonValue | null;
+    };
+    payload: CampaignPayload;
+    effectiveStatus: CampaignEffectiveStatus;
+    hostId: string;
+    matchingListings: Array<{
+      id: string;
+      title: string;
+      city: string | null;
+      country: string | null;
+      price: number;
+      photos: string[];
+    }>;
+    currentParticipation?: HostParticipationRecord;
+  }): HostInvitationSummaryItem {
+    const { content, payload, effectiveStatus, hostId, matchingListings, currentParticipation } = params;
+    const summary = this.buildCampaignFinancialSummary(payload);
+    const requiresHostAuthorization = summary.fundingSource !== "HOMYZ";
+    const status: HostInvitationSummaryItem["status"] = !requiresHostAuthorization
+      ? "NOT_REQUIRED"
+      : currentParticipation?.status || "PENDING";
+
+    const acceptedSet = new Set(currentParticipation?.acceptedListingIds || []);
+    const declinedSet = new Set(currentParticipation?.declinedListingIds || []);
+
+    const discountSummary =
+      payload.offer.discountType === "PERCENTAGE"
+        ? `${payload.offer.discountValue}% off`
+        : `${summary.financialConditions.currency} ${payload.offer.discountValue} off`;
+
+    return {
+      campaignId: content.id,
+      campaignName: payload.campaignName,
+      publicHeading: payload.publicHeading,
+      subtitle: payload.subtitle || "",
+      description: payload.description || "",
+      coverImageUrl: payload.coverImageUrl || "",
+      coverImageAlt: payload.coverImageAlt || payload.publicHeading || payload.campaignName,
+      promotionalLabel: payload.promotionalLabel,
+      campaignType: payload.campaignType,
+      effectiveStatus,
+      discountSummary,
+      fundingSource: summary.fundingSource,
+      requiresHostAuthorization,
+      hostSharePercent: summary.hostSharePercent,
+      platformSharePercent: summary.platformSharePercent,
+      startAt: payload.schedule.startAt,
+      endAt: payload.schedule.endAt,
+      status,
+      invitationId: currentParticipation ? `${content.id}:${hostId}` : null,
+      acceptedListingIds: requiresHostAuthorization
+        ? (currentParticipation?.acceptedListingIds || [])
+        : matchingListings.map((l) => l.id),
+      declinedListingIds: currentParticipation?.declinedListingIds || [],
+      respondedAt: currentParticipation?.respondedAt || null,
+      invitationCampaignVersionId: currentParticipation?.invitationCampaignVersionId || null,
+      financialConditions: summary.financialConditions,
+      earningsPreview: summary.earningsPreview,
+      eligibleProperties: matchingListings.map((l) => {
+        let authorizationStatus: HostInvitationSummaryItem["eligibleProperties"][number]["authorizationStatus"] = "PLATFORM_FUNDED";
+        if (requiresHostAuthorization) {
+          if (status === "WITHDRAWN") {
+            authorizationStatus = "WITHDRAWN";
+          } else if (status === "DECLINED" || declinedSet.has(l.id)) {
+            authorizationStatus = "DECLINED";
+          } else if (status === "ACCEPTED" && acceptedSet.has(l.id)) {
+            authorizationStatus = "ACCEPTED";
+          } else if (status === "ACCEPTED") {
+            authorizationStatus = "PENDING";
+          } else {
+            authorizationStatus = "PENDING";
+          }
+        }
+        return {
+          id: l.id,
+          title: l.title,
+          city: l.city,
+          country: l.country,
+          price: Math.round(l.price / 100),
+          photo: Array.isArray(l.photos) && l.photos[0] ? l.photos[0] : null,
+          authorizationStatus,
+        };
+      }),
+    };
+  }
+
   /**
-   * Retrieves campaign invitations for a specific host.
+   * Retrieves campaign invitations and participation history for a specific host.
    */
   async getHostCampaignInvitations(hostId: string): Promise<HostInvitationSummaryItem[]> {
     // Host invitations are created only for published campaigns. Drafts must
@@ -919,7 +1096,7 @@ class CampaignEligibilityService {
     const contents = await prisma.cmsContent.findMany({
       where: {
         type: CmsContentTypeEnum.PROMOTIONAL_CAMPAIGN,
-        status: CmsContentStatus.PUBLISHED,
+        status: { in: [CmsContentStatus.PUBLISHED, CmsContentStatus.UNPUBLISHED, CmsContentStatus.ARCHIVED] },
       },
       include: {
         publication: {
@@ -932,15 +1109,13 @@ class CampaignEligibilityService {
           take: 1,
         },
       },
+      orderBy: { updatedAt: "desc" },
     });
 
-    // Also get the host's active listings
-    const hostListings = await prisma.listing.findMany({
+    // Fetch all host's non-deleted listings (active ones first; paused/inactive kept for historical invitations)
+    const allHostListings = await prisma.listing.findMany({
       where: {
         hostId,
-        published: true,
-        status: ListingStatus.ACTIVE,
-        isPaused: false,
         deletedAt: null,
       },
       select: {
@@ -953,12 +1128,19 @@ class CampaignEligibilityService {
         propertyType: true,
         isFeatured: true,
         amenities: true,
+        published: true,
+        status: true,
+        isPaused: true,
       },
     });
 
-    if (hostListings.length === 0) return [];
+    if (allHostListings.length === 0) return [];
 
-    const hostListingMap = new Map(hostListings.map((l) => [l.id, l]));
+    const activeHostListings = allHostListings.filter(
+      (l) => l.published && l.status === ListingStatus.ACTIVE && !l.isPaused,
+    );
+    const activeHostListingMap = new Map(activeHostListings.map((l) => [l.id, l]));
+    const allHostListingMap = new Map(allHostListings.map((l) => [l.id, l]));
     const results: HostInvitationSummaryItem[] = [];
 
     for (const content of contents) {
@@ -974,6 +1156,8 @@ class CampaignEligibilityService {
       } catch {
         continue;
       }
+      if (payload.campaignType === "MARKETING") continue;
+
       const metadata = (content.metadata && typeof content.metadata === "object"
         ? content.metadata
         : {}) as Record<string, unknown>;
@@ -982,20 +1166,33 @@ class CampaignEligibilityService {
         paused: metadata.paused === true,
         schedule: payload.schedule,
       });
-      if (effectiveStatus !== "ACTIVE" && effectiveStatus !== "SCHEDULED") continue;
-      if (payload.campaignType === "MARKETING") continue;
 
-      // Check if host has any properties matching the campaign selection
-      const matchingListings: typeof hostListings = [];
+      const hostParticipations = ((metadata.hostParticipations as Record<string, HostParticipationRecord>) || {});
+      const currentParticipation = hostParticipations[hostId];
+      const fundingSource = payload.offer.fundingSource || "HOMYZ";
+
+      const isLiveOrScheduled = effectiveStatus === "ACTIVE" || effectiveStatus === "SCHEDULED";
+
+      // Historical (paused / expired / ended) campaigns are only surfaced if the Host actually
+      // had a persisted participation or invitation record on this campaign.
+      if (!isLiveOrScheduled && !currentParticipation) continue;
+
+      // A host/shared active campaign is visible only after its real, persisted
+      // invitation has been generated. Never fabricate a pending invitation
+      // from a matching property.
+      if (fundingSource !== "HOMYZ" && !currentParticipation) continue;
+
+      // Determine matching properties for this Host
+      const matchingListings: typeof activeHostListings = [];
       const selection = payload.propertySelection;
 
       if (selection.selectionMethod === "MANUAL") {
         for (const id of selection.manualPropertyIds || []) {
-          const l = hostListingMap.get(id);
+          const l = activeHostListingMap.get(id);
           if (l) matchingListings.push(l);
         }
       } else if (selection.selectionMethod === "AUTOMATIC") {
-        for (const l of hostListings) {
+        for (const l of activeHostListings) {
           if (this.doesListingMatchFilter(l, selection.filters)) {
             matchingListings.push(l);
           }
@@ -1004,66 +1201,149 @@ class CampaignEligibilityService {
         // HYBRID
         const manualIds = new Set(selection.manualPropertyIds || []);
         for (const id of selection.manualPropertyIds || []) {
-          const l = hostListingMap.get(id);
+          const l = activeHostListingMap.get(id);
           if (l) matchingListings.push(l);
         }
-        for (const l of hostListings) {
+        for (const l of activeHostListings) {
           if (!manualIds.has(l.id) && this.doesListingMatchFilter(l, selection.filters)) {
             matchingListings.push(l);
           }
         }
       }
 
-      if (matchingListings.length === 0) continue;
+      // If historical campaign had previously invited listings that are no longer active, retain owned references
+      if (matchingListings.length === 0 && currentParticipation) {
+        const historicalIds = [
+          ...(currentParticipation.acceptedListingIds || []),
+          ...(currentParticipation.invitedListingIds || []),
+          ...(currentParticipation.declinedListingIds || []),
+        ];
+        const seen = new Set<string>();
+        for (const id of historicalIds) {
+          if (seen.has(id)) continue;
+          seen.add(id);
+          const l = allHostListingMap.get(id);
+          if (l) matchingListings.push(l);
+        }
+      }
 
-      // Extract host participation status from content metadata
-      const hostParticipations = ((metadata.hostParticipations as Record<string, HostParticipationRecord>) || {});
-      const currentParticipation = hostParticipations[hostId];
+      if (matchingListings.length === 0 && isLiveOrScheduled) continue;
 
-      const fundingSource = payload.offer.fundingSource || "HOMYZ";
-      // A host/shared campaign is visible only after its real, persisted
-      // invitation has been generated. Never fabricate a pending invitation
-      // from a matching property.
-      if (fundingSource !== "HOMYZ" && !currentParticipation) continue;
-      const status: HostParticipationStatus =
-        fundingSource === "HOMYZ"
-          ? "ACCEPTED"
-          : currentParticipation?.status || "PENDING";
-
-      const discountSummary =
-        payload.offer.discountType === "PERCENTAGE"
-          ? `${payload.offer.discountValue}% off`
-          : `${payload.offer.currency || "SAR"} ${payload.offer.discountValue} off`;
-
-      results.push({
-        campaignId: content.id,
-        campaignName: payload.campaignName,
-        publicHeading: payload.publicHeading,
-        promotionalLabel: payload.promotionalLabel,
-        campaignType: payload.campaignType,
-        discountSummary,
-        fundingSource: fundingSource as FundingSource,
-        hostSharePercent: payload.offer.hostSharePercent || 0,
-        platformSharePercent: payload.offer.platformSharePercent || 100,
-        startAt: payload.schedule.startAt,
-        endAt: payload.schedule.endAt,
-        status,
-        acceptedListingIds: currentParticipation?.acceptedListingIds || matchingListings.map((l) => l.id),
-        declinedListingIds: currentParticipation?.declinedListingIds || [],
-        respondedAt: currentParticipation?.respondedAt || null,
-        invitationCampaignVersionId: currentParticipation?.invitationCampaignVersionId || null,
-        eligibleProperties: matchingListings.map((l) => ({
-          id: l.id,
-          title: l.title,
-          city: l.city,
-          country: l.country,
-          price: Math.round(l.price / 100),
-          photo: Array.isArray(l.photos) && l.photos[0] ? l.photos[0] : null,
-        })),
-      });
+      results.push(
+        this.buildHostInvitationItem({
+          content,
+          payload,
+          effectiveStatus,
+          hostId,
+          matchingListings,
+          currentParticipation,
+        }),
+      );
     }
 
     return results;
+  }
+
+  /**
+   * Server-validated lookup for a single campaign deep-link (?campaignId=...) for the authenticated Host.
+   * Ensures unauthorized campaigns, drafts, or other hosts' records are never leaked.
+   */
+  async resolveHostCampaignInvitation(
+    hostId: string,
+    campaignId: string,
+  ): Promise<{
+    accessible: boolean;
+    reasonCode:
+      | "AVAILABLE"
+      | "EXPIRED"
+      | "PAUSED"
+      | "ENDED_OR_ARCHIVED"
+      | "WITHDRAWN"
+      | "DECLINED"
+      | "UNAVAILABLE_OR_UNAUTHORIZED";
+    message: string;
+    campaign: HostInvitationSummaryItem | null;
+  }> {
+    const content = await prisma.cmsContent.findUnique({
+      where: { id: campaignId },
+      include: {
+        publication: { include: { version: true } },
+        versions: { orderBy: { versionNumber: "desc" }, take: 1 },
+      },
+    });
+
+    if (
+      !content ||
+      content.type !== CmsContentTypeEnum.PROMOTIONAL_CAMPAIGN ||
+      content.status === CmsContentStatus.DRAFT
+    ) {
+      return {
+        accessible: false,
+        reasonCode: "UNAVAILABLE_OR_UNAUTHORIZED",
+        message: "This campaign could not be found or is no longer available.",
+        campaign: null,
+      };
+    }
+
+    const hostItems = await this.getHostCampaignInvitations(hostId);
+    const matched = hostItems.find((item) => item.campaignId === campaignId);
+
+    if (matched) {
+      if (matched.effectiveStatus === "EXPIRED") {
+        return {
+          accessible: true,
+          reasonCode: "EXPIRED",
+          message: `The campaign "${matched.publicHeading}" has expired.`,
+          campaign: matched,
+        };
+      }
+      if (matched.effectiveStatus === "PAUSED") {
+        return {
+          accessible: true,
+          reasonCode: "PAUSED",
+          message: `The campaign "${matched.publicHeading}" is currently paused by Homyz.`,
+          campaign: matched,
+        };
+      }
+      if (matched.effectiveStatus === "UNPUBLISHED") {
+        return {
+          accessible: true,
+          reasonCode: "ENDED_OR_ARCHIVED",
+          message: `The campaign "${matched.publicHeading}" has ended and is no longer active.`,
+          campaign: matched,
+        };
+      }
+      if (matched.status === "WITHDRAWN") {
+        return {
+          accessible: true,
+          reasonCode: "WITHDRAWN",
+          message: `You withdrew from "${matched.publicHeading}". It is listed in your Participation History.`,
+          campaign: matched,
+        };
+      }
+      if (matched.status === "DECLINED") {
+        return {
+          accessible: true,
+          reasonCode: "DECLINED",
+          message: `You declined "${matched.publicHeading}". You can still review its details in Participation History.`,
+          campaign: matched,
+        };
+      }
+      return {
+        accessible: true,
+        reasonCode: "AVAILABLE",
+        message: "",
+        campaign: matched,
+      };
+    }
+
+    // Never expose campaign configuration or other hosts' participation when this host wasn't invited or eligible
+    return {
+      accessible: false,
+      reasonCode: "UNAVAILABLE_OR_UNAUTHORIZED",
+      message: "This campaign is no longer available or does not apply to your active properties.",
+      campaign: null,
+    };
   }
 
   /**
@@ -1183,6 +1463,19 @@ class CampaignEligibilityService {
         metadata: meta as Prisma.InputJsonValue,
       },
     });
+
+    if (action === "ACCEPT") {
+      await notificationService
+        .sendCampaignLifecycleNotification({
+          hostId,
+          campaignId,
+          campaignName: payload.publicHeading || payload.campaignName,
+          event: "PARTICIPATION_ACCEPTED",
+          invitationId: `${campaignId}:${hostId}`,
+          eventScopeKey: publication.version.id,
+        })
+        .catch(() => undefined);
+    }
 
     return record;
   }

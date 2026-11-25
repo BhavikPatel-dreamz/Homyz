@@ -27,6 +27,7 @@ import { auditService } from "@/services/audit.service";
 import { cmsMediaService } from "@/services/cms-media.service";
 import { resolveFeaturedDestinations } from "@/services/featured-destinations.service";
 import { campaignEligibilityService } from "@/services/campaign-eligibility.service";
+import { notificationService } from "@/services/notification.service";
 
 export type CampaignListOptions = {
   page?: number;
@@ -964,6 +965,27 @@ class CampaignsService {
       invalidateCmsCache("PROMOTIONAL_CAMPAIGN"),
       invalidateHomepagePropertySectionsCache(),
     ]);
+
+    const participations = (metadata.hostParticipations && typeof metadata.hostParticipations === "object"
+      ? (metadata.hostParticipations as Record<string, { status?: string }>)
+      : {});
+    const affectedHostIds = Object.entries(participations)
+      .filter(([, rec]) => rec?.status === "ACCEPTED" || rec?.status === "PENDING")
+      .map(([hostId]) => hostId);
+    if (affectedHostIds.length > 0) {
+      await Promise.allSettled(
+        affectedHostIds.map((hostId) =>
+          notificationService.sendCampaignLifecycleNotification({
+            hostId,
+            campaignId: id,
+            campaignName: content.title,
+            event: "CAMPAIGN_PAUSED",
+            invitationId: `${id}:${hostId}`,
+          }),
+        ),
+      );
+    }
+
     return transformCampaignView(updated);
   }
 
@@ -1028,6 +1050,27 @@ class CampaignsService {
       invalidateCmsCache("PROMOTIONAL_CAMPAIGN"),
       invalidateHomepagePropertySectionsCache(),
     ]);
+
+    const participations = (metadata.hostParticipations && typeof metadata.hostParticipations === "object"
+      ? (metadata.hostParticipations as Record<string, { status?: string }>)
+      : {});
+    const affectedHostIds = Object.entries(participations)
+      .filter(([, rec]) => rec?.status === "ACCEPTED")
+      .map(([hostId]) => hostId);
+    if (affectedHostIds.length > 0) {
+      await Promise.allSettled(
+        affectedHostIds.map((hostId) =>
+          notificationService.sendCampaignLifecycleNotification({
+            hostId,
+            campaignId: id,
+            campaignName: content.title,
+            event: "CAMPAIGN_ACTIVATED",
+            invitationId: `${id}:${hostId}`,
+          }),
+        ),
+      );
+    }
+
     return transformCampaignView(updated);
   }
 
@@ -1069,10 +1112,33 @@ class CampaignsService {
       description: `Unpublished campaign "${content.title}"`,
     });
 
+    const unpublishMeta = parseMetadata(content.metadata);
+    const participations = (unpublishMeta.hostParticipations && typeof unpublishMeta.hostParticipations === "object"
+      ? (unpublishMeta.hostParticipations as Record<string, { status?: string }>)
+      : {});
+    const affectedHostIds = Object.entries(participations)
+      .filter(([, rec]) => rec?.status === "ACCEPTED" || rec?.status === "PENDING")
+      .map(([hostId]) => hostId);
+
     await Promise.all([
       invalidateCmsCache("PROMOTIONAL_CAMPAIGN"),
       invalidateHomepagePropertySectionsCache(),
     ]);
+
+    if (affectedHostIds.length > 0) {
+      await Promise.allSettled(
+        affectedHostIds.map((hostId) =>
+          notificationService.sendCampaignLifecycleNotification({
+            hostId,
+            campaignId: id,
+            campaignName: content.title,
+            event: "CAMPAIGN_ENDED",
+            invitationId: `${id}:${hostId}`,
+          }),
+        ),
+      );
+    }
+
     return transformCampaignView(updated);
   }
 

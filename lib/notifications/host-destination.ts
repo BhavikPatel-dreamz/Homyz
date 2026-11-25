@@ -31,6 +31,7 @@ const VALID_HOST_SECTIONS = [
   "/host/calendar",
   "/host/messages",
   "/host/listings",
+  "/host/promotions",
   "/host/earnings",
   "/host/insights",
   "/host/reviews",
@@ -193,6 +194,23 @@ export function resolveNotificationRoute(
     cleanIdentifier(metadata.reviewId) ||
     extractParamFromLink(rawLink, /\/reviews\/([^/?#]+)/);
 
+  const isCampaignEntity =
+    entityType.includes("campaign") ||
+    entityType === "host_campaign_invitation" ||
+    entityType === "host_campaign_update" ||
+    rawLink.startsWith("/host/promotions") ||
+    Boolean(metadata.campaignId);
+
+  const campaignId =
+    cleanIdentifier(metadata.campaignId) ||
+    (isCampaignEntity ? cleanIdentifier(notification.entityId) : undefined) ||
+    extractQueryParam(rawLink, "campaignId") ||
+    extractParamFromLink(rawLink, /\/promotions\/([^/?#]+)/);
+
+  const invitationId =
+    cleanIdentifier(metadata.invitationId) ||
+    extractQueryParam(rawLink, "invitationId");
+
   const isLicense = isSaudiLicenseOrRegulation(entityType, title, message, rawLink);
 
   // ── 1. CLASSIFY CONTEXT ──────────────────────────────────────────────────
@@ -207,6 +225,7 @@ export function resolveNotificationRoute(
   } else if (
     entityType === "host_booking" ||
     entityType === "host_conversation" ||
+    isCampaignEntity ||
     entityType.startsWith("listing") ||
     isLicense ||
     entityType.includes("payout") ||
@@ -282,6 +301,8 @@ export function resolveNotificationRoute(
       caseId,
       transactionId,
       reviewId,
+      campaignId,
+      invitationId,
       isLicense,
     });
   } else if (context === "TRAVELLER") {
@@ -323,6 +344,8 @@ function resolveHostPath(params: {
   caseId?: string;
   transactionId?: string;
   reviewId?: string;
+  campaignId?: string;
+  invitationId?: string;
   isLicense: boolean;
 }): string {
   const {
@@ -337,8 +360,25 @@ function resolveHostPath(params: {
     caseId,
     transactionId,
     reviewId,
+    campaignId,
+    invitationId,
     isLicense,
   } = params;
+
+  // 0. Enrich Host campaign / promotion links when stored link lacks campaignId
+  if (
+    campaignId &&
+    (entityType.includes("campaign") ||
+      rawLink === "/host/promotions" ||
+      rawLink.startsWith("/host/promotions"))
+  ) {
+    const search = new URLSearchParams();
+    search.set("campaignId", campaignId);
+    if (invitationId) {
+      search.set("invitationId", invitationId);
+    }
+    return `/host/promotions?${search.toString()}`;
+  }
 
   // 1. Direct valid Host link check
   if (rawLink && !isUnsafeUrl(rawLink) && rawLink.startsWith("/host/")) {
@@ -351,6 +391,23 @@ function resolveHostPath(params: {
     if (isApproved) {
       return rawLink;
     }
+  }
+
+  // 1b. Host Promotions & Campaigns fallback (e.g. legacy / missing link notifications)
+  if (
+    campaignId ||
+    entityType.includes("campaign") ||
+    rawLink.includes("/host/promotions")
+  ) {
+    if (campaignId) {
+      const search = new URLSearchParams();
+      search.set("campaignId", campaignId);
+      if (invitationId) {
+        search.set("invitationId", invitationId);
+      }
+      return `/host/promotions?${search.toString()}`;
+    }
+    return "/host/promotions";
   }
 
   // 2. Bookings

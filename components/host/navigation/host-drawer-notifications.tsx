@@ -567,9 +567,13 @@ export function HostDrawerNotifications({
                     <p className="text-xs font-normal text-zinc-600 dark:text-zinc-400 mt-1 line-clamp-2 leading-relaxed break-words">
                       {item.message}
                     </p>
-                    {item.entityType === "host_campaign_invitation" && item.link && (
+                    {(item.entityType?.includes("campaign") ||
+                      (typeof item.link === "string" && item.link.startsWith("/host/promotions"))) && (
                       <span className="mt-2 inline-flex text-xs font-medium text-emerald-700 dark:text-emerald-400">
-                        View Campaign Invitation →
+                        {typeof (item.metadata as Record<string, unknown> | null)?.actionLabel === "string"
+                          ? String((item.metadata as Record<string, unknown>).actionLabel)
+                          : "View Campaign Details"}{" "}
+                        →
                       </span>
                     )}
                   </div>

@@ -1226,7 +1226,7 @@ export function CampaignModal({
                     <option value="CAMPAIGN_PROPERTIES">Show Campaign Property Results</option>
                     <option value="DESTINATION">Link to Featured Destination</option>
                     <option value="PROPERTY">Link to Specific Published Listing</option>
-                    <option value="INTERNAL_PAGE">Internal Platform Route (/search, /destinations, etc.)</option>
+                    {/* <option value="INTERNAL_PAGE">Internal Platform Route (/search, /destinations, etc.)</option> */}
                   </select>
                 </div>
 
