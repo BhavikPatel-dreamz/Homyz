@@ -1538,3 +1538,112 @@ export function validateHomepageSectionsConfiguration(input: unknown): HomepageS
   }
   return configuration;
 }
+
+export interface CampaignDisplayMetadata {
+  campaignId: string;
+  campaignName: string | null;
+  publicHeading: string | null;
+  publicationStatus?: string | null;
+}
+
+export interface HomepageSectionDisplaySummary {
+  displayName: string;
+  campaignLabel: string;
+  campaignName: string | null;
+  presentationLabel: string;
+  isCampaignPlacement: boolean;
+  isMissingCampaign: boolean;
+  hasHeadingOverride: boolean;
+}
+
+const CAMPAIGN_PRESENTATION_DISPLAY_LABELS: Record<CampaignSectionTemplateId, string> = {
+  CAMPAIGN_HERO: "Hero Banner",
+  CAMPAIGN_PROPERTY_CAROUSEL: "Property Carousel",
+  CAMPAIGN_DESTINATION_SPOTLIGHT: "Destination Spotlight",
+  CAMPAIGN_HERO_AND_PROPERTY_CAROUSEL: "Hero + Property Carousel",
+};
+
+function humanizeTemplateId(templateId: string): string {
+  return templateId
+    .toLowerCase()
+    .split("_")
+    .filter(Boolean)
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(" ");
+}
+
+export function getHomepageSectionTypeLabel(templateId: string): string {
+  if (isCampaignPresentationTemplate(templateId)) {
+    return CAMPAIGN_PRESENTATION_DISPLAY_LABELS[templateId];
+  }
+  const registered = (SECTION_TEMPLATE_REGISTRY as Record<string, SectionTemplateDefinition>)[templateId];
+  return registered?.name || humanizeTemplateId(templateId);
+}
+
+/**
+ * Resolves a human-readable display name for any homepage section using the
+ * unified priority:
+ * 1. Explicit section heading override
+ * 2. Published campaign name
+ * 3. Published campaign headline
+ * 4. Meaningful section type label (or "Unavailable Campaign" for missing refs)
+ */
+export function resolveHomepageSectionDisplayName(
+  section: Pick<SectionConfig, "templateId" | "title" | "campaignId">,
+  campaignsById?: Record<string, CampaignDisplayMetadata | undefined> | null,
+): HomepageSectionDisplaySummary {
+  const isCampaignPlacement = isCampaignPresentationTemplate(section.templateId);
+  const headingOverride = section.title?.trim() || "";
+  const presentationLabel = getHomepageSectionTypeLabel(section.templateId);
+
+  if (!isCampaignPlacement) {
+    return {
+      displayName: headingOverride || presentationLabel,
+      campaignLabel: "",
+      campaignName: null,
+      presentationLabel,
+      isCampaignPlacement: false,
+      isMissingCampaign: false,
+      hasHeadingOverride: Boolean(headingOverride),
+    };
+  }
+
+  const campaign = section.campaignId ? campaignsById?.[section.campaignId] ?? null : null;
+  const resolvedCampaignName = campaign?.campaignName?.trim() || "";
+  const resolvedCampaignHeadline = campaign?.publicHeading?.trim() || "";
+  const bestCampaignTitle = resolvedCampaignName || resolvedCampaignHeadline;
+  const isMissingCampaign = Boolean(section.campaignId && !campaign);
+  const campaignLabel = bestCampaignTitle || (section.campaignId ? "Unavailable Campaign" : "Not selected");
+
+  const displayName =
+    headingOverride ||
+    bestCampaignTitle ||
+    (section.campaignId ? "Unavailable Campaign" : presentationLabel);
+
+  return {
+    displayName,
+    campaignLabel,
+    campaignName: resolvedCampaignName || resolvedCampaignHeadline || null,
+    presentationLabel,
+    isCampaignPlacement: true,
+    isMissingCampaign,
+    hasHeadingOverride: Boolean(headingOverride),
+  };
+}
+
+/**
+ * Formats dropdown labels for the Campaign Homepage Position selector so campaign
+ * placements appear as "<Campaign Name> — <Presentation Style>" and regular
+ * sections show their configured heading without raw IDs or section keys.
+ */
+export function resolveHomepagePositionOptionLabel(
+  section: Pick<SectionConfig, "templateId" | "title" | "campaignId">,
+  campaignsById?: Record<string, CampaignDisplayMetadata | undefined> | null,
+): string {
+  const summary = resolveHomepageSectionDisplayName(section, campaignsById);
+  if (!summary.isCampaignPlacement) {
+    return summary.displayName;
+  }
+  const titlePart = summary.hasHeadingOverride ? summary.displayName : summary.campaignLabel;
+  return `${titlePart} — ${summary.presentationLabel}`;
+}

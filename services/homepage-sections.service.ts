@@ -3,7 +3,9 @@ import { prisma } from "@/lib/db/prisma";
 import { AppError } from "@/lib/api/errors";
 import type { AuthUser } from "@/lib/auth/types";
 import {
+  type CampaignDisplayMetadata,
   isCampaignPresentationTemplate,
+  resolveHomepagePositionOptionLabel,
   type CampaignSectionTemplateId,
   type HomepageSectionsConfiguration,
   type SectionConfig,
@@ -226,20 +228,76 @@ export type CampaignPlacementAvailability = {
   message?: string;
 };
 
+type LoadedCampaignRecord = {
+  id: string;
+  title: string;
+  status: CmsContentStatus;
+  metadata: unknown;
+  publication: { version: { id: string; payload: unknown } } | null;
+  versions: Array<{ payload: unknown }>;
+};
+
+async function loadReferencedCampaignsMap(sections: SectionConfig[]): Promise<Map<string, LoadedCampaignRecord>> {
+  const campaignIds = [
+    ...new Set(
+      sections
+        .filter((section) => isCampaignPresentationTemplate(section.templateId) && Boolean(section.campaignId))
+        .map((section) => section.campaignId!),
+    ),
+  ];
+  if (!campaignIds.length) return new Map();
+
+  const campaigns = await prisma.cmsContent.findMany({
+    where: { id: { in: campaignIds }, type: CmsContentTypeEnum.PROMOTIONAL_CAMPAIGN },
+    select: {
+      id: true,
+      title: true,
+      status: true,
+      metadata: true,
+      publication: { select: { version: { select: { id: true, payload: true } } } },
+      versions: { orderBy: { versionNumber: "desc" }, take: 1, select: { payload: true } },
+    },
+  });
+  return new Map(campaigns.map((campaign) => [campaign.id, campaign as LoadedCampaignRecord]));
+}
+
+function buildCampaignDisplayMetadata(
+  campaignsById: Map<string, LoadedCampaignRecord>,
+): Record<string, CampaignDisplayMetadata> {
+  const result: Record<string, CampaignDisplayMetadata> = {};
+  for (const [id, campaign] of campaignsById) {
+    const rawPayload = campaign.publication?.version?.payload ?? campaign.versions?.[0]?.payload;
+    let campaignName: string | null = null;
+    let publicHeading: string | null = null;
+    if (rawPayload && typeof rawPayload === "object" && !Array.isArray(rawPayload)) {
+      const record = rawPayload as Record<string, unknown>;
+      if (typeof record.campaignName === "string" && record.campaignName.trim()) {
+        campaignName = record.campaignName.trim();
+      }
+      if (typeof record.publicHeading === "string" && record.publicHeading.trim()) {
+        publicHeading = record.publicHeading.trim();
+      }
+    }
+    result[id] = {
+      campaignId: id,
+      campaignName: campaignName || campaign.title?.trim() || null,
+      publicHeading,
+      publicationStatus: campaign.status,
+    };
+  }
+  return result;
+}
+
 async function getCampaignPlacementAvailability(
   configuration: HomepageSectionsConfiguration,
+  preloadedCampaigns?: Map<string, LoadedCampaignRecord>,
 ): Promise<Record<string, CampaignPlacementAvailability>> {
   const placements = configuration.sections.filter((section) =>
     isCampaignPresentationTemplate(section.templateId) && Boolean(section.campaignId),
   );
-  const campaignIds = [...new Set(placements.map((section) => section.campaignId!))];
-  if (!campaignIds.length) return {};
+  if (!placements.length) return {};
 
-  const campaigns = await prisma.cmsContent.findMany({
-    where: { id: { in: campaignIds }, type: CmsContentTypeEnum.PROMOTIONAL_CAMPAIGN },
-    include: { publication: { include: { version: true } } },
-  });
-  const campaignsById = new Map(campaigns.map((campaign) => [campaign.id, campaign]));
+  const campaignsById = preloadedCampaigns || await loadReferencedCampaignsMap(placements);
   const propertyEligibility = new Map<string, Promise<boolean>>();
 
   const isPropertyPlacement = (templateId: string) =>
@@ -475,10 +533,7 @@ async function createRevision(params: {
     expectedRevisionNumber: params.expectedRevisionNumber,
   });
 
-  return {
-    ...state,
-    campaignPlacementAvailability: await getCampaignPlacementAvailability(state.draftConfiguration),
-  };
+  return buildAdminHomepageResponse(state);
 }
 
 export type CampaignPlacementPosition = {
@@ -662,13 +717,27 @@ async function getRecommendedCampaignPresentation(campaignId: string): Promise<C
   return "CAMPAIGN_HERO";
 }
 
+async function buildAdminHomepageResponse(state: ReturnType<typeof summarize>) {
+  const allSections = [
+    ...state.draftConfiguration.sections,
+    ...(state.publishedConfiguration?.sections || []),
+  ];
+  const campaignsById = await loadReferencedCampaignsMap(allSections);
+  const [campaignPlacementAvailability, campaignMetadata] = await Promise.all([
+    getCampaignPlacementAvailability(state.draftConfiguration, campaignsById),
+    Promise.resolve(buildCampaignDisplayMetadata(campaignsById)),
+  ]);
+  return {
+    ...state,
+    campaignPlacementAvailability,
+    campaignMetadata,
+  };
+}
+
 class HomepageSectionsService {
   async getAdminState() {
     const state = summarize(await findHomepage());
-    return {
-      ...state,
-      campaignPlacementAvailability: await getCampaignPlacementAvailability(state.draftConfiguration),
-    };
+    return buildAdminHomepageResponse(state);
   }
 
   async getPublishedConfiguration(): Promise<HomepageSectionsConfiguration | null> {
@@ -720,18 +789,17 @@ class HomepageSectionsService {
     });
     await invalidateHomepagePropertySectionsCache();
     const state = summarize(await findHomepage());
-    return {
-      ...state,
-      campaignPlacementAvailability: await getCampaignPlacementAvailability(state.draftConfiguration),
-    };
+    return buildAdminHomepageResponse(state);
   }
 
   async getCampaignPlacementState(campaignId: string, savedPlacementId?: string) {
     const homepageRecord = await findHomepage();
     const homepage = summarize(homepageRecord);
     const campaignPlacements = campaignPlacementsFor(campaignId, homepage);
+    const campaignsById = await loadReferencedCampaignsMap(homepage.draftConfiguration.sections);
+    const campaignMetadata = buildCampaignDisplayMetadata(campaignsById);
     const draftAvailability = campaignPlacements.length
-      ? await getCampaignPlacementAvailability({ sections: campaignPlacements })
+      ? await getCampaignPlacementAvailability({ sections: campaignPlacements }, campaignsById)
       : {};
     const placements = campaignPlacements.map((placement) => {
       const draftSections = homepage.draftConfiguration.sections;
@@ -757,12 +825,10 @@ class HomepageSectionsService {
     return {
       placements,
       savedPlacementId,
-      positionOptions: homepage.draftConfiguration.sections
-        .filter((section) => section.campaignId !== campaignId)
-        .map((section) => ({
-          id: sectionIdentity(section),
-          label: section.title || section.sectionKey,
-        })),
+      positionOptions: homepage.draftConfiguration.sections.map((section) => ({
+        id: sectionIdentity(section),
+        label: resolveHomepagePositionOptionLabel(section, campaignMetadata),
+      })),
       draftRevisionNumber: homepage.draftRevisionNumber,
       publishedRevisionNumber: homepage.publishedRevisionNumber,
       // Scoped publishing can create a draft and a published revision in one

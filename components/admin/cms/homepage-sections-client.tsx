@@ -6,8 +6,13 @@ import { toast } from "@/components/ui/toast";
 import { CountrySelect } from "@/components/admin/cms/country-select";
 import { CitySelect } from "@/components/admin/cms/city-select";
 import { PropertyCategorySelect } from "@/components/admin/cms/property-category-select";
-import { getSectionTypeConfig as getRegistrySectionTypeConfig } from "@/lib/cms/section-registry";
-import { isCampaignPresentationTemplate, type SectionTemplateId } from "@/lib/cms/section-registry";
+import {
+  getSectionTypeConfig as getRegistrySectionTypeConfig,
+  isCampaignPresentationTemplate,
+  resolveHomepageSectionDisplayName,
+  type CampaignDisplayMetadata,
+  type SectionTemplateId,
+} from "@/lib/cms/section-registry";
 import type { SectionTypeConfig, SectionEditorTab, RequiredField, FilterField, SectionResolverType } from "@/lib/cms/section-registry";
 import {
   AdminPageSkeleton,
@@ -224,10 +229,10 @@ const ROW_TYPE_LABELS: Record<string, { label: string; color: string; icon: stri
   POPULAR_HOMES_IN_COUNTRY: { label: "Popular Homes in Your Country", color: "bg-blue-100 text-blue-800", icon: "🏘️" },
   NEWLY_ADDED_IN_COUNTRY: { label: "Newly Added in Your Country", color: "bg-indigo-100 text-indigo-800", icon: "🆕" },
   RECOMMENDED_IN_COUNTRY: { label: "Recommended in Your Country", color: "bg-cyan-100 text-cyan-800", icon: "🎯" },
-  CAMPAIGN_HERO: { label: "Campaign Hero Banner", color: "bg-indigo-100 text-indigo-800", icon: "✨" },
-  CAMPAIGN_PROPERTY_CAROUSEL: { label: "Campaign Property Carousel", color: "bg-indigo-100 text-indigo-800", icon: "🏡" },
-  CAMPAIGN_DESTINATION_SPOTLIGHT: { label: "Campaign Destination Spotlight", color: "bg-indigo-100 text-indigo-800", icon: "📍" },
-  CAMPAIGN_HERO_AND_PROPERTY_CAROUSEL: { label: "Hero Banner + Property Carousel", color: "bg-indigo-100 text-indigo-800", icon: "✨" },
+  CAMPAIGN_HERO: { label: "Hero Banner", color: "bg-indigo-100 text-indigo-800", icon: "✨" },
+  CAMPAIGN_PROPERTY_CAROUSEL: { label: "Property Carousel", color: "bg-indigo-100 text-indigo-800", icon: "🏡" },
+  CAMPAIGN_DESTINATION_SPOTLIGHT: { label: "Destination Spotlight", color: "bg-indigo-100 text-indigo-800", icon: "📍" },
+  CAMPAIGN_HERO_AND_PROPERTY_CAROUSEL: { label: "Hero + Property Carousel", color: "bg-indigo-100 text-indigo-800", icon: "✨" },
 };
 
 // Type config lookup for templates
@@ -922,6 +927,7 @@ function SectionRow({
   countryPreview,
   countsLoading = false,
   campaignAvailability,
+  campaignMetadata,
 }: {
   section: Section;
   index: number;
@@ -938,8 +944,10 @@ function SectionRow({
   countryPreview?: CountryAwarePreview;
   countsLoading?: boolean;
   campaignAvailability?: CampaignPlacementAvailability;
+  campaignMetadata?: Record<string, CampaignDisplayMetadata>;
 }) {
-  const isCampaignPlacement = isCampaignPresentationTemplate(section.templateId);
+  const sectionDisplay = resolveHomepageSectionDisplayName(section, campaignMetadata);
+  const isCampaignPlacement = sectionDisplay.isCampaignPlacement;
   // Campaign placements deliberately have no propertyQuery. Use a display-only
   // fallback for old/incomplete ordinary rows, never for campaign resolution.
   const query = section.propertyQuery ?? defaultPropertyQuery(section.templateId);
@@ -1016,7 +1024,7 @@ function SectionRow({
           <button
             type="button"
             className="cursor-grab p-1 text-zinc-400 hover:text-zinc-600"
-            aria-label={`Drag ${section.title || section.sectionKey}`}
+            aria-label={`Drag ${sectionDisplay.displayName}`}
             onClick={(e) => e.stopPropagation()}
           >
             <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
@@ -1026,9 +1034,9 @@ function SectionRow({
           <span className="mt-1.5 w-6 text-center text-xs text-zinc-400 font-medium">{index + 1}</span>
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
-              <h3 className="font-medium text-zinc-900 truncate">{section.title || section.sectionKey}</h3>
-              {validationErrors?.length && (
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-amber-100 text-amber-800" title={validationErrors.join("; ")}>
+              <h3 className="font-medium text-zinc-900 truncate">{sectionDisplay.displayName}</h3>
+              {Boolean(validationErrors?.length) && (
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-amber-100 text-amber-800" title={validationErrors?.join("; ")}>
                   <svg className="w-3 h-3" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"/></svg>
                   Invalid
                 </span>
@@ -1056,7 +1064,9 @@ function SectionRow({
             <div className="mt-1 flex flex-wrap items-center gap-3 text-xs text-zinc-500">
               {isCampaignPlacement ? (
                 <>
-                  <span className="font-medium text-indigo-700">Campaign: {section.campaignId || "Not selected"}</span>
+                  <span className={`font-medium ${sectionDisplay.isMissingCampaign ? "text-rose-700" : "text-indigo-700"}`}>
+                    Campaign: {sectionDisplay.campaignLabel}
+                  </span>
                   {(section.templateId === "CAMPAIGN_PROPERTY_CAROUSEL" || section.templateId === "CAMPAIGN_HERO_AND_PROPERTY_CAROUSEL") && <span>Max: {section.maxProperties ?? 12}</span>}
                   {campaignAvailability?.message && <span className="text-amber-700">{campaignAvailability.message}</span>}
                 </>
@@ -1213,6 +1223,7 @@ function SectionEditorPanel({
   previewError,
   allSections,
   isCreating = false,
+  campaignMetadata,
 }: {
   section: Section;
   onClose: () => void;
@@ -1224,8 +1235,10 @@ function SectionEditorPanel({
   previewError: string | null;
   allSections: Section[];
   isCreating?: boolean;
+  campaignMetadata?: Record<string, CampaignDisplayMetadata>;
 }) {
-  const isCampaignPlacement = isCampaignPresentationTemplate(section.templateId);
+  const sectionDisplay = resolveHomepageSectionDisplayName(section, campaignMetadata);
+  const isCampaignPlacement = sectionDisplay.isCampaignPlacement;
   // Campaign placements inherit their listing rules from the campaign and do
   // not persist a propertyQuery. The editor still needs safe initial values for
   // its shared local state, but must not write those values back to the record.
@@ -1452,10 +1465,12 @@ function SectionEditorPanel({
 
   const renderBasicTab = () => (
     <div className="space-y-4">
-      {isCampaignPresentationTemplate(section.templateId) && (
+      {isCampaignPlacement && (
         <div className="rounded-xl border border-indigo-200 bg-indigo-50 p-3 text-sm text-indigo-950">
           <p className="font-medium">Campaign placement</p>
-          <p className="mt-1 text-xs text-indigo-800">Campaign ID: {section.campaignId || "No campaign selected"}. Property and audience rules are inherited from its published campaign.</p>
+          <p className="mt-1 text-xs text-indigo-800">
+            Campaign: {sectionDisplay.campaignLabel} · {sectionDisplay.presentationLabel}. Property and audience rules are inherited from its published campaign.
+          </p>
           {(section.templateId === "CAMPAIGN_PROPERTY_CAROUSEL" || section.templateId === "CAMPAIGN_HERO_AND_PROPERTY_CAROUSEL") && (
             <label className="mt-3 block text-xs font-medium text-indigo-950">Maximum displayed properties
               <input
@@ -1471,11 +1486,17 @@ function SectionEditorPanel({
         </div>
       )}
       <div>
-        <label className="block text-xs font-medium text-zinc-700 mb-1">Section Heading</label>
+        <label className="block text-xs font-medium text-zinc-700 mb-1">
+          {isCampaignPlacement ? "Section Heading Override (Optional)" : "Section Heading"}
+        </label>
         <input
           value={localTitle}
           onChange={(e) => setLocalTitle(e.target.value)}
-          placeholder="e.g., Luxury Villas in Riyadh"
+          placeholder={
+            isCampaignPlacement
+              ? sectionDisplay.campaignName || "Optional section heading override"
+              : "e.g., Luxury Villas in Riyadh"
+          }
           className="w-full rounded-xl border border-zinc-200 px-3 py-2 text-sm focus:border-zinc-900 focus:ring-zinc-200"
         />
       </div>
@@ -2260,6 +2281,7 @@ export function HomepageSectionsClient() {
   const [sectionCounts, setSectionCounts] = useState<Record<string, number>>({});
   const [countryPreviews, setCountryPreviews] = useState<Record<string, CountryAwarePreview>>({});
   const [campaignPlacementAvailability, setCampaignPlacementAvailability] = useState<Record<string, CampaignPlacementAvailability>>({});
+  const [campaignMetadata, setCampaignMetadata] = useState<Record<string, CampaignDisplayMetadata>>({});
   // Section type selector modal
   const [showTypeSelector, setShowTypeSelector] = useState(false);
   const [selectedTemplateId, setSelectedTemplateId] = useState<SectionTemplateId | null>(null);
@@ -2283,6 +2305,7 @@ export function HomepageSectionsClient() {
       setRevision(data.homepage.revisionNumber ?? data.homepage.draftRevisionNumber);
       setStatus(data.homepage.status || "UNCONFIGURED");
       setCampaignPlacementAvailability(data.homepage.campaignPlacementAvailability || {});
+      setCampaignMetadata(data.homepage.campaignMetadata || {});
 
       // Fetch section counts for published configuration using same resolver as homepage
       if (publishedConfig) {
@@ -2497,6 +2520,7 @@ export function HomepageSectionsClient() {
       setRevision(state.revisionNumber ?? state.draftRevisionNumber);
       setStatus(state.status);
       setCampaignPlacementAvailability(state.campaignPlacementAvailability || {});
+      setCampaignMetadata(state.campaignMetadata || {});
       
       // Show cache clearing state
       setClearingCache(true);
@@ -2529,6 +2553,7 @@ export function HomepageSectionsClient() {
       setPublishedConfiguration(state.publishedConfiguration ? normalize(state.publishedConfiguration) : null);
       setStatus(state.status);
       setCampaignPlacementAvailability(state.campaignPlacementAvailability || {});
+      setCampaignMetadata(state.campaignMetadata || {});
       
       // Show cache clearing state
       setClearingCache(true);
@@ -2557,16 +2582,17 @@ export function HomepageSectionsClient() {
 
   const handleDuplicateSection = useCallback((section: Section) => {
     const duplicated = newSection(configuration.sections.length);
+    const displayLabel = resolveHomepageSectionDisplayName(section, campaignMetadata).displayName;
     const newSectionData: Section = {
       ...section,
       ...duplicated,
       id: duplicated.id,
       sectionKey: `${section.sectionKey}-copy-${Date.now()}`,
-      title: `${section.title || section.sectionKey} (Copy)`,
+      title: `${displayLabel} (Copy)`,
       displayOrder: configuration.sections.length,
     };
     update((current) => ({ sections: [...current.sections, newSectionData] }));
-  }, [configuration.sections.length, update]);
+  }, [configuration.sections.length, campaignMetadata, update]);
 
   const handleCloseEditor = useCallback(() => {
     setEditingSection(null);
@@ -2719,6 +2745,7 @@ export function HomepageSectionsClient() {
               countryPreview={countryPreviews[section.id] || countryPreviews[section.sectionKey]}
               countsLoading={countsLoading}
               campaignAvailability={campaignPlacementAvailability[section.id] || campaignPlacementAvailability[section.sectionKey]}
+              campaignMetadata={campaignMetadata}
             />
           ))}
         </div>
@@ -2742,6 +2769,7 @@ export function HomepageSectionsClient() {
           previewError={previewError}
           allSections={configuration.sections}
           isCreating={creatingSection}
+          campaignMetadata={campaignMetadata}
         />
       )}
 

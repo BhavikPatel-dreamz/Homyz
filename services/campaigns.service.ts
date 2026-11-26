@@ -159,33 +159,35 @@ export function transformCampaignView(content: {
     const selectedListingIds = payload?.propertySelection?.selectionMethod === "MANUAL"
       ? payload.propertySelection.manualPropertyIds || []
       : [];
-    const acceptedListingIds = new Set(
-      records
-        .filter((record) => record.status === "ACCEPTED" && record.termsAcknowledged === true)
-        .flatMap((record) => record.acceptedListingIds || []),
+    const acceptedRecords = records.filter(
+      (record) =>
+        record.status === "ACCEPTED" &&
+        record.termsAcknowledged === true &&
+        Array.isArray(record.acceptedListingIds) &&
+        record.acceptedListingIds.length > 0,
     );
+    const acceptedListingIds = new Set(acceptedRecords.flatMap((record) => record.acceptedListingIds || []));
     const acceptedSelectedProperties = selectedListingIds.filter((id) => acceptedListingIds.has(id)).length;
-    const allManualPropertiesAccepted = selectedListingIds.length > 0
-      && acceptedSelectedProperties === selectedListingIds.length;
+    const allManualPropertiesAccepted =
+      selectedListingIds.length > 0 && acceptedSelectedProperties === selectedListingIds.length;
     if (records.length === 0) {
       hostParticipationSummary = "Pending Invitations";
       financialReadiness = "AWAITING_HOST_AUTHORIZATION";
-    } else {
-      const acceptedCount = records.filter((r) => r.status === "ACCEPTED").length;
-      const totalCount = records.length;
+    } else if (selectedListingIds.length > 0) {
       if (allManualPropertiesAccepted) {
-        hostParticipationSummary = "All Hosts Accepted";
+        hostParticipationSummary = `All ${selectedListingIds.length} ${selectedListingIds.length === 1 ? "Property" : "Properties"} Authorized`;
         financialReadiness = "READY";
-      } else if (selectedListingIds.length > 0) {
-        hostParticipationSummary = `${acceptedSelectedProperties}/${selectedListingIds.length} Properties Authorized`;
-        financialReadiness = "AWAITING_HOST_AUTHORIZATION";
-      } else if (acceptedCount === 0) {
-        hostParticipationSummary = `0/${totalCount} Accepted (Pending)`;
-        financialReadiness = "AWAITING_HOST_AUTHORIZATION";
       } else {
-        hostParticipationSummary = `${acceptedCount}/${totalCount} Hosts Accepted`;
-        financialReadiness = "READY";
+        const pendingSelected = selectedListingIds.length - acceptedSelectedProperties;
+        hostParticipationSummary = `${acceptedSelectedProperties}/${selectedListingIds.length} Properties Authorized (${pendingSelected} pending)`;
+        financialReadiness = acceptedSelectedProperties > 0 ? "READY" : "AWAITING_HOST_AUTHORIZATION";
       }
+    } else if (acceptedListingIds.size === 0) {
+      hostParticipationSummary = "0 Properties Authorized (Pending)";
+      financialReadiness = "AWAITING_HOST_AUTHORIZATION";
+    } else {
+      hostParticipationSummary = `${acceptedRecords.length}/${records.length} Hosts Authorized (${acceptedListingIds.size} properties)`;
+      financialReadiness = "READY";
     }
   }
 
@@ -390,7 +392,38 @@ class CampaignsService {
       }),
     ]);
 
-    const items = records.map((record) => transformCampaignView(record));
+    const items = await Promise.all(
+      records.map(async (record) => {
+        const view = transformCampaignView(record);
+        if (view.campaignType !== "MARKETING" && (view.fundingSource === "HOST" || view.fundingSource === "SHARED")) {
+          const payloadRaw = record.publication?.version?.payload || record.versions?.[0]?.payload;
+          if (payloadRaw) {
+            try {
+              const parsedPayload = validateCampaignPayload(payloadRaw);
+              const meta = parseMetadata(record.metadata);
+              const hostParticipations =
+                meta.hostParticipations && typeof meta.hostParticipations === "object"
+                  ? (meta.hostParticipations as Record<string, import("@/lib/cms/campaign-registry").HostParticipationRecord>)
+                  : {};
+              const summary = await campaignEligibilityService.summarizeCampaignHostParticipation({
+                campaignId: record.id,
+                campaignPayload: parsedPayload,
+                hostParticipations,
+                publishedVersionId: record.publication?.version?.id || null,
+              });
+              return {
+                ...view,
+                hostParticipationSummary: summary.hostParticipationSummary,
+                financialReadiness: summary.financialReadiness,
+              };
+            } catch {
+              // Keep base view summary if legacy draft payload does not validate strictly
+            }
+          }
+        }
+        return view;
+      }),
+    );
     const placementSummaries = await homepageSectionsService.getCampaignPlacementSummaries(items.map((item) => item.id));
 
     return {
@@ -430,7 +463,35 @@ class CampaignsService {
       throw AppError.notFound("Campaign not found");
     }
 
-    return transformCampaignView(content);
+    const view = transformCampaignView(content);
+    if (view.campaignType !== "MARKETING" && (view.fundingSource === "HOST" || view.fundingSource === "SHARED")) {
+      const payloadRaw = content.publication?.version?.payload || content.versions?.[0]?.payload;
+      if (payloadRaw) {
+        try {
+          const parsedPayload = validateCampaignPayload(payloadRaw);
+          const meta = parseMetadata(content.metadata);
+          const hostParticipations =
+            meta.hostParticipations && typeof meta.hostParticipations === "object"
+              ? (meta.hostParticipations as Record<string, import("@/lib/cms/campaign-registry").HostParticipationRecord>)
+              : {};
+          const summary = await campaignEligibilityService.summarizeCampaignHostParticipation({
+            campaignId: content.id,
+            campaignPayload: parsedPayload,
+            hostParticipations,
+            publishedVersionId: content.publication?.version?.id || null,
+          });
+          return {
+            ...view,
+            hostParticipationSummary: summary.hostParticipationSummary,
+            financialReadiness: summary.financialReadiness,
+          };
+        } catch {
+          // Keep transformed summary when draft payload cannot be strictly validated yet
+        }
+      }
+    }
+
+    return view;
   }
 
   /**
@@ -500,7 +561,7 @@ class CampaignsService {
       : null;
     const validActorId = userExists ? actor.id : null;
 
-    const result = await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
+    await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
       // 1. Create CmsContent
       const content = await tx.cmsContent.create({
         data: {
@@ -626,7 +687,7 @@ class CampaignsService {
       : null;
     const validActorId = userExists ? actor.id : null;
 
-    const result = await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
+    await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
       // 1. Create new immutable version
       const newVersion = await tx.cmsContentVersion.create({
         data: {
@@ -744,7 +805,7 @@ class CampaignsService {
       : null;
     const validActorId = userExists ? actor.id : null;
 
-    const result = await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
+    await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
       // 1. Create new immutable version
       const newVersion = await tx.cmsContentVersion.create({
         data: {
@@ -825,7 +886,7 @@ class CampaignsService {
     // and published. Draft saves must never contact hosts.
     await campaignEligibilityService.syncCampaignHostInvitations({ campaignId: id });
     await invalidateCmsCache("PROMOTIONAL_CAMPAIGN");
-    return transformCampaignView(result);
+    return this.getCampaign(id);
   }
 
   /**
@@ -865,7 +926,7 @@ class CampaignsService {
       : null;
     const validActorId = userExists ? actor.id : null;
 
-    const result = await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
+    await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
       await tx.cmsPublication.upsert({
         where: { contentId: id },
         create: {
@@ -915,7 +976,7 @@ class CampaignsService {
 
     await campaignEligibilityService.syncCampaignHostInvitations({ campaignId: id });
     await invalidateCmsCache("PROMOTIONAL_CAMPAIGN");
-    return transformCampaignView(result);
+    return this.getCampaign(id);
   }
 
   /**

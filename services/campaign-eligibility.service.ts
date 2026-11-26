@@ -522,10 +522,228 @@ class CampaignEligibilityService {
   }
 
   /**
+   * Batch-fetches immutable campaign version payloads referenced by existing
+   * host participation records so material-terms comparison never runs N+1 queries.
+   */
+  private async loadCampaignVersionPayloads(
+    campaignId: string | undefined,
+    versionIds: string[],
+  ): Promise<Map<string, CampaignPayload>> {
+    const map = new Map<string, CampaignPayload>();
+    const uniqueIds = [...new Set(versionIds.filter(Boolean))];
+    if (!campaignId || uniqueIds.length === 0) return map;
+
+    const versions = await prisma.cmsContentVersion.findMany({
+      where: { contentId: campaignId, id: { in: uniqueIds } },
+      select: { id: true, payload: true },
+    });
+    for (const version of versions) {
+      try {
+        map.set(version.id, validateCampaignPayload(version.payload));
+      } catch {
+        // Ignore unparseable legacy payloads safely.
+      }
+    }
+    return map;
+  }
+
+  /**
+   * Authoritative check of whether a Host's stored consent remains valid for the
+   * current campaign's material financial terms and participation period.
+   * Non-material editorial updates, draft saves, pause/resume, and property
+   * list additions/removals never invalidate matching material terms.
+   */
+  private async doesConsentMatchCampaignTerms(params: {
+    hostRecord?: HostParticipationRecord | null;
+    campaignPayload: CampaignPayload;
+    campaignId?: string;
+    publishedVersionId?: string | null;
+    versionPayloadsById?: Map<string, CampaignPayload>;
+  }): Promise<{ hasPriorAcceptance: boolean; matches: boolean }> {
+    const { hostRecord, campaignPayload } = params;
+    if (!hostRecord) return { hasPriorAcceptance: false, matches: false };
+
+    const hasPriorAcceptance = Boolean(
+      hostRecord.termsAcknowledged === true &&
+        ((hostRecord.acceptedListingIds?.length ?? 0) > 0 ||
+          hostRecord.acceptedCampaignVersionId ||
+          hostRecord.acceptedFinancialTermsFingerprint),
+    );
+    if (!hasPriorAcceptance) {
+      return { hasPriorAcceptance: false, matches: false };
+    }
+
+    const currentMaterialFingerprint = getCampaignMaterialTermsFingerprint(campaignPayload);
+    const currentLegacyFingerprint = getCampaignFinancialTermsFingerprint(campaignPayload);
+
+    if (hostRecord.acceptedCampaignVersionId) {
+      let acceptedPayload = params.versionPayloadsById?.get(hostRecord.acceptedCampaignVersionId);
+      if (!acceptedPayload && params.campaignId) {
+        const version = await prisma.cmsContentVersion.findFirst({
+          where: { id: hostRecord.acceptedCampaignVersionId, contentId: params.campaignId },
+          select: { payload: true },
+        });
+        if (version) {
+          try {
+            acceptedPayload = validateCampaignPayload(version.payload);
+            params.versionPayloadsById?.set(hostRecord.acceptedCampaignVersionId, acceptedPayload);
+          } catch {
+            acceptedPayload = undefined;
+          }
+        }
+      }
+      if (acceptedPayload) {
+        const acceptedMaterial = getCampaignMaterialTermsFingerprint(acceptedPayload);
+        return {
+          hasPriorAcceptance: true,
+          matches: acceptedMaterial === currentMaterialFingerprint,
+        };
+      }
+      if (params.publishedVersionId && hostRecord.acceptedCampaignVersionId === params.publishedVersionId) {
+        return { hasPriorAcceptance: true, matches: true };
+      }
+    }
+
+    if (hostRecord.acceptedFinancialTermsFingerprint) {
+      const stored = hostRecord.acceptedFinancialTermsFingerprint;
+      return {
+        hasPriorAcceptance: true,
+        matches: stored === currentMaterialFingerprint || stored === currentLegacyFingerprint,
+      };
+    }
+
+    return { hasPriorAcceptance: true, matches: false };
+  }
+
+  /**
+   * Authoritative property-level and Host-level authorization state resolver
+   * shared across Admin dashboards, Host Promotions UI, notifications, and
+   * checkout/homepage eligibility checks.
+   */
+  private async resolveHostAuthorizationStateForListings(params: {
+    campaignPayload: CampaignPayload;
+    listingIds: string[];
+    hostRecord?: HostParticipationRecord | null;
+    campaignId?: string;
+    publishedVersionId?: string | null;
+    versionPayloadsById?: Map<string, CampaignPayload>;
+  }): Promise<{
+    requiresHostAuthorization: boolean;
+    termsChanged: boolean;
+    authorizationStatus: HostAuthorizationState;
+    status: HostParticipationStatus | "NOT_REQUIRED";
+    acceptedListingIds: string[];
+    pendingListingIds: string[];
+    declinedListingIds: string[];
+  }> {
+    const { campaignPayload, listingIds, hostRecord } = params;
+    const requiresHostAuthorization =
+      campaignPayload.campaignType !== "MARKETING" &&
+      (campaignPayload.offer?.fundingSource === "HOST" || campaignPayload.offer?.fundingSource === "SHARED");
+
+    if (!requiresHostAuthorization) {
+      return {
+        requiresHostAuthorization: false,
+        termsChanged: false,
+        authorizationStatus: "NOT_REQUIRED",
+        status: "NOT_REQUIRED",
+        acceptedListingIds: [...listingIds],
+        pendingListingIds: [],
+        declinedListingIds: [],
+      };
+    }
+
+    if (hostRecord?.status === "WITHDRAWN") {
+      return {
+        requiresHostAuthorization: true,
+        termsChanged: false,
+        authorizationStatus: "WITHDRAWN",
+        status: "WITHDRAWN",
+        acceptedListingIds: [],
+        pendingListingIds: [],
+        declinedListingIds: [],
+      };
+    }
+
+    const termsCheck = await this.doesConsentMatchCampaignTerms({
+      hostRecord,
+      campaignPayload,
+      campaignId: params.campaignId,
+      publishedVersionId: params.publishedVersionId,
+      versionPayloadsById: params.versionPayloadsById,
+    });
+    const termsChanged = termsCheck.hasPriorAcceptance && !termsCheck.matches;
+
+    if (termsChanged) {
+      return {
+        requiresHostAuthorization: true,
+        termsChanged: true,
+        authorizationStatus: "RENEWAL_REQUIRED",
+        status: "PENDING",
+        acceptedListingIds: [],
+        pendingListingIds: [...listingIds],
+        declinedListingIds: [],
+      };
+    }
+
+    const acceptedSet = new Set(
+      hostRecord && hostRecord.status !== "DECLINED" && hostRecord.termsAcknowledged === true && termsCheck.matches
+        ? hostRecord.acceptedListingIds || []
+        : [],
+    );
+    const declinedSet = new Set(hostRecord?.declinedListingIds || []);
+
+    const acceptedListingIds: string[] = [];
+    const declinedListingIds: string[] = [];
+    const pendingListingIds: string[] = [];
+
+    for (const listingId of listingIds) {
+      if (acceptedSet.has(listingId)) {
+        acceptedListingIds.push(listingId);
+      } else if (
+        declinedSet.has(listingId) ||
+        (hostRecord?.status === "DECLINED" && acceptedSet.size === 0 && declinedSet.size === 0)
+      ) {
+        declinedListingIds.push(listingId);
+      } else {
+        pendingListingIds.push(listingId);
+      }
+    }
+
+    let authorizationStatus: HostAuthorizationState = "PENDING";
+    let status: HostParticipationStatus = "PENDING";
+
+    if (acceptedListingIds.length > 0 && pendingListingIds.length > 0) {
+      authorizationStatus = "PARTIALLY_ACCEPTED";
+      status = "ACCEPTED";
+    } else if (acceptedListingIds.length > 0) {
+      authorizationStatus = "ACCEPTED";
+      status = "ACCEPTED";
+    } else if (pendingListingIds.length > 0) {
+      // Never surface ACCEPTED when zero selected properties are authorized.
+      authorizationStatus = "PENDING";
+      status = "PENDING";
+    } else if (declinedListingIds.length > 0 || hostRecord?.status === "DECLINED") {
+      authorizationStatus = "DECLINED";
+      status = "DECLINED";
+    }
+
+    return {
+      requiresHostAuthorization: true,
+      termsChanged: false,
+      authorizationStatus,
+      status,
+      acceptedListingIds,
+      pendingListingIds,
+      declinedListingIds,
+    };
+  }
+
+  /**
    * Evaluates Stage B readiness:
    * Marketing campaigns are NOT_APPLICABLE.
    * Homyz-funded campaigns are automatically READY.
-   * Host or Shared funded campaigns require explicit Host authorization.
+   * Host or Shared funded campaigns require explicit property-level Host authorization.
    */
   private async evaluateStageBReadiness(input: {
     campaignType: CampaignType;
@@ -536,6 +754,7 @@ class CampaignEligibilityService {
     hostId: string;
     listingId: string;
     hostParticipations?: Record<string, HostParticipationRecord> | null;
+    versionPayloadsById?: Map<string, CampaignPayload>;
   }): Promise<{
     status: "READY" | "AWAITING_HOST_AUTHORIZATION" | "HOST_DECLINED" | "NOT_APPLICABLE";
     isReady: boolean;
@@ -552,59 +771,110 @@ class CampaignEligibilityService {
       return { status: "READY", isReady: true };
     }
 
-    // For HOST or SHARED funding, check Host authorization record
-    const hostRecord = hostParticipations?.[hostId];
-    if (!hostRecord) {
-      return { status: "AWAITING_HOST_AUTHORIZATION", isReady: false };
-    }
+    const resolved = await this.resolveHostAuthorizationStateForListings({
+      campaignPayload: input.campaignPayload,
+      listingIds: [listingId],
+      hostRecord: hostParticipations?.[hostId],
+      campaignId: input.campaignId,
+      publishedVersionId: input.publishedVersionId,
+      versionPayloadsById: input.versionPayloadsById,
+    });
 
-    if (hostRecord.status === "DECLINED" || hostRecord.status === "WITHDRAWN") {
+    if (resolved.acceptedListingIds.includes(listingId)) {
+      return { status: "READY", isReady: true };
+    }
+    if (resolved.status === "WITHDRAWN" || resolved.declinedListingIds.includes(listingId)) {
       return { status: "HOST_DECLINED", isReady: false };
     }
+    return { status: "AWAITING_HOST_AUTHORIZATION", isReady: false };
+  }
 
-    if (hostRecord.status === "ACCEPTED") {
-      if (hostRecord.termsAcknowledged !== true) {
-        return { status: "AWAITING_HOST_AUTHORIZATION", isReady: false };
-      }
-      const isListingAccepted = hostRecord.acceptedListingIds?.includes(listingId) === true;
-      if (!isListingAccepted) {
-        return hostRecord.declinedListingIds?.includes(listingId)
-          ? { status: "HOST_DECLINED", isReady: false }
-          : { status: "AWAITING_HOST_AUTHORIZATION", isReady: false };
-      }
+  /** Resolves all matching campaign properties across bounded 100-item pages. */
+  async resolveAllCampaignProperties(input: {
+    campaignPayload: CampaignPayload;
+    hostParticipations?: Record<string, HostParticipationRecord> | null;
+    campaignId?: string;
+    publishedVersionId?: string | null;
+    publicOnly?: boolean;
+  }): Promise<{
+    properties: PropertyCardItem[];
+    total: number;
+    summary: CampaignEligibilitySummary;
+  }> {
+    const first = await this.resolveCampaignProperties({ ...input, page: 1, limit: 100 });
+    const properties = [...first.properties];
+    for (let page = 2; properties.length < first.total; page += 1) {
+      const next = await this.resolveCampaignProperties({ ...input, page, limit: 100 });
+      if (!next.properties.length) break;
+      properties.push(...next.properties);
+    }
+    return {
+      properties,
+      total: first.total,
+      summary: first.summary,
+    };
+  }
 
-      const currentTermsFingerprint = getCampaignFinancialTermsFingerprint(input.campaignPayload);
-      const storedTermsFingerprint = hostRecord.acceptedFinancialTermsFingerprint;
-      if (storedTermsFingerprint) {
-        return storedTermsFingerprint === currentTermsFingerprint
-          ? { status: "READY", isReady: true }
-          : { status: "AWAITING_HOST_AUTHORIZATION", isReady: false };
-      }
-
-      // Legacy acceptances did not persist a financial-terms fingerprint.
-      // Recover it from the immutable accepted revision so editorial-only
-      // republishes remain valid without trusting a stale version ID.
-      if (!input.publishedVersionId || hostRecord.acceptedCampaignVersionId === input.publishedVersionId) {
-        return { status: "READY", isReady: true };
-      }
-      if (!input.campaignId || !hostRecord.acceptedCampaignVersionId) {
-        return { status: "AWAITING_HOST_AUTHORIZATION", isReady: false };
-      }
-      const acceptedVersion = await prisma.cmsContentVersion.findFirst({
-        where: { id: hostRecord.acceptedCampaignVersionId, contentId: input.campaignId },
-        select: { payload: true },
-      });
-      if (!acceptedVersion) return { status: "AWAITING_HOST_AUTHORIZATION", isReady: false };
-      try {
-        return getCampaignFinancialTermsFingerprint(validateCampaignPayload(acceptedVersion.payload)) === currentTermsFingerprint
-          ? { status: "READY", isReady: true }
-          : { status: "AWAITING_HOST_AUTHORIZATION", isReady: false };
-      } catch {
-        return { status: "AWAITING_HOST_AUTHORIZATION", isReady: false };
-      }
+  /**
+   * Produces the authoritative Admin summary badge and readiness status using
+   * property-level authorization instead of stale host-level status strings.
+   */
+  async summarizeCampaignHostParticipation(input: {
+    campaignId: string;
+    campaignPayload: CampaignPayload;
+    hostParticipations?: Record<string, HostParticipationRecord> | null;
+    publishedVersionId?: string | null;
+  }): Promise<{
+    hostParticipationSummary: string;
+    financialReadiness: "NOT_APPLICABLE" | "READY" | "AWAITING_HOST_AUTHORIZATION" | "NO_ELIGIBLE_PROPERTIES";
+  }> {
+    if (input.campaignPayload.campaignType === "MARKETING") {
+      return {
+        hostParticipationSummary: "N/A (Marketing)",
+        financialReadiness: "NOT_APPLICABLE",
+      };
+    }
+    if (input.campaignPayload.offer.fundingSource === "HOMYZ") {
+      return {
+        hostParticipationSummary: "Homyz-funded (No consent needed)",
+        financialReadiness: "READY",
+      };
     }
 
-    return { status: "AWAITING_HOST_AUTHORIZATION", isReady: false };
+    const eligibility = await this.resolveAllCampaignProperties({
+      campaignPayload: input.campaignPayload,
+      hostParticipations: input.hostParticipations,
+      campaignId: input.campaignId,
+      publishedVersionId: input.publishedVersionId,
+      publicOnly: false,
+    });
+    const stageA = eligibility.properties.filter((p) => p.stageAEligible);
+    if (stageA.length === 0) {
+      return {
+        hostParticipationSummary: "No eligible properties selected",
+        financialReadiness: "NO_ELIGIBLE_PROPERTIES",
+      };
+    }
+
+    const authorizedCount = stageA.filter((p) => p.stageBStatus === "READY").length;
+    const pendingCount = stageA.filter((p) => p.stageBStatus === "AWAITING_HOST_AUTHORIZATION").length;
+
+    if (authorizedCount === stageA.length) {
+      return {
+        hostParticipationSummary: `All ${stageA.length} ${stageA.length === 1 ? "Property" : "Properties"} Authorized`,
+        financialReadiness: "READY",
+      };
+    }
+    if (authorizedCount > 0) {
+      return {
+        hostParticipationSummary: `${authorizedCount}/${stageA.length} Properties Authorized (${pendingCount} pending)`,
+        financialReadiness: "READY",
+      };
+    }
+    return {
+      hostParticipationSummary: `0/${stageA.length} Properties Authorized (${pendingCount} pending)`,
+      financialReadiness: "AWAITING_HOST_AUTHORIZATION",
+    };
   }
 
   /**
@@ -723,7 +993,16 @@ class CampaignEligibilityService {
     campaignId: string;
     resend?: boolean;
     hostIds?: string[];
-  }): Promise<{ invitationsCreated: number; remindersSent: number; hosts: number }> {
+  }): Promise<{
+    invitationsCreated: number;
+    remindersSent: number;
+    hosts: number;
+    pendingHostsCount: number;
+    pendingPropertiesCount: number;
+    missingInvitationsCount: number;
+    skippedRecentReminderCount: number;
+    message: string;
+  }> {
     const content = await prisma.cmsContent.findUnique({
       where: { id: input.campaignId },
       select: {
@@ -747,7 +1026,16 @@ class CampaignEligibilityService {
       payload.campaignType !== "MARKETING" &&
       (payload.offer.fundingSource === "HOST" || payload.offer.fundingSource === "SHARED");
     if (!requiresHostAuthorization) {
-      return { invitationsCreated: 0, remindersSent: 0, hosts: 0 };
+      return {
+        invitationsCreated: 0,
+        remindersSent: 0,
+        hosts: 0,
+        pendingHostsCount: 0,
+        pendingPropertiesCount: 0,
+        missingInvitationsCount: 0,
+        skippedRecentReminderCount: 0,
+        message: "This campaign does not require host authorization.",
+      };
     }
 
     const metadata = (content.metadata && typeof content.metadata === "object" && !Array.isArray(content.metadata)
@@ -756,13 +1044,11 @@ class CampaignEligibilityService {
     const existing = {
       ...((metadata.hostParticipations as Record<string, HostParticipationRecord>) || {}),
     } as Record<string, HostParticipationRecord>;
-    const eligibility = await this.resolveCampaignProperties({
+    const eligibility = await this.resolveAllCampaignProperties({
       campaignPayload: payload,
       hostParticipations: existing,
       campaignId: content.id,
       publishedVersionId: content.publication.version.id,
-      page: 1,
-      limit: 100,
       publicOnly: false,
     });
     const invitedByHost = new Map<string, string[]>();
@@ -774,106 +1060,219 @@ class CampaignEligibilityService {
       invitedByHost.set(property.hostId, listingIds);
     }
 
+    const versionPayloadsById = await this.loadCampaignVersionPayloads(
+      content.id,
+      Object.values(existing).map((record) => record.acceptedCampaignVersionId || ""),
+    );
     const now = new Date().toISOString();
+    const nowMs = Date.now();
+    const REMINDER_COOLDOWN_MS = 10_000;
     const notifications: Array<{ hostId: string; remind: boolean; reason: "NEW_INVITATION" | "TERMS_UPDATED" | "REMINDER" }> = [];
     let invitationsCreated = 0;
     let remindersSent = 0;
+    let missingInvitationsCount = 0;
+    let skippedRecentReminderCount = 0;
+    let pendingHostsCount = 0;
+    let pendingPropertiesCount = 0;
     let participationSnapshotBackfilled = false;
-    const currentTermsFingerprint = getCampaignFinancialTermsFingerprint(payload);
-    const legacyTermsFingerprints = new Map<string, string | null>();
-    const resolveLegacyTermsFingerprint = async (versionId: string | null | undefined) => {
-      if (!versionId) return null;
-      const cached = legacyTermsFingerprints.get(versionId);
-      if (cached !== undefined) return cached;
-      const version = await prisma.cmsContentVersion.findFirst({
-        where: { id: versionId, contentId: content.id },
-        select: { payload: true },
-      });
-      let fingerprint: string | null = null;
-      try {
-        fingerprint = version ? getCampaignFinancialTermsFingerprint(validateCampaignPayload(version.payload)) : null;
-      } catch {
-        fingerprint = null;
-      }
-      legacyTermsFingerprints.set(versionId, fingerprint);
-      return fingerprint;
-    };
+    const currentTermsFingerprint = getCampaignMaterialTermsFingerprint(payload);
+
     for (const [hostId, listingIds] of invitedByHost) {
       const previous = existing[hostId];
       const currentListingIds = [...new Set(listingIds)].sort();
-      const previouslyInvited = previous
-        ? [...(previous.invitedListingIds?.length ? previous.invitedListingIds : currentListingIds)].sort()
-        : [];
-      const acceptedTermsFingerprint = previous?.acceptedFinancialTermsFingerprint
-        || await resolveLegacyTermsFingerprint(previous?.acceptedCampaignVersionId);
-      const termsChanged = Boolean(
-        previous?.status === "ACCEPTED"
-        && acceptedTermsFingerprint !== currentTermsFingerprint,
-      );
-      const scopeChanged = previouslyInvited.length !== currentListingIds.length ||
-        previouslyInvited.some((id, index) => id !== currentListingIds[index]);
-      const needsInvitation = !previous || termsChanged;
+      const resolved = await this.resolveHostAuthorizationStateForListings({
+        campaignPayload: payload,
+        listingIds: currentListingIds,
+        hostRecord: previous,
+        campaignId: content.id,
+        publishedVersionId: content.publication.version.id,
+        versionPayloadsById,
+      });
 
-      if (needsInvitation) {
+      const prevInvitedSet = new Set(previous?.invitedListingIds || []);
+      const newPendingIds = resolved.pendingListingIds.filter((id) => !prevInvitedSet.has(id));
+      const isPendingAuth =
+        resolved.authorizationStatus === "PENDING" ||
+        resolved.authorizationStatus === "PARTIALLY_ACCEPTED" ||
+        resolved.authorizationStatus === "RENEWAL_REQUIRED";
+
+      if (input.resend) {
+        if (!previous) {
+          // Resend must never silently bypass uninvited hosts; report clearly so admin sends invitations first.
+          if (isPendingAuth) {
+            missingInvitationsCount++;
+            pendingHostsCount++;
+            pendingPropertiesCount += resolved.pendingListingIds.length;
+          }
+          continue;
+        }
+        if (isPendingAuth) {
+          pendingHostsCount++;
+          pendingPropertiesCount += resolved.pendingListingIds.length;
+          const lastReminderMs = previous.lastReminderAt ? new Date(previous.lastReminderAt).getTime() : 0;
+          if (lastReminderMs > 0 && nowMs - lastReminderMs < REMINDER_COOLDOWN_MS) {
+            skippedRecentReminderCount++;
+          } else {
+            const targetStatus: HostParticipationStatus =
+              resolved.status === "NOT_REQUIRED" ? "ACCEPTED" : resolved.status;
+            existing[hostId] = {
+              ...previous,
+              status: targetStatus,
+              invitedListingIds: currentListingIds,
+              acceptedListingIds: resolved.acceptedListingIds,
+              declinedListingIds: resolved.declinedListingIds,
+              termsAcknowledged: resolved.acceptedListingIds.length > 0,
+              invitationCampaignVersionId: content.publication.version.id,
+              acceptedCampaignVersionId:
+                resolved.acceptedListingIds.length > 0
+                  ? (previous.acceptedCampaignVersionId || content.publication.version.id)
+                  : null,
+              acceptedFinancialTermsFingerprint:
+                resolved.acceptedListingIds.length > 0 ? currentTermsFingerprint : null,
+              lastNotifiedAt: now,
+              lastReminderAt: now,
+              updatedAt: now,
+            };
+            remindersSent++;
+            notifications.push({
+              hostId,
+              remind: true,
+              reason: resolved.termsChanged ? "TERMS_UPDATED" : "REMINDER",
+            });
+          }
+        }
+        continue;
+      }
+
+      if (isPendingAuth) {
+        pendingHostsCount++;
+        pendingPropertiesCount += resolved.pendingListingIds.length;
+      }
+
+      if (!previous || resolved.termsChanged) {
+        const hadRenewedNoticeForCurrentVersion =
+          Boolean(
+            resolved.termsChanged &&
+            previous?.invitationCampaignVersionId === content.publication.version.id &&
+            previous?.status === "PENDING",
+          );
+        if (hadRenewedNoticeForCurrentVersion) {
+          continue;
+        }
         existing[hostId] = {
           hostId,
           status: "PENDING",
           invitedListingIds: currentListingIds,
           acceptedListingIds: [],
           declinedListingIds: [],
+          previousAcceptedListingIds: resolved.termsChanged ? (previous?.acceptedListingIds || []) : [],
           termsAcknowledged: false,
           invitationCampaignVersionId: content.publication.version.id,
           acceptedCampaignVersionId: null,
           acceptedFinancialTermsFingerprint: null,
-          invitedAt: now,
+          invitedAt: previous?.invitedAt || now,
           lastNotifiedAt: now,
+          termsUpdatedAt: resolved.termsChanged ? now : null,
           respondedAt: null,
           updatedAt: now,
           notes: null,
         };
         invitationsCreated++;
-        notifications.push({ hostId, remind: false, reason: termsChanged ? "TERMS_UPDATED" : "NEW_INVITATION" });
-      } else if (previous.status === "ACCEPTED" && scopeChanged) {
-        // Keep consent for listings the Host already accepted. Newly selected
-        // listings remain pending until expressly accepted; an editorial
-        // republish must never revoke valid consent for the existing scope.
-        const acceptedListingIds = previous.acceptedListingIds.filter((id) => currentListingIds.includes(id));
-        const declinedListingIds = previous.declinedListingIds.filter((id) => currentListingIds.includes(id));
+        notifications.push({ hostId, remind: false, reason: resolved.termsChanged ? "TERMS_UPDATED" : "NEW_INVITATION" });
+      } else if (previous.status === "WITHDRAWN") {
+        if (
+          previous.invitedListingIds.length !== currentListingIds.length ||
+          previous.invitedListingIds.some((id, index) => id !== currentListingIds[index])
+        ) {
+          existing[hostId] = {
+            ...previous,
+            invitedListingIds: currentListingIds,
+            invitationCampaignVersionId: content.publication.version.id,
+            updatedAt: now,
+          };
+          participationSnapshotBackfilled = true;
+        }
+      } else if (newPendingIds.length > 0) {
+        // Admin added newly eligible properties: preserve existing accepted/declined
+        // authorizations under matching terms and only request consent for new properties.
+        const targetStatus: HostParticipationStatus =
+          resolved.status === "NOT_REQUIRED" ? "ACCEPTED" : resolved.status;
         existing[hostId] = {
           ...previous,
+          status: targetStatus,
           invitedListingIds: currentListingIds,
-          acceptedListingIds,
-          declinedListingIds,
-          acceptedFinancialTermsFingerprint: currentTermsFingerprint,
+          acceptedListingIds: resolved.acceptedListingIds,
+          declinedListingIds: resolved.declinedListingIds,
+          termsAcknowledged: resolved.acceptedListingIds.length > 0,
+          acceptedCampaignVersionId:
+            resolved.acceptedListingIds.length > 0
+              ? (previous.acceptedCampaignVersionId || content.publication.version.id)
+              : null,
+          acceptedFinancialTermsFingerprint:
+            resolved.acceptedListingIds.length > 0 ? currentTermsFingerprint : null,
           invitationCampaignVersionId: content.publication.version.id,
+          lastNotifiedAt: now,
           updatedAt: now,
         };
         invitationsCreated++;
         notifications.push({ hostId, remind: false, reason: "NEW_INVITATION" });
-      } else if (previous.status === "ACCEPTED" && acceptedTermsFingerprint === currentTermsFingerprint) {
-        // Backfill the consent scope while preserving a legitimate legacy
-        // acceptance across editorial-only revisions.
-        existing[hostId] = {
-          ...previous,
-          invitedListingIds: currentListingIds,
-          invitationCampaignVersionId: content.publication.version.id,
-          acceptedFinancialTermsFingerprint: currentTermsFingerprint,
-          updatedAt: now,
-        };
-        participationSnapshotBackfilled = true;
-      } else if (input.resend && previous.status === "PENDING") {
-        existing[hostId] = { ...previous, lastNotifiedAt: now, updatedAt: now };
-        remindersSent++;
-        notifications.push({ hostId, remind: true, reason: "REMINDER" });
-      } else if (previous && !previous.invitationCampaignVersionId) {
-        // Backfill the snapshot without changing a legacy host decision.
-        existing[hostId] = {
-          ...previous,
-          invitedListingIds: currentListingIds,
-          invitationCampaignVersionId: previous.acceptedCampaignVersionId || content.publication.version.id,
-          updatedAt: now,
-        };
-        participationSnapshotBackfilled = true;
+      } else {
+        // Reconcile drifted host status/scope (e.g. stale ACCEPTED with 0 properties or removed properties)
+        // without sending spurious notifications when no new authorization is requested.
+        const targetStatus: HostParticipationStatus =
+          resolved.status === "NOT_REQUIRED" ? "ACCEPTED" : resolved.status;
+        const needsReconcile =
+          previous.status !== targetStatus ||
+          previous.invitedListingIds.length !== currentListingIds.length ||
+          previous.invitedListingIds.some((id, index) => id !== currentListingIds[index]) ||
+          previous.acceptedListingIds.length !== resolved.acceptedListingIds.length ||
+          previous.acceptedListingIds.some((id, index) => id !== resolved.acceptedListingIds[index]) ||
+          !previous.invitationCampaignVersionId ||
+          (resolved.acceptedListingIds.length > 0 && previous.acceptedFinancialTermsFingerprint !== currentTermsFingerprint);
+
+        if (needsReconcile) {
+          existing[hostId] = {
+            ...previous,
+            status: targetStatus,
+            invitedListingIds: currentListingIds,
+            acceptedListingIds: resolved.acceptedListingIds,
+            declinedListingIds: resolved.declinedListingIds,
+            termsAcknowledged: resolved.acceptedListingIds.length > 0,
+            acceptedCampaignVersionId:
+              resolved.acceptedListingIds.length > 0
+                ? (previous.acceptedCampaignVersionId || content.publication.version.id)
+                : null,
+            acceptedFinancialTermsFingerprint:
+              resolved.acceptedListingIds.length > 0 ? currentTermsFingerprint : null,
+            invitationCampaignVersionId: previous.invitationCampaignVersionId || content.publication.version.id,
+            updatedAt: now,
+          };
+          participationSnapshotBackfilled = true;
+        }
+      }
+    }
+
+    if (!input.hostIds?.length) {
+      for (const [hostId, prev] of Object.entries(existing)) {
+        if (invitedByHost.has(hostId)) continue;
+        if (
+          prev.acceptedListingIds.length > 0 ||
+          prev.invitedListingIds.length > 0 ||
+          prev.status === "ACCEPTED"
+        ) {
+          existing[hostId] = {
+            ...prev,
+            status: prev.status === "WITHDRAWN" ? "WITHDRAWN" : "PENDING",
+            invitedListingIds: [],
+            acceptedListingIds: [],
+            declinedListingIds: [],
+            termsAcknowledged: false,
+            acceptedCampaignVersionId: null,
+            acceptedFinancialTermsFingerprint: null,
+            updatedAt: now,
+          };
+          participationSnapshotBackfilled = true;
+        }
       }
     }
 
@@ -883,22 +1282,52 @@ class CampaignEligibilityService {
         where: { id: content.id },
         data: { metadata: metadata as Prisma.InputJsonValue },
       });
-      await Promise.all(
-        notifications.map(({ hostId, remind, reason }) =>
-          notificationService.sendCampaignInvitationNotification({
-            hostId,
-            campaignId: content.id,
-            campaignVersionId: content.publication!.version.id,
-            remind,
-            reason,
-            invitationId: `${content.id}:${hostId}`,
-            campaignName: payload.publicHeading || payload.campaignName,
-          }),
-        ),
-      );
+      if (notifications.length > 0) {
+        await Promise.all(
+          notifications.map(({ hostId, remind, reason }) =>
+            notificationService.sendCampaignInvitationNotification({
+              hostId,
+              campaignId: content.id,
+              campaignVersionId: content.publication!.version.id,
+              remind,
+              reason,
+              invitationId: `${content.id}:${hostId}`,
+              campaignName: payload.publicHeading || payload.campaignName,
+            }),
+          ),
+        );
+      }
     }
 
-    return { invitationsCreated, remindersSent, hosts: invitedByHost.size };
+    let message = "";
+    if (input.resend) {
+      if (remindersSent > 0) {
+        message = `Sent reminders to ${remindersSent} host${remindersSent === 1 ? "" : "s"} (${pendingPropertiesCount} pending propert${pendingPropertiesCount === 1 ? "y" : "ies"}).`;
+      } else if (skippedRecentReminderCount > 0) {
+        message = "Reminders were already sent moments ago. Please wait a few seconds before resending.";
+      } else if (missingInvitationsCount > 0) {
+        message = `${missingInvitationsCount} host${missingInvitationsCount === 1 ? " has" : "s have"} pending properties without an active invitation. Send pending invitations first.`;
+      } else {
+        message = "No pending host authorizations require reminders.";
+      }
+    } else if (invitationsCreated > 0) {
+      message = `Sent ${invitationsCreated} host invitation${invitationsCreated === 1 ? "" : "s"} (${pendingPropertiesCount} pending propert${pendingPropertiesCount === 1 ? "y" : "ies"}).`;
+    } else if (pendingHostsCount > 0) {
+      message = `All ${pendingHostsCount} pending host${pendingHostsCount === 1 ? "" : "s"} already have active invitations.`;
+    } else {
+      message = "All selected hosts are already authorized or responded to.";
+    }
+
+    return {
+      invitationsCreated,
+      remindersSent,
+      hosts: invitedByHost.size,
+      pendingHostsCount,
+      pendingPropertiesCount,
+      missingInvitationsCount,
+      skippedRecentReminderCount,
+      message,
+    };
   }
 
   async getCampaignParticipationDetails(campaignId: string): Promise<CampaignParticipationDetails> {
@@ -922,41 +1351,72 @@ class CampaignEligibilityService {
       ? content.metadata
       : {}) as Record<string, unknown>;
     const participations = (metadata.hostParticipations || {}) as Record<string, HostParticipationRecord>;
-    const eligibility = await this.resolveCampaignProperties({
+    const eligibility = await this.resolveAllCampaignProperties({
       campaignPayload: payload,
       hostParticipations: participations,
       campaignId: content.id,
       publishedVersionId: content.publication?.version.id,
-      page: 1,
-      limit: 100,
       publicOnly: false,
     });
-    const hostMap = new Map<string, CampaignParticipationDetails["hosts"][number]>();
+    const versionPayloadsById = await this.loadCampaignVersionPayloads(
+      content.id,
+      Object.values(participations).map((record) => record.acceptedCampaignVersionId || ""),
+    );
+
+    const groupedProps = new Map<string, { hostName: string; props: typeof eligibility.properties }>();
     for (const property of eligibility.properties) {
-      const record = participations[property.hostId];
-      const host = hostMap.get(property.hostId) || {
-        hostId: property.hostId,
-        hostName: property.hostName,
-        status: record?.status || "PENDING",
-        invitedListingIds: record?.invitedListingIds || [],
-        acceptedListingIds: record?.acceptedListingIds || [],
-        declinedListingIds: record?.declinedListingIds || [],
+      const existingGroup = groupedProps.get(property.hostId);
+      if (existingGroup) {
+        existingGroup.props.push(property);
+      } else {
+        groupedProps.set(property.hostId, { hostName: property.hostName, props: [property] });
+      }
+    }
+
+    const hosts: CampaignParticipationDetails["hosts"] = [];
+    for (const [hostId, group] of groupedProps) {
+      const record = participations[hostId];
+      const listingIds = group.props.filter((p) => p.stageAEligible).map((p) => p.id);
+      const resolved = await this.resolveHostAuthorizationStateForListings({
+        campaignPayload: payload,
+        listingIds,
+        hostRecord: record,
+        campaignId: content.id,
+        publishedVersionId: content.publication?.version.id,
+        versionPayloadsById,
+      });
+
+      hosts.push({
+        hostId,
+        hostName: group.hostName,
+        status: resolved.status,
+        authorizationStatus: resolved.authorizationStatus,
+        authorizedCount: resolved.acceptedListingIds.length,
+        pendingCount: resolved.pendingListingIds.length,
+        pendingListingIds: resolved.pendingListingIds,
+        invitedListingIds: listingIds,
+        acceptedListingIds: resolved.acceptedListingIds,
+        declinedListingIds: resolved.declinedListingIds,
         invitationCampaignVersionId: record?.invitationCampaignVersionId || null,
         respondedAt: record?.respondedAt || null,
-        properties: [],
-      };
-      host.properties.push({
-        id: property.id,
-        title: property.title,
-        city: property.city,
-        country: property.country,
-        stageBStatus: property.stageBStatus,
+        properties: group.props.map((property) => ({
+          id: property.id,
+          title: property.title,
+          city: property.city,
+          country: property.country,
+          stageBStatus: property.stageBStatus,
+        })),
       });
-      hostMap.set(property.hostId, host);
     }
-    const hosts = [...hostMap.values()];
+
     const requiresHostAuthorization = payload.campaignType !== "MARKETING" &&
       (payload.offer.fundingSource === "HOST" || payload.offer.fundingSource === "SHARED");
+    const pendingHosts = hosts.filter((host) => host.authorizationStatus === "PENDING").length;
+    const partiallyAcceptedHosts = hosts.filter((host) => host.authorizationStatus === "PARTIALLY_ACCEPTED").length;
+    const renewalRequiredHosts = hosts.filter((host) => host.authorizationStatus === "RENEWAL_REQUIRED").length;
+    const acceptedProperties = hosts.reduce((sum, host) => sum + host.authorizedCount, 0);
+    const pendingProperties = hosts.reduce((sum, host) => sum + host.pendingCount, 0);
+
     return {
       campaignId: content.id,
       campaignName: payload.campaignName,
@@ -965,10 +1425,14 @@ class CampaignEligibilityService {
       summary: {
         selectedProperties: eligibility.summary.eligiblePropertiesCount,
         financiallyEligibleProperties: eligibility.summary.financiallyReadyCount,
-        pendingInvitations: hosts.filter((host) => host.status === "PENDING").length,
-        acceptedProperties: eligibility.properties.filter((property) => property.stageBStatus === "READY").length,
+        pendingInvitations: pendingHosts + partiallyAcceptedHosts + renewalRequiredHosts,
+        pendingHosts,
+        partiallyAcceptedHosts,
+        renewalRequiredHosts,
+        acceptedProperties,
+        pendingProperties,
         declinedProperties: eligibility.properties.filter((property) => property.stageBStatus === "HOST_DECLINED").length,
-        withdrawnParticipations: hosts.filter((host) => host.status === "WITHDRAWN").length,
+        withdrawnParticipations: hosts.filter((host) => host.authorizationStatus === "WITHDRAWN").length,
       },
       hosts,
     };
@@ -1048,16 +1512,30 @@ class CampaignEligibilityService {
       photos: string[];
     }>;
     currentParticipation?: HostParticipationRecord;
+    resolvedAuthorization: {
+      requiresHostAuthorization: boolean;
+      authorizationStatus: HostAuthorizationState;
+      status: HostParticipationStatus | "NOT_REQUIRED";
+      acceptedListingIds: string[];
+      pendingListingIds: string[];
+      declinedListingIds: string[];
+    };
   }): HostInvitationSummaryItem {
-    const { content, payload, effectiveStatus, hostId, matchingListings, currentParticipation } = params;
+    const {
+      content,
+      payload,
+      effectiveStatus,
+      hostId,
+      matchingListings,
+      currentParticipation,
+      resolvedAuthorization,
+    } = params;
     const summary = this.buildCampaignFinancialSummary(payload);
-    const requiresHostAuthorization = summary.fundingSource !== "HOMYZ";
-    const status: HostInvitationSummaryItem["status"] = !requiresHostAuthorization
-      ? "NOT_REQUIRED"
-      : currentParticipation?.status || "PENDING";
+    const requiresHostAuthorization = resolvedAuthorization.requiresHostAuthorization;
+    const status = resolvedAuthorization.status;
 
-    const acceptedSet = new Set(currentParticipation?.acceptedListingIds || []);
-    const declinedSet = new Set(currentParticipation?.declinedListingIds || []);
+    const acceptedSet = new Set(resolvedAuthorization.acceptedListingIds);
+    const declinedSet = new Set(resolvedAuthorization.declinedListingIds);
 
     const discountSummary =
       payload.offer.discountType === "PERCENTAGE"
@@ -1083,28 +1561,29 @@ class CampaignEligibilityService {
       startAt: payload.schedule.startAt,
       endAt: payload.schedule.endAt,
       status,
+      authorizationStatus: resolvedAuthorization.authorizationStatus,
+      authorizedCount: resolvedAuthorization.acceptedListingIds.length,
+      pendingCount: resolvedAuthorization.pendingListingIds.length,
+      declinedCount: resolvedAuthorization.declinedListingIds.length,
+      pendingListingIds: resolvedAuthorization.pendingListingIds,
       invitationId: currentParticipation ? `${content.id}:${hostId}` : null,
-      acceptedListingIds: requiresHostAuthorization
-        ? (currentParticipation?.acceptedListingIds || [])
-        : matchingListings.map((l) => l.id),
-      declinedListingIds: currentParticipation?.declinedListingIds || [],
+      acceptedListingIds: resolvedAuthorization.acceptedListingIds,
+      declinedListingIds: resolvedAuthorization.declinedListingIds,
       respondedAt: currentParticipation?.respondedAt || null,
       invitationCampaignVersionId: currentParticipation?.invitationCampaignVersionId || null,
       financialConditions: summary.financialConditions,
       earningsPreview: summary.earningsPreview,
       eligibleProperties: matchingListings.map((l) => {
-        let authorizationStatus: HostInvitationSummaryItem["eligibleProperties"][number]["authorizationStatus"] = "PLATFORM_FUNDED";
+        let propertyAuthStatus: HostInvitationSummaryItem["eligibleProperties"][number]["authorizationStatus"] = "PLATFORM_FUNDED";
         if (requiresHostAuthorization) {
-          if (status === "WITHDRAWN") {
-            authorizationStatus = "WITHDRAWN";
-          } else if (status === "DECLINED" || declinedSet.has(l.id)) {
-            authorizationStatus = "DECLINED";
-          } else if (status === "ACCEPTED" && acceptedSet.has(l.id)) {
-            authorizationStatus = "ACCEPTED";
-          } else if (status === "ACCEPTED") {
-            authorizationStatus = "PENDING";
+          if (resolvedAuthorization.authorizationStatus === "WITHDRAWN") {
+            propertyAuthStatus = "WITHDRAWN";
+          } else if (acceptedSet.has(l.id)) {
+            propertyAuthStatus = "ACCEPTED";
+          } else if (declinedSet.has(l.id)) {
+            propertyAuthStatus = "DECLINED";
           } else {
-            authorizationStatus = "PENDING";
+            propertyAuthStatus = "PENDING";
           }
         }
         return {
@@ -1114,7 +1593,7 @@ class CampaignEligibilityService {
           country: l.country,
           price: Math.round(l.price / 100),
           photo: Array.isArray(l.photos) && l.photos[0] ? l.photos[0] : null,
-          authorizationStatus,
+          authorizationStatus: propertyAuthStatus,
         };
       }),
     };
@@ -1262,6 +1741,14 @@ class CampaignEligibilityService {
 
       if (matchingListings.length === 0 && isLiveOrScheduled) continue;
 
+      const resolvedAuthorization = await this.resolveHostAuthorizationStateForListings({
+        campaignPayload: payload,
+        listingIds: matchingListings.map((listing) => listing.id),
+        hostRecord: currentParticipation,
+        campaignId: content.id,
+        publishedVersionId: content.publication?.version.id || null,
+      });
+
       results.push(
         this.buildHostInvitationItem({
           content,
@@ -1270,6 +1757,7 @@ class CampaignEligibilityService {
           hostId,
           matchingListings,
           currentParticipation,
+          resolvedAuthorization,
         }),
       );
     }
@@ -1402,7 +1890,7 @@ class CampaignEligibilityService {
     });
 
     if (!content) {
-      throw new Error("Campaign not found");
+      throw AppError.notFound("Campaign not found");
     }
 
     const meta = (content.metadata && typeof content.metadata === "object"
@@ -1413,6 +1901,7 @@ class CampaignEligibilityService {
       ...((meta.hostParticipations as Record<string, HostParticipationRecord>) || {}),
     } as Record<string, HostParticipationRecord>;
 
+    const previous = hostParticipations[hostId];
     const now = new Date().toISOString();
     let newStatus: HostParticipationStatus = "PENDING";
     let accepted: string[] = [];
@@ -1426,13 +1915,11 @@ class CampaignEligibilityService {
     if (payload.campaignType === "MARKETING") {
       throw AppError.badRequest("Marketing campaigns do not require host participation.");
     }
-    const eligible = await this.resolveCampaignProperties({
+    const eligible = await this.resolveAllCampaignProperties({
       campaignPayload: payload,
       hostParticipations,
       campaignId: content.id,
       publishedVersionId: publication.version.id,
-      page: 1,
-      limit: 100,
       publicOnly: false,
     });
     const hostEligibleListingIds = new Set(
@@ -1440,48 +1927,105 @@ class CampaignEligibilityService {
         .filter((property) => property.hostId === hostId && property.stageAEligible)
         .map((property) => property.id),
     );
-    if (hostEligibleListingIds.size === 0) {
+    if (hostEligibleListingIds.size === 0 && action !== "WITHDRAW") {
       throw AppError.forbidden("You do not have an eligible property for this campaign.");
+    }
+    if (hostEligibleListingIds.size === 0 && action === "WITHDRAW" && !previous) {
+      throw AppError.forbidden("You do not have an active participation record for this campaign.");
     }
     const requestedListingIds = [...new Set((listingIds || []).filter(Boolean))];
     if (requestedListingIds.some((id) => !hostEligibleListingIds.has(id))) {
       throw AppError.forbidden("A campaign response can only include your eligible properties.");
     }
 
+    const termsCheck = await this.doesConsentMatchCampaignTerms({
+      hostRecord: previous,
+      campaignPayload: payload,
+      campaignId: content.id,
+      publishedVersionId: publication.version.id,
+    });
+    const currentMaterialFingerprint = getCampaignMaterialTermsFingerprint(payload);
+    const existingValidAccepted =
+      previous &&
+      previous.status !== "WITHDRAWN" &&
+      previous.status !== "DECLINED" &&
+      previous.termsAcknowledged === true &&
+      termsCheck.hasPriorAcceptance &&
+      termsCheck.matches
+        ? (previous.acceptedListingIds || []).filter((id) => hostEligibleListingIds.has(id))
+        : [];
+    const existingDeclined =
+      previous && termsCheck.matches
+        ? (previous.declinedListingIds || []).filter((id) => hostEligibleListingIds.has(id))
+        : [];
+
     let acceptedCampaignVersionId: string | null = null;
+    let storedTermsAcknowledged = Boolean(termsAcknowledged);
+    let storedFingerprint: string | null = null;
+
     if (action === "ACCEPT") {
       if ((payload.offer.fundingSource === "HOST" || payload.offer.fundingSource === "SHARED") && !termsAcknowledged) {
         throw AppError.validation("Financial campaign terms must be acknowledged before accepting.");
       }
-      acceptedCampaignVersionId = publication.version.id;
-      newStatus = "ACCEPTED";
-      if (requestedListingIds.length === 0) {
+      if (requestedListingIds.length === 0 && existingValidAccepted.length === 0) {
         throw AppError.validation("Select at least one eligible property before accepting.");
       }
-      accepted = requestedListingIds;
-      declined = [];
+      accepted = [...new Set([...existingValidAccepted, ...requestedListingIds])];
+      declined = existingDeclined.filter((id) => !accepted.includes(id));
+      acceptedCampaignVersionId = publication.version.id;
+      storedTermsAcknowledged = true;
+      storedFingerprint = currentMaterialFingerprint;
+      newStatus = "ACCEPTED";
     } else if (action === "DECLINE") {
-      newStatus = "DECLINED";
-      accepted = [];
-      declined = requestedListingIds.length > 0 ? requestedListingIds : [...hostEligibleListingIds];
+      const decliningOnlyPending =
+        requestedListingIds.length > 0 &&
+        existingValidAccepted.length > 0 &&
+        requestedListingIds.every((id) => !existingValidAccepted.includes(id));
+
+      if (decliningOnlyPending) {
+        // Host declined newly added pending properties while preserving previously
+        // authorized properties under identical material terms.
+        accepted = [...existingValidAccepted];
+        declined = [...new Set([...existingDeclined, ...requestedListingIds])];
+        acceptedCampaignVersionId = previous?.acceptedCampaignVersionId || publication.version.id;
+        storedTermsAcknowledged = true;
+        storedFingerprint = currentMaterialFingerprint;
+        newStatus = "ACCEPTED";
+      } else {
+        newStatus = "DECLINED";
+        accepted = [];
+        declined = requestedListingIds.length > 0 ? requestedListingIds : [...hostEligibleListingIds];
+        acceptedCampaignVersionId = null;
+        storedTermsAcknowledged = Boolean(termsAcknowledged);
+        storedFingerprint = null;
+      }
     } else if (action === "WITHDRAW") {
       newStatus = "WITHDRAWN";
       accepted = [];
       declined = [];
+      acceptedCampaignVersionId = null;
+      storedTermsAcknowledged = false;
+      storedFingerprint = null;
     }
 
     const record: HostParticipationRecord = {
       hostId,
       status: newStatus,
-      invitedListingIds: hostParticipations[hostId]?.invitedListingIds || [...hostEligibleListingIds],
+      invitedListingIds:
+        previous?.invitedListingIds?.length
+          ? [...new Set([...previous.invitedListingIds, ...hostEligibleListingIds])]
+          : [...hostEligibleListingIds],
       acceptedListingIds: accepted,
       declinedListingIds: declined,
-      termsAcknowledged: Boolean(termsAcknowledged),
+      previousAcceptedListingIds: previous?.previousAcceptedListingIds || [],
+      termsAcknowledged: storedTermsAcknowledged,
       invitationCampaignVersionId: publication.version.id,
       acceptedCampaignVersionId,
-      acceptedFinancialTermsFingerprint: action === "ACCEPT"
-        ? getCampaignFinancialTermsFingerprint(payload)
-        : null,
+      acceptedFinancialTermsFingerprint: storedFingerprint,
+      invitedAt: previous?.invitedAt || now,
+      lastNotifiedAt: previous?.lastNotifiedAt || now,
+      lastReminderAt: previous?.lastReminderAt || null,
+      termsUpdatedAt: action === "ACCEPT" ? null : (previous?.termsUpdatedAt || null),
       respondedAt: now,
       updatedAt: now,
       notes: notes || null,

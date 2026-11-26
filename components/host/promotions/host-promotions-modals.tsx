@@ -34,7 +34,11 @@ export function getCampaignStatusMeta(inv: HostInvitationSummaryItem): {
   if (!inv.requiresHostAuthorization || inv.status === "NOT_REQUIRED") {
     return { label: "Platform-funded", badgeClass: "bg-emerald-50 text-emerald-800 border-emerald-200" };
   }
-  switch (inv.status) {
+  switch (inv.authorizationStatus) {
+    case "RENEWAL_REQUIRED":
+      return { label: "Renewal Required", badgeClass: "bg-amber-50 text-amber-800 border-amber-200" };
+    case "PARTIALLY_ACCEPTED":
+      return { label: "Partially Accepted", badgeClass: "bg-blue-50 text-blue-800 border-blue-200" };
     case "ACCEPTED":
       return { label: "Accepted", badgeClass: "bg-emerald-50 text-emerald-800 border-emerald-200" };
     case "DECLINED":
@@ -306,7 +310,10 @@ export function AllPropertiesModal({
 
   if (!invitation) return null;
 
-  const allIds = invitation.eligibleProperties.map((p) => p.id);
+  const allIds =
+    invitation.authorizationStatus === "PARTIALLY_ACCEPTED"
+      ? invitation.pendingListingIds
+      : invitation.eligibleProperties.map((p) => p.id);
   const allSelected = allIds.length > 0 && allIds.every((id) => selectedListingIds.includes(id));
 
   return (
@@ -365,23 +372,27 @@ export function AllPropertiesModal({
             </p>
           ) : (
             filteredProperties.map((property) => {
-              const isSelected = selectedListingIds.includes(property.id);
+              const isAlreadyAuthorized =
+                invitation.authorizationStatus === "PARTIALLY_ACCEPTED" &&
+                property.authorizationStatus === "ACCEPTED";
+              const isRowEditable = canEditSelection && !isAlreadyAuthorized;
+              const isSelected = isAlreadyAuthorized || selectedListingIds.includes(property.id);
               const propBadge = getPropertyAuthBadge(property.authorizationStatus);
               return (
                 <label
                   key={property.id}
                   className={`flex items-center gap-3.5 rounded-2xl border p-3.5 transition ${
-                    canEditSelection ? "cursor-pointer" : ""
+                    isRowEditable ? "cursor-pointer" : ""
                   } ${
-                    canEditSelection && isSelected
+                    isRowEditable && isSelected
                       ? "border-amber-500 bg-amber-50/30"
                       : "border-zinc-200 bg-white hover:border-zinc-300"
                   }`}
                 >
-                  {canEditSelection && (
+                  {isRowEditable && (
                     <input
                       type="checkbox"
-                      checked={isSelected}
+                      checked={selectedListingIds.includes(property.id)}
                       onChange={() => onToggleListing(invitation.campaignId, property.id)}
                       className="size-4 rounded border-zinc-300 text-zinc-900 focus:ring-zinc-900 cursor-pointer"
                     />
@@ -451,10 +462,24 @@ export function ConfirmCampaignActionModal({
   if (!pendingAction) return null;
 
   const isDecline = pendingAction.action === "DECLINE";
-  const title = isDecline ? "Decline Campaign Invitation?" : "Withdraw Participation?";
-  const description = isDecline
-    ? `Declining "${pendingAction.invitation.publicHeading}" means your properties will not participate in this promotional offer. You can still review or join later while the campaign remains open.`
-    : `Withdrawing from "${pendingAction.invitation.publicHeading}" will immediately remove your properties from future campaign discounts. Existing confirmed bookings remain unaffected.`;
+  const isPartialDecline =
+    isDecline && pendingAction.invitation.authorizationStatus === "PARTIALLY_ACCEPTED";
+  const isRenewalDecline =
+    isDecline && pendingAction.invitation.authorizationStatus === "RENEWAL_REQUIRED";
+  const title = isPartialDecline
+    ? "Decline Pending Properties?"
+    : isRenewalDecline
+      ? "Decline Updated Terms?"
+      : isDecline
+        ? "Decline Campaign Invitation?"
+        : "Withdraw Participation?";
+  const description = isPartialDecline
+    ? `Declining the newly added pending properties keeps your already authorized properties active in "${pendingAction.invitation.publicHeading}" while excluding the unapproved ones.`
+    : isRenewalDecline
+      ? `Declining the updated terms for "${pendingAction.invitation.publicHeading}" removes your properties from this campaign until terms are accepted.`
+      : isDecline
+        ? `Declining "${pendingAction.invitation.publicHeading}" means your properties will not participate in this promotional offer. You can still review or join later while the campaign remains open.`
+        : `Withdrawing from "${pendingAction.invitation.publicHeading}" will immediately remove your properties from future campaign discounts. Existing confirmed bookings remain unaffected.`;
 
   return (
     <ModalOverlay
@@ -493,6 +518,10 @@ export function ConfirmCampaignActionModal({
               ? isDecline
                 ? "Declining..."
                 : "Withdrawing..."
+              : isPartialDecline
+              ? "Decline Pending"
+              : isRenewalDecline
+              ? "Decline Terms"
               : isDecline
               ? "Decline Invitation"
               : "Withdraw Participation"}

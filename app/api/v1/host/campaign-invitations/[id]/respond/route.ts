@@ -4,6 +4,8 @@ import { ok } from "@/lib/api/response";
 import { requireApiRole } from "@/lib/permissions/guards";
 import { campaignEligibilityService } from "@/services/campaign-eligibility.service";
 import { invalidateCmsCache } from "@/lib/cms/cache";
+import { incrCounter } from "@/lib/redis/cache";
+import { CACHE_KEYS } from "@/lib/redis/keys";
 
 // POST /api/v1/host/campaign-invitations/[id]/respond
 export const POST = apiHandler(async (req, { params }) => {
@@ -28,7 +30,10 @@ export const POST = apiHandler(async (req, { params }) => {
     termsAcknowledged,
     notes,
   });
-  await invalidateCmsCache("PROMOTIONAL_CAMPAIGN");
+  await Promise.all([
+    invalidateCmsCache("PROMOTIONAL_CAMPAIGN"),
+    incrCounter(CACHE_KEYS.LISTINGS_PUBLIC_VER()).catch(() => undefined),
+  ]);
 
   return ok({
     success: true,

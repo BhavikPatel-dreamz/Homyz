@@ -21,18 +21,31 @@ function isCampaignLiveOrScheduled(inv: HostInvitationSummaryItem): boolean {
 }
 
 function isPendingInvitation(inv: HostInvitationSummaryItem): boolean {
-  return isCampaignLiveOrScheduled(inv) && inv.requiresHostAuthorization && inv.status === "PENDING";
+  return (
+    isCampaignLiveOrScheduled(inv) &&
+    inv.requiresHostAuthorization &&
+    (inv.authorizationStatus === "PENDING" ||
+      inv.authorizationStatus === "PARTIALLY_ACCEPTED" ||
+      inv.authorizationStatus === "RENEWAL_REQUIRED")
+  );
 }
 
 function isActiveParticipation(inv: HostInvitationSummaryItem): boolean {
   return (
     isCampaignLiveOrScheduled(inv) &&
-    (!inv.requiresHostAuthorization || inv.status === "ACCEPTED")
+    (!inv.requiresHostAuthorization ||
+      inv.authorizationStatus === "ACCEPTED" ||
+      inv.authorizationStatus === "PARTIALLY_ACCEPTED" ||
+      inv.authorizedCount > 0)
   );
 }
 
 function isHistoryItem(inv: HostInvitationSummaryItem): boolean {
-  return !isCampaignLiveOrScheduled(inv) || inv.status === "DECLINED" || inv.status === "WITHDRAWN";
+  return (
+    !isCampaignLiveOrScheduled(inv) ||
+    inv.authorizationStatus === "DECLINED" ||
+    inv.authorizationStatus === "WITHDRAWN"
+  );
 }
 
 export function HostPromotionsWorkspace() {
@@ -83,10 +96,22 @@ export function HostPromotionsWorkspace() {
 
       const initialMap: Record<string, string[]> = {};
       for (const inv of items) {
-        initialMap[inv.campaignId] =
-          inv.acceptedListingIds && inv.acceptedListingIds.length > 0
-            ? inv.acceptedListingIds
-            : inv.eligibleProperties.map((p) => p.id);
+        if (inv.authorizationStatus === "PARTIALLY_ACCEPTED") {
+          initialMap[inv.campaignId] = [...inv.pendingListingIds];
+        } else if (
+          inv.authorizationStatus === "RENEWAL_REQUIRED" ||
+          inv.authorizationStatus === "PENDING"
+        ) {
+          initialMap[inv.campaignId] =
+            inv.pendingListingIds.length > 0
+              ? [...inv.pendingListingIds]
+              : inv.eligibleProperties.map((p) => p.id);
+        } else {
+          initialMap[inv.campaignId] =
+            inv.acceptedListingIds && inv.acceptedListingIds.length > 0
+              ? [...inv.acceptedListingIds]
+              : inv.eligibleProperties.map((p) => p.id);
+        }
       }
       setSelectedListingsMap(initialMap);
     } catch (err: unknown) {
@@ -101,7 +126,7 @@ export function HostPromotionsWorkspace() {
       void fetchInvitations();
     }, 0);
     return () => window.clearTimeout(timer);
-  }, [fetchInvitations]);
+  }, [fetchInvitations, targetCampaignId, targetInvitationId]);
 
   // Reset deep-link latch whenever query params change
   useEffect(() => {
@@ -236,7 +261,12 @@ export function HostPromotionsWorkspace() {
     setError(null);
     setActionSuccess(null);
 
-    const selectedIds = selectedListingsMap[invitation.campaignId] || [];
+    const actionableListingIds =
+      invitation.authorizationStatus === "PARTIALLY_ACCEPTED"
+        ? (selectedListingsMap[invitation.campaignId] || []).filter((id) =>
+            invitation.pendingListingIds.includes(id),
+          )
+        : selectedListingsMap[invitation.campaignId] || [];
     const termsAcknowledged = Boolean(termsAcknowledgedMap[invitation.campaignId]);
 
     if (action === "ACCEPT" && invitation.requiresHostAuthorization && !termsAcknowledged) {
@@ -245,11 +275,16 @@ export function HostPromotionsWorkspace() {
       return;
     }
 
-    if (action === "ACCEPT" && selectedIds.length === 0) {
-      setError("Please select at least one property to participate in this campaign.");
+    if (action === "ACCEPT" && actionableListingIds.length === 0) {
+      setError("Please select at least one property to authorize in this campaign.");
       setSubmittingId(null);
       return;
     }
+
+    const declineListingIds =
+      action === "DECLINE" && invitation.authorizationStatus === "PARTIALLY_ACCEPTED"
+        ? invitation.pendingListingIds
+        : [];
 
     try {
       const res = await fetch(`/api/v1/host/campaign-invitations/${invitation.campaignId}/respond`, {
@@ -257,7 +292,7 @@ export function HostPromotionsWorkspace() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           action,
-          listingIds: action === "ACCEPT" ? selectedIds : [],
+          listingIds: action === "ACCEPT" ? actionableListingIds : declineListingIds,
           termsAcknowledged: action === "ACCEPT" ? termsAcknowledged : false,
         }),
       });
@@ -269,9 +304,11 @@ export function HostPromotionsWorkspace() {
 
       setActionSuccess(
         action === "ACCEPT"
-          ? `Authorized ${selectedIds.length} ${selectedIds.length === 1 ? "property" : "properties"} for "${invitation.publicHeading}".`
+          ? `Authorized ${actionableListingIds.length} ${actionableListingIds.length === 1 ? "property" : "properties"} for "${invitation.publicHeading}".`
           : action === "DECLINE"
-          ? `Declined invitation for "${invitation.publicHeading}".`
+          ? invitation.authorizationStatus === "PARTIALLY_ACCEPTED"
+            ? `Declined pending properties for "${invitation.publicHeading}". Existing authorized properties remain active.`
+            : `Declined invitation for "${invitation.publicHeading}".`
           : `Withdrew participation from "${invitation.publicHeading}".`,
       );
       setConfirmActionModal(null);
@@ -322,7 +359,8 @@ export function HostPromotionsWorkspace() {
     propertiesModalInvitation &&
       propertiesModalInvitation.requiresHostAuthorization &&
       isCampaignLiveOrScheduled(propertiesModalInvitation) &&
-      propertiesModalInvitation.status !== "ACCEPTED",
+      (propertiesModalInvitation.authorizationStatus !== "ACCEPTED" ||
+        propertiesModalInvitation.pendingCount > 0),
   );
 
   return (
@@ -497,18 +535,26 @@ export function HostPromotionsWorkspace() {
             const isLiveOrScheduled = isCampaignLiveOrScheduled(inv);
             const isHomyzFunded = !inv.requiresHostAuthorization || inv.fundingSource === "HOMYZ";
             const isPending = isPendingInvitation(inv);
+            const isPartiallyAccepted = inv.authorizationStatus === "PARTIALLY_ACCEPTED";
+            const isRenewalRequired = inv.authorizationStatus === "RENEWAL_REQUIRED";
+            const isFullyAccepted = inv.authorizationStatus === "ACCEPTED";
             const isEditableSelection =
-              isLiveOrScheduled &&
-              inv.requiresHostAuthorization &&
-              (inv.status === "PENDING" || inv.status === "DECLINED" || inv.status === "WITHDRAWN");
+              isLiveOrScheduled && inv.requiresHostAuthorization && !isFullyAccepted;
             const isSubmitting = submittingId === inv.campaignId;
             const isHighlighted = highlightedCampaignId === inv.campaignId;
 
             const statusMeta = getCampaignStatusMeta(inv);
             const selectedListingIds = selectedListingsMap[inv.campaignId] || [];
             const allListingIds = inv.eligibleProperties.map((p) => p.id);
+            const actionableListingIds = isPartiallyAccepted
+              ? inv.pendingListingIds
+              : allListingIds;
+            const selectedActionableIds = isPartiallyAccepted
+              ? selectedListingIds.filter((id) => inv.pendingListingIds.includes(id))
+              : selectedListingIds;
             const isAllSelected =
-              allListingIds.length > 0 && allListingIds.every((id) => selectedListingIds.includes(id));
+              actionableListingIds.length > 0 &&
+              actionableListingIds.every((id) => selectedActionableIds.includes(id));
             const termsAcknowledged = Boolean(termsAcknowledgedMap[inv.campaignId]);
             const isFundingExpanded = Boolean(expandedFundingMap[inv.campaignId]);
 
@@ -748,21 +794,23 @@ export function HostPromotionsWorkspace() {
                       Participating Properties{" "}
                       <span className="font-normal text-zinc-500">
                         (
-                        {isEditableSelection
-                          ? `${selectedListingIds.length} of ${inv.eligibleProperties.length} selected`
+                        {isPartiallyAccepted
+                          ? `${inv.authorizedCount} authorized · ${inv.pendingCount} pending (${selectedActionableIds.length} selected)`
+                          : isEditableSelection
+                          ? `${selectedActionableIds.length} of ${actionableListingIds.length} selected`
                           : `${inv.eligibleProperties.length} applicable`}
                         )
                       </span>
                     </h3>
 
                     <div className="flex items-center gap-4">
-                      {isEditableSelection && inv.eligibleProperties.length > 0 && (
+                      {isEditableSelection && actionableListingIds.length > 0 && (
                         <button
                           type="button"
-                          onClick={() => handleToggleSelectAll(inv.campaignId, allListingIds)}
+                          onClick={() => handleToggleSelectAll(inv.campaignId, actionableListingIds)}
                           className="text-sm font-medium text-zinc-800 underline hover:text-zinc-600 cursor-pointer"
                         >
-                          {isAllSelected ? "Deselect All" : "Select All"}
+                          {isAllSelected ? "Deselect All" : "Select All Pending"}
                         </button>
                       )}
                       {hasMoreProperties && (
@@ -784,21 +832,26 @@ export function HostPromotionsWorkspace() {
                   ) : (
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
                       {previewProperties.map((property) => {
-                        const isSelected = selectedListingIds.includes(property.id);
+                        const isAlreadyAuthorized =
+                          isPartiallyAccepted && property.authorizationStatus === "ACCEPTED";
+                        const isPropertyEditable = isEditableSelection && !isAlreadyAuthorized;
+                        const isSelected = selectedActionableIds.includes(property.id);
                         const propBadge = getPropertyAuthBadge(property.authorizationStatus);
 
                         return (
                           <label
                             key={property.id}
                             className={`flex items-center gap-3 rounded-xl border p-3 transition ${
-                              isEditableSelection ? "cursor-pointer" : ""
+                              isPropertyEditable ? "cursor-pointer" : ""
                             } ${
-                              isEditableSelection && isSelected
-                                ? "border-amber-500 bg-amber-50/30"
-                                : "border-zinc-200 bg-white"
+                              isAlreadyAuthorized
+                                ? "border-emerald-200 bg-emerald-50/30"
+                                : isPropertyEditable && isSelected
+                                  ? "border-amber-500 bg-amber-50/30"
+                                  : "border-zinc-200 bg-white"
                             }`}
                           >
-                            {isEditableSelection && (
+                            {isPropertyEditable && (
                               <input
                                 type="checkbox"
                                 checked={isSelected}
@@ -867,31 +920,45 @@ export function HostPromotionsWorkspace() {
                         Active automatically under platform funding — no action needed.
                       </p>
                     ) : isEditableSelection ? (
-                      <label
-                        htmlFor={`terms-${inv.campaignId}`}
-                        className="flex items-start gap-2.5 text-sm font-normal text-zinc-700 cursor-pointer"
-                      >
-                        <input
-                          type="checkbox"
-                          id={`terms-${inv.campaignId}`}
-                          checked={termsAcknowledged}
-                          onChange={(e) =>
-                            setTermsAcknowledgedMap((prev) => ({
-                              ...prev,
-                              [inv.campaignId]: e.target.checked,
-                            }))
-                          }
-                          className="mt-0.5 size-4 shrink-0 rounded border-zinc-300 text-zinc-900 focus:ring-zinc-900 cursor-pointer"
-                        />
-                        <span>
-                          I confirm and authorize the {inv.hostSharePercent}% host funding
-                          contribution for the selected properties.
-                        </span>
-                      </label>
+                      <div className="space-y-2">
+                        {isRenewalRequired && (
+                          <p className="text-xs font-medium text-amber-800">
+                            Campaign financial terms or schedule changed. Review and accept the updated terms to keep your properties participating.
+                          </p>
+                        )}
+                        {isPartiallyAccepted && (
+                          <p className="text-xs font-medium text-emerald-800">
+                            ✓ {inv.authorizedCount} {inv.authorizedCount === 1 ? "property is" : "properties are"} already authorized · {inv.pendingCount} newly added {inv.pendingCount === 1 ? "property awaits" : "properties await"} approval.
+                          </p>
+                        )}
+                        <label
+                          htmlFor={`terms-${inv.campaignId}`}
+                          className="flex items-start gap-2.5 text-sm font-normal text-zinc-700 cursor-pointer"
+                        >
+                          <input
+                            type="checkbox"
+                            id={`terms-${inv.campaignId}`}
+                            checked={termsAcknowledged}
+                            onChange={(e) =>
+                              setTermsAcknowledgedMap((prev) => ({
+                                ...prev,
+                                [inv.campaignId]: e.target.checked,
+                              }))
+                            }
+                            className="mt-0.5 size-4 shrink-0 rounded border-zinc-300 text-zinc-900 focus:ring-zinc-900 cursor-pointer"
+                          />
+                          <span>
+                            I confirm and authorize the {inv.hostSharePercent}% host funding
+                            contribution for the {selectedActionableIds.length}{" "}
+                            {isPartiallyAccepted ? "selected pending" : "selected"}{" "}
+                            {selectedActionableIds.length === 1 ? "property" : "properties"}.
+                          </span>
+                        </label>
+                      </div>
                     ) : (
                       <p className="text-sm font-normal text-emerald-800">
-                        ✓ Authorized for {inv.acceptedListingIds.length}{" "}
-                        {inv.acceptedListingIds.length === 1 ? "property" : "properties"}.
+                        ✓ Authorized for {inv.authorizedCount}{" "}
+                        {inv.authorizedCount === 1 ? "property" : "properties"}.
                       </p>
                     )}
                   </div>
@@ -917,7 +984,11 @@ export function HostPromotionsWorkspace() {
                             }
                             className="rounded-full border border-zinc-300 bg-white px-4 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-100 disabled:opacity-50 cursor-pointer"
                           >
-                            Decline Invitation
+                            {isPartiallyAccepted
+                              ? "Decline Pending"
+                              : isRenewalRequired
+                                ? "Decline Updated Terms"
+                                : "Decline Invitation"}
                           </button>
                         )}
 
@@ -925,16 +996,22 @@ export function HostPromotionsWorkspace() {
                           <button
                             type="button"
                             disabled={
-                              isSubmitting || !termsAcknowledged || selectedListingIds.length === 0
+                              isSubmitting || !termsAcknowledged || selectedActionableIds.length === 0
                             }
                             onClick={() => void handleRespond(inv, "ACCEPT")}
                             className="rounded-full bg-zinc-900 px-5 py-2 text-sm font-medium text-white hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-45 cursor-pointer"
                           >
-                            {isSubmitting ? "Submitting..." : "Accept & Join"}
+                            {isSubmitting
+                              ? "Submitting..."
+                              : isPartiallyAccepted
+                                ? "Approve Pending Properties"
+                                : isRenewalRequired
+                                  ? "Accept Updated Terms"
+                                  : "Accept & Join"}
                           </button>
                         )}
 
-                        {inv.status === "ACCEPTED" && (
+                        {inv.authorizedCount > 0 && inv.authorizationStatus !== "WITHDRAWN" && (
                           <button
                             type="button"
                             disabled={isSubmitting}

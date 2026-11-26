@@ -931,9 +931,16 @@ async function sendCampaignInvitationNotification(params: {
 }): Promise<NotificationDTO> {
   const hostUser = await prisma.user.findUnique({
     where: { id: params.hostId },
-    select: { id: true, isHost: true, role: true },
+    select: { id: true, role: true, roles: true },
   });
-  if (!hostUser || (!hostUser.isHost && hostUser.role !== "HOST" && hostUser.role !== "ADMIN")) {
+  const isEligibleHost = Boolean(
+    hostUser &&
+      (hostUser.role === "HOST" ||
+        hostUser.role === "ADMIN" ||
+        hostUser.roles?.includes("HOST") ||
+        hostUser.roles?.includes("ADMIN")),
+  );
+  if (!isEligibleHost) {
     throw new Error(`Recipient ${params.hostId} is not an eligible host account.`);
   }
 

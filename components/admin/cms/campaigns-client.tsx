@@ -40,7 +40,11 @@ type ParticipationDetails = {
     selectedProperties: number;
     financiallyEligibleProperties: number;
     pendingInvitations: number;
+    pendingHosts?: number;
+    partiallyAcceptedHosts?: number;
+    renewalRequiredHosts?: number;
     acceptedProperties: number;
+    pendingProperties?: number;
     declinedProperties: number;
     withdrawnParticipations: number;
   };
@@ -48,6 +52,10 @@ type ParticipationDetails = {
     hostId: string;
     hostName: string;
     status: "PENDING" | "ACCEPTED" | "DECLINED" | "WITHDRAWN" | "NOT_REQUIRED";
+    authorizationStatus?: "PENDING" | "PARTIALLY_ACCEPTED" | "ACCEPTED" | "RENEWAL_REQUIRED" | "DECLINED" | "WITHDRAWN" | "NOT_REQUIRED";
+    authorizedCount?: number;
+    pendingCount?: number;
+    pendingListingIds?: string[];
     invitedListingIds: string[];
     acceptedListingIds: string[];
     declinedListingIds: string[];
@@ -313,9 +321,23 @@ export function CampaignsClient() {
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data?.error?.message || "Failed to send invitations.");
-      const message = resend ? "Pending host invitation reminders were sent." : "Pending host invitations were sent.";
+      const result = data.data as {
+        invitationsCreated?: number;
+        remindersSent?: number;
+        missingInvitationsCount?: number;
+        skippedRecentReminderCount?: number;
+        message?: string;
+      } | undefined;
+      const message =
+        result?.message ||
+        (resend ? "Pending host invitation reminders were sent." : "Pending host invitations were sent.");
       setNotice(message);
-      toast.success(message, { title: "Campaign invitations sent" });
+      const sentSomething = (result?.invitationsCreated || 0) > 0 || (result?.remindersSent || 0) > 0;
+      if (sentSomething) {
+        toast.success(message, { title: resend ? "Reminders sent" : "Campaign invitations sent" });
+      } else {
+        toast.info(message, { title: resend ? "No reminders sent" : "No new invitations" });
+      }
       await openParticipation(participationCampaign);
       fetchCampaigns();
     } catch (err: unknown) {
@@ -1084,7 +1106,7 @@ export function CampaignsClient() {
           <div className="flex max-h-[calc(100vh-2rem)] w-full max-w-3xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
             <div className="flex items-start justify-between border-b border-zinc-200 p-5">
               <div>
-                <h2 className="text-base font-semibold text-zinc-900">Host Participation</h2>
+                <h2 className="text-base font-medium text-zinc-900">Host Participation</h2>
                 <p className="mt-1 text-xs text-zinc-500">{participationCampaign.campaignName}</p>
               </div>
               <button type="button" onClick={() => setParticipationCampaign(null)} className="rounded-lg p-1 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700" aria-label="Close host participation">×</button>
@@ -1096,18 +1118,52 @@ export function CampaignsClient() {
                     {[
                       ["Selected", participationDetails.summary.selectedProperties],
                       ["Financially eligible", participationDetails.summary.financiallyEligibleProperties],
-                      ["Pending hosts", participationDetails.summary.pendingInvitations],
-                      ["Accepted properties", participationDetails.summary.acceptedProperties],
+                      ["Awaiting hosts", participationDetails.summary.pendingInvitations],
+                      ["Authorized properties", participationDetails.summary.acceptedProperties],
+                      ["Pending properties", participationDetails.summary.pendingProperties ?? 0],
                       ["Declined properties", participationDetails.summary.declinedProperties],
-                      ["Withdrawn hosts", participationDetails.summary.withdrawnParticipations],
-                    ].map(([label, value]) => <div key={String(label)} className="rounded-xl border border-zinc-200 bg-zinc-50 p-3"><p className="text-[11px] text-zinc-500">{label}</p><p className="mt-1 text-lg font-semibold text-zinc-900">{value}</p></div>)}
+                    ].map(([label, value]) => <div key={String(label)} className="rounded-xl border border-zinc-200 bg-zinc-50 p-3"><p className="text-[11px] text-zinc-500">{label}</p><p className="mt-1 text-lg font-medium text-zinc-900">{value}</p></div>)}
                   </div>
-                  <p className="mt-4 text-xs text-zinc-600">Only Hosts can accept financial terms. Pending, declined, and withdrawn properties remain excluded from the campaign.</p>
+                  <p className="mt-4 text-xs text-zinc-600">Only Hosts can accept financial terms. Pending, declined, and withdrawn properties remain excluded from the campaign until individually authorized.</p>
                   <div className="mt-4 space-y-3">
-                    {participationDetails.hosts.map((host) => <div key={host.hostId} className="rounded-xl border border-zinc-200 p-4">
-                      <div className="flex items-center justify-between gap-3"><div><p className="text-sm font-medium text-zinc-900">{host.hostName}</p><p className="text-[11px] text-zinc-500">{host.properties.length} selected properties</p></div><span className="rounded-full bg-zinc-100 px-2 py-1 text-[10px] font-medium text-zinc-700">{host.status.replaceAll("_", " ")}</span></div>
-                      <ul className="mt-2 space-y-1 text-xs text-zinc-600">{host.properties.map((property) => <li key={property.id}>{property.title} <span className="text-zinc-400">• {property.stageBStatus.replaceAll("_", " ")}</span></li>)}</ul>
-                    </div>)}
+                    {participationDetails.hosts.map((host) => {
+                      const authState = host.authorizationStatus || host.status;
+                      const badgeClass =
+                        authState === "ACCEPTED"
+                          ? "bg-emerald-50 text-emerald-700"
+                          : authState === "PARTIALLY_ACCEPTED"
+                            ? "bg-blue-50 text-blue-700"
+                            : authState === "PENDING" || authState === "RENEWAL_REQUIRED"
+                              ? "bg-amber-50 text-amber-800"
+                              : authState === "DECLINED"
+                                ? "bg-rose-50 text-rose-700"
+                                : "bg-zinc-100 text-zinc-700";
+                      const authorizedCount = host.authorizedCount ?? host.acceptedListingIds.length;
+                      const pendingCount = host.pendingCount ?? (host.pendingListingIds?.length || 0);
+                      return (
+                        <div key={host.hostId} className="rounded-xl border border-zinc-200 p-4">
+                          <div className="flex items-center justify-between gap-3">
+                            <div>
+                              <p className="text-sm font-medium text-zinc-900">{host.hostName}</p>
+                              <p className="text-[11px] text-zinc-500">
+                                {authorizedCount}/{host.properties.length} authorized
+                                {pendingCount > 0 ? ` · ${pendingCount} pending` : ""}
+                              </p>
+                            </div>
+                            <span className={`rounded-full px-2.5 py-1 text-[10px] font-medium ${badgeClass}`}>
+                              {authState.replaceAll("_", " ")}
+                            </span>
+                          </div>
+                          <ul className="mt-2 space-y-1 text-xs text-zinc-600">
+                            {host.properties.map((property) => (
+                              <li key={property.id}>
+                                {property.title} <span className="text-zinc-400">• {property.stageBStatus.replaceAll("_", " ")}</span>
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      );
+                    })}
                   </div>
                 </>
               ) : <p className="text-sm text-rose-700">Host participation could not be loaded.</p>}
