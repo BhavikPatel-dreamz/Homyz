@@ -16,9 +16,19 @@ import {
   type PropertyFilter,
   type SelectionMethod,
   getCampaignFinancialTermsFingerprint,
+  getCampaignMaterialTermsFingerprint,
   validateCampaignPayload,
   getCampaignEffectiveStatus,
 } from "@/lib/cms/campaign-registry";
+
+export type HostAuthorizationState =
+  | "PENDING"
+  | "PARTIALLY_ACCEPTED"
+  | "ACCEPTED"
+  | "RENEWAL_REQUIRED"
+  | "DECLINED"
+  | "WITHDRAWN"
+  | "NOT_REQUIRED";
 
 type ListingWithHost = Prisma.ListingGetPayload<{
   include: {
@@ -95,6 +105,11 @@ export interface HostInvitationSummaryItem {
   startAt: string | null;
   endAt: string | null;
   status: HostParticipationStatus | "NOT_REQUIRED";
+  authorizationStatus: HostAuthorizationState;
+  authorizedCount: number;
+  pendingCount: number;
+  declinedCount: number;
+  pendingListingIds: string[];
   invitationId: string | null;
   acceptedListingIds: string[];
   declinedListingIds: string[];
@@ -138,7 +153,11 @@ export interface CampaignParticipationDetails {
     selectedProperties: number;
     financiallyEligibleProperties: number;
     pendingInvitations: number;
+    pendingHosts: number;
+    partiallyAcceptedHosts: number;
+    renewalRequiredHosts: number;
     acceptedProperties: number;
+    pendingProperties: number;
     declinedProperties: number;
     withdrawnParticipations: number;
   };
@@ -146,6 +165,10 @@ export interface CampaignParticipationDetails {
     hostId: string;
     hostName: string;
     status: HostParticipationStatus | "NOT_REQUIRED";
+    authorizationStatus: HostAuthorizationState;
+    authorizedCount: number;
+    pendingCount: number;
+    pendingListingIds: string[];
     invitedListingIds: string[];
     acceptedListingIds: string[];
     declinedListingIds: string[];
@@ -294,6 +317,15 @@ class CampaignEligibilityService {
     let totalAwaitingHost = 0;
     let totalHostDeclined = 0;
 
+    // Pre-load any referenced accepted campaign versions once per evaluation
+    // instead of querying per listing inside the eligibility loop.
+    const acceptedVersionIds = [...new Set(
+      Object.values(hostParticipations || {})
+        .map((rec) => rec?.acceptedCampaignVersionId)
+        .filter((id): id is string => Boolean(id)),
+    )];
+    const versionPayloadsById = await this.loadCampaignVersionPayloads(input.campaignId, acceptedVersionIds);
+
     for (const { listing, source } of combinedRaw) {
       const ratingInfo = ratingsMap.get(listing.id) || { avgRating: null, count: 0 };
       const reasons: string[] = [];
@@ -346,6 +378,7 @@ class CampaignEligibilityService {
         hostId: listing.hostId,
         listingId: listing.id,
         hostParticipations,
+        versionPayloadsById,
       });
 
       if (stageBEval.status === "AWAITING_HOST_AUTHORIZATION") {

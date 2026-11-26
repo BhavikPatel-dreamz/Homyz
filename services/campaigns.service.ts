@@ -29,6 +29,7 @@ import { cmsMediaService } from "@/services/cms-media.service";
 import { resolveFeaturedDestinations } from "@/services/featured-destinations.service";
 import { campaignEligibilityService } from "@/services/campaign-eligibility.service";
 import { notificationService } from "@/services/notification.service";
+import { homepageSectionsService } from "@/services/homepage-sections.service";
 
 export type CampaignListOptions = {
   page?: number;
@@ -390,9 +391,10 @@ class CampaignsService {
     ]);
 
     const items = records.map((record) => transformCampaignView(record));
+    const placementSummaries = await homepageSectionsService.getCampaignPlacementSummaries(items.map((item) => item.id));
 
     return {
-      items,
+      items: items.map((item) => ({ ...item, homepagePlacement: placementSummaries[item.id] })),
       total: totalMatching,
       page,
       limit,

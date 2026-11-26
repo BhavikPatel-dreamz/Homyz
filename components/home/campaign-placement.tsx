@@ -122,12 +122,14 @@ export function CampaignPlacement({ placement }: { placement: CampaignHomepagePl
   if (placement.presentation === "CAMPAIGN_HERO") return <CampaignVisibility campaignId={placement.campaignId}><CampaignHero placement={placement} /></CampaignVisibility>;
   if (placement.presentation === "CAMPAIGN_DESTINATION_SPOTLIGHT") return <CampaignVisibility campaignId={placement.campaignId}><DestinationSpotlight placement={placement} /></CampaignVisibility>;
   if (placement.presentation === "CAMPAIGN_PROPERTY_CAROUSEL") {
+    const carouselTitleColor = placement.appearance.headlineColor === "#FFFFFF" ? "#1F1F1F" : placement.appearance.headlineColor;
     return <CampaignVisibility campaignId={placement.campaignId}><div onClickCapture={(event) => {
       const anchor = (event.target as HTMLElement).closest("a[href*='/listings/']") as HTMLAnchorElement | null;
       const match = anchor?.pathname.match(/\/listings\/([^/]+)/);
       if (match) trackCampaignEvent({ campaignId: placement.campaignId, eventType: "PROPERTY_CLICK", listingId: decodeURIComponent(match[1]) });
-    }}><HomePropertySection title={placement.title} titleStyle={{ color: placement.appearance.headlineColor }} cards={cards} totalCount={placement.propertyCount} seeAllHref={`/listings?campaign=${encodeURIComponent(placement.campaignId)}`} /></div></CampaignVisibility>;
+    }}><HomePropertySection title={placement.title} titleStyle={{ color: carouselTitleColor }} cards={cards} totalCount={placement.propertyCount} seeAllHref={`/listings?campaign=${encodeURIComponent(placement.campaignId)}`} /></div></CampaignVisibility>;
   }
+  const combinedCarouselTitleColor = placement.appearance.headlineColor === "#FFFFFF" ? "#1F1F1F" : placement.appearance.headlineColor;
   return <CampaignVisibility campaignId={placement.campaignId}>
     <div className="space-y-6 sm:space-y-8">
       <CampaignHero placement={placement} />
@@ -135,7 +137,7 @@ export function CampaignPlacement({ placement }: { placement: CampaignHomepagePl
         const anchor = (event.target as HTMLElement).closest("a[href*='/listings/']") as HTMLAnchorElement | null;
         const match = anchor?.pathname.match(/\/listings\/([^/]+)/);
         if (match) trackCampaignEvent({ campaignId: placement.campaignId, eventType: "PROPERTY_CLICK", listingId: decodeURIComponent(match[1]) });
-      }}><HomePropertySection title={placement.title} titleStyle={{ color: placement.appearance.headlineColor }} cards={cards} totalCount={placement.propertyCount} seeAllHref={`/listings?campaign=${encodeURIComponent(placement.campaignId)}`} /></div>
+      }}><HomePropertySection title={placement.title} titleStyle={{ color: combinedCarouselTitleColor }} cards={cards} totalCount={placement.propertyCount} seeAllHref={`/listings?campaign=${encodeURIComponent(placement.campaignId)}`} /></div>
     </div>
   </CampaignVisibility>;
 }

@@ -83,7 +83,8 @@ type Section = {
   placement: "HOMEPAGE_PROPERTY_ROWS";
   campaignId?: string;
   maxProperties?: number;
-  propertyQuery: PropertyQuery;
+  /** Campaign placements inherit their query from the published campaign. */
+  propertyQuery?: PropertyQuery;
 };
 type Configuration = { sections: Section[] };
 type Template = {
@@ -117,6 +118,10 @@ type CountryAwarePreview = {
   countryCode: string | null;
   count?: number;
 };
+type CampaignPlacementAvailability = {
+  status: "VISIBLE" | "MANUALLY_HIDDEN" | "CAMPAIGN_PAUSED" | "CAMPAIGN_UNPUBLISHED" | "CAMPAIGN_EXPIRED" | "CAMPAIGN_SCHEDULED" | "AWAITING_ELIGIBILITY" | "AUDIENCE_RESTRICTED";
+  message?: string;
+};
 
 const COUNTRY_AWARE_PROPERTY_TEMPLATES = new Set<SectionTemplateId>([
   "POPULAR_HOMES_IN_COUNTRY",
@@ -129,10 +134,32 @@ const normalize = (config: Configuration): Configuration => ({
   sections: config.sections.map((section, index) => ({ ...section, displayOrder: index })),
 });
 
+function defaultPropertyQuery(templateId: SectionTemplateId): PropertyQuery {
+  const typeConfig = getTemplateTypeConfig(templateId);
+
+  return {
+    selectionMethod: typeConfig.defaultSelectionMethod,
+    manualListingIds: [],
+    featuredOnly: false,
+    activeOnly: true,
+    limit: 12,
+    sortBy: "POPULARITY",
+    amenities: [],
+    instantBook: false,
+    isGuestFavorite: false,
+    audience: {
+      allVisitors: true,
+      anonymousOnly: false,
+      signedInOnly: false,
+      countries: [],
+      cities: [],
+    },
+    ...getTemplateDefaultQuery(templateId),
+  };
+}
+
 function newSection(index: number, templateId: SectionTemplateId = "LISTING_CARD_CAROUSEL"): Section {
   const id = typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : `section-${Date.now()}-${index}`;
-  const defaultQuery = getTemplateDefaultQuery(templateId);
-  const typeConfig = getTemplateTypeConfig(templateId);
   
   return {
     id,
@@ -144,35 +171,7 @@ function newSection(index: number, templateId: SectionTemplateId = "LISTING_CARD
     displayOrder: index,
     isVisible: true,
     placement: "HOMEPAGE_PROPERTY_ROWS",
-    propertyQuery: {
-      selectionMethod: typeConfig.defaultSelectionMethod,
-      manualListingIds: [],
-      featuredOnly: false,
-      activeOnly: true,
-      limit: 12,
-      sortBy: "POPULARITY",
-      amenities: [],
-      bedrooms: undefined,
-      bathrooms: undefined,
-      guests: undefined,
-      minPrice: undefined,
-      maxPrice: undefined,
-      minRating: undefined,
-      minReviewsCount: undefined,
-      instantBook: false,
-      isGuestFavorite: false,
-      rules: undefined,
-      audience: {
-        allVisitors: true,
-        anonymousOnly: false,
-        signedInOnly: false,
-        countries: [],
-        cities: [],
-      },
-      scheduledAt: undefined,
-      scheduledUntil: undefined,
-      ...defaultQuery,
-    },
+    propertyQuery: defaultPropertyQuery(templateId),
   };
 }
 
@@ -698,10 +697,11 @@ function getSectionValidationErrors(section: Section): string[] {
   if (isCampaignPresentationTemplate(section.templateId)) {
     return section.campaignId ? [] : ["Select a campaign for this homepage placement."];
   }
+  const query = section.propertyQuery ?? defaultPropertyQuery(section.templateId);
   const typeConfig = getTemplateTypeConfig(section.templateId);
   const errors: string[] = [];
   for (const field of typeConfig.requiredFields) {
-    const value = section.propertyQuery[field as keyof PropertyQuery];
+    const value = query[field as keyof PropertyQuery];
     if (value === undefined || value === null || value === "" || (Array.isArray(value) && value.length === 0)) {
       errors.push(`${getFieldLabel(field)} is required for ${getTemplateName(section.templateId)}.`);
     }
@@ -921,6 +921,7 @@ function SectionRow({
   matchingCount = 0,
   countryPreview,
   countsLoading = false,
+  campaignAvailability,
 }: {
   section: Section;
   index: number;
@@ -936,8 +937,12 @@ function SectionRow({
   matchingCount?: number;
   countryPreview?: CountryAwarePreview;
   countsLoading?: boolean;
+  campaignAvailability?: CampaignPlacementAvailability;
 }) {
-  const query = section.propertyQuery;
+  const isCampaignPlacement = isCampaignPresentationTemplate(section.templateId);
+  // Campaign placements deliberately have no propertyQuery. Use a display-only
+  // fallback for old/incomplete ordinary rows, never for campaign resolution.
+  const query = section.propertyQuery ?? defaultPropertyQuery(section.templateId);
   const method = SELECTION_METHOD_OPTIONS.find((m) => m.value === query.selectionMethod);
   const pinnedCount = query.manualListingIds.length;
   const isDragging = draggedId === section.id;
@@ -946,7 +951,26 @@ function SectionRow({
     section.templateId === "RECENTLY_VIEWED" || 
     section.templateId === "POPULAR_NEAR_YOU";
   const isCountryAware = COUNTRY_AWARE_PROPERTY_TEMPLATES.has(section.templateId);
-  const isCampaignPlacement = isCampaignPresentationTemplate(section.templateId);
+  const campaignStatusLabel: Record<CampaignPlacementAvailability["status"], string> = {
+    VISIBLE: "Visible",
+    MANUALLY_HIDDEN: "Manually Hidden",
+    CAMPAIGN_PAUSED: "Campaign Paused",
+    CAMPAIGN_UNPUBLISHED: "Campaign Unpublished",
+    CAMPAIGN_EXPIRED: "Campaign Expired",
+    CAMPAIGN_SCHEDULED: "Scheduled",
+    AWAITING_ELIGIBILITY: "Awaiting Eligibility",
+    AUDIENCE_RESTRICTED: "Audience Restricted",
+  };
+  const campaignStatusClass: Record<CampaignPlacementAvailability["status"], string> = {
+    VISIBLE: "bg-emerald-100 text-emerald-800",
+    MANUALLY_HIDDEN: "bg-zinc-100 text-zinc-600",
+    CAMPAIGN_PAUSED: "bg-amber-100 text-amber-800",
+    CAMPAIGN_UNPUBLISHED: "bg-zinc-100 text-zinc-600",
+    CAMPAIGN_EXPIRED: "bg-rose-100 text-rose-800",
+    CAMPAIGN_SCHEDULED: "bg-blue-100 text-blue-800",
+    AWAITING_ELIGIBILITY: "bg-amber-100 text-amber-800",
+    AUDIENCE_RESTRICTED: "bg-orange-100 text-orange-800",
+  };
 
   const handleDragStart = (e: React.DragEvent) => {
     e.dataTransfer.effectAllowed = "move";
@@ -1011,10 +1035,14 @@ function SectionRow({
               )}
               <span
                 className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium ${
-                  section.isVisible ? "bg-emerald-100 text-emerald-800" : "bg-zinc-100 text-zinc-600"
+                  isCampaignPlacement && campaignAvailability
+                    ? campaignStatusClass[campaignAvailability.status]
+                    : section.isVisible ? "bg-emerald-100 text-emerald-800" : "bg-zinc-100 text-zinc-600"
                 }`}
               >
-                {section.isVisible ? "Visible" : "Hidden"}
+                {isCampaignPlacement && campaignAvailability
+                  ? campaignStatusLabel[campaignAvailability.status]
+                  : section.isVisible ? "Visible" : "Hidden"}
               </span>
               <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium ${rowTypeInfo.color}`}>
                 {rowTypeInfo.icon} {rowTypeInfo.label}
@@ -1030,6 +1058,7 @@ function SectionRow({
                 <>
                   <span className="font-medium text-indigo-700">Campaign: {section.campaignId || "Not selected"}</span>
                   {(section.templateId === "CAMPAIGN_PROPERTY_CAROUSEL" || section.templateId === "CAMPAIGN_HERO_AND_PROPERTY_CAROUSEL") && <span>Max: {section.maxProperties ?? 12}</span>}
+                  {campaignAvailability?.message && <span className="text-amber-700">{campaignAvailability.message}</span>}
                 </>
               ) : <>
               <span className="flex items-center gap-1">
@@ -1196,7 +1225,11 @@ function SectionEditorPanel({
   allSections: Section[];
   isCreating?: boolean;
 }) {
-  const query = section.propertyQuery;
+  const isCampaignPlacement = isCampaignPresentationTemplate(section.templateId);
+  // Campaign placements inherit their listing rules from the campaign and do
+  // not persist a propertyQuery. The editor still needs safe initial values for
+  // its shared local state, but must not write those values back to the record.
+  const query = section.propertyQuery ?? defaultPropertyQuery(section.templateId);
   const typeConfig = getTemplateTypeConfig(section.templateId);
   const [localQuery, setLocalQuery] = useState<PropertyQuery>(query);
   const [localTitle, setLocalTitle] = useState(section.title || "");
@@ -1402,18 +1435,20 @@ function SectionEditorPanel({
       description: localDescription,
       isVisible: localVisible,
       maxProperties: localMaxProperties,
-      propertyQuery: {
-        ...localQuery,
-        rules: ruleBuilder,
-        audience,
-      },
+      ...(!isCampaignPlacement && {
+        propertyQuery: {
+          ...localQuery,
+          rules: ruleBuilder,
+          audience,
+        },
+      }),
     };
     if (isCreating) {
       onAdd?.({ ...section, ...updates } as Section);
     } else {
       onSave(updates);
     }
-  }, [localTitle, localSubtitle, localDescription, localVisible, localMaxProperties, localQuery, ruleBuilder, audience, onSave, onAdd, isCreating, section]);
+  }, [localTitle, localSubtitle, localDescription, localVisible, localMaxProperties, localQuery, ruleBuilder, audience, isCampaignPlacement, onSave, onAdd, isCreating, section]);
 
   const renderBasicTab = () => (
     <div className="space-y-4">
@@ -2224,6 +2259,7 @@ export function HomepageSectionsClient() {
   // Section matching counts from published resolver (same as homepage)
   const [sectionCounts, setSectionCounts] = useState<Record<string, number>>({});
   const [countryPreviews, setCountryPreviews] = useState<Record<string, CountryAwarePreview>>({});
+  const [campaignPlacementAvailability, setCampaignPlacementAvailability] = useState<Record<string, CampaignPlacementAvailability>>({});
   // Section type selector modal
   const [showTypeSelector, setShowTypeSelector] = useState(false);
   const [selectedTemplateId, setSelectedTemplateId] = useState<SectionTemplateId | null>(null);
@@ -2244,8 +2280,9 @@ export function HomepageSectionsClient() {
       setConfiguration(normalize(data.homepage.draftConfiguration || emptyConfiguration));
       const publishedConfig = data.homepage.publishedConfiguration ? normalize(data.homepage.publishedConfiguration) : null;
       setPublishedConfiguration(publishedConfig);
-      setRevision(data.homepage.draftRevisionNumber);
+      setRevision(data.homepage.revisionNumber ?? data.homepage.draftRevisionNumber);
       setStatus(data.homepage.status || "UNCONFIGURED");
+      setCampaignPlacementAvailability(data.homepage.campaignPlacementAvailability || {});
 
       // Fetch section counts for published configuration using same resolver as homepage
       if (publishedConfig) {
@@ -2372,10 +2409,12 @@ export function HomepageSectionsClient() {
       ...newSec,
       templateId: selectedTemplateId,
       sectionKey: `${selectedTemplateId.toLowerCase()}-${Date.now()}`,
-      propertyQuery: {
-        ...newSec.propertyQuery,
-        ...defaultQuery,
-      },
+      propertyQuery: isCampaignPresentationTemplate(selectedTemplateId)
+        ? undefined
+        : {
+            ...(newSec.propertyQuery ?? defaultPropertyQuery(selectedTemplateId)),
+            ...defaultQuery,
+          },
       ...(pendingCampaignId ? {
         campaignId: pendingCampaignId,
         maxProperties: selectedTemplateId === "CAMPAIGN_PROPERTY_CAROUSEL" || selectedTemplateId === "CAMPAIGN_HERO_AND_PROPERTY_CAROUSEL" ? 12 : undefined,
@@ -2404,14 +2443,17 @@ export function HomepageSectionsClient() {
   const hasUnsavedEditorChanges = useCallback(() => {
     if (!editingSection) return false;
     const section = editingSection as any;
+    const hasPropertyQueryChanges = !isCampaignPresentationTemplate(editingSection.templateId) && (
+      JSON.stringify(section._localQuery) !== JSON.stringify(section.propertyQuery) ||
+      JSON.stringify(section._ruleBuilder) !== JSON.stringify(section.propertyQuery?.rules) ||
+      JSON.stringify(section._audience) !== JSON.stringify(section.propertyQuery?.audience)
+    );
     return (
       section._localTitle !== section.title ||
       section._localSubtitle !== section.subtitle ||
       section._localDescription !== section.description ||
       section._localVisible !== section.isVisible ||
-      JSON.stringify(section._localQuery) !== JSON.stringify(section.propertyQuery) ||
-      JSON.stringify(section._ruleBuilder) !== JSON.stringify(section.propertyQuery?.rules) ||
-      JSON.stringify(section._audience) !== JSON.stringify(section.propertyQuery?.audience)
+      hasPropertyQueryChanges
     );
   }, [editingSection]);
 
@@ -2422,11 +2464,13 @@ export function HomepageSectionsClient() {
         subtitle: (editingSection as any)._localSubtitle ?? editingSection.subtitle,
         description: (editingSection as any)._localDescription ?? editingSection.description,
         isVisible: (editingSection as any)._localVisible ?? editingSection.isVisible,
-        propertyQuery: {
-          ...(editingSection as any)._localQuery ?? editingSection.propertyQuery,
-          rules: (editingSection as any)._ruleBuilder ?? editingSection.propertyQuery?.rules,
-          audience: (editingSection as any)._audience ?? editingSection.propertyQuery?.audience,
-        },
+        ...(!isCampaignPresentationTemplate(editingSection.templateId) && {
+          propertyQuery: {
+            ...((editingSection as any)._localQuery ?? editingSection.propertyQuery ?? defaultPropertyQuery(editingSection.templateId)),
+            rules: (editingSection as any)._ruleBuilder ?? editingSection.propertyQuery?.rules,
+            audience: (editingSection as any)._audience ?? editingSection.propertyQuery?.audience,
+          },
+        }),
       } as Partial<Section>);
     }
   }, [editingSection, handleSaveSection, hasUnsavedEditorChanges]);
@@ -2450,8 +2494,9 @@ export function HomepageSectionsClient() {
       const state = payload.data || payload;
       setConfiguration(normalize(state.draftConfiguration || emptyConfiguration));
       setPublishedConfiguration(state.publishedConfiguration ? normalize(state.publishedConfiguration) : null);
-      setRevision(state.draftRevisionNumber);
+      setRevision(state.revisionNumber ?? state.draftRevisionNumber);
       setStatus(state.status);
+      setCampaignPlacementAvailability(state.campaignPlacementAvailability || {});
       
       // Show cache clearing state
       setClearingCache(true);
@@ -2483,6 +2528,7 @@ export function HomepageSectionsClient() {
       const state = payload.data || payload;
       setPublishedConfiguration(state.publishedConfiguration ? normalize(state.publishedConfiguration) : null);
       setStatus(state.status);
+      setCampaignPlacementAvailability(state.campaignPlacementAvailability || {});
       
       // Show cache clearing state
       setClearingCache(true);
@@ -2672,6 +2718,7 @@ export function HomepageSectionsClient() {
               matchingCount={sectionCounts[section.id] ?? sectionCounts[section.sectionKey] ?? 0}
               countryPreview={countryPreviews[section.id] || countryPreviews[section.sectionKey]}
               countsLoading={countsLoading}
+              campaignAvailability={campaignPlacementAvailability[section.id] || campaignPlacementAvailability[section.sectionKey]}
             />
           ))}
         </div>

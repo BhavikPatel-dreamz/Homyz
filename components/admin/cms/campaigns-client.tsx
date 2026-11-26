@@ -7,6 +7,7 @@ import { createPortal } from "react-dom";
 import { useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import { CampaignModal, type CampaignModalItem } from "@/components/admin/cms/campaign-modal";
+import { CampaignHomepagePlacementModal } from "@/components/admin/cms/campaign-homepage-placement-modal";
 import { ModalOverlay } from "@/components/ui/modal-overlay";
 import { toast } from "@/components/ui/toast";
 import { hasPermission, PERMISSIONS } from "@/lib/permissions/permissions";
@@ -99,6 +100,8 @@ export function CampaignsClient() {
   const [participationDetails, setParticipationDetails] = useState<ParticipationDetails | null>(null);
   const [participationLoading, setParticipationLoading] = useState(false);
   const [participationSending, setParticipationSending] = useState<"SEND" | "REMIND" | null>(null);
+  const [placementCampaign, setPlacementCampaign] = useState<CampaignModalItem | null>(null);
+  const [placementId, setPlacementId] = useState<string | null>(null);
   const [, startTransition] = useTransition();
 
   const fetchCampaigns = useCallback(async () => {
@@ -267,11 +270,10 @@ export function CampaignsClient() {
     setModalOpen(true);
   };
 
-  const addToHomepage = (campaign: CampaignModalItem) => {
+  const openHomepagePlacement = (campaign: CampaignModalItem, existingPlacementId?: string | null) => {
     setActiveDropdownId(null);
-    // The sections editor consumes this explicit placement intent and opens a
-    // prefilled campaign placement draft; it never publishes automatically.
-    router.push(`/admin/cms/sections?campaignId=${encodeURIComponent(campaign.id)}&presentation=CAMPAIGN_HERO`);
+    setPlacementCampaign(campaign);
+    setPlacementId(existingPlacementId || null);
   };
 
   const viewAnalytics = () => {
@@ -392,6 +394,38 @@ export function CampaignsClient() {
       case "COUPON":
         return <span className="inline-flex items-center whitespace-nowrap rounded-md bg-purple-50 px-2.5 py-0.5 text-xs font-medium text-purple-700">Coupon</span>;
     }
+  };
+
+  const getHomepagePlacementBadge = (campaign: CampaignModalItem) => {
+    const placement = campaign.homepagePlacement;
+    if (!placement || placement.status === "NOT_ADDED") {
+      return <span className="inline-flex rounded-full bg-zinc-100 px-2 py-0.5 text-[10px] font-medium text-zinc-600">Not Added</span>;
+    }
+    if (placement.status === "DRAFT") {
+      return <span className="inline-flex rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-medium text-amber-700">Draft Placement</span>;
+    }
+    if (placement.status === "HIDDEN") {
+      return <span className="inline-flex rounded-full bg-zinc-100 px-2 py-0.5 text-[10px] font-medium text-zinc-600">Hidden</span>;
+    }
+    if (campaign.effectiveStatus === "PAUSED") {
+      return <span className="inline-flex rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-medium text-amber-700">Campaign Paused</span>;
+    }
+    if (campaign.effectiveStatus === "EXPIRED") {
+      return <span className="inline-flex rounded-full bg-rose-50 px-2 py-0.5 text-[10px] font-medium text-rose-700">Campaign Expired</span>;
+    }
+    if (campaign.effectiveStatus === "UNPUBLISHED" || campaign.effectiveStatus === "DRAFT") {
+      return <span className="inline-flex rounded-full bg-zinc-100 px-2 py-0.5 text-[10px] font-medium text-zinc-600">Campaign Unpublished</span>;
+    }
+    if (campaign.effectiveStatus === "SCHEDULED") {
+      return <span className="inline-flex rounded-full bg-blue-50 px-2 py-0.5 text-[10px] font-medium text-blue-700">Scheduled</span>;
+    }
+    if (campaign.audience?.audienceType && campaign.audience.audienceType !== "ALL") {
+      return <span className="inline-flex rounded-full bg-orange-50 px-2 py-0.5 text-[10px] font-medium text-orange-700">Audience Restricted</span>;
+    }
+    if (campaign.financialReadiness === "AWAITING_HOST_AUTHORIZATION" || campaign.financialReadiness === "NO_ELIGIBLE_PROPERTIES") {
+      return <span className="inline-flex rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-medium text-amber-700">Awaiting Eligibility</span>;
+    }
+    return <span className="inline-flex rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-medium text-emerald-700">Published Placement</span>;
   };
 
   return (
@@ -548,7 +582,7 @@ export function CampaignsClient() {
       {/* Campaign Table */}
       <div className="overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-xs">
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[1160px] text-left text-sm text-zinc-600">
+          <table className="w-full min-w-[1280px] text-left text-sm text-zinc-600">
             <thead className="border-b border-zinc-200 bg-zinc-50/70 text-xs font-medium uppercase tracking-wider text-zinc-500">
               <tr>
                 <th className="px-5 py-3.5 min-w-[230px]">Campaign</th>
@@ -557,6 +591,7 @@ export function CampaignsClient() {
                 <th className="px-4 py-3.5 min-w-[165px]">Offer &amp; Funding</th>
                 <th className="px-4 py-3.5 min-w-[140px]">Host Participation</th>
                 <th className="px-4 py-3.5 whitespace-nowrap">Readiness</th>
+                <th className="px-4 py-3.5 whitespace-nowrap">Homepage</th>
                 <th className="px-4 py-3.5 whitespace-nowrap">Status &amp; Schedule</th>
                 <th className="px-5 py-3.5 text-right whitespace-nowrap">Actions</th>
               </tr>
@@ -580,6 +615,7 @@ export function CampaignsClient() {
                     <td className="px-4 py-4"><div className="h-4 w-24 rounded bg-zinc-200" /></td>
                     <td className="px-4 py-4"><div className="h-4 w-28 rounded bg-zinc-200" /></td>
                     <td className="px-4 py-4"><div className="h-5 w-14 rounded bg-zinc-200" /></td>
+                    <td className="px-4 py-4"><div className="h-4 w-20 rounded bg-zinc-200" /></td>
                     <td className="px-4 py-4"><div className="h-4 w-16 rounded bg-zinc-200" /></td>
                     <td className="px-5 py-4 text-right"><div className="inline-block h-8 w-16 rounded bg-zinc-200" /></td>
                   </tr>
@@ -587,7 +623,7 @@ export function CampaignsClient() {
               ) : items.length === 0 ? (
                 // Empty state
                 <tr>
-                  <td colSpan={8} className="px-6 py-12 text-center">
+                  <td colSpan={9} className="px-6 py-12 text-center">
                     <div className="mx-auto max-w-sm space-y-3">
                       <div className="mx-auto flex size-12 items-center justify-center rounded-full bg-zinc-100 text-zinc-400">
                         <svg className="size-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -699,6 +735,18 @@ export function CampaignsClient() {
                       {getFinancialReadinessBadge(campaign.financialReadiness)}
                     </td>
 
+                    {/* Homepage placement is separate from campaign publication. */}
+                    <td className="px-4 py-4 text-xs whitespace-nowrap">
+                      <div className="space-y-1">
+                        {getHomepagePlacementBadge(campaign)}
+                        {campaign.homepagePlacement?.styles[0] && (
+                          <p className="max-w-32 truncate text-[10px] text-zinc-500">
+                            {campaign.homepagePlacement.styles[0].replaceAll("CAMPAIGN_", "").replaceAll("_", " ")}
+                          </p>
+                        )}
+                      </div>
+                    </td>
+
                     {/* Status & Schedule */}
                     <td className="px-4 py-4 text-xs whitespace-nowrap">
                       <div>
@@ -788,13 +836,13 @@ export function CampaignsClient() {
                               <button
                                 type="button"
                                 disabled={Boolean(actionLoading)}
-                                onClick={() => addToHomepage(campaign)}
+                                onClick={() => openHomepagePlacement(campaign, campaign.homepagePlacement?.placementIds[0])}
                                 className="flex w-full items-center gap-2 px-3 py-2 text-xs text-indigo-700 hover:bg-indigo-50 disabled:opacity-50"
                               >
                                 <svg className="size-3.5 text-indigo-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 4v16m8-8H4M5 4h14v6H5z" />
                                 </svg>
-                                Add to Homepage
+                                {campaign.homepagePlacement?.status && campaign.homepagePlacement.status !== "NOT_ADDED" ? "Manage Homepage Placement" : "Add to Homepage"}
                               </button>
                             )}
 
@@ -951,6 +999,22 @@ export function CampaignsClient() {
           }}
         />
       )}
+
+      <CampaignHomepagePlacementModal
+        isOpen={Boolean(placementCampaign)}
+        campaign={placementCampaign}
+        initialPlacementId={placementId}
+        canPublish={canPublish}
+        onClose={() => {
+          setPlacementCampaign(null);
+          setPlacementId(null);
+        }}
+        onChanged={(message) => {
+          setNotice(message);
+          toast.success(message, { title: "Homepage placement updated" });
+          fetchCampaigns();
+        }}
+      />
 
       {/* Delete Confirmation Modal */}
       {deleteConfirmCampaign && (

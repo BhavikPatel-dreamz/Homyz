@@ -20,15 +20,43 @@ const CACHE_MISS = Symbol("CACHE_MISS");
 
 // In-memory L1 cache tier: provides instant sub-1ms responses and acts as
 // a zero-downtime fallback when Redis is offline or disconnected.
+// Stored on globalThis so Next.js dev/route chunks share one authoritative
+// in-process cache, counter table, and invalidation epoch.
 interface MemoryCacheEntry {
   value: unknown;
   expiresAt: number;
 }
 
-const memoryCache = new Map<string, MemoryCacheEntry>();
-const memoryCounters = new Map<string, number>();
-const processLocks = new Set<string>();
+interface GlobalCacheStore {
+  memoryCache: Map<string, MemoryCacheEntry>;
+  memoryCounters: Map<string, number>;
+  processLocks: Set<string>;
+  inflight: Map<string, Promise<unknown>>;
+  /** Monotonically bumped on key/pattern/counter invalidation to stop stale in-flight write-backs. */
+  invalidationEpoch: number;
+}
+
+const globalForCache = globalThis as unknown as {
+  __homyzCacheStore?: GlobalCacheStore;
+};
+
+const cacheStore: GlobalCacheStore = (globalForCache.__homyzCacheStore ??= {
+  memoryCache: new Map<string, MemoryCacheEntry>(),
+  memoryCounters: new Map<string, number>(),
+  processLocks: new Set<string>(),
+  inflight: new Map<string, Promise<unknown>>(),
+  invalidationEpoch: 0,
+});
+
+const memoryCache = cacheStore.memoryCache;
+const memoryCounters = cacheStore.memoryCounters;
+const processLocks = cacheStore.processLocks;
 const MAX_MEMORY_ENTRIES = 500;
+
+function globPatternToRegex(pattern: string): RegExp {
+  const escaped = pattern.replace(/[.+?^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*");
+  return new RegExp(`^${escaped}$`);
+}
 
 function getFromMemoryCache<T>(key: string): T | typeof CACHE_MISS {
   const entry = memoryCache.get(key);
@@ -119,7 +147,11 @@ export async function setCache(
 /** Delete one or more keys. No-op on disabled/any error. */
 export async function deleteCache(...cacheKeys: string[]): Promise<void> {
   if (cacheKeys.length === 0) return;
-  for (const k of cacheKeys) memoryCache.delete(k);
+  cacheStore.invalidationEpoch += 1;
+  for (const k of cacheKeys) {
+    memoryCache.delete(k);
+    cacheStore.inflight.delete(k);
+  }
   try {
     const client = await getRedisClient();
     if (!client || !isRedisAvailable()) return;
@@ -149,9 +181,13 @@ export async function hasCache(key: string): Promise<boolean> {
  * bumps (incrCounter) instead, to avoid a keyspace scan on every write.
  */
 export async function deleteCacheByPattern(pattern: string): Promise<void> {
-  const regex = new RegExp("^" + pattern.replace(/\*/g, ".*") + "$");
+  cacheStore.invalidationEpoch += 1;
+  const regex = globPatternToRegex(pattern);
   for (const k of memoryCache.keys()) {
     if (regex.test(k)) memoryCache.delete(k);
+  }
+  for (const k of cacheStore.inflight.keys()) {
+    if (regex.test(k)) cacheStore.inflight.delete(k);
   }
   try {
     const client = await getRedisClient();
@@ -159,7 +195,7 @@ export async function deleteCacheByPattern(pattern: string): Promise<void> {
     const stream = client.scanStream({ match: pattern, count: 100 });
     const deletes: Promise<unknown>[] = [];
     for await (const batch of stream as AsyncIterable<string[]>) {
-      if (batch.length > 0) deletes.push(client.del(...batch));
+      if (batch.length > 0) deletes.push(withTimeout(client.del(...batch), redisConfig.connectTimeout));
     }
     await Promise.all(deletes);
   } catch (err) {
@@ -169,12 +205,20 @@ export async function deleteCacheByPattern(pattern: string): Promise<void> {
 
 /** Atomically increment a counter (used for version-tag invalidation). */
 export async function incrCounter(key: string): Promise<void> {
+  cacheStore.invalidationEpoch += 1;
   const nextVal = (memoryCounters.get(key) || 0) + 1;
   memoryCounters.set(key, nextVal);
   try {
     const client = await getRedisClient();
     if (!client || !isRedisAvailable()) return;
-    await withTimeout(client.incr(key), redisConfig.connectTimeout);
+    const redisVal = await withTimeout(client.incr(key), redisConfig.connectTimeout);
+    if (Number.isFinite(redisVal) && redisVal > 0) {
+      if (redisVal >= nextVal) {
+        memoryCounters.set(key, redisVal);
+      } else {
+        await withTimeout(client.set(key, String(nextVal)), redisConfig.connectTimeout);
+      }
+    }
   } catch (err) {
     logOpFailure("incr", err);
   }
@@ -182,15 +226,18 @@ export async function incrCounter(key: string): Promise<void> {
 
 /** Read a counter's current value. Returns 0 when unset/disabled/any error. */
 export async function getCounter(key: string): Promise<number> {
+  const localVal = memoryCounters.get(key) || 0;
   try {
     const client = await getRedisClient();
-    if (!client || !isRedisAvailable()) return memoryCounters.get(key) || 0;
+    if (!client || !isRedisAvailable()) return localVal;
     const raw = await withTimeout(client.get(key), redisConfig.connectTimeout);
     const n = raw == null ? 0 : Number(raw);
-    return Number.isFinite(n) && n > 0 ? n : memoryCounters.get(key) || 0;
+    const best = Math.max(Number.isFinite(n) && n > 0 ? n : 0, localVal);
+    if (best > 0) memoryCounters.set(key, best);
+    return best;
   } catch (err) {
     logOpFailure("get", err);
-    return memoryCounters.get(key) || 0;
+    return localVal;
   }
 }
 
@@ -259,7 +306,7 @@ export async function releaseCacheLease(lease: CacheLease): Promise<void> {
 // simultaneous requests that all miss will trigger a SINGLE database fetch;
 // the rest await its result. Lightweight stampede protection within one Node
 // process (spec §15) — not a distributed lock, which these endpoints don't warrant.
-const inflight = new Map<string, Promise<unknown>>();
+const inflight = cacheStore.inflight;
 
 /**
  * Cache-aside wrapper (spec §6):
@@ -286,12 +333,19 @@ export async function getOrSetCache<T>(
   const existing = inflight.get(key) as Promise<T> | undefined;
   if (existing) return existing;
 
+  const startEpoch = cacheStore.invalidationEpoch;
   const promise = (async () => {
     const fresh = await fetchFn();
-    await setCache(key, fresh, opts?.resolveTtl?.(fresh) ?? opts?.ttl);
+    // Never write a response back to L1/Redis if a cache invalidation ran while
+    // this fetch was in flight (prevents stale in-flight write-backs).
+    if (cacheStore.invalidationEpoch === startEpoch) {
+      await setCache(key, fresh, opts?.resolveTtl?.(fresh) ?? opts?.ttl);
+    }
     return fresh;
   })().finally(() => {
-    inflight.delete(key);
+    if (inflight.get(key) === promise) {
+      inflight.delete(key);
+    }
   });
 
   inflight.set(key, promise);

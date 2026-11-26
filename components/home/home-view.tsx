@@ -512,6 +512,27 @@ export function HomeView({
     }));
   }, [sections, canFavorite, activeContext]);
 
+  // Campaign placements and CMS property rows share the same homepage
+  // `displayOrder`. Keep them in one ordered stream so a placement configured
+  // as "Bottom" is not rendered directly below the hero instead.
+  const defaultHomepageContent = useMemo(() => {
+    const collections = propertySections.map((section) => ({
+      kind: "COLLECTION" as const,
+      id: section.id,
+      priority: section.priority,
+      section,
+    }));
+    const campaigns = campaignPlacements.map((placement) => ({
+      kind: "CAMPAIGN" as const,
+      id: placement.id,
+      priority: placement.priority,
+      placement,
+    }));
+    return [...collections, ...campaigns].sort((left, right) =>
+      left.priority - right.priority || left.id.localeCompare(right.id),
+    );
+  }, [propertySections, campaignPlacements]);
+
   const searchLocationSections = useMemo(() => {
     if (mode !== "SEARCH") return [];
     return propertySections.filter((s) => s.priority < 100).slice(0, 3);
@@ -650,17 +671,6 @@ export function HomeView({
             </div>
           )}
 
-          {mode === "DEFAULT" && campaignPlacements.length > 0 && (
-            <div className="mt-8 space-y-6 sm:mt-[72px] sm:space-y-8">
-              {campaignPlacements
-                .slice()
-                .sort((a, b) => a.priority - b.priority || a.id.localeCompare(b.id))
-                .map((placement) => <CampaignPlacement key={placement.id} placement={placement} />)}
-            </div>
-          )}
-
-
-
           {/* Recently Viewed Client Section */}
           {recentlyViewedCards.length > 0 && !propertySections.some((s) => s.id === "recently-viewed") && (
             <section className="mt-8 sm:mt-[72px]">
@@ -680,7 +690,7 @@ export function HomeView({
             <HomepageLoadingState />
           ) : (
             <div className="mt-8 sm:mt-[72px] space-y-8 sm:space-y-10 lg:space-y-[78px]">
-              {propertySections.length === 0 ? (
+              {propertySections.length === 0 && campaignPlacements.length === 0 ? (
                 <div className="py-16 text-center space-y-4 max-w-lg mx-auto bg-[#F3F4F5] shadow-[0_2px_4px_0px_#00000040] rounded-3xl border border-white p-8">
                   <div className="w-14 h-14 bg-amber-100/70 rounded-full flex items-center justify-center mx-auto text-2xl">
                     🏡
@@ -774,15 +784,18 @@ export function HomeView({
                     />
                   ))}
 
-                  {/* 2. Latest discovery rows (Popular homes, Villas, Top-rated, etc.) at the bottom of previous suggestion rows */}
-                  {propertySections.map((section, idx) => {
+                  {/* 2. CMS discovery rows and campaign placements share one persisted display order. */}
+                  {defaultHomepageContent.map((item, idx) => {
                     const isPriority = uniquePastSections.length === 0 ? idx < 2 : idx === 0 && uniquePastSections.length === 1;
+                    if (item.kind === "CAMPAIGN") {
+                      return <CampaignPlacement key={item.id} placement={item.placement} />;
+                    }
                     return (
                       <LazySection
-                        key={section.id}
+                        key={item.id}
                         priority={isPriority}
-                        section={section}
-                        initialCards={section.cards}
+                        section={item.section}
+                        initialCards={item.section.cards}
                         activeContext={activeContext}
                         canFavorite={canFavorite}
                       />

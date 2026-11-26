@@ -144,46 +144,83 @@ export interface HostParticipationRecord {
   invitedListingIds?: string[];
   acceptedListingIds: string[];
   declinedListingIds: string[];
+  /** Previously accepted listing IDs retained for audit visibility when terms change. */
+  previousAcceptedListingIds?: string[];
   termsAcknowledged?: boolean;
   /** Published campaign revision whose terms were sent to the host. */
   invitationCampaignVersionId?: string | null;
   /** Published campaign revision whose financial terms the host accepted. */
   acceptedCampaignVersionId?: string | null;
   /**
-   * Stable consent scope for financial terms. This deliberately excludes
-   * editorial content so an image, CTA, or copy revision does not invalidate
-   * an already accepted financial agreement.
+   * Stable consent scope for material campaign terms. Excludes editorial copy,
+   * imagery, CTA, appearance, homepage placement, and property selection so
+   * non-material updates preserve existing Host approvals.
    */
   acceptedFinancialTermsFingerprint?: string | null;
   invitedAt?: string | null;
   lastNotifiedAt?: string | null;
+  lastReminderAt?: string | null;
+  termsUpdatedAt?: string | null;
   respondedAt: string | null;
   updatedAt: string;
   notes?: string | null;
 }
 
+function normalizeNullableIso(value: string | null | undefined): string | null {
+  if (!value) return null;
+  const parsed = new Date(value);
+  return Number.isNaN(parsed.getTime()) ? null : parsed.toISOString();
+}
+
 /**
- * Returns the exact financial terms a Host consents to. Keep this deliberately
- * narrow: editorial campaign updates must not force a new Host acceptance,
- * while any financial liability or booking-condition change must.
+ * Returns the legacy offer-only financial terms fingerprint preserved for
+ * backward compatibility with stored consent records.
  */
 export function getCampaignFinancialTermsFingerprint(payload: CampaignPayload): string {
   const { offer } = payload;
   return JSON.stringify({
     campaignType: payload.campaignType,
-    discountType: offer.discountType,
-    discountValue: offer.discountValue,
-    currency: offer.currency?.trim().toUpperCase(),
-    fundingSource: offer.fundingSource,
-    platformSharePercent: offer.platformSharePercent,
-    hostSharePercent: offer.hostSharePercent,
-    minStayNights: offer.minStayNights,
-    minBookingAmount: offer.minBookingAmount,
-    maxDiscountPerBooking: offer.maxDiscountPerBooking,
-    budget: offer.budget,
-    maxTotalRedemptions: offer.maxTotalRedemptions,
-    maxRedemptionsPerGuest: offer.maxRedemptionsPerGuest,
-    allowHostDiscountCombinations: offer.allowHostDiscountCombinations,
+    discountType: offer.discountType ?? null,
+    discountValue: offer.discountValue ?? null,
+    currency: offer.currency?.trim().toUpperCase() || "SAR",
+    fundingSource: offer.fundingSource ?? null,
+    platformSharePercent: offer.platformSharePercent ?? null,
+    hostSharePercent: offer.hostSharePercent ?? null,
+    minStayNights: offer.minStayNights ?? null,
+    minBookingAmount: offer.minBookingAmount ?? null,
+    maxDiscountPerBooking: offer.maxDiscountPerBooking ?? null,
+    budget: offer.budget ?? null,
+    maxTotalRedemptions: offer.maxTotalRedemptions ?? null,
+    maxRedemptionsPerGuest: offer.maxRedemptionsPerGuest ?? null,
+    allowHostDiscountCombinations: Boolean(offer.allowHostDiscountCombinations),
+  });
+}
+
+/**
+ * Authoritative material-terms fingerprint governing Host authorization.
+ * Includes financial offer conditions AND agreed participation dates, while
+ * deliberately excluding editorial fields (name, heading, subtitle, description,
+ * cover image, badge, colors, overlay, CTA, homepage placement) and property scope.
+ */
+export function getCampaignMaterialTermsFingerprint(payload: CampaignPayload): string {
+  const { offer, schedule } = payload;
+  return JSON.stringify({
+    campaignType: payload.campaignType,
+    discountType: offer.discountType ?? null,
+    discountValue: offer.discountValue ?? null,
+    currency: offer.currency?.trim().toUpperCase() || "SAR",
+    fundingSource: offer.fundingSource ?? null,
+    platformSharePercent: offer.platformSharePercent ?? null,
+    hostSharePercent: offer.hostSharePercent ?? null,
+    minStayNights: offer.minStayNights ?? null,
+    minBookingAmount: offer.minBookingAmount ?? null,
+    maxDiscountPerBooking: offer.maxDiscountPerBooking ?? null,
+    budget: offer.budget ?? null,
+    maxTotalRedemptions: offer.maxTotalRedemptions ?? null,
+    maxRedemptionsPerGuest: offer.maxRedemptionsPerGuest ?? null,
+    allowHostDiscountCombinations: Boolean(offer.allowHostDiscountCombinations),
+    scheduleStartAt: schedule.startImmediately ? null : normalizeNullableIso(schedule.startAt),
+    scheduleEndAt: normalizeNullableIso(schedule.endAt),
   });
 }
 

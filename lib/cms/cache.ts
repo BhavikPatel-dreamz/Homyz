@@ -12,7 +12,7 @@ import { CACHE_KEYS } from "@/lib/redis/keys";
 export async function invalidateHomepageCache(options: { featuredDestinations?: boolean } = {}) {
   const operations: Promise<void>[] = [
     incrCounter(CACHE_KEYS.HOMEPAGE_CMS_VER()),
-    deleteCacheByPattern("homyz:home:discovery:*"),
+    deleteCacheByPattern("homyz:home:*"),
   ];
 
   if (options.featuredDestinations) {
@@ -24,6 +24,7 @@ export async function invalidateHomepageCache(options: { featuredDestinations?: 
     // The homepage route is intentionally dynamic, but this also clears any
     // Next.js client/router route entry created before the CMS mutation.
     revalidatePath("/");
+    revalidatePath("/listings");
   } catch (err) {
     console.error("[cms-cache] Homepage cache invalidation failed after a published mutation:", err);
     throw err;

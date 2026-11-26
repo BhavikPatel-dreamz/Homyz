@@ -111,6 +111,11 @@ export interface CampaignModalItem {
   draftVersionNumber: number | null;
   publishedVersionNumber: number | null;
   updatedAt: string;
+  homepagePlacement?: {
+    status: "NOT_ADDED" | "DRAFT" | "PUBLISHED" | "HIDDEN";
+    styles: string[];
+    placementIds: string[];
+  };
 }
 
 interface CampaignModalProps {

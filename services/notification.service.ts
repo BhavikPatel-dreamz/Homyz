@@ -929,19 +929,43 @@ async function sendCampaignInvitationNotification(params: {
   invitationId?: string;
   campaignName?: string;
 }): Promise<NotificationDTO> {
+  const hostUser = await prisma.user.findUnique({
+    where: { id: params.hostId },
+    select: { id: true, isHost: true, role: true },
+  });
+  if (!hostUser || (!hostUser.isHost && hostUser.role !== "HOST" && hostUser.role !== "ADMIN")) {
+    throw new Error(`Recipient ${params.hostId} is not an eligible host account.`);
+  }
+
   const invitationRef = params.invitationId || `${params.campaignId}:${params.hostId}`;
   const reason = params.reason || (params.remind ? "REMINDER" : "NEW_INVITATION");
+  const campaignLabel = params.campaignName ? ` ("${params.campaignName}")` : "";
+  const isTermsUpdated = reason === "TERMS_UPDATED";
+  const isReminder = reason === "REMINDER" || Boolean(params.remind && !isTermsUpdated);
+
+  const title = isTermsUpdated
+    ? "Campaign Terms Updated"
+    : isReminder
+    ? "Campaign Approval Required"
+    : "New Campaign Invitation";
+  const message = isTermsUpdated
+    ? `The campaign terms have changed${campaignLabel}. Please review and approve the updated conditions.`
+    : isReminder
+    ? `Your approval is still required for one or more properties in this campaign${campaignLabel}. Review the campaign to complete your participation.`
+    : `You have been invited to participate in a promotional campaign${campaignLabel}. Review the campaign details and approve your participating properties.`;
+
+  const link = `/host/promotions?campaignId=${encodeURIComponent(params.campaignId)}&invitationId=${encodeURIComponent(invitationRef)}`;
   const deduplicationKey = `campaign-invitation:${params.campaignId}:${params.campaignVersionId}:${params.hostId}`;
 
-  if (params.remind) {
-    const reminderLink = `/host/promotions?campaignId=${encodeURIComponent(params.campaignId)}&invitationId=${encodeURIComponent(invitationRef)}`;
+  if (params.remind || isTermsUpdated) {
     const reopened = await prisma.notification.updateMany({
       where: { deduplicationKey },
       data: {
         isRead: false,
         readAt: null,
-        title: "Campaign Invitation Reminder",
-        link: reminderLink,
+        title,
+        message,
+        link,
       },
     });
     if (reopened.count > 0) {
@@ -950,23 +974,6 @@ async function sendCampaignInvitationNotification(params: {
       if (existing) return toDTO(existing);
     }
   }
-
-  const campaignLabel = params.campaignName ? ` "${params.campaignName}"` : "";
-  const isTermsUpdated = reason === "TERMS_UPDATED";
-  const title = isTermsUpdated
-    ? "Updated Campaign Terms — Renewed Authorization Required"
-    : reason === "REMINDER"
-    ? "Campaign Invitation Reminder"
-    : "New Campaign Invitation";
-  const message = isTermsUpdated
-    ? `Financial terms were updated for promotional campaign${campaignLabel}. Review the updated terms and confirm your property authorization.`
-    : reason === "REMINDER"
-    ? `Reminder: You have a pending invitation for promotional campaign${campaignLabel}. Review the funding terms to accept or decline.`
-    : `You have been invited to participate in a Homyz promotional campaign${campaignLabel}. Review the campaign details and funding terms to accept or decline participation.`;
-
-  const link = isTermsUpdated || reason === "REMINDER"
-    ? `/host/promotions?campaignId=${encodeURIComponent(params.campaignId)}&invitationId=${encodeURIComponent(invitationRef)}`
-    : `/host/promotions?campaignId=${encodeURIComponent(params.campaignId)}`;
 
   return create({
     userId: params.hostId,
@@ -983,7 +990,11 @@ async function sendCampaignInvitationNotification(params: {
       campaignVersionId: params.campaignVersionId,
       invitationId: invitationRef,
       campaignEvent: reason,
-      actionLabel: isTermsUpdated ? "Review Updated Terms" : "View Campaign Invitation",
+      actionLabel: isTermsUpdated
+        ? "Review Updated Terms"
+        : isReminder
+        ? "Approve Properties"
+        : "View Campaign Invitation",
     },
     deduplicationKey,
   });
