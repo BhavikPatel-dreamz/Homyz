@@ -908,6 +908,12 @@ export const reviewService = {
       await invalidateListingCache(review.listingId);
       await triggerGuestFavoriteReevaluation(review.listingId);
     }
+    if (review.direction === ReviewDirection.GUEST_TO_PROPERTY) {
+      const { invalidateHomepagePropertySectionsCache } = await import("@/lib/cms/cache");
+      await invalidateHomepagePropertySectionsCache().catch((err) =>
+        console.warn("[review.service] Homepage cache invalidation warning:", err),
+      );
+    }
   },
 
   async getUserReviews(userId: string): Promise<PublicReviewDTO[]> {
@@ -1229,6 +1235,12 @@ export const reviewService = {
     if (review.listingId && review.direction === ReviewDirection.GUEST_TO_PROPERTY) {
       await invalidateListingCache(review.listingId);
       await triggerGuestFavoriteReevaluation(review.listingId);
+    }
+    if (review.direction === ReviewDirection.GUEST_TO_PROPERTY) {
+      const { invalidateHomepagePropertySectionsCache } = await import("@/lib/cms/cache");
+      await invalidateHomepagePropertySectionsCache().catch((err) =>
+        console.warn("[review.service] Homepage cache invalidation warning:", err),
+      );
     }
 
     return moderation.moderatedReview;

@@ -3,7 +3,7 @@ import { getCounter, getOrSetCache } from "@/lib/redis/cache";
 import type { CampaignAppearance } from "@/lib/cms/campaign-registry";
 import { CACHE_KEYS } from "@/lib/redis/keys";
 import { CACHE_TTL } from "@/lib/redis/ttl";
-import { BookingStatus, CmsContentTypeEnum, ListingStatus } from "@/generated/prisma/enums";
+import { BookingStatus, CmsContentStatus, CmsContentTypeEnum, ListingStatus, ReviewDirection, ReviewStatus } from "@/generated/prisma/enums";
 import {
   getEarliestCheckInKey,
   getMinimumStayForCheckIn,
@@ -28,10 +28,23 @@ import { cmsPublicService } from "@/services/cms-public.service";
 import { FeaturedListingsPayloadSchema } from "@/lib/cms/content-types";
 import { homepageSectionsService } from "@/services/homepage-sections.service";
 import { SECTION_TEMPLATE_REGISTRY, getSectionTypeConfig, isCampaignPresentationTemplate, type SectionTemplateId } from "@/lib/cms/section-registry";
+import {
+  MarketingConfigSchema,
+  MarketingAppearanceSchema,
+  createDefaultMarketingConfig,
+  extractCmsStaticPageSlug,
+  formatTestimonialReviewerName,
+  getDefaultMarketingAppearance,
+  isMarketingSectionTemplate,
+  isSafeMediaUrl,
+  isValidHttpUrl,
+  type MarketingSectionTemplateId,
+} from "@/lib/cms/marketing-sections";
 import { formatDiscountSummary, getCampaignEffectiveStatus, hasCampaignAppearanceConfig, resolveCampaignAppearance, type HostParticipationRecord, validateCampaignPayload } from "@/lib/cms/campaign-registry";
 import { campaignEligibilityService } from "@/services/campaign-eligibility.service";
 import { financialCampaignDiscountsEnabled } from "@/services/campaign-discount.service";
-import { buildCampaignCtaHref } from "@/lib/campaign/cta-navigation";
+import { buildCampaignCtaHref, buildMarketingCtaHref } from "@/lib/campaign/cta-navigation";
+import type { MarketingRenderedReview, MarketingSectionRenderModel } from "@/components/cms/marketing-section-renderer";
 import { calculateSearchInterestScore, getUserRecentSearches } from "@/services/search-analytics.service";
 import { getVisitorCountryFromRequest } from "@/services/visitor-country.service";
 import { getListingStats } from "@/services/featured-destinations.service";
@@ -144,6 +157,17 @@ export type HomepageData = {
     subtitle: string;
   } | null;
   campaignPlacements?: CampaignHomepagePlacement[];
+  marketingSections?: MarketingHomepagePlacement[];
+};
+
+export type MarketingHomepagePlacement = MarketingSectionRenderModel & {
+  id: string;
+  priority: number;
+};
+
+type MarketingHomepageSectionResolution = {
+  sections: MarketingHomepagePlacement[];
+  nextLifecycleBoundary: Date | null;
 };
 
 export type CampaignHomepagePlacement = {
@@ -1975,6 +1999,225 @@ async function resolvePublishedCampaignHomepagePlacements(
   return { placements, nextLifecycleBoundary };
 }
 
+/**
+ * Resolves published editorial marketing sections exclusively from the
+ * committed homepage publication revision, enforcing server schedule windows
+ * and verifying live review, listing, and destination dependencies.
+ */
+async function resolvePublishedMarketingHomepageSections(): Promise<MarketingHomepageSectionResolution> {
+  const configuration = await homepageSectionsService.getPublishedConfiguration();
+  if (!configuration) return { sections: [], nextLifecycleBoundary: null };
+
+  const candidateSections = configuration.sections
+    .filter((section) => section.isVisible && isMarketingSectionTemplate(section.templateId))
+    .sort((a, b) => a.displayOrder - b.displayOrder || a.sectionKey.localeCompare(b.sectionKey));
+  if (!candidateSections.length) return { sections: [], nextLifecycleBoundary: null };
+
+  const nowMs = Date.now();
+  let nextLifecycleBoundary: Date | null = null;
+  const activeCandidates: Array<{
+    section: (typeof candidateSections)[number];
+    templateId: MarketingSectionTemplateId;
+    config: ReturnType<typeof createDefaultMarketingConfig>;
+  }> = [];
+
+  for (const section of candidateSections) {
+    const templateId = section.templateId as MarketingSectionTemplateId;
+    const defaults = createDefaultMarketingConfig(templateId);
+    const parsedConfig = MarketingConfigSchema.safeParse(section.marketingConfig ?? defaults);
+    if (!parsedConfig.success) continue;
+    const config = parsedConfig.data;
+
+    for (const boundaryAt of [config.schedule.startAt, config.schedule.endAt]) {
+      if (!boundaryAt) continue;
+      const boundaryDate = new Date(boundaryAt);
+      if (!Number.isNaN(boundaryDate.getTime()) && boundaryDate.getTime() > nowMs) {
+        if (!nextLifecycleBoundary || boundaryDate < nextLifecycleBoundary) {
+          nextLifecycleBoundary = boundaryDate;
+        }
+      }
+    }
+
+    const startMs = config.schedule.startAt ? new Date(config.schedule.startAt).getTime() : null;
+    const endMs = config.schedule.endAt ? new Date(config.schedule.endAt).getTime() : null;
+    if (startMs !== null && !Number.isNaN(startMs) && nowMs < startMs) continue;
+    if (endMs !== null && !Number.isNaN(endMs) && nowMs >= endMs) continue;
+
+    activeCandidates.push({ section, templateId, config });
+  }
+
+  if (!activeCandidates.length) return { sections: [], nextLifecycleBoundary };
+
+  const reviewIds = [
+    ...new Set(
+      activeCandidates.flatMap(({ templateId, config }) =>
+        templateId === "MARKETING_TESTIMONIALS" ? config.selectedReviews.map((r) => r.id) : [],
+      ),
+    ),
+  ];
+  const listingIds = [
+    ...new Set(
+      activeCandidates.flatMap(({ config }) =>
+        config.cta.enabled && config.cta.targetType === "PROPERTY" && config.cta.targetReference.trim()
+          ? [config.cta.targetReference.trim()]
+          : [],
+      ),
+    ),
+  ];
+  const destinationRefs = [
+    ...new Set(
+      activeCandidates.flatMap(({ config }) =>
+        config.cta.enabled && config.cta.targetType === "DESTINATION" && config.cta.targetReference.trim()
+          ? [config.cta.targetReference.trim()]
+          : [],
+      ),
+    ),
+  ];
+  const internalStaticSlugs = [
+    ...new Set(
+      activeCandidates.flatMap(({ config }) => {
+        if (!config.cta.enabled || config.cta.targetType !== "INTERNAL_PAGE") return [];
+        const slug = extractCmsStaticPageSlug(config.cta.targetReference);
+        return slug ? [slug] : [];
+      }),
+    ),
+  ];
+
+  const [approvedReviews, activeListings, activeDestinations, publishedStaticPages] = await Promise.all([
+    reviewIds.length
+      ? prisma.review.findMany({
+          where: {
+            id: { in: reviewIds },
+            status: ReviewStatus.PUBLISHED,
+            direction: ReviewDirection.GUEST_TO_PROPERTY,
+          },
+          select: {
+            id: true,
+            rating: true,
+            comment: true,
+            createdAt: true,
+            author: { select: { name: true, image: true } },
+            listing: { select: { title: true } },
+          },
+        })
+      : Promise.resolve([]),
+    listingIds.length
+      ? prisma.listing.findMany({
+          where: {
+            id: { in: listingIds },
+            published: true,
+            status: ListingStatus.ACTIVE,
+            isPaused: false,
+            deletedAt: null,
+          },
+          select: { id: true, customSlug: true },
+        })
+      : Promise.resolve([]),
+    destinationRefs.length
+      ? prisma.destination.findMany({
+          where: {
+            isActive: true,
+            OR: [{ id: { in: destinationRefs } }, { slug: { in: destinationRefs } }],
+          },
+          select: { id: true, slug: true, cityName: true, countryName: true, countryCode: true },
+        })
+      : Promise.resolve([]),
+    internalStaticSlugs.length
+      ? prisma.cmsContent.findMany({
+          where: {
+            type: CmsContentTypeEnum.STATIC_PAGE,
+            status: CmsContentStatus.PUBLISHED,
+            slug: { in: internalStaticSlugs },
+          },
+          select: { slug: true },
+        })
+      : Promise.resolve([]),
+  ]);
+
+  const reviewsById = new Map(approvedReviews.map((r) => [r.id, r]));
+  const listingsById = new Map(activeListings.map((l) => [l.id, l]));
+  const destinationsByRef = new Map<string, (typeof activeDestinations)[number]>();
+  for (const dest of activeDestinations) {
+    destinationsByRef.set(dest.id, dest);
+    destinationsByRef.set(dest.slug, dest);
+  }
+  const publishedStaticSlugs = publishedStaticPages
+    .map((page) => page.slug)
+    .filter((slug): slug is string => Boolean(slug));
+
+  const sections: MarketingHomepagePlacement[] = [];
+  for (const { section, templateId, config } of activeCandidates) {
+    const defaultAppearance = getDefaultMarketingAppearance(templateId);
+    const parsedAppearance = MarketingAppearanceSchema.safeParse(config.appearance ?? defaultAppearance);
+    const safeAppearance = parsedAppearance.success ? parsedAppearance.data : defaultAppearance;
+
+    const validFeatures = config.features.filter((feat) => feat.title.trim().length > 0);
+    if (templateId === "MARKETING_FEATURES_BENEFITS" && validFeatures.length === 0) {
+      continue;
+    }
+
+    let resolvedReviews: MarketingRenderedReview[] | undefined;
+    if (templateId === "MARKETING_TESTIMONIALS") {
+      resolvedReviews = config.selectedReviews.flatMap((selected) => {
+        const live = reviewsById.get(selected.id);
+        if (!live) return [];
+        return [{
+          id: live.id,
+          rating: live.rating,
+          comment: live.comment || selected.comment,
+          authorName: formatTestimonialReviewerName(live.author?.name || selected.authorName),
+          authorAvatar: live.author?.image && isSafeMediaUrl(live.author.image) ? live.author.image : null,
+          listingTitle: live.listing?.title || selected.listingTitle || "",
+          createdAt: live.createdAt ? live.createdAt.toISOString() : selected.createdAt || null,
+        }];
+      });
+      if (resolvedReviews.length === 0) continue;
+    }
+
+    if (
+      templateId === "MARKETING_APP_DOWNLOAD" &&
+      !isValidHttpUrl(config.appleAppStoreUrl) &&
+      !isValidHttpUrl(config.googlePlayStoreUrl)
+    ) {
+      continue;
+    }
+
+    const ctaRef = config.cta.targetReference.trim();
+    const resolvedCtaHref =
+      buildMarketingCtaHref(config.cta, {
+        listing: config.cta.targetType === "PROPERTY" ? listingsById.get(ctaRef) ?? null : null,
+        destination: config.cta.targetType === "DESTINATION" ? destinationsByRef.get(ctaRef) ?? null : null,
+        publishedStaticSlugs,
+      }) || null;
+
+    sections.push({
+      id: section.id || section.sectionKey,
+      priority: section.displayOrder,
+      templateId,
+      title: section.title?.trim() || config.internalName?.trim() || "",
+      subtitle: section.subtitle?.trim() || "",
+      description: section.description?.trim() || "",
+      resolvedCtaHref,
+      resolvedReviews,
+      marketingConfig: {
+        ...config,
+        image: {
+          ...config.image,
+          url: isSafeMediaUrl(config.image.url) ? config.image.url : "",
+        },
+        qrImage: {
+          ...config.qrImage,
+          url: isSafeMediaUrl(config.qrImage.url) ? config.qrImage.url : "",
+        },
+        features: validFeatures,
+        appearance: safeAppearance,
+      },
+    });
+  }
+
+  return { sections, nextLifecycleBoundary };
+}
+
 export interface CmsSectionResults {
   sectionId: string;
   title: string;
@@ -2219,7 +2462,7 @@ async function assembleHomepageData(params: {
   const seenListingIds = new Set<string>();
   const addSection = createSectionBuilder(seenListingIds, sections);
   let campaignPlacements: CampaignHomepagePlacement[] = [];
-  let nextCampaignLifecycleAt: string | undefined;
+  let marketingSections: MarketingHomepagePlacement[] = [];
 
   // Load published CMS configuration - render each row exactly once in displayOrder
   try {
@@ -2251,13 +2494,28 @@ async function assembleHomepageData(params: {
     console.warn("[homepage] Unable to resolve CMS property rows:", error);
   }
 
+  let earliestBoundary: Date | null = null;
   try {
     const campaignResolution = await resolvePublishedCampaignHomepagePlacements(visitorCountryCode);
     campaignPlacements = campaignResolution.placements;
-    nextCampaignLifecycleAt = campaignResolution.nextLifecycleBoundary?.toISOString();
+    earliestBoundary = campaignResolution.nextLifecycleBoundary;
   } catch (error) {
     console.warn("[homepage] Unable to resolve campaign placements:", error);
   }
+
+  try {
+    const marketingResolution = await resolvePublishedMarketingHomepageSections();
+    marketingSections = marketingResolution.sections;
+    if (
+      marketingResolution.nextLifecycleBoundary &&
+      (!earliestBoundary || marketingResolution.nextLifecycleBoundary < earliestBoundary)
+    ) {
+      earliestBoundary = marketingResolution.nextLifecycleBoundary;
+    }
+  } catch (error) {
+    console.warn("[homepage] Unable to resolve marketing sections:", error);
+  }
+  const nextCampaignLifecycleAt = earliestBoundary?.toISOString();
 
   // Add country-aware destination sections (NEARBY_DESTINATIONS, MOST_BOOKED_CITIES, TOURIST_DESTINATIONS)
   // These are not property rows but destination carousels - add them separately
@@ -2554,6 +2812,7 @@ async function assembleHomepageData(params: {
     location: { city: fallbackCity },
     sections,
     campaignPlacements,
+    marketingSections,
     trendingLocations,
     featuredDestinations: featuredDestinationMetadata,
     nextCampaignLifecycleAt,

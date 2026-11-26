@@ -1,4 +1,11 @@
 import { z } from "zod";
+import {
+  MARKETING_SECTION_META,
+  MarketingConfigSchema,
+  getMarketingSectionValidationErrors,
+  isMarketingSectionTemplate,
+  type MarketingSectionTemplateId,
+} from "@/lib/cms/marketing-sections";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Homepage Section Registry & Template Contracts (Phase 3 Foundation)
@@ -48,7 +55,14 @@ export type SectionTemplateId =
   | "CAMPAIGN_HERO"
   | "CAMPAIGN_PROPERTY_CAROUSEL"
   | "CAMPAIGN_DESTINATION_SPOTLIGHT"
-  | "CAMPAIGN_HERO_AND_PROPERTY_CAROUSEL";
+  | "CAMPAIGN_HERO_AND_PROPERTY_CAROUSEL"
+  // Dynamic Marketing section types
+  | "MARKETING_BANNER"
+  | "MARKETING_IMAGE_TEXT"
+  | "MARKETING_FEATURES_BENEFITS"
+  | "MARKETING_APP_DOWNLOAD"
+  | "MARKETING_LOYALTY_REFERRAL"
+  | "MARKETING_TESTIMONIALS";
 
 export type CampaignSectionTemplateId = Extract<SectionTemplateId, `CAMPAIGN_${string}`>;
 
@@ -331,6 +345,13 @@ export const SectionConfigSchema = z.object({
     "CAMPAIGN_PROPERTY_CAROUSEL",
     "CAMPAIGN_DESTINATION_SPOTLIGHT",
     "CAMPAIGN_HERO_AND_PROPERTY_CAROUSEL",
+    // Dynamic Marketing section types
+    "MARKETING_BANNER",
+    "MARKETING_IMAGE_TEXT",
+    "MARKETING_FEATURES_BENEFITS",
+    "MARKETING_APP_DOWNLOAD",
+    "MARKETING_LOYALTY_REFERRAL",
+    "MARKETING_TESTIMONIALS",
   ]),
   sectionKey: z.string().min(1),
   title: z.string().max(100).optional(),
@@ -343,6 +364,8 @@ export const SectionConfigSchema = z.object({
   campaignId: z.string().min(1).optional(),
   /** A campaign placement may narrow, but never expand, the campaign collection. */
   maxProperties: z.number().int().min(1).max(50).optional(),
+  /** Dynamic marketing section content, appearance, layout, CTA and optional schedule. */
+  marketingConfig: MarketingConfigSchema.optional(),
   propertyQuery: PropertyQueryConfigSchema.optional(),
   desktopColumns: z.number().int().min(1).max(6).default(4),
   mobileScrollMode: z.enum(["SNAP_HORIZONTAL", "STACKED"]).default("SNAP_HORIZONTAL"),
@@ -405,6 +428,21 @@ function campaignPresentationTemplate(
       desktopColumns: 4,
       maxProperties: supportsPropertyQuery ? 12 : undefined,
     },
+    typeConfig: CAMPAIGN_PRESENTATION_TYPE_CONFIG,
+  };
+}
+
+function marketingSectionTemplate(id: MarketingSectionTemplateId): SectionTemplateDefinition {
+  const meta = MARKETING_SECTION_META[id];
+  return {
+    id,
+    name: meta.name,
+    description: meta.description,
+    category: "MARKETING",
+    supportsPropertyQuery: false,
+    supportsMedia: id !== "MARKETING_TESTIMONIALS",
+    supportsCta: id !== "MARKETING_APP_DOWNLOAD" && id !== "MARKETING_TESTIMONIALS" && id !== "MARKETING_FEATURES_BENEFITS",
+    defaultConfig: {},
     typeConfig: CAMPAIGN_PRESENTATION_TYPE_CONFIG,
   };
 }
@@ -1411,6 +1449,12 @@ export const SECTION_TEMPLATE_REGISTRY: Record<SectionTemplateId, SectionTemplat
     "The campaign hero immediately followed by its eligible property carousel.",
     true,
   ),
+  MARKETING_BANNER: marketingSectionTemplate("MARKETING_BANNER"),
+  MARKETING_IMAGE_TEXT: marketingSectionTemplate("MARKETING_IMAGE_TEXT"),
+  MARKETING_FEATURES_BENEFITS: marketingSectionTemplate("MARKETING_FEATURES_BENEFITS"),
+  MARKETING_APP_DOWNLOAD: marketingSectionTemplate("MARKETING_APP_DOWNLOAD"),
+  MARKETING_LOYALTY_REFERRAL: marketingSectionTemplate("MARKETING_LOYALTY_REFERRAL"),
+  MARKETING_TESTIMONIALS: marketingSectionTemplate("MARKETING_TESTIMONIALS"),
 };
 
 export function listSectionTemplates(): SectionTemplateDefinition[] {
@@ -1498,8 +1542,12 @@ export function parseHomepageSectionsConfiguration(input: unknown): HomepageSect
   return HomepageSectionsConfigurationSchema.parse(normalizePersistedHomepageSectionsConfiguration(input));
 }
 
-export function validateHomepageSectionsConfiguration(input: unknown): HomepageSectionsConfiguration {
+export function validateHomepageSectionsConfiguration(
+  input: unknown,
+  options: { isDraft?: boolean } = {},
+): HomepageSectionsConfiguration {
   const configuration = parseHomepageSectionsConfiguration(input);
+  const strict = options.isDraft !== true;
   for (const [index, section] of configuration.sections.entries()) {
     if (isCampaignPresentationTemplate(section.templateId)) {
       if (!section.campaignId) {
@@ -1511,6 +1559,17 @@ export function validateHomepageSectionsConfiguration(input: unknown): HomepageS
       }
       // Campaign presentation types deliberately do not validate generic
       // propertyQuery.selectionMethod. That query belongs to the campaign.
+      continue;
+    }
+    if (isMarketingSectionTemplate(section.templateId)) {
+      const marketingErrors = getMarketingSectionValidationErrors(section, { strict });
+      if (marketingErrors.length > 0) {
+        throw new z.ZodError([{
+          code: "custom",
+          path: ["sections", index, "marketingConfig"],
+          message: marketingErrors[0],
+        }]);
+      }
       continue;
     }
     if (!section.propertyQuery) continue;
@@ -1589,12 +1648,25 @@ export function getHomepageSectionTypeLabel(templateId: string): string {
  * 4. Meaningful section type label (or "Unavailable Campaign" for missing refs)
  */
 export function resolveHomepageSectionDisplayName(
-  section: Pick<SectionConfig, "templateId" | "title" | "campaignId">,
+  section: Pick<SectionConfig, "templateId" | "title" | "campaignId" | "marketingConfig">,
   campaignsById?: Record<string, CampaignDisplayMetadata | undefined> | null,
 ): HomepageSectionDisplaySummary {
   const isCampaignPlacement = isCampaignPresentationTemplate(section.templateId);
   const headingOverride = section.title?.trim() || "";
   const presentationLabel = getHomepageSectionTypeLabel(section.templateId);
+
+  if (isMarketingSectionTemplate(section.templateId)) {
+    const internalName = section.marketingConfig?.internalName?.trim() || "";
+    return {
+      displayName: headingOverride || internalName || presentationLabel,
+      campaignLabel: "",
+      campaignName: null,
+      presentationLabel,
+      isCampaignPlacement: false,
+      isMissingCampaign: false,
+      hasHeadingOverride: Boolean(headingOverride),
+    };
+  }
 
   if (!isCampaignPlacement) {
     return {
@@ -1637,7 +1709,7 @@ export function resolveHomepageSectionDisplayName(
  * sections show their configured heading without raw IDs or section keys.
  */
 export function resolveHomepagePositionOptionLabel(
-  section: Pick<SectionConfig, "templateId" | "title" | "campaignId">,
+  section: Pick<SectionConfig, "templateId" | "title" | "campaignId" | "marketingConfig">,
   campaignsById?: Record<string, CampaignDisplayMetadata | undefined> | null,
 ): string {
   const summary = resolveHomepageSectionDisplayName(section, campaignsById);

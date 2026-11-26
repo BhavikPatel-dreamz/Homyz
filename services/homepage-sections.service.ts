@@ -13,10 +13,11 @@ import {
   validateHomepageSectionsConfiguration,
 } from "@/lib/cms/section-registry";
 import { invalidateHomepagePropertySectionsCache } from "@/lib/cms/cache";
-import { CmsContentStatus, CmsContentTypeEnum } from "@/generated/prisma/enums";
+import { CmsContentStatus, CmsContentTypeEnum, ListingStatus, ReviewDirection, ReviewStatus } from "@/generated/prisma/enums";
 import { financialCampaignDiscountsEnabled } from "@/services/campaign-discount.service";
 import { campaignEligibilityService } from "@/services/campaign-eligibility.service";
 import { getCampaignEffectiveStatus, type HostParticipationRecord, validateCampaignPayload } from "@/lib/cms/campaign-registry";
+import { extractCmsStaticPageSlug, isAllowedInternalRoute, isMarketingSectionTemplate } from "@/lib/cms/marketing-sections";
 
 export const HOMEPAGE_PROPERTY_SECTIONS_KEY = "homepage-property-sections";
 
@@ -506,6 +507,131 @@ async function commitHomepageRevisions(params: {
   return { homepageRecord: committedHomepage, state };
 }
 
+async function validateMarketingSectionReferences(
+  configuration: HomepageSectionsConfiguration,
+  options: { strict: boolean },
+) {
+  if (!options.strict) return;
+
+  const marketingSections = configuration.sections.filter((section) =>
+    isMarketingSectionTemplate(section.templateId),
+  );
+  if (!marketingSections.length) return;
+
+  const reviewIds = [
+    ...new Set(
+      marketingSections.flatMap((section) =>
+        section.templateId === "MARKETING_TESTIMONIALS"
+          ? (section.marketingConfig?.selectedReviews || []).map((r) => r.id)
+          : [],
+      ),
+    ),
+  ];
+  if (reviewIds.length) {
+    const approvedReviews = await prisma.review.findMany({
+      where: {
+        id: { in: reviewIds },
+        status: ReviewStatus.PUBLISHED,
+        direction: ReviewDirection.GUEST_TO_PROPERTY,
+      },
+      select: { id: true },
+    });
+    const approvedSet = new Set(approvedReviews.map((r) => r.id));
+    const invalidId = reviewIds.find((id) => !approvedSet.has(id));
+    if (invalidId) {
+      throw AppError.validation("All selected testimonial reviews must be approved and published guest reviews.");
+    }
+  }
+
+  const listingIds = [
+    ...new Set(
+      marketingSections.flatMap((section) => {
+        const cta = section.marketingConfig?.cta;
+        return cta?.enabled && cta.targetType === "PROPERTY" && cta.targetReference.trim()
+          ? [cta.targetReference.trim()]
+          : [];
+      }),
+    ),
+  ];
+  if (listingIds.length) {
+    const activeListings = await prisma.listing.findMany({
+      where: {
+        id: { in: listingIds },
+        published: true,
+        status: ListingStatus.ACTIVE,
+        isPaused: false,
+        deletedAt: null,
+      },
+      select: { id: true },
+    });
+    const activeSet = new Set(activeListings.map((l) => l.id));
+    if (listingIds.some((id) => !activeSet.has(id))) {
+      throw AppError.validation("Marketing CTA destination references an unpublished or inactive listing.");
+    }
+  }
+
+  const destinationRefs = [
+    ...new Set(
+      marketingSections.flatMap((section) => {
+        const cta = section.marketingConfig?.cta;
+        return cta?.enabled && cta.targetType === "DESTINATION" && cta.targetReference.trim()
+          ? [cta.targetReference.trim()]
+          : [];
+      }),
+    ),
+  ];
+  if (destinationRefs.length) {
+    const activeDestinations = await prisma.destination.findMany({
+      where: {
+        isActive: true,
+        OR: [{ id: { in: destinationRefs } }, { slug: { in: destinationRefs } }],
+      },
+      select: { id: true, slug: true },
+    });
+    const destSet = new Set(activeDestinations.flatMap((d) => [d.id, d.slug]));
+    if (destinationRefs.some((ref) => !destSet.has(ref))) {
+      throw AppError.validation("Marketing CTA destination references an unavailable destination.");
+    }
+  }
+  const internalPaths = [
+    ...new Set(
+      marketingSections.flatMap((section) => {
+        const cta = section.marketingConfig?.cta;
+        return cta?.enabled && cta.targetType === "INTERNAL_PAGE" && cta.targetReference.trim()
+          ? [cta.targetReference.trim()]
+          : [];
+      }),
+    ),
+  ];
+  const candidateStaticSlugs = [
+    ...new Set(
+      internalPaths
+        .map((path) => extractCmsStaticPageSlug(path))
+        .filter((slug): slug is string => Boolean(slug)),
+    ),
+  ];
+  const publishedStaticSlugs = candidateStaticSlugs.length
+    ? (
+        await prisma.cmsContent.findMany({
+          where: {
+            type: CmsContentTypeEnum.STATIC_PAGE,
+            status: CmsContentStatus.PUBLISHED,
+            slug: { in: candidateStaticSlugs },
+          },
+          select: { slug: true },
+        })
+      )
+        .map((row) => row.slug)
+        .filter((slug): slug is string => Boolean(slug))
+    : [];
+
+  for (const path of internalPaths) {
+    if (!isAllowedInternalRoute(path, publishedStaticSlugs)) {
+      throw AppError.validation(`Marketing CTA destination "${path}" is not an available internal Homyz page.`);
+    }
+  }
+}
+
 async function createRevision(params: {
   actor: AuthUser;
   configuration: HomepageSectionsConfiguration;
@@ -522,6 +648,9 @@ async function createRevision(params: {
     previousPublishedConfiguration: previousPublishedConfiguration
       ? parseConfiguration(previousPublishedConfiguration.configuration)
       : null,
+  });
+  await validateMarketingSectionReferences(params.configuration, {
+    strict: params.publish,
   });
 
   const { state } = await commitHomepageRevisions({
@@ -552,9 +681,10 @@ export type CampaignPlacementInput = {
 };
 
 function normalizeSectionOrder(sections: SectionConfig[]): HomepageSectionsConfiguration {
-  return validateHomepageSectionsConfiguration({
-    sections: sections.map((section, index) => ({ ...section, displayOrder: index })),
-  });
+  return validateHomepageSectionsConfiguration(
+    { sections: sections.map((section, index) => ({ ...section, displayOrder: index })) },
+    { isDraft: true },
+  );
 }
 
 function sectionIdentity(section: Pick<SectionConfig, "id" | "sectionKey">): string {
@@ -753,7 +883,7 @@ class HomepageSectionsService {
   ) {
     return createRevision({
       actor,
-      configuration: validateHomepageSectionsConfiguration(configurationInput),
+      configuration: validateHomepageSectionsConfiguration(configurationInput, { isDraft: true }),
       changeSummary: options.changeSummary,
       expectedRevisionNumber: options.expectedRevisionNumber,
       publish: false,
@@ -767,7 +897,7 @@ class HomepageSectionsService {
   ) {
     return createRevision({
       actor,
-      configuration: validateHomepageSectionsConfiguration(configurationInput),
+      configuration: validateHomepageSectionsConfiguration(configurationInput, { isDraft: false }),
       changeSummary: options.changeSummary,
       expectedRevisionNumber: options.expectedRevisionNumber,
       publish: true,

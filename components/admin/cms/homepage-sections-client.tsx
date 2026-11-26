@@ -13,6 +13,14 @@ import {
   type CampaignDisplayMetadata,
   type SectionTemplateId,
 } from "@/lib/cms/section-registry";
+import {
+  MARKETING_SECTION_META,
+  createDefaultMarketingConfig,
+  getMarketingSectionValidationErrors,
+  isMarketingSectionTemplate,
+  type MarketingConfig,
+} from "@/lib/cms/marketing-sections";
+import { MarketingSectionModal } from "@/components/admin/cms/marketing-section-modal";
 import type { SectionTypeConfig, SectionEditorTab, RequiredField, FilterField, SectionResolverType } from "@/lib/cms/section-registry";
 import {
   AdminPageSkeleton,
@@ -88,6 +96,7 @@ type Section = {
   placement: "HOMEPAGE_PROPERTY_ROWS";
   campaignId?: string;
   maxProperties?: number;
+  marketingConfig?: MarketingConfig;
   /** Campaign placements inherit their query from the published campaign. */
   propertyQuery?: PropertyQuery;
 };
@@ -165,7 +174,21 @@ function defaultPropertyQuery(templateId: SectionTemplateId): PropertyQuery {
 
 function newSection(index: number, templateId: SectionTemplateId = "LISTING_CARD_CAROUSEL"): Section {
   const id = typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : `section-${Date.now()}-${index}`;
-  
+  if (isMarketingSectionTemplate(templateId)) {
+    return {
+      id,
+      templateId,
+      sectionKey: `${templateId.toLowerCase()}-${Date.now()}-${index + 1}`,
+      title: "",
+      subtitle: "",
+      description: "",
+      displayOrder: index,
+      isVisible: true,
+      placement: "HOMEPAGE_PROPERTY_ROWS",
+      marketingConfig: createDefaultMarketingConfig(templateId),
+    };
+  }
+
   return {
     id,
     templateId,
@@ -233,6 +256,12 @@ const ROW_TYPE_LABELS: Record<string, { label: string; color: string; icon: stri
   CAMPAIGN_PROPERTY_CAROUSEL: { label: "Property Carousel", color: "bg-indigo-100 text-indigo-800", icon: "🏡" },
   CAMPAIGN_DESTINATION_SPOTLIGHT: { label: "Destination Spotlight", color: "bg-indigo-100 text-indigo-800", icon: "📍" },
   CAMPAIGN_HERO_AND_PROPERTY_CAROUSEL: { label: "Hero + Property Carousel", color: "bg-indigo-100 text-indigo-800", icon: "✨" },
+  MARKETING_BANNER: { label: MARKETING_SECTION_META.MARKETING_BANNER.name, color: MARKETING_SECTION_META.MARKETING_BANNER.badgeColor, icon: MARKETING_SECTION_META.MARKETING_BANNER.icon },
+  MARKETING_IMAGE_TEXT: { label: MARKETING_SECTION_META.MARKETING_IMAGE_TEXT.name, color: MARKETING_SECTION_META.MARKETING_IMAGE_TEXT.badgeColor, icon: MARKETING_SECTION_META.MARKETING_IMAGE_TEXT.icon },
+  MARKETING_FEATURES_BENEFITS: { label: MARKETING_SECTION_META.MARKETING_FEATURES_BENEFITS.name, color: MARKETING_SECTION_META.MARKETING_FEATURES_BENEFITS.badgeColor, icon: MARKETING_SECTION_META.MARKETING_FEATURES_BENEFITS.icon },
+  MARKETING_APP_DOWNLOAD: { label: MARKETING_SECTION_META.MARKETING_APP_DOWNLOAD.name, color: MARKETING_SECTION_META.MARKETING_APP_DOWNLOAD.badgeColor, icon: MARKETING_SECTION_META.MARKETING_APP_DOWNLOAD.icon },
+  MARKETING_LOYALTY_REFERRAL: { label: MARKETING_SECTION_META.MARKETING_LOYALTY_REFERRAL.name, color: MARKETING_SECTION_META.MARKETING_LOYALTY_REFERRAL.badgeColor, icon: MARKETING_SECTION_META.MARKETING_LOYALTY_REFERRAL.icon },
+  MARKETING_TESTIMONIALS: { label: MARKETING_SECTION_META.MARKETING_TESTIMONIALS.name, color: MARKETING_SECTION_META.MARKETING_TESTIMONIALS.badgeColor, icon: MARKETING_SECTION_META.MARKETING_TESTIMONIALS.icon },
 };
 
 // Type config lookup for templates
@@ -702,6 +731,9 @@ function getSectionValidationErrors(section: Section): string[] {
   if (isCampaignPresentationTemplate(section.templateId)) {
     return section.campaignId ? [] : ["Select a campaign for this homepage placement."];
   }
+  if (isMarketingSectionTemplate(section.templateId)) {
+    return getMarketingSectionValidationErrors(section, { strict: false });
+  }
   const query = section.propertyQuery ?? defaultPropertyQuery(section.templateId);
   const typeConfig = getTemplateTypeConfig(section.templateId);
   const errors: string[] = [];
@@ -755,6 +787,12 @@ function getTemplateName(templateId: SectionTemplateId): string {
     POPULAR_HOMES_IN_COUNTRY: "Popular Homes in Your Country",
     NEWLY_ADDED_IN_COUNTRY: "Newly Added in Your Country",
     RECOMMENDED_IN_COUNTRY: "Recommended in Your Country",
+    MARKETING_BANNER: MARKETING_SECTION_META.MARKETING_BANNER.name,
+    MARKETING_IMAGE_TEXT: MARKETING_SECTION_META.MARKETING_IMAGE_TEXT.name,
+    MARKETING_FEATURES_BENEFITS: MARKETING_SECTION_META.MARKETING_FEATURES_BENEFITS.name,
+    MARKETING_APP_DOWNLOAD: MARKETING_SECTION_META.MARKETING_APP_DOWNLOAD.name,
+    MARKETING_LOYALTY_REFERRAL: MARKETING_SECTION_META.MARKETING_LOYALTY_REFERRAL.name,
+    MARKETING_TESTIMONIALS: MARKETING_SECTION_META.MARKETING_TESTIMONIALS.name,
   };
   return names[templateId] || templateId;
 }
@@ -928,6 +966,7 @@ function SectionRow({
   countsLoading = false,
   campaignAvailability,
   campaignMetadata,
+  isInPublishedRevision = false,
 }: {
   section: Section;
   index: number;
@@ -945,9 +984,15 @@ function SectionRow({
   countsLoading?: boolean;
   campaignAvailability?: CampaignPlacementAvailability;
   campaignMetadata?: Record<string, CampaignDisplayMetadata>;
+  isInPublishedRevision?: boolean;
 }) {
   const sectionDisplay = resolveHomepageSectionDisplayName(section, campaignMetadata);
   const isCampaignPlacement = sectionDisplay.isCampaignPlacement;
+  const isMarketingSection = isMarketingSectionTemplate(section.templateId);
+  const marketingSchedule = isMarketingSection ? section.marketingConfig?.schedule : undefined;
+  const marketingScheduleLabel = marketingSchedule && (marketingSchedule.startAt || marketingSchedule.endAt)
+    ? `${marketingSchedule.startAt ? new Date(marketingSchedule.startAt).toLocaleDateString("en-US", { month: "short", day: "numeric" }) : "Now"} – ${marketingSchedule.endAt ? new Date(marketingSchedule.endAt).toLocaleDateString("en-US", { month: "short", day: "numeric" }) : "No expiry"}`
+    : null;
   // Campaign placements deliberately have no propertyQuery. Use a display-only
   // fallback for old/incomplete ordinary rows, never for campaign resolution.
   const query = section.propertyQuery ?? defaultPropertyQuery(section.templateId);
@@ -1055,6 +1100,13 @@ function SectionRow({
               <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium ${rowTypeInfo.color}`}>
                 {rowTypeInfo.icon} {rowTypeInfo.label}
               </span>
+              {isMarketingSection && (
+                <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium ${
+                  isInPublishedRevision ? "bg-emerald-50 text-emerald-700 border border-emerald-200" : "bg-amber-50 text-amber-800 border border-amber-200"
+                }`}>
+                  {isInPublishedRevision ? "Published" : "Draft"}
+                </span>
+              )}
               {isSystemManaged && (
                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-zinc-100 text-zinc-600">
                   🔒 System
@@ -1069,6 +1121,24 @@ function SectionRow({
                   </span>
                   {(section.templateId === "CAMPAIGN_PROPERTY_CAROUSEL" || section.templateId === "CAMPAIGN_HERO_AND_PROPERTY_CAROUSEL") && <span>Max: {section.maxProperties ?? 12}</span>}
                   {campaignAvailability?.message && <span className="text-amber-700">{campaignAvailability.message}</span>}
+                </>
+              ) : isMarketingSection ? (
+                <>
+                  {section.marketingConfig?.internalName && section.marketingConfig.internalName.trim() !== sectionDisplay.displayName && (
+                    <span className="text-zinc-600">Internal: {section.marketingConfig.internalName}</span>
+                  )}
+                  {marketingScheduleLabel && (
+                    <span>Schedule: {marketingScheduleLabel}</span>
+                  )}
+                  {section.templateId === "MARKETING_FEATURES_BENEFITS" && (
+                    <span>{section.marketingConfig?.features?.length || 0} feature{(section.marketingConfig?.features?.length || 0) === 1 ? "" : "s"}</span>
+                  )}
+                  {section.templateId === "MARKETING_TESTIMONIALS" && (
+                    <span>{section.marketingConfig?.selectedReviews?.length || 0} review{(section.marketingConfig?.selectedReviews?.length || 0) === 1 ? "" : "s"}</span>
+                  )}
+                  {section.marketingConfig?.cta?.enabled && section.marketingConfig.cta.label.trim() && (
+                    <span>CTA: {section.marketingConfig.cta.label}</span>
+                  )}
                 </>
               ) : <>
               <span className="flex items-center gap-1">
@@ -2428,16 +2498,22 @@ export function HomepageSectionsClient() {
     // Apply template-specific defaults
     const template = templates.find((t) => t.id === selectedTemplateId);
     const defaultQuery = template?.defaultConfig?.propertyQuery as Partial<PropertyQuery> | undefined;
+    const isCampaign = isCampaignPresentationTemplate(selectedTemplateId);
+    const isMarketing = isMarketingSectionTemplate(selectedTemplateId);
     setEditingSection({
       ...newSec,
       templateId: selectedTemplateId,
       sectionKey: `${selectedTemplateId.toLowerCase()}-${Date.now()}`,
-      propertyQuery: isCampaignPresentationTemplate(selectedTemplateId)
+      propertyQuery: isCampaign || isMarketing
         ? undefined
         : {
             ...(newSec.propertyQuery ?? defaultPropertyQuery(selectedTemplateId)),
             ...defaultQuery,
           },
+      ...(isMarketing ? {
+        title: "",
+        marketingConfig: createDefaultMarketingConfig(selectedTemplateId),
+      } : {}),
       ...(pendingCampaignId ? {
         campaignId: pendingCampaignId,
         maxProperties: selectedTemplateId === "CAMPAIGN_PROPERTY_CAROUSEL" || selectedTemplateId === "CAMPAIGN_HERO_AND_PROPERTY_CAROUSEL" ? 12 : undefined,
@@ -2465,6 +2541,7 @@ export function HomepageSectionsClient() {
 
   const hasUnsavedEditorChanges = useCallback(() => {
     if (!editingSection) return false;
+    if (isMarketingSectionTemplate(editingSection.templateId)) return false;
     const section = editingSection as any;
     const hasPropertyQueryChanges = !isCampaignPresentationTemplate(editingSection.templateId) && (
       JSON.stringify(section._localQuery) !== JSON.stringify(section.propertyQuery) ||
@@ -2481,7 +2558,7 @@ export function HomepageSectionsClient() {
   }, [editingSection]);
 
   const flushEditorChanges = useCallback(() => {
-    if (editingSection && hasUnsavedEditorChanges()) {
+    if (editingSection && !isMarketingSectionTemplate(editingSection.templateId) && hasUnsavedEditorChanges()) {
       handleSaveSection({
         title: (editingSection as any)._localTitle ?? editingSection.title,
         subtitle: (editingSection as any)._localSubtitle ?? editingSection.subtitle,
@@ -2581,14 +2658,24 @@ export function HomepageSectionsClient() {
   }, [update]);
 
   const handleDuplicateSection = useCallback((section: Section) => {
-    const duplicated = newSection(configuration.sections.length);
+    const duplicated = newSection(configuration.sections.length, section.templateId);
     const displayLabel = resolveHomepageSectionDisplayName(section, campaignMetadata).displayName;
+    const clonedMarketingConfig =
+      isMarketingSectionTemplate(section.templateId) && section.marketingConfig
+        ? {
+            ...JSON.parse(JSON.stringify(section.marketingConfig)),
+            internalName: section.marketingConfig.internalName
+              ? `${section.marketingConfig.internalName} (Copy)`
+              : `${displayLabel} (Copy)`,
+          }
+        : undefined;
     const newSectionData: Section = {
       ...section,
       ...duplicated,
       id: duplicated.id,
       sectionKey: `${section.sectionKey}-copy-${Date.now()}`,
       title: `${displayLabel} (Copy)`,
+      ...(clonedMarketingConfig ? { marketingConfig: clonedMarketingConfig, propertyQuery: undefined } : {}),
       displayOrder: configuration.sections.length,
     };
     update((current) => ({ sections: [...current.sections, newSectionData] }));
@@ -2612,6 +2699,10 @@ export function HomepageSectionsClient() {
   }, [update]);
 
   const propertyTemplate = useMemo(() => templates.find((template) => template.id === "LISTING_CARD_CAROUSEL"), [templates]);
+  const publishedSectionIds = useMemo(
+    () => new Set((publishedConfiguration?.sections || []).flatMap((s) => [s.id, s.sectionKey])),
+    [publishedConfiguration],
+  );
 
   if (loading) return <AdminPageSkeleton />;
 
@@ -2714,17 +2805,17 @@ export function HomepageSectionsClient() {
               type="button"
               onClick={handleCreateSection}
               disabled={!propertyTemplate}
-              className="rounded-xl bg-zinc-900 px-3 py-2 text-xs font-medium text-white disabled:opacity-50"
+              className="rounded-xl bg-zinc-900 px-3 py-2 text-xs font-medium text-white disabled:opacity-50 cursor-pointer"
             >
-              Add Property Row
+              Add Section
             </button>
           </div>
         </div>
         <div className="divide-y divide-zinc-200">
           {!configuration.sections.length && (
             <div className="p-8 text-center">
-              <p className="text-sm text-zinc-500">No managed property rows yet.</p>
-              <p className="mt-1 text-xs text-zinc-400">Click "Add Property Row" to create your first section.</p>
+              <p className="text-sm text-zinc-500">No managed sections yet.</p>
+              <p className="mt-1 text-xs text-zinc-400">Click &ldquo;Add Section&rdquo; to create your first section.</p>
             </div>
           )}
           {configuration.sections.map((section, index) => (
@@ -2746,6 +2837,7 @@ export function HomepageSectionsClient() {
               countsLoading={countsLoading}
               campaignAvailability={campaignPlacementAvailability[section.id] || campaignPlacementAvailability[section.sectionKey]}
               campaignMetadata={campaignMetadata}
+              isInPublishedRevision={publishedSectionIds.has(section.id) || publishedSectionIds.has(section.sectionKey)}
             />
           ))}
         </div>
@@ -2753,82 +2845,141 @@ export function HomepageSectionsClient() {
 
       {publishedConfiguration && (
         <p className="text-xs text-zinc-500">
-          Live revision contains {publishedConfiguration.sections.length} managed property row(s). Draft revision {revision ?? "—"} is shown above.
+          Live revision contains {publishedConfiguration.sections.length} managed section(s). Draft revision {revision ?? "—"} is shown above.
         </p>
       )}
 
       {(editingSection || creatingSection) && (
-        <SectionEditorPanel
-          section={editingSection || newSection(configuration.sections.length)}
-          onClose={handleCloseEditor}
-          onSave={handleSaveSection}
-          onAdd={handleAddSection}
-          onPreview={handlePreview}
-          previewListings={previewListings}
-          previewLoading={previewLoading}
-          previewError={previewError}
-          allSections={configuration.sections}
-          isCreating={creatingSection}
-          campaignMetadata={campaignMetadata}
-        />
+        editingSection && isMarketingSectionTemplate(editingSection.templateId) ? (
+          <MarketingSectionModal
+            section={editingSection}
+            isCreating={creatingSection}
+            onClose={handleCloseEditor}
+            onSave={handleSaveSection}
+            onAdd={handleAddSection}
+          />
+        ) : (
+          <SectionEditorPanel
+            section={editingSection || newSection(configuration.sections.length)}
+            onClose={handleCloseEditor}
+            onSave={handleSaveSection}
+            onAdd={handleAddSection}
+            onPreview={handlePreview}
+            previewListings={previewListings}
+            previewLoading={previewLoading}
+            previewError={previewError}
+            allSections={configuration.sections}
+            isCreating={creatingSection}
+            campaignMetadata={campaignMetadata}
+          />
+        )
       )}
 
       {/* Section Type Selector Modal */}
       {showTypeSelector && (
         <div className="fixed inset-0 z-[70] flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="type-selector-title">
           <div className="fixed inset-0 bg-black/50" onClick={handleCancelTypeSelection} aria-hidden="true" />
-          <div className="relative flex w-full max-w-2xl max-h-[calc(100dvh-2rem)] flex-col overflow-hidden rounded-2xl bg-white shadow-xl">
+          <div className="relative flex w-full max-w-3xl max-h-[calc(100dvh-2rem)] flex-col overflow-hidden rounded-2xl bg-white shadow-xl">
             <header className="flex flex-none items-center justify-between border-b border-zinc-200 px-6 py-4">
               <h2 id="type-selector-title" className="text-lg font-medium text-zinc-900">{pendingCampaignId ? "Choose Campaign Presentation" : "Choose Section Type"}</h2>
               <button type="button" onClick={handleCancelTypeSelection} className="p-2 rounded-lg text-zinc-500 hover:bg-zinc-100" aria-label="Close">
                 <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
               </button>
             </header>
-            <div className="min-h-0 flex-1 overflow-y-auto px-6 py-4">
-              <p className="mb-4 text-sm text-zinc-500">{pendingCampaignId ? "Choose how the selected campaign should appear. Campaign content, audience, schedule and property rules are inherited." : "Select the type of property row you want to create. Each type comes with pre-configured defaults."}</p>
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                {templates
-                  .filter((t) => pendingCampaignId ? isCampaignPresentationTemplate(t.id) : t.supportsPropertyQuery)
-                  .map((template) => {
-                    const isSystem = template.id === "RECOMMENDED_FOR_YOU" || template.id === "RECENTLY_VIEWED" || template.id === "POPULAR_NEAR_YOU";
-                    const isUnavailable = template.isAvailable === false;
-                    const rowTypeInfo = ROW_TYPE_LABELS[template.id] || { label: template.name, color: "bg-zinc-100 text-zinc-800", icon: "📦" };
-                    return (
-                      <button
-                        key={template.id}
-                        type="button"
-                        onClick={() => handleTypeSelect(template.id as SectionTemplateId)}
-                        disabled={isSystem || isUnavailable}
-                        className={`relative min-w-0 p-4 rounded-xl border-2 transition-all text-left ${
-                          selectedTemplateId === template.id
-                            ? "border-amber-500 bg-amber-50"
-                            : "border-zinc-200 hover:border-zinc-300 hover:bg-zinc-50"
-                        } ${(isSystem || isUnavailable) ? "opacity-50 cursor-not-allowed" : ""}`}
-                      >
-                        <div className="mb-2 flex items-start gap-2">
-                          <span className="flex-none text-2xl">{rowTypeInfo.icon}</span>
-                          <span className="min-w-0 break-words font-medium leading-tight text-zinc-900">{template.name}</span>
-                        </div>
-                        <p className="line-clamp-2 break-words text-xs text-zinc-500">{isUnavailable ? template.unavailableReason : template.description}</p>
-                        {isSystem && (
-                          <span className="absolute top-2 right-2 px-1.5 py-0.5 rounded text-[10px] font-medium bg-zinc-100 text-zinc-600">
-                            System
-                          </span>
-                        )}
-                        {isUnavailable && (
-                          <span className="absolute top-2 right-2 px-1.5 py-0.5 rounded text-[10px] font-medium bg-zinc-100 text-zinc-600">
-                            Unavailable
-                          </span>
-                        )}
-                        {selectedTemplateId === template.id && (
-                          <div className="absolute inset-0 border-amber-500" aria-hidden="true">
-                            <svg className="absolute bottom-2 right-2 w-5 h-5 text-amber-500" fill="currentColor" viewBox="0 0 24 24"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41L9 16.17z"/></svg>
+            <div className="min-h-0 flex-1 overflow-y-auto px-6 py-4 space-y-6">
+              <p className="text-sm text-zinc-500">
+                {pendingCampaignId
+                  ? "Choose how the selected campaign should appear. Campaign content, audience, schedule and property rules are inherited."
+                  : "Choose a property collection row or dynamic marketing section for your homepage layout."}
+              </p>
+
+              {(pendingCampaignId
+                ? [
+                    {
+                      heading: "Campaign Sections",
+                      items: templates.filter((t) => isCampaignPresentationTemplate(t.id)),
+                      campaignHintOnly: false,
+                    },
+                  ]
+                : [
+                    {
+                      heading: "Property Sections",
+                      items: templates.filter((t) => t.supportsPropertyQuery && !isCampaignPresentationTemplate(t.id)),
+                      campaignHintOnly: false,
+                    },
+                    {
+                      heading: "Marketing Sections",
+                      items: templates.filter((t) => isMarketingSectionTemplate(t.id)),
+                      campaignHintOnly: false,
+                    },
+                    {
+                      heading: "Campaign Sections",
+                      items: templates.filter((t) => isCampaignPresentationTemplate(t.id)),
+                      campaignHintOnly: true,
+                    },
+                  ]
+              ).map((group) => (
+                <div key={group.heading} className="space-y-3">
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-xs font-medium uppercase tracking-wide text-zinc-600">{group.heading}</h3>
+                    {group.campaignHintOnly && (
+                      <span className="text-[11px] text-zinc-500">Attach from Promotions &amp; Campaigns</span>
+                    )}
+                  </div>
+                  <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                    {group.items.map((template) => {
+                      const isSystem = template.id === "RECOMMENDED_FOR_YOU" || template.id === "RECENTLY_VIEWED" || template.id === "POPULAR_NEAR_YOU";
+                      const isUnavailable = template.isAvailable === false || group.campaignHintOnly;
+                      const rowTypeInfo = ROW_TYPE_LABELS[template.id] || { label: template.name, color: "bg-zinc-100 text-zinc-800", icon: "📦" };
+                      return (
+                        <button
+                          key={template.id}
+                          type="button"
+                          onClick={() => handleTypeSelect(template.id as SectionTemplateId)}
+                          disabled={isSystem || isUnavailable}
+                          className={`relative min-w-0 p-4 rounded-xl border-2 transition-all text-left ${
+                            selectedTemplateId === template.id
+                              ? "border-amber-500 bg-amber-50"
+                              : "border-zinc-200 hover:border-zinc-300 hover:bg-zinc-50"
+                          } ${(isSystem || isUnavailable) ? "opacity-55 cursor-not-allowed" : "cursor-pointer"}`}
+                        >
+                          <div className="mb-2 flex items-start gap-2">
+                            <span className="flex-none text-2xl">{rowTypeInfo.icon}</span>
+                            <span className="min-w-0 break-words font-medium leading-tight text-zinc-900">{template.name}</span>
                           </div>
-                        )}
-                      </button>
-                    );
-                  })}
-              </div>
+                          <p className="line-clamp-2 break-words text-xs text-zinc-500">
+                            {template.isAvailable === false
+                              ? template.unavailableReason
+                              : group.campaignHintOnly
+                              ? "Added from Manage Homepage Placement in Promotions & Campaigns."
+                              : template.description}
+                          </p>
+                          {isSystem && (
+                            <span className="absolute top-2 right-2 px-1.5 py-0.5 rounded text-[10px] font-medium bg-zinc-100 text-zinc-600">
+                              System
+                            </span>
+                          )}
+                          {group.campaignHintOnly && (
+                            <span className="absolute top-2 right-2 px-1.5 py-0.5 rounded text-[10px] font-medium bg-indigo-50 text-indigo-700">
+                              Campaigns
+                            </span>
+                          )}
+                          {template.isAvailable === false && !group.campaignHintOnly && (
+                            <span className="absolute top-2 right-2 px-1.5 py-0.5 rounded text-[10px] font-medium bg-zinc-100 text-zinc-600">
+                              Unavailable
+                            </span>
+                          )}
+                          {selectedTemplateId === template.id && (
+                            <div className="absolute inset-0 border-amber-500" aria-hidden="true">
+                              <svg className="absolute bottom-2 right-2 w-5 h-5 text-amber-500" fill="currentColor" viewBox="0 0 24 24"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41L9 16.17z"/></svg>
+                            </div>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
             </div>
             <div className="flex flex-none justify-end gap-3 border-t border-zinc-200 bg-white px-6 py-4">
               <button type="button" onClick={handleCancelTypeSelection} className="px-4 py-2 rounded-lg border border-zinc-300 text-sm font-medium text-zinc-700 hover:bg-zinc-50">

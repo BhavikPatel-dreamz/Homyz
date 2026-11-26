@@ -59,6 +59,7 @@ export default async function HomePage({
   let trendingLocations: Awaited<ReturnType<typeof homepageService.getHomepageData>>["trendingLocations"] = [];
   let featuredDestinations: Awaited<ReturnType<typeof homepageService.getHomepageData>>["featuredDestinations"] = null;
   let campaignPlacements: Awaited<ReturnType<typeof homepageService.getHomepageData>>["campaignPlacements"] = [];
+  let marketingSections: Awaited<ReturnType<typeof homepageService.getHomepageData>>["marketingSections"] = [];
   let mode: "DEFAULT" | "SEARCH" = "DEFAULT";
   let resolvedContext: SearchContext | null = null;
   const user = await getSessionUser();
@@ -225,6 +226,7 @@ export default async function HomePage({
     trendingLocations = homepage.trendingLocations;
     featuredDestinations = homepage.featuredDestinations;
     campaignPlacements = homepage.campaignPlacements;
+    marketingSections = homepage.marketingSections ?? [];
     recentSearchSections = resolvedRecentSearchSections;
     mode = hasSearch ? "SEARCH" : "DEFAULT";
   } catch (error) {
@@ -238,6 +240,7 @@ export default async function HomePage({
       trendingLocations={trendingLocations}
       featuredDestinations={featuredDestinations}
       campaignPlacements={campaignPlacements}
+      marketingSections={marketingSections}
       canFavorite={Boolean(user)}
       mode={mode}
       searchContext={resolvedContext}

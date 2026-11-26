@@ -30,7 +30,8 @@ import { getPrimaryListingBadge } from "@/lib/listings/card-badge";
 import { MobileBottomNav } from "./mobile-bottom-nav";
 import { getBrowserPublicCountry, persistVisitorCountry } from "@/lib/location/visitor-country-client";
 import { CampaignPlacement } from "./campaign-placement";
-import type { CampaignHomepagePlacement } from "@/services/homepage.service";
+import { MarketingSectionRenderer } from "@/components/cms/marketing-section-renderer";
+import type { CampaignHomepagePlacement, MarketingHomepagePlacement } from "@/services/homepage.service";
 
 export interface HomeViewProps {
   sections?: HomepageSection[];
@@ -38,6 +39,7 @@ export interface HomeViewProps {
   trendingLocations?: TrendingLocation[];
   featuredDestinations?: { title: string; subtitle: string } | null;
   campaignPlacements?: CampaignHomepagePlacement[];
+  marketingSections?: MarketingHomepagePlacement[];
   canFavorite?: boolean;
   mode?: "DEFAULT" | "SEARCH";
   searchContext?: SearchContext | null;
@@ -62,6 +64,7 @@ export function HomeView({
   trendingLocations = [],
   featuredDestinations = null,
   campaignPlacements = [],
+  marketingSections = [],
   canFavorite = false,
   mode = "DEFAULT",
   searchContext = null,
@@ -528,10 +531,16 @@ export function HomeView({
       priority: placement.priority,
       placement,
     }));
-    return [...collections, ...campaigns].sort((left, right) =>
+    const marketing = marketingSections.map((section) => ({
+      kind: "MARKETING" as const,
+      id: section.id,
+      priority: section.priority,
+      section,
+    }));
+    return [...collections, ...campaigns, ...marketing].sort((left, right) =>
       left.priority - right.priority || left.id.localeCompare(right.id),
     );
-  }, [propertySections, campaignPlacements]);
+  }, [propertySections, campaignPlacements, marketingSections]);
 
   const searchLocationSections = useMemo(() => {
     if (mode !== "SEARCH") return [];
@@ -690,7 +699,7 @@ export function HomeView({
             <HomepageLoadingState />
           ) : (
             <div className="mt-8 sm:mt-[72px] space-y-8 sm:space-y-10 lg:space-y-[78px]">
-              {propertySections.length === 0 && campaignPlacements.length === 0 ? (
+              {propertySections.length === 0 && campaignPlacements.length === 0 && marketingSections.length === 0 ? (
                 <div className="py-16 text-center space-y-4 max-w-lg mx-auto bg-[#F3F4F5] shadow-[0_2px_4px_0px_#00000040] rounded-3xl border border-white p-8">
                   <div className="w-14 h-14 bg-amber-100/70 rounded-full flex items-center justify-center mx-auto text-2xl">
                     🏡
@@ -789,6 +798,13 @@ export function HomeView({
                     const isPriority = uniquePastSections.length === 0 ? idx < 2 : idx === 0 && uniquePastSections.length === 1;
                     if (item.kind === "CAMPAIGN") {
                       return <CampaignPlacement key={item.id} placement={item.placement} />;
+                    }
+                    if (item.kind === "MARKETING") {
+                      return (
+                        <LazySection key={item.id} priority={isPriority}>
+                          <MarketingSectionRenderer section={item.section} interactiveLinks />
+                        </LazySection>
+                      );
                     }
                     return (
                       <LazySection
