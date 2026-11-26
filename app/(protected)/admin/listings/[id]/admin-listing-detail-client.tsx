@@ -172,6 +172,63 @@ export function AdminListingDetailClient({ listing: initialListing }: { listing:
   const [isDeleting, setIsDeleting] = useState(false);
   const [feedbackMsg, setFeedbackMsg] = useState<{ type: "success" | "error"; text: string } | null>(null);
 
+  // Optional Admin SEO Override state
+  const [seoMetaTitle, setSeoMetaTitle] = useState("");
+  const [seoMetaDescription, setSeoMetaDescription] = useState("");
+  const [seoOgImageUrl, setSeoOgImageUrl] = useState("");
+  const [seoSaving, setSeoSaving] = useState(false);
+
+  React.useEffect(() => {
+    let active = true;
+    fetch(`/api/v1/admin/listings/${listing.id}/seo`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => {
+        if (!active || !json?.data) return;
+        setSeoMetaTitle(json.data.metaTitle || "");
+        setSeoMetaDescription(json.data.metaDescription || "");
+        setSeoOgImageUrl(json.data.ogImageUrl || "");
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [listing.id]);
+
+  async function handleSaveListingSeo(reset = false) {
+    setSeoSaving(true);
+    try {
+      const res = await fetch(`/api/v1/admin/listings/${listing.id}/seo`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          seo: reset
+            ? null
+            : {
+                metaTitle: seoMetaTitle.trim(),
+                metaDescription: seoMetaDescription.trim(),
+                ogImageUrl: seoOgImageUrl.trim(),
+              },
+        }),
+      });
+      const json = await res.json().catch(() => null);
+      if (!res.ok) {
+        throw new Error(json?.error?.message || "Failed to update listing SEO.");
+      }
+      if (reset) {
+        setSeoMetaTitle("");
+        setSeoMetaDescription("");
+        setSeoOgImageUrl("");
+        setFeedbackMsg({ type: "success", text: "Listing SEO reset to automatic property metadata." });
+      } else {
+        setFeedbackMsg({ type: "success", text: "Listing SEO override saved and cache invalidated." });
+      }
+    } catch (err) {
+      setFeedbackMsg({ type: "error", text: err instanceof Error ? err.message : "Failed to save listing SEO." });
+    } finally {
+      setSeoSaving(false);
+    }
+  }
+
   function updateLocalListing(updated: Partial<DetailListingData>) {
     setListing((prev) => ({ ...prev, ...updated }));
   }
@@ -773,6 +830,71 @@ export function AdminListingDetailClient({ listing: initialListing }: { listing:
                   onChange={(e) => setEditBathrooms(Number(e.target.value))}
                   className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-secondary)] p-2.5 text-xs text-muted-foreground font-medium text-center outline-none focus:border-amber-500"
                 />
+              </div>
+            </div>
+
+            {/* Optional Admin SEO Override */}
+            <div className="sm:col-span-2 mt-4 rounded-2xl border border-[var(--border)] bg-[var(--surface-secondary)]/50 p-4 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-sm font-medium text-[var(--foreground)]">Optional SEO &amp; Social Sharing Override</h3>
+                  <p className="text-[11px] text-[var(--muted-foreground)]">
+                    Leave blank to automatically generate SEO tags from this property&apos;s published title, category, city, country, and cover image.
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={seoSaving}
+                    onClick={() => void handleSaveListingSeo(true)}
+                    className="rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5 text-xs font-medium text-[var(--foreground)] hover:bg-[var(--muted)] disabled:opacity-50 cursor-pointer"
+                  >
+                    Reset to Auto
+                  </button>
+                  <button
+                    type="button"
+                    disabled={seoSaving}
+                    onClick={() => void handleSaveListingSeo(false)}
+                    className="rounded-xl bg-zinc-900 px-3.5 py-1.5 text-xs font-medium text-white hover:bg-zinc-800 disabled:opacity-50 cursor-pointer"
+                  >
+                    {seoSaving ? "Saving SEO..." : "Save SEO Override"}
+                  </button>
+                </div>
+              </div>
+
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="block font-medium text-muted-foreground mb-1">Custom Meta Title</label>
+                  <input
+                    type="text"
+                    value={seoMetaTitle}
+                    onChange={(e) => setSeoMetaTitle(e.target.value)}
+                    placeholder={`${listing.title}${listing.city ? ` in ${listing.city}` : ""}`}
+                    maxLength={160}
+                    className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] p-2.5 text-xs text-[var(--foreground)] outline-none focus:border-amber-500"
+                  />
+                </div>
+                <div>
+                  <label className="block font-medium text-muted-foreground mb-1">Custom Social Image URL</label>
+                  <input
+                    type="text"
+                    value={seoOgImageUrl}
+                    onChange={(e) => setSeoOgImageUrl(e.target.value)}
+                    placeholder={listing.photos?.[0] || "/images/home/hero.png"}
+                    className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] p-2.5 text-xs text-[var(--foreground)] outline-none focus:border-amber-500"
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="block font-medium text-muted-foreground mb-1">Custom Meta Description</label>
+                  <textarea
+                    rows={2}
+                    value={seoMetaDescription}
+                    onChange={(e) => setSeoMetaDescription(e.target.value)}
+                    placeholder={listing.description?.slice(0, 140) || "Leave empty for automatic property summary"}
+                    maxLength={320}
+                    className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] p-2.5 text-xs text-[var(--foreground)] outline-none focus:border-amber-500"
+                  />
+                </div>
               </div>
             </div>
           </div>

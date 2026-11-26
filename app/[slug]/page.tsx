@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { cmsPublicService } from "@/services/cms-public.service";
+import { seoService } from "@/services/seo.service";
+import { JsonLdScript } from "@/components/seo/json-ld";
+import { buildStaticPageJsonLd } from "@/lib/seo/structured-data";
 import { CmsContentTypeEnum } from "@/generated/prisma/enums";
 import type { StaticPagePayload } from "@/lib/cms/content-types";
 import { StaticPageClient } from "./static-page-client";
@@ -19,18 +22,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     "en"
   );
 
-  if (!item) {
-    return {
-      title: "Page Not Found - Homyz",
-    };
-  }
-
-  const payload = item.payload;
-  return {
-    title: `${payload.metaTitle || item.title} - Homyz`,
-    description:
-      payload.metaDescription || payload.heroSubtitle || "Homyz Hospitality Platform",
-  };
+  return seoService.resolveStaticCmsPageMetadata({ slug, item });
 }
 
 export default async function StaticPageRoute({ params, searchParams }: PageProps) {
@@ -46,14 +38,24 @@ export default async function StaticPageRoute({ params, searchParams }: PageProp
   );
 
   if (item) {
+    const bundle = await seoService.getPublishedBundle();
+    const jsonLd = buildStaticPageJsonLd({
+      bundle,
+      path: `/${item.slug || slug}`,
+      title: item.payload.metaTitle || item.title,
+      description: item.payload.metaDescription || item.payload.heroSubtitle || bundle.defaultMetaDescription,
+    });
     return (
-      <StaticPageClient
-        slug={item.slug || slug}
-        title={item.title}
-        payload={item.payload}
-        publishedAt={item.publishedAt ? item.publishedAt.toISOString() : undefined}
-        isPreview={false}
-      />
+      <>
+        <JsonLdScript data={jsonLd} />
+        <StaticPageClient
+          slug={item.slug || slug}
+          title={item.title}
+          payload={item.payload}
+          publishedAt={item.publishedAt ? item.publishedAt.toISOString() : undefined}
+          isPreview={false}
+        />
+      </>
     );
   }
 

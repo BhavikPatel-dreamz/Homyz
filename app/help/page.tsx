@@ -1,12 +1,11 @@
+import type { Metadata } from "next";
+import { seoService } from "@/services/seo.service";
 import { HelpClient } from "./help-client";
 
-export const metadata = {
-  title: "Help Centre - Homyz",
-  description: "Find help, guides, and answers to common questions on Homyz.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  return seoService.resolveStaticPublicRouteMetadata("/help");
+}
 
 export default function HelpCentrePage() {
   return <HelpClient />;
 }
-
-

@@ -2,6 +2,7 @@ import React, { cache } from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { listingService } from "@/services/listing.service";
+import { seoService } from "@/services/seo.service";
 import type { PhotoRoomAssignment } from "@/lib/listing/photo-room-assignments";
 import type { RoomItemLike } from "@/lib/listing/photo-tour-view-model";
 import { AppHeader } from "@/components/dashboard/app-header";
@@ -41,36 +42,12 @@ export async function generateMetadata({ params }: ListingPhotosPageProps): Prom
   const { id } = await params;
   try {
     const listing = await resolveListing(id);
-    const locationStr = [listing.city, listing.country]
-      .filter((value): value is string => Boolean(value?.trim()))
-      .join(", ");
-    const title = locationStr
-      ? `Photo Tour — ${listing.title} in ${locationStr} | Homyz`
-      : `Photo Tour — ${listing.title} | Homyz`;
-    const canonicalPath = `/listings/${listing.customSlug || listing.id}/photos`;
-    const primaryImage = Array.isArray(listing.photos) && listing.photos.length > 0 ? [listing.photos[0]] : [];
-
-    return {
-      title,
-      description: `Explore all room photos for ${listing.title}. Verified vacation rental photos and room tour.`,
-      alternates: {
-        canonical: canonicalPath,
-      },
-      openGraph: {
-        title,
-        images: primaryImage,
-        type: "website",
-      },
-      twitter: {
-        card: "summary_large_image",
-        title,
-        images: primaryImage,
-      },
-    };
+    return await seoService.resolveListingMetadata(listing, { isPhotosPage: true });
   } catch {
     return {
-      title: "Photo Tour — Homyz",
+      title: "Photo Tour",
       description: "Explore vacation rental photos on Homyz.",
+      robots: { index: false, follow: false },
     };
   }
 }

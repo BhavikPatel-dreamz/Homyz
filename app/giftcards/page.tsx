@@ -1,11 +1,11 @@
+import type { Metadata } from "next";
+import { seoService } from "@/services/seo.service";
 import { GiftCardsClient } from "./gift-cards-client";
 
-export const metadata = {
-  title: "Gift Cards - Homyz",
-  description: "Give the gift of unforgettable getaways and stays with Homyz Gift Cards.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  return seoService.resolveStaticPublicRouteMetadata("/giftcards");
+}
 
 export default function GiftCardsPage() {
   return <GiftCardsClient />;
 }
-

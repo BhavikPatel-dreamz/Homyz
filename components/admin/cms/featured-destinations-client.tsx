@@ -51,6 +51,12 @@ type DirectoryItem = {
   listingCount: number;
   isActive: boolean;
 };
+type DestinationSeoOverride = {
+  metaTitle?: string;
+  metaDescription?: string;
+  ogImageUrl?: string;
+};
+
 type Configuration = {
   title: string;
   subtitle: string;
@@ -59,6 +65,7 @@ type Configuration = {
   maxDestinations: number;
   minListingCount: number;
   imageOverrides: Record<string, string>;
+  destinationSeo?: Record<string, DestinationSeoOverride>;
   cities: City[];
 };
 type Content = {
@@ -246,6 +253,59 @@ export function FeaturedDestinationsClient() {
   const [creatingCity, setCreatingCity] = useState(false);
   const [imageCityIndex, setImageCityIndex] = useState<number | null>(null);
   const [directoryImageItem, setDirectoryImageItem] = useState<DirectoryItem | null>(null);
+  const [seoTarget, setSeoTarget] = useState<{
+    key: string;
+    name: string;
+    country: string;
+    fallbackDescription?: string;
+    fallbackImage?: string;
+  } | null>(null);
+  const [seoMetaTitle, setSeoMetaTitle] = useState("");
+  const [seoMetaDescription, setSeoMetaDescription] = useState("");
+  const [seoOgImageUrl, setSeoOgImageUrl] = useState("");
+  const [seoImagePickerOpen, setSeoImagePickerOpen] = useState(false);
+
+  const openDestinationSeoModal = (target: {
+    key: string;
+    name: string;
+    country: string;
+    fallbackDescription?: string;
+    fallbackImage?: string;
+  }) => {
+    const existing = configuration.destinationSeo?.[target.key];
+    setSeoTarget(target);
+    setSeoMetaTitle(existing?.metaTitle || "");
+    setSeoMetaDescription(existing?.metaDescription || "");
+    setSeoOgImageUrl(existing?.ogImageUrl || "");
+  };
+
+  const applyDestinationSeo = () => {
+    if (!seoTarget) return;
+    const key = seoTarget.key;
+    const cleanTitle = seoMetaTitle.trim();
+    const cleanDesc = seoMetaDescription.trim();
+    const cleanImg = seoOgImageUrl.trim();
+    updateConfiguration((current) => {
+      const nextSeo = { ...(current.destinationSeo || {}) };
+      if (!cleanTitle && !cleanDesc && !cleanImg) {
+        delete nextSeo[key];
+      } else {
+        nextSeo[key] = {
+          ...(cleanTitle ? { metaTitle: cleanTitle } : {}),
+          ...(cleanDesc ? { metaDescription: cleanDesc } : {}),
+          ...(cleanImg ? { ogImageUrl: cleanImg } : {}),
+        };
+      }
+      return {
+        ...current,
+        destinationSeo: nextSeo,
+      };
+    });
+    toast.success(`${seoTarget.name} SEO settings updated in this draft. Click Publish to go live.`, {
+      title: "Destination SEO Updated",
+    });
+    setSeoTarget(null);
+  };
   const [newCity, setNewCity] = useState({
     country: "",
     countryCode: "",
@@ -1219,6 +1279,23 @@ export function FeaturedDestinationsClient() {
                           <div className="flex w-full sm:w-auto shrink-0 flex-wrap items-center justify-end gap-1.5 pt-1 sm:pt-0">
                             <button
                               type="button"
+                              onClick={() =>
+                                openDestinationSeoModal({
+                                  key,
+                                  name: city.name,
+                                  country: city.country,
+                                  fallbackDescription: city.description,
+                                  fallbackImage: city.imageUrl,
+                                })
+                              }
+                              className="inline-flex h-8 items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 text-xs font-medium text-[var(--foreground)] transition-colors hover:bg-[var(--surface-secondary)] cursor-pointer"
+                              title={`Edit SEO for ${city.name}`}
+                            >
+                              <span>SEO</span>
+                            </button>
+
+                            <button
+                              type="button"
                               onClick={() => setImageCityIndex(index)}
                               className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 text-xs font-medium text-[var(--foreground)] transition-colors hover:bg-[var(--surface-secondary)] cursor-pointer"
                             >
@@ -1449,6 +1526,22 @@ export function FeaturedDestinationsClient() {
 
                     {canEdit && (
                       <div className="flex shrink-0 items-center gap-1.5 ml-auto">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            openDestinationSeoModal({
+                              key: cityKey(item),
+                              name: item.name,
+                              country: item.country,
+                              fallbackDescription: item.description,
+                              fallbackImage: item.imageUrl,
+                            })
+                          }
+                          className="inline-flex h-8 items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 text-xs font-medium text-[var(--foreground)] transition-colors hover:bg-[var(--surface-secondary)] cursor-pointer"
+                          title={`Configure optional SEO for ${item.name}`}
+                        >
+                          <span>SEO</span>
+                        </button>
                         <button
                           type="button"
                           onClick={() => setDirectoryImageItem(item)}
@@ -1854,6 +1947,115 @@ export function FeaturedDestinationsClient() {
           toast.success(`${targetName} cover image updated in this draft.`, {
             title: "Cover Selected",
           });
+        }}
+      />
+
+      {seoTarget && (
+        <ModalOverlay
+          onClose={() => setSeoTarget(null)}
+          aria-labelledby="dest-seo-modal-title"
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 p-4 backdrop-blur-[2px]"
+        >
+          <div className="w-full max-w-lg rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6 shadow-2xl space-y-4">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h2 id="dest-seo-modal-title" className="text-base font-medium text-[var(--foreground)]">
+                  Destination SEO — {seoTarget.name}, {seoTarget.country}
+                </h2>
+                <p className="mt-1 text-xs text-[var(--muted-foreground)]">
+                  Optional metadata overrides for destination discovery pages. Leave blank for automatic defaults.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSeoTarget(null)}
+                className="rounded-lg p-1.5 text-xs text-[var(--muted-foreground)] hover:bg-[var(--surface-secondary)] cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+
+            <div className="space-y-3 text-xs">
+              <div>
+                <label className="mb-1 block font-medium text-[var(--foreground)]">Meta Title (Optional)</label>
+                <input
+                  type="text"
+                  value={seoMetaTitle}
+                  onChange={(e) => setSeoMetaTitle(e.target.value)}
+                  placeholder={`Vacation Rentals & Stays in ${seoTarget.name}, ${seoTarget.country}`}
+                  maxLength={160}
+                  className="h-10 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-sm text-[var(--foreground)]"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block font-medium text-[var(--foreground)]">Meta Description (Optional)</label>
+                <textarea
+                  rows={3}
+                  value={seoMetaDescription}
+                  onChange={(e) => setSeoMetaDescription(e.target.value)}
+                  placeholder={seoTarget.fallbackDescription || `Explore verified stays in ${seoTarget.name}.`}
+                  maxLength={320}
+                  className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3 text-sm text-[var(--foreground)]"
+                />
+              </div>
+
+              <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-secondary)]/60 p-3 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-medium text-[var(--foreground)]">Social Sharing Image (Optional)</span>
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setSeoImagePickerOpen(true)}
+                      className="rounded-lg bg-zinc-900 px-2.5 py-1 text-xs font-medium text-white hover:bg-zinc-800 cursor-pointer"
+                    >
+                      Select Media
+                    </button>
+                    {seoOgImageUrl && (
+                      <button
+                        type="button"
+                        onClick={() => setSeoOgImageUrl("")}
+                        className="rounded-lg border border-[var(--border)] px-2 py-1 text-xs font-medium text-[var(--foreground)] cursor-pointer"
+                      >
+                        Clear
+                      </button>
+                    )}
+                  </div>
+                </div>
+                <p className="truncate text-[11px] text-[var(--muted-foreground)]">
+                  {seoOgImageUrl || seoTarget.fallbackImage || "Uses destination cover or platform default"}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setSeoTarget(null)}
+                className="h-9 rounded-xl border border-[var(--border)] px-4 text-xs font-medium text-[var(--foreground)] hover:bg-[var(--surface-secondary)] cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={applyDestinationSeo}
+                className="h-9 rounded-xl bg-zinc-900 px-4 text-xs font-medium text-white hover:bg-zinc-800 cursor-pointer"
+              >
+                Apply in Draft
+              </button>
+            </div>
+          </div>
+        </ModalOverlay>
+      )}
+
+      <CmsMediaPickerModal
+        isOpen={seoImagePickerOpen}
+        onClose={() => setSeoImagePickerOpen(false)}
+        currentUrl={seoOgImageUrl || seoTarget?.fallbackImage}
+        title="Select Destination Social Sharing Image"
+        onSelect={(asset) => {
+          setSeoOgImageUrl(asset.url);
+          setSeoImagePickerOpen(false);
         }}
       />
     </div>

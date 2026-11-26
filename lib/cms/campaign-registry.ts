@@ -361,6 +361,21 @@ export const DEFAULT_CAMPAIGN_OFFER: CampaignOffer = {
   allowHostDiscountCombinations: false,
 };
 
+export const CampaignSeoSchema = z.object({
+  metaTitle: z.string().trim().max(160).default(""),
+  metaDescription: z.string().trim().max(320).default(""),
+  ogImageUrl: z.string().trim().max(1000).default(""),
+  ogImageAssetId: z.string().trim().max(120).nullable().optional().default(null),
+});
+export type CampaignSeo = z.infer<typeof CampaignSeoSchema>;
+
+export const DEFAULT_CAMPAIGN_SEO: CampaignSeo = {
+  metaTitle: "",
+  metaDescription: "",
+  ogImageUrl: "",
+  ogImageAssetId: null,
+};
+
 export const CampaignPayloadSchema = z.object({
   campaignName: z.string().trim().min(1, "Campaign name is required").max(120),
   campaignType: z.enum(CAMPAIGN_TYPES),
@@ -372,6 +387,7 @@ export const CampaignPayloadSchema = z.object({
   coverImageUrl: z.string().trim().max(1000).default(""),
   coverImageAlt: z.string().trim().max(250).default(""),
   promotionalLabel: z.string().trim().max(80).default(""),
+  seo: CampaignSeoSchema.optional().default(DEFAULT_CAMPAIGN_SEO),
   appearance: CampaignAppearanceSchema.default(DEFAULT_CAMPAIGN_APPEARANCE),
   cta: CampaignCtaSchema.default({ label: "", targetType: "NONE", targetReference: "" }),
   offer: CampaignOfferSchema.default(DEFAULT_CAMPAIGN_OFFER),
@@ -458,6 +474,17 @@ export function normalizeCampaignRaw(input: unknown): Record<string, unknown> {
   // this field receive defaults, but malformed editor input is rejected rather
   // than silently converted to a different color.
   const appearance = raw.appearance === undefined ? { ...DEFAULT_CAMPAIGN_APPEARANCE } : raw.appearance;
+  const rawSeo = (raw.seo && typeof raw.seo === "object" && !Array.isArray(raw.seo))
+    ? (raw.seo as Record<string, unknown>)
+    : {};
+  const seo: CampaignSeo = {
+    metaTitle: String(rawSeo.metaTitle || "").trim(),
+    metaDescription: String(rawSeo.metaDescription || "").trim(),
+    ogImageUrl: String(rawSeo.ogImageUrl || "").trim(),
+    ogImageAssetId: typeof rawSeo.ogImageAssetId === "string" && rawSeo.ogImageAssetId.trim()
+      ? rawSeo.ogImageAssetId.trim()
+      : null,
+  };
 
   // CTA normalization
   const rawCta = (raw.cta && typeof raw.cta === "object" && !Array.isArray(raw.cta))
@@ -545,6 +572,7 @@ export function normalizeCampaignRaw(input: unknown): Record<string, unknown> {
     coverImageUrl,
     coverImageAlt,
     promotionalLabel,
+    seo,
     appearance,
     cta: {
       label: ctaLabel,

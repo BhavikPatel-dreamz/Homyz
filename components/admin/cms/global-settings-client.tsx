@@ -357,9 +357,17 @@ export function GlobalSettingsClient() {
 
         {/* Section 7: SEO Defaults */}
         <div className="p-6 bg-white border border-zinc-200 rounded-2xl shadow-xs space-y-4">
-          <h2 className="text-sm font-medium text-zinc-900 uppercase tracking-wider border-b border-zinc-100 pb-2">
-            5. Default Search Engine Optimization (SEO)
-          </h2>
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-100 pb-2">
+            <h2 className="text-sm font-medium text-zinc-900 uppercase tracking-wider">
+              5. Default Search Engine Optimization (SEO)
+            </h2>
+            <Link
+              href="/admin/cms/seo"
+              className="text-xs font-medium text-amber-700 hover:text-amber-800 underline underline-offset-2"
+            >
+              Open Full SEO Management →
+            </Link>
+          </div>
           <div className="space-y-4 text-xs">
             <div>
               <label className="block font-medium text-zinc-700 mb-1">Default Meta Title</label>

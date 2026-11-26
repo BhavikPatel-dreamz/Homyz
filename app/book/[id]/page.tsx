@@ -39,10 +39,12 @@ export async function generateMetadata({ params }: BookPageProps): Promise<Metad
     return {
       title: `${listing.bookingMode === "INSTANT_BOOK" ? "Confirm booking" : "Request to book"} — ${listing.title} — Homyz`,
       description: `Complete your reservation for ${listing.title} on Homyz.`,
+      robots: { index: false, follow: false },
     };
   } catch {
     return {
       title: "Booking checkout — Homyz",
+      robots: { index: false, follow: false },
     };
   }
 }

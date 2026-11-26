@@ -28,6 +28,12 @@ export type FeaturedDestinationCity = {
   priority: number;
 };
 
+export type DestinationSeoOverride = {
+  metaTitle?: string;
+  metaDescription?: string;
+  ogImageUrl?: string;
+};
+
 export type FeaturedDestinationConfig = {
   title: string;
   subtitle: string;
@@ -37,6 +43,8 @@ export type FeaturedDestinationConfig = {
   minListingCount: number;
   /** Covers selected in a CMS revision for automatic or hybrid destinations. */
   imageOverrides: Record<string, string>;
+  /** Optional per-destination SEO overrides keyed by destinationId or destinationKey. */
+  destinationSeo?: Record<string, DestinationSeoOverride>;
   cities: FeaturedDestinationCity[];
 };
 
@@ -165,6 +173,23 @@ export function normalizeFeaturedDestinationConfig(input: unknown): FeaturedDest
       ? [[normalizedKey, normalizedImageUrl]]
       : [];
   }));
+  const rawDestinationSeo = value.destinationSeo && typeof value.destinationSeo === "object"
+    ? value.destinationSeo as Record<string, unknown>
+    : {};
+  const destinationSeo = Object.fromEntries(Object.entries(rawDestinationSeo).flatMap(([key, entry]) => {
+    const normalizedKey = cleanText(key);
+    if (!normalizedKey || !entry || typeof entry !== "object" || Array.isArray(entry)) return [];
+    const rec = entry as Record<string, unknown>;
+    const metaTitle = cleanText(rec.metaTitle).slice(0, 160);
+    const metaDescription = cleanText(rec.metaDescription).slice(0, 320);
+    const ogImageUrl = cleanText(rec.ogImageUrl).slice(0, 1000);
+    if (!metaTitle && !metaDescription && !ogImageUrl) return [];
+    return [[normalizedKey, {
+      ...(metaTitle ? { metaTitle } : {}),
+      ...(metaDescription ? { metaDescription } : {}),
+      ...(ogImageUrl ? { ogImageUrl } : {}),
+    } satisfies DestinationSeoOverride]];
+  }));
   const unique = new Map<string, FeaturedDestinationCity>();
   for (const city of parsed.sort((a, b) => a.priority - b.priority)) {
     const countryCode = city.countryCode || resolveCountry(city.country)?.code || city.country;
@@ -179,6 +204,7 @@ export function normalizeFeaturedDestinationConfig(input: unknown): FeaturedDest
     maxDestinations: Number.isInteger(maxDestinations) ? Math.min(21, Math.max(1, maxDestinations)) : DEFAULT_CONFIG.maxDestinations,
     minListingCount: Number.isInteger(minListingCount) ? Math.min(1000, Math.max(1, minListingCount)) : DEFAULT_CONFIG.minListingCount,
     imageOverrides,
+    ...(Object.keys(destinationSeo).length > 0 ? { destinationSeo } : {}),
     cities: [...unique.values()],
   };
 }
@@ -331,9 +357,13 @@ export async function materializeFeaturedDestinationConfig(input: FeaturedDestin
   return { ...input, cities };
 }
 
-async function getPublishedConfig(): Promise<FeaturedDestinationConfig | null> {
+export async function getPublishedFeaturedDestinationConfig(): Promise<FeaturedDestinationConfig | null> {
   const content = await cmsPublicService.getPublishedContent<Record<string, unknown>>(CmsContentTypeEnum.FEATURED_CITIES, FEATURED_DESTINATIONS_SLUG);
   return content ? normalizeFeaturedDestinationConfig(content.payload) : null;
+}
+
+async function getPublishedConfig(): Promise<FeaturedDestinationConfig | null> {
+  return getPublishedFeaturedDestinationConfig();
 }
 
 async function resolvePinnedDestinations(

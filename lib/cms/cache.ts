@@ -12,7 +12,9 @@ import { CACHE_KEYS } from "@/lib/redis/keys";
 export async function invalidateHomepageCache(options: { featuredDestinations?: boolean } = {}) {
   const operations: Promise<void>[] = [
     incrCounter(CACHE_KEYS.HOMEPAGE_CMS_VER()),
+    incrCounter(CACHE_KEYS.SEO_SITEMAP_VER()),
     deleteCacheByPattern("homyz:home:*"),
+    deleteCacheByPattern("homyz:cms:sitemap:doc:*"),
   ];
 
   if (options.featuredDestinations) {
@@ -25,6 +27,7 @@ export async function invalidateHomepageCache(options: { featuredDestinations?: 
     // Next.js client/router route entry created before the CMS mutation.
     revalidatePath("/");
     revalidatePath("/listings");
+    revalidatePath("/sitemap.xml");
   } catch (err) {
     console.error("[cms-cache] Homepage cache invalidation failed after a published mutation:", err);
     throw err;
@@ -67,9 +70,14 @@ export async function invalidateCmsCache(type: string, slug?: string | null) {
         });
         break;
       case "STATIC_PAGE":
+        await Promise.all([
+          incrCounter(CACHE_KEYS.SEO_SITEMAP_VER()),
+          deleteCacheByPattern("homyz:cms:sitemap:doc:*"),
+        ]);
         if (slug) {
           revalidatePath(`/${slug}`);
         }
+        revalidatePath("/sitemap.xml");
         break;
       case "FAQ_ITEM":
       case "FAQ_CATEGORY":
@@ -91,4 +99,38 @@ export async function invalidateCmsCache(type: string, slug?: string | null) {
 /** Invalidate only the public discovery payload that projects homepage rows. */
 export async function invalidateHomepagePropertySectionsCache() {
   return invalidateHomepageCache();
+}
+
+/**
+ * Invalidate only cached SEO defaults / page overrides and the specific
+ * public routes whose metadata changed. Never clears unrelated caches.
+ */
+export async function invalidateSeoCache(options: { paths?: string[]; includeRootLayout?: boolean } = {}) {
+  try {
+    await Promise.all([
+      incrCounter(CACHE_KEYS.SEO_CONFIG_VER()),
+      incrCounter(CACHE_KEYS.SEO_SITEMAP_VER()),
+      deleteCacheByPattern("homyz:cms:seo:bundle:*"),
+      deleteCacheByPattern("homyz:cms:sitemap:doc:*"),
+    ]);
+  } catch (err) {
+    console.warn("[cms-cache] SEO Redis version bump warning:", err);
+  }
+
+  try {
+    revalidateTag("cms-seo", "max");
+    revalidateTag("cms-sitemap", "max");
+    revalidatePath("/sitemap.xml");
+    revalidatePath("/robots.txt");
+    if (options.includeRootLayout) {
+      revalidateTag("app-settings", "max");
+      revalidatePath("/", "layout");
+    }
+    const uniquePaths = [...new Set((options.paths || []).map((p) => p.trim()).filter((p) => p.startsWith("/")))];
+    for (const path of uniquePaths) {
+      revalidatePath(path);
+    }
+  } catch (err) {
+    console.warn("[cms-cache] SEO Next.js cache revalidation warning:", err);
+  }
 }

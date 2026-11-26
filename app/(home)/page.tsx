@@ -1,7 +1,10 @@
 import type { Metadata } from "next";
 import { cookies, headers } from "next/headers";
 import { HomeView } from "@/components/home/home-view";
+import { JsonLdScript } from "@/components/seo/json-ld";
+import { buildHomepageJsonLd } from "@/lib/seo/structured-data";
 import { homepageService, type HomepageSection } from "@/services/homepage.service";
+import { seoService } from "@/services/seo.service";
 import { getSessionUser } from "@/lib/auth/session";
 import { resolveSearchContext, type SearchContext } from "@/lib/location/search-context";
 import {
@@ -17,17 +20,9 @@ import {
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: "Homyz - Book cozy stays that feel like home",
-  description:
-    "Explore hand-picked apartments, lofts, villas, and cozy homes across Riyadh, Jeddah, and top destinations worldwide.",
-  openGraph: {
-    title: "Homyz - Book cozy stays that feel like home",
-    description:
-      "Book cozy stays that feel like home. Explore top destinations and hand-picked properties.",
-    siteName: "Homyz",
-  },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  return seoService.resolveStaticPublicRouteMetadata("/");
+}
 
 export default async function HomePage({
   searchParams,
@@ -62,14 +57,12 @@ export default async function HomePage({
   let marketingSections: Awaited<ReturnType<typeof homepageService.getHomepageData>>["marketingSections"] = [];
   let mode: "DEFAULT" | "SEARCH" = "DEFAULT";
   let resolvedContext: SearchContext | null = null;
+  let jsonLd: Array<Record<string, unknown>> | null = null;
   const user = await getSessionUser();
 
   try {
     const params = await searchParams;
     const headerStore = await headers();
-    // These values are accepted only when a known edge has already added its
-    // own request marker. Client-supplied forwarded/IP headers are otherwise
-    // untrusted and must not affect homepage location.
     const isTrustedEdge = process.env.VERCEL === "1" || Boolean(headerStore.get("x-vercel-id")) || Boolean(headerStore.get("cf-ray"));
     const forwardedFor = isTrustedEdge ? headerStore.get("x-forwarded-for") : null;
     const realIp = isTrustedEdge ? headerStore.get("x-real-ip") || headerStore.get("cf-connecting-ip") : null;
@@ -115,7 +108,6 @@ export default async function HomePage({
           pets: params.pets,
         });
       } else {
-        // Read persisted last search context from cookie for SSR zero-flicker restoration
         const cookieStore = await cookies();
         const cookieValue = cookieStore.get(LAST_SEARCH_COOKIE)?.value;
         const persisted = parseServerLastSearch(cookieValue);
@@ -125,9 +117,6 @@ export default async function HomePage({
       }
     }
 
-    // Only explicit search in URL parameters triggers SEARCH mode.
-    // If the user visits the homepage root without explicit URL search params,
-    // mode is DEFAULT, showcasing all rich, professional discovery rows.
     const hasSearch = Boolean(hasExplicitUrlSearch);
     const parsedLat = params.lat
       ? Number(params.lat)
@@ -136,7 +125,6 @@ export default async function HomePage({
       ? Number(params.lng)
       : resolvedContext?.longitude ?? null;
 
-    // Concurrently fetch homepage discovery and recent search sections in parallel
     const resolveRecentSearches = async () => {
       if (isExplicitClear) return { searches: [], primaryLocationQuery: null };
       if (user?.id) {
@@ -153,8 +141,6 @@ export default async function HomePage({
           ).trim() || null
           : null;
         if (userRecent.length) {
-          // Place the strongest decayed interest first while retaining the
-          // existing recency-ordered history for the rest of discovery.
           const primaryKey = primaryLocationQuery?.toLowerCase();
           return {
             primaryLocationQuery,
@@ -217,9 +203,11 @@ export default async function HomePage({
       initialLoadedSectionsCount: 2,
     });
 
-    const [homepage, resolvedRecentSearchSections] = await Promise.all([
+    const [homepage, resolvedRecentSearchSections, seoBundle, seoState] = await Promise.all([
       homepagePromise,
       recentSearchesPromise,
+      seoService.getPublishedBundle(),
+      seoService.getAdminSeoState().catch(() => null),
     ]);
 
     sections = homepage.sections;
@@ -229,21 +217,28 @@ export default async function HomePage({
     marketingSections = homepage.marketingSections ?? [];
     recentSearchSections = resolvedRecentSearchSections;
     mode = hasSearch ? "SEARCH" : "DEFAULT";
+    if (seoState?.generalSettings) {
+      jsonLd = buildHomepageJsonLd(seoBundle, seoState.generalSettings);
+    }
   } catch (error) {
     console.error("Failed to load homepage discovery data:", error);
   }
 
   return (
-    <HomeView
-      sections={sections}
-      recentSearchSections={recentSearchSections}
-      trendingLocations={trendingLocations}
-      featuredDestinations={featuredDestinations}
-      campaignPlacements={campaignPlacements}
-      marketingSections={marketingSections}
-      canFavorite={Boolean(user)}
-      mode={mode}
-      searchContext={resolvedContext}
-    />
+    <>
+      {jsonLd ? <JsonLdScript data={jsonLd} /> : null}
+      <HomeView
+        sections={sections}
+        recentSearchSections={recentSearchSections}
+        trendingLocations={trendingLocations}
+        featuredDestinations={featuredDestinations}
+        campaignPlacements={campaignPlacements}
+        marketingSections={marketingSections}
+        canFavorite={Boolean(user)}
+        mode={mode}
+        searchContext={resolvedContext}
+      />
+    </>
   );
 }
+

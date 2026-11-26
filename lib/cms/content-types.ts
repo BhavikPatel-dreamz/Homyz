@@ -286,11 +286,22 @@ export const GlobalSettingsPayloadSchema = z.object({
   seo: z.object({
     defaultMetaTitle: z.string().default("Homyz — Travel & Hospitality Platform"),
     defaultMetaDescription: z.string().default("Stay like a homie. Premium booking and property management."),
+    titleTemplate: z.string().default("%s | Homyz"),
     ogImageUrl: z.string().optional().default("/images/home/hero.png"),
+    ogImageAssetId: z.string().optional(),
+    socialTitle: z.string().optional().default(""),
+    socialDescription: z.string().optional().default(""),
+    twitterCardType: z.enum(["summary_large_image", "summary"]).optional().default("summary_large_image"),
+    googleSiteVerification: z.string().optional().default(""),
   }).default({
     defaultMetaTitle: "Homyz — Travel & Hospitality Platform",
     defaultMetaDescription: "Stay like a homie. Premium booking and property management.",
+    titleTemplate: "%s | Homyz",
     ogImageUrl: "/images/home/hero.png",
+    socialTitle: "",
+    socialDescription: "",
+    twitterCardType: "summary_large_image",
+    googleSiteVerification: "",
   }),
   footer: z.object({
     copyrightText: z.string().default("© 2026 Homyz Inc. All rights reserved."),

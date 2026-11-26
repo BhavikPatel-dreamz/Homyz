@@ -54,6 +54,7 @@ const ROUTE_NAV_KEY: Array<{ prefix: string; key: string; exact?: boolean }> = [
   { prefix: "/admin/cms/footer", key: "cms-footer" },
   { prefix: "/admin/cms/audit", key: "cms-audit" },
   { prefix: "/admin/cms/featured-destinations", key: "featured-destinations" },
+  { prefix: "/admin/cms/seo", key: "cms-seo" },
   { prefix: "/admin/cms/settings", key: "cms-settings" },
   { prefix: "/admin/cms", key: "cms-content" },
   { prefix: "/admin/settings", key: "settings" },
@@ -608,6 +609,19 @@ export function AdminSidebar({
           ),
         },
         {
+          key: "cms-seo",
+          label: "SEO Management",
+          href: "/admin/cms/seo",
+          requiredPermission: PERMISSIONS.CMS_VIEW,
+          icon: (
+            <svg className="size-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24">
+              <circle cx="11" cy="11" r="8" />
+              <path d="m21 21-4.3-4.3" />
+              <path d="M11 8a3 3 0 0 1 3 3" />
+            </svg>
+          ),
+        },
+        {
           key: "cms-settings",
           label: "Global Settings",
           href: "/admin/cms/settings",
@@ -665,6 +679,19 @@ export function AdminSidebar({
           ),
         },
         /* Global Settings is grouped under CMS above.
+        {
+          key: "cms-seo",
+          label: "SEO Management",
+          href: "/admin/cms/seo",
+          requiredPermission: PERMISSIONS.CMS_VIEW,
+          icon: (
+            <svg className="size-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24">
+              <circle cx="11" cy="11" r="8" />
+              <path d="m21 21-4.3-4.3" />
+              <path d="M11 8a3 3 0 0 1 3 3" />
+            </svg>
+          ),
+        },
         {
           key: "cms-settings",
           label: "Global Settings",

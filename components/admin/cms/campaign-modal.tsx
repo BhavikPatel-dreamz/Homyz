@@ -228,6 +228,7 @@ export function CampaignModal({
   const isEdit = Boolean(campaign);
   const [activeTab, setActiveTab] = useState(initialTab);
   const [mediaPickerOpen, setMediaPickerOpen] = useState(false);
+  const [seoMediaPickerOpen, setSeoMediaPickerOpen] = useState(false);
   const [savingDraft, setSavingDraft] = useState(false);
   const [publishing, setPublishing] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -247,6 +248,10 @@ export function CampaignModal({
   const [coverImageAssetId, setCoverImageAssetId] = useState<string | null>(null);
   const [coverImageAlt, setCoverImageAlt] = useState("");
   const [promotionalLabel, setPromotionalLabel] = useState("");
+  const [seoMetaTitle, setSeoMetaTitle] = useState("");
+  const [seoMetaDescription, setSeoMetaDescription] = useState("");
+  const [seoOgImageUrl, setSeoOgImageUrl] = useState("");
+  const [seoOgImageAssetId, setSeoOgImageAssetId] = useState<string | null>(null);
   const [ctaLabel, setCtaLabel] = useState("");
   const [ctaTargetType, setCtaTargetType] = useState<CtaTargetType>("NONE");
   const [ctaTargetReference, setCtaTargetReference] = useState("");
@@ -434,6 +439,10 @@ export function CampaignModal({
       setCoverImageAssetId(campaign.payload?.coverImageAssetId ?? null);
       setCoverImageAlt(campaign.coverImageAlt || "");
       setPromotionalLabel(campaign.promotionalLabel || "");
+      setSeoMetaTitle(campaign.payload?.seo?.metaTitle || "");
+      setSeoMetaDescription(campaign.payload?.seo?.metaDescription || "");
+      setSeoOgImageUrl(campaign.payload?.seo?.ogImageUrl || "");
+      setSeoOgImageAssetId(campaign.payload?.seo?.ogImageAssetId ?? null);
       setAppearance(resolveCampaignAppearance(campaign.payload?.appearance));
 
       if (campaign.cta) {
@@ -519,6 +528,10 @@ export function CampaignModal({
       setCoverImageAssetId(null);
       setCoverImageAlt("");
       setPromotionalLabel("");
+      setSeoMetaTitle("");
+      setSeoMetaDescription("");
+      setSeoOgImageUrl("");
+      setSeoOgImageAssetId(null);
       setCtaLabel("");
       setCtaTargetType("NONE");
       setCtaTargetReference("");
@@ -658,6 +671,12 @@ export function CampaignModal({
       coverImageUrl: coverImageUrl.trim(),
       coverImageAlt: coverImageAlt.trim(),
       promotionalLabel: promotionalLabel.trim(),
+      seo: {
+        metaTitle: seoMetaTitle.trim(),
+        metaDescription: seoMetaDescription.trim(),
+        ogImageUrl: seoOgImageUrl.trim(),
+        ogImageAssetId: seoOgImageAssetId,
+      },
       appearance,
       cta: {
         label: ctaLabel.trim(),
@@ -729,6 +748,10 @@ export function CampaignModal({
     coverImageUrl,
     coverImageAlt,
     promotionalLabel,
+    seoMetaTitle,
+    seoMetaDescription,
+    seoOgImageUrl,
+    seoOgImageAssetId,
     appearance,
     ctaLabel,
     ctaTargetType,
@@ -1203,6 +1226,73 @@ export function CampaignModal({
                   placeholder="Provide promotional context, editorial details, or booking instructions..."
                   className="w-full rounded-xl border border-zinc-200 px-3.5 py-2 text-sm text-zinc-900 placeholder:text-zinc-400 focus:border-amber-500 focus:outline-none focus:ring-1 focus:ring-amber-500 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100"
                 />
+              </div>
+
+              <div className="rounded-2xl border border-zinc-200 bg-zinc-50/70 p-4 space-y-3 dark:border-zinc-700 dark:bg-zinc-800/40">
+                <div>
+                  <h4 className="text-xs font-medium text-zinc-900 dark:text-zinc-100">
+                    Optional SEO &amp; Social Sharing Metadata
+                  </h4>
+                  <p className="mt-0.5 text-[11px] text-zinc-500">
+                    Applied only when this campaign is published, active, and open to public audiences. Private or coupon codes are never exposed automatically.
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div>
+                    <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1">
+                      Meta Title (Optional)
+                    </label>
+                    <input
+                      type="text"
+                      value={seoMetaTitle}
+                      onChange={(e) => setSeoMetaTitle(e.target.value)}
+                      placeholder={publicHeading || campaignName || "Uses published campaign heading"}
+                      maxLength={160}
+                      className="w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-xs text-zinc-900 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1">
+                      Social Sharing Image (Optional)
+                    </label>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setSeoMediaPickerOpen(true)}
+                        className="rounded-xl border border-zinc-300 bg-white px-3 py-2 text-xs font-medium text-zinc-800 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200 cursor-pointer"
+                      >
+                        {seoOgImageUrl ? "Change SEO Image" : "Select SEO Image"}
+                      </button>
+                      {seoOgImageUrl && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSeoOgImageUrl("");
+                            setSeoOgImageAssetId(null);
+                          }}
+                          className="text-xs font-medium text-rose-600 hover:text-rose-700 cursor-pointer"
+                        >
+                          Clear
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1">
+                    Meta Description (Optional)
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={seoMetaDescription}
+                    onChange={(e) => setSeoMetaDescription(e.target.value)}
+                    placeholder={subtitle || "Defaults to public campaign summary"}
+                    maxLength={320}
+                    className="w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-xs text-zinc-900 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100"
+                  />
+                </div>
               </div>
             </div>
           )}
@@ -2527,6 +2617,20 @@ export function CampaignModal({
               setCoverImageAlt(asset.altText);
             }
             setMediaPickerOpen(false);
+          }}
+        />
+      )}
+
+      {seoMediaPickerOpen && (
+        <CmsMediaPickerModal
+          isOpen={seoMediaPickerOpen}
+          onClose={() => setSeoMediaPickerOpen(false)}
+          currentUrl={seoOgImageUrl || coverImageUrl}
+          title="Select Campaign Social Sharing Image"
+          onSelect={(asset) => {
+            setSeoOgImageUrl(asset.url);
+            setSeoOgImageAssetId(asset.id);
+            setSeoMediaPickerOpen(false);
           }}
         />
       )}

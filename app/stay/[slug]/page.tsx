@@ -2,6 +2,9 @@ import React from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { listingService } from "@/services/listing.service";
+import { seoService } from "@/services/seo.service";
+import { JsonLdScript } from "@/components/seo/json-ld";
+import { buildListingJsonLd } from "@/lib/seo/structured-data";
 import { PublicListingDetailClient } from "@/app/listings/[id]/public-listing-detail-client";
 
 import { cookies } from "next/headers";
@@ -31,28 +34,12 @@ export async function generateMetadata({ params }: StaySlugPageProps): Promise<M
   const { slug } = await params;
   try {
     const listing = await listingService.getPublicListingBySlug(slug);
-    const locationStr = listing.city
-      ? `${listing.city}${listing.country ? `, ${listing.country}` : ""}`
-      : "Saudi Arabia";
-
-    return {
-      title: `${listing.title} — Stay in ${locationStr} | Homyz`,
-      description: listing.description
-        ? listing.description.slice(0, 160)
-        : `Book ${listing.title} on Homyz. Real vacation rental in ${locationStr}.`,
-      alternates: {
-        canonical: `/listings/${listing.id}`,
-      },
-      openGraph: {
-        title: `${listing.title} — ${locationStr}`,
-        description: listing.description ? listing.description.slice(0, 160) : undefined,
-        images: Array.isArray(listing.photos) && listing.photos.length > 0 ? [listing.photos[0]] : [],
-      },
-    };
+    return await seoService.resolveListingMetadata(listing);
   } catch {
     return {
-      title: "Listing Details — Homyz",
+      title: "Listing Details",
       description: "Explore vacation rentals on Homyz.",
+      robots: { index: false, follow: false },
     };
   }
 }
@@ -92,17 +79,23 @@ export default async function StaySlugPage({ params, searchParams }: StaySlugPag
     notFound();
   }
 
+  const seoBundle = await seoService.getPublishedBundle();
+  const jsonLd = buildListingJsonLd({ bundle: seoBundle, listing });
+
   return (
-    <PublicListingDetailClient
-      listing={listing}
-      searchCheckIn={searchCheckIn}
-      searchCheckOut={searchCheckOut}
-      searchGuests={searchGuests}
-      searchAdults={searchAdults}
-      searchChildren={searchChildren}
-      searchInfants={searchInfants}
-      searchPets={searchPets}
-      initialSpecialOfferId={specialOfferId}
-    />
+    <>
+      <JsonLdScript data={jsonLd} />
+      <PublicListingDetailClient
+        listing={listing}
+        searchCheckIn={searchCheckIn}
+        searchCheckOut={searchCheckOut}
+        searchGuests={searchGuests}
+        searchAdults={searchAdults}
+        searchChildren={searchChildren}
+        searchInfants={searchInfants}
+        searchPets={searchPets}
+        initialSpecialOfferId={specialOfferId}
+      />
+    </>
   );
 }

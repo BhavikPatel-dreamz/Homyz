@@ -53,6 +53,12 @@ export const CACHE_KEYS = {
   FEATURED_DESTINATIONS_VER: () => `${NS}:cms:featured_destinations:ver`,
   /** Versioned CMS property rows rendered by homepage discovery. */
   HOMEPAGE_CMS_VER: () => `${NS}:cms:homepage_rows:ver`,
+  /** Versioned published SEO metadata settings & page overrides. */
+  SEO_CONFIG_VER: () => `${NS}:cms:seo:ver`,
+  SEO_PUBLIC_BUNDLE: (ver: number) => `${NS}:cms:seo:bundle:v${ver}`,
+  /** Versioned dynamic XML sitemap snapshots. */
+  SEO_SITEMAP_VER: () => `${NS}:cms:sitemap:ver`,
+  SEO_SITEMAP_DOC: (ver: number, docId: string) => `${NS}:cms:sitemap:doc:v${ver}:${docId}`,
 
   /** Short-lived lease preventing concurrent marketplace-wide daily evaluations. */
   GUEST_FAVORITE_EVALUATION_LOCK: () => `${NS}:guest-favorite:evaluation:lock`,

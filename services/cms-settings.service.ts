@@ -5,6 +5,7 @@ import {
   type GlobalSettingsPayload,
 } from "@/lib/cms/content-types";
 import { auditService } from "@/services/audit.service";
+import { invalidateSeoCache } from "@/lib/cms/cache";
 import { revalidateTag, revalidatePath } from "next/cache";
 
 export const GLOBAL_WEBSITE_SETTINGS_KEY = "GLOBAL_WEBSITE_SETTINGS";
@@ -89,9 +90,10 @@ export class CmsSettingsService {
     });
 
     try {
-      revalidateTag("app-settings", "max");
-      revalidateTag("cms-content", "max");
-      revalidatePath("/", "layout");
+      await invalidateSeoCache({
+        includeRootLayout: true,
+        paths: ["/", "/listings", "/giftcards", "/help"],
+      });
       revalidatePath("/", "page");
       revalidatePath("/host", "layout");
       revalidatePath("/admin", "layout");

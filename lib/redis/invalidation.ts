@@ -1,3 +1,4 @@
+import { revalidatePath } from "next/cache";
 import { deleteCache, deleteCacheByPattern, incrCounter } from "./cache";
 import { CACHE_KEYS } from "./keys";
 
@@ -22,6 +23,8 @@ export async function invalidateListingCache(listingId: string, hostId?: string)
     deleteCache(CACHE_KEYS.LISTING_DETAILS(listingId)),
     incrCounter(CACHE_KEYS.LISTING_REVIEWS_VER(listingId)),
     incrCounter(CACHE_KEYS.LISTINGS_PUBLIC_VER()),
+    incrCounter(CACHE_KEYS.SEO_SITEMAP_VER()),
+    deleteCacheByPattern("homyz:cms:sitemap:doc:*"),
   ];
 
   if (hostId) {
@@ -30,6 +33,11 @@ export async function invalidateListingCache(listingId: string, hostId?: string)
   }
 
   await Promise.all(deletes);
+  try {
+    revalidatePath("/sitemap.xml");
+  } catch {
+    // Expected outside Next.js request context (unit tests / background jobs)
+  }
 }
 
 /** Invalidate booking details and user/host booking list patterns */

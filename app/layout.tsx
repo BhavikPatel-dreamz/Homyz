@@ -4,6 +4,7 @@ import "./globals.css";
 import { Providers } from "./providers";
 import { getAuthSession } from "@/lib/auth/session";
 import { getPublicBranding } from "@/lib/branding/branding";
+import { seoService } from "@/services/seo.service";
 
 const poppins = Poppins({
   variable: "--font-poppins",
@@ -26,11 +27,7 @@ const caveat = Caveat({
 
 export async function generateMetadata(): Promise<Metadata> {
   const branding = await getPublicBranding();
-  return {
-    title: "Homyz — Travel & Hospitality Platform",
-    description: "Stay like a homie. Premium booking and property management.",
-    icons: { icon: branding.faviconUrl },
-  };
+  return seoService.resolveRootLayoutMetadata(branding.faviconUrl);
 }
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {

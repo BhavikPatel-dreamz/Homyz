@@ -16,14 +16,24 @@ import { MobileBottomNav } from "@/components/home/mobile-bottom-nav";
 import { homepageService } from "@/services/homepage.service";
 import { campaignPublicService, type PublicCampaignContext } from "@/services/campaign-public.service";
 import { getVisitorCountryFromRequest } from "@/services/visitor-country.service";
+import { seoService } from "@/services/seo.service";
+import { JsonLdScript } from "@/components/seo/json-ld";
+import { buildDestinationCanonicalPath } from "@/lib/seo/seo-config";
+import { buildListingsCollectionJsonLd } from "@/lib/seo/structured-data";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: "Stays & Vacation Rentals — Homyz",
-  description:
-    "Browse verified homes, villas, apartments, and vacation rentals on Homyz.",
-};
+export async function generateMetadata({ searchParams }: SearchPageProps): Promise<Metadata> {
+  const sp = await searchParams;
+  return seoService.resolveListingsDiscoveryMetadata({
+    campaignId: sp.campaign?.trim() || undefined,
+    destination: sp.destination || sp.location || sp.city || undefined,
+    city: sp.city || sp.destination || sp.location || undefined,
+    country: sp.country || undefined,
+    page: sp.page,
+    allParams: sp,
+  });
+}
 
 interface SearchPageProps {
   searchParams: Promise<{
@@ -334,9 +344,38 @@ export default async function ListingsSearchPage({ searchParams }: SearchPagePro
   };
 
   const displayLocation = result.locationContextName || placeName || city || country;
+  const seoBundle = await seoService.getPublishedBundle().catch(() => null);
+  const collectionCanonicalPath = campaign
+    ? `/listings?campaign=${encodeURIComponent(campaign.id)}`
+    : city || destination
+    ? buildDestinationCanonicalPath({
+        city: city || destination || "",
+        country: country || undefined,
+      })
+    : "/listings";
+  const collectionJsonLd = seoBundle
+    ? buildListingsCollectionJsonLd({
+        bundle: seoBundle,
+        canonicalPath: collectionCanonicalPath,
+        title: campaign?.heading
+          ? campaign.heading
+          : displayLocation
+          ? `Stays in ${displayLocation}`
+          : "Stays & Vacation Rentals",
+        description: campaign?.description || `Verified properties on ${seoBundle.siteName}.`,
+        destinationCity: !campaign ? displayLocation || null : null,
+        campaign: campaign ? { id: campaign.id, heading: campaign.heading } : null,
+        listings: result.items.map((item) => ({
+          id: item.id,
+          customSlug: item.customSlug,
+          title: item.title,
+        })),
+      })
+    : null;
 
   return (
     <div className="flex min-h-screen flex-col bg-white font-sans text-[#1f1f1f] antialiased">
+      {collectionJsonLd ? <JsonLdScript data={collectionJsonLd} /> : null}
       <AppHeader />
 
       <main className="w-full flex-1 pt-4 sm:pt-5 lg:pt-6 pb-28 sm:pb-32 lg:pb-16">

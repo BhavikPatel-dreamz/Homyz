@@ -2,6 +2,9 @@ import React, { cache } from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { listingService } from "@/services/listing.service";
+import { seoService } from "@/services/seo.service";
+import { JsonLdScript } from "@/components/seo/json-ld";
+import { buildListingJsonLd } from "@/lib/seo/structured-data";
 import { bookingService, type BookingQuote } from "@/services/booking.service";
 import { PublicListingDetailClient } from "./public-listing-detail-client";
 import { cookies } from "next/headers";
@@ -89,46 +92,12 @@ export async function generateMetadata({ params }: ListingDetailPageProps): Prom
   const { id } = await params;
   try {
     const listing = await resolveListing(id);
-    const locationStr = [listing.city, listing.country]
-      .filter((value): value is string => Boolean(value?.trim()))
-      .join(", ");
-    const title = locationStr
-      ? `${listing.title} — Stay in ${locationStr} | Homyz`
-      : `${listing.title} | Homyz`;
-    const fallbackDescription = locationStr
-      ? `Book ${listing.title} on Homyz. Verified vacation rental in ${locationStr}. Check availability, pricing, photos, and reviews.`
-      : `Book ${listing.title} on Homyz. Verified accommodation marketplace.`;
-    const description = listing.description
-      ? listing.description.slice(0, 160)
-      : fallbackDescription;
-    const primaryImage = Array.isArray(listing.photos) && listing.photos.length > 0 ? [listing.photos[0]] : [];
-    const canonicalPath = `/listings/${listing.customSlug || listing.id}`;
-
-    return {
-      title,
-      description,
-      alternates: {
-        canonical: canonicalPath,
-      },
-      openGraph: {
-        title: locationStr ? `${listing.title} — ${locationStr}` : listing.title,
-        description,
-        url: canonicalPath,
-        siteName: "Homyz",
-        images: primaryImage,
-        type: "website",
-      },
-      twitter: {
-        card: "summary_large_image",
-        title: locationStr ? `${listing.title} — ${locationStr}` : listing.title,
-        description,
-        images: primaryImage,
-      },
-    };
+    return await seoService.resolveListingMetadata(listing);
   } catch {
     return {
-      title: "Listing Details — Homyz",
+      title: "Listing Details",
       description: "Explore vacation rentals on Homyz.",
+      robots: { index: false, follow: false },
     };
   }
 }
@@ -244,39 +213,12 @@ export default async function PublicListingPage({ params, searchParams }: Listin
     }
   }
 
-  // JSON-LD structured data for rich accommodation search snippets
-  const jsonLd = {
-    "@context": "https://schema.org",
-    "@type": "LodgingBusiness",
-    name: listing.title,
-    description: listing.description || undefined,
-    image: Array.isArray(listing.photos) ? listing.photos : [],
-    address: {
-      "@type": "PostalAddress",
-      addressLocality: listing.city || undefined,
-      addressRegion: listing.district || undefined,
-      addressCountry: listing.country || undefined,
-    },
-    ...(listing.rating && listing.reviewsCount
-      ? {
-          aggregateRating: {
-            "@type": "AggregateRating",
-            ratingValue: listing.rating,
-            reviewCount: listing.reviewsCount,
-            bestRating: 5,
-            worstRating: 1,
-          },
-        }
-      : {}),
-    priceRange: listing.price ? `${listing.currency || "USD"} ${listing.price}` : undefined,
-  };
+  const seoBundle = await seoService.getPublishedBundle();
+  const jsonLd = buildListingJsonLd({ bundle: seoBundle, listing });
 
   return (
     <div suppressHydrationWarning={process.env.NODE_ENV === "development"}>
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
-      />
+      <JsonLdScript data={jsonLd} />
       <PublicListingDetailClient
         listing={listing}
         searchCheckIn={searchCheckIn}
