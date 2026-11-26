@@ -11,6 +11,11 @@ import {
   resolveHostNotificationDestination,
   resolveNotificationRoute,
 } from "@/lib/notifications/host-destination";
+import {
+  isAdminScopedNotification,
+  resolveAdminNotificationDestination,
+  type AdminNotificationCategory,
+} from "@/lib/notifications/admin-destination";
 
 export type NotificationDTO = {
   id: string;
@@ -28,12 +33,66 @@ export type NotificationDTO = {
   updatedAt: string;
 };
 
+export type AdminNotificationDTO = NotificationDTO & {
+  adminCategory: AdminNotificationCategory;
+  categoryLabel: string;
+  targetUrl: string;
+};
+
 export type NotificationFilter = {
   type?: NotificationType | "ALL";
   unreadOnly?: boolean;
   skip?: number;
   take?: number;
 };
+
+export type AdminNotificationInboxFilter = {
+  status?: "all" | "unread" | "read";
+  category?: AdminNotificationCategory | "ALL";
+  search?: string;
+  page?: number;
+  limit?: number;
+};
+
+const ADMIN_EXCLUDED_ENTITY_TYPES = [
+  "booking",
+  "host_booking",
+  "conversation",
+  "host_conversation",
+  "profile_completion",
+  "referral_program",
+  "host_campaign_invitation",
+  "host_campaign_update",
+  "superhost_evaluation",
+  "guest_favorite_evaluation",
+  "pricing_availability_alert",
+  "pricing_observation",
+  "comparable_price_change",
+];
+
+function buildAdminInboxWhere(userId: string): Prisma.NotificationWhereInput {
+  return {
+    userId,
+    AND: [
+      {
+        OR: [
+          { entityType: null },
+          { entityType: { notIn: ADMIN_EXCLUDED_ENTITY_TYPES } },
+        ],
+      },
+      {
+        NOT: {
+          OR: [
+            { link: { startsWith: "/host/" } },
+            { link: { startsWith: "/profile/" } },
+            { link: { startsWith: "/bookings/" } },
+            { link: { startsWith: "/messages" } },
+          ],
+        },
+      },
+    ],
+  };
+}
 
 function toDTO(n: {
   id: string;
@@ -51,6 +110,41 @@ function toDTO(n: {
   updatedAt: Date;
 }): NotificationDTO {
   const metadata = (n.metadata as Record<string, unknown>) || null;
+  const isAdminScoped = isAdminScopedNotification({
+    entityType: n.entityType,
+    link: n.link,
+    metadata,
+  });
+
+  if (isAdminScoped) {
+    const resolved = resolveAdminNotificationDestination({
+      id: n.id,
+      type: n.type,
+      title: n.title,
+      message: n.message,
+      entityId: n.entityId,
+      entityType: n.entityType,
+      link: n.link,
+      metadata,
+    });
+
+    return {
+      id: n.id,
+      userId: n.userId,
+      type: n.type,
+      title: n.title,
+      message: n.message,
+      isRead: n.isRead,
+      readAt: n.readAt ? n.readAt.toISOString() : null,
+      entityId: n.entityId,
+      entityType: n.entityType,
+      link: resolved.targetUrl,
+      metadata,
+      createdAt: n.createdAt.toISOString(),
+      updatedAt: n.updatedAt.toISOString(),
+    };
+  }
+
   const isLicenseOrRegulation =
     Boolean(
       n.entityType?.toLowerCase().includes("license") ||
@@ -509,7 +603,7 @@ async function syncRealEventsForUser(userId: string): Promise<void> {
         },
       });
 
-      if (user && (!user.birthDate || !user.phone)) {
+      if (user && user.role !== Role.ADMIN && (!user.birthDate || !user.phone)) {
         const existingSystemNotif = await prisma.notification.findFirst({
           where: {
             userId,
@@ -536,7 +630,7 @@ async function syncRealEventsForUser(userId: string): Promise<void> {
       }
 
       // 3. User's own referral code promo (never another user's code)
-      if (user?.referralCode) {
+      if (user?.referralCode && user.role !== Role.ADMIN) {
         const existingPromo = await prisma.notification.findFirst({
           where: {
             userId,
@@ -961,15 +1055,252 @@ async function sendCampaignLifecycleNotification(params: {
   });
 }
 
+async function getAdminInboxUnreadCount(userId: string): Promise<number> {
+  if (!userId) return 0;
+  return prisma.notification.count({
+    where: {
+      ...buildAdminInboxWhere(userId),
+      isRead: false,
+    },
+  });
+}
+
+async function listForAdminInbox(
+  userId: string,
+  filter?: AdminNotificationInboxFilter,
+): Promise<{
+  items: AdminNotificationDTO[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+  unreadCount: number;
+}> {
+  if (!userId) {
+    throw AppError.unauthorized("Authentication required to list admin notifications");
+  }
+
+  await repairHistoricalDisputeLinks(userId);
+
+  const page = Math.max(1, Math.trunc(filter?.page ?? 1));
+  const limit = Math.min(50, Math.max(1, Math.trunc(filter?.limit ?? 20)));
+  const status = filter?.status || "all";
+  const category = filter?.category || "ALL";
+  const searchTerm = filter?.search?.trim() || "";
+
+  const baseWhere = buildAdminInboxWhere(userId);
+  const existingAnd = Array.isArray(baseWhere.AND) ? baseWhere.AND : [];
+  const filteredWhere: Prisma.NotificationWhereInput = {
+    ...baseWhere,
+    ...(status === "unread" ? { isRead: false } : status === "read" ? { isRead: true } : {}),
+    ...(searchTerm
+      ? {
+          AND: [
+            ...existingAnd,
+            {
+              OR: [
+                { title: { contains: searchTerm, mode: "insensitive" } },
+                { message: { contains: searchTerm, mode: "insensitive" } },
+                { entityId: { contains: searchTerm, mode: "insensitive" } },
+                { entityType: { contains: searchTerm, mode: "insensitive" } },
+              ],
+            },
+          ],
+        }
+      : {}),
+  };
+
+  const toAdminDTO = (raw: {
+    id: string;
+    userId: string;
+    type: NotificationType;
+    title: string;
+    message: string;
+    isRead: boolean;
+    readAt: Date | null;
+    entityId: string | null;
+    entityType: string | null;
+    link: string | null;
+    metadata: Prisma.JsonValue | null;
+    createdAt: Date;
+    updatedAt: Date;
+  }): AdminNotificationDTO | null => {
+    const metadata = (raw.metadata as Record<string, unknown>) || null;
+    if (!isAdminScopedNotification({ entityType: raw.entityType, link: raw.link, metadata })) {
+      return null;
+    }
+    const dto = toDTO(raw);
+    const resolved = resolveAdminNotificationDestination({
+      id: raw.id,
+      type: raw.type,
+      title: raw.title,
+      message: raw.message,
+      entityId: raw.entityId,
+      entityType: raw.entityType,
+      link: raw.link,
+      metadata,
+    });
+    return {
+      ...dto,
+      link: resolved.targetUrl,
+      targetUrl: resolved.targetUrl,
+      adminCategory: resolved.category,
+      categoryLabel: resolved.categoryLabel,
+    };
+  };
+
+  if (category === "ALL") {
+    const skip = (page - 1) * limit;
+    const [rawItems, total, unreadCount] = await Promise.all([
+      prisma.notification.findMany({
+        where: filteredWhere,
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+        skip,
+        take: limit,
+      }),
+      prisma.notification.count({ where: filteredWhere }),
+      getAdminInboxUnreadCount(userId),
+    ]);
+
+    const items = rawItems
+      .map(toAdminDTO)
+      .filter((item: AdminNotificationDTO | null): item is AdminNotificationDTO => item !== null);
+
+    return {
+      items,
+      total,
+      page,
+      limit,
+      totalPages: Math.max(1, Math.ceil(total / limit)),
+      unreadCount,
+    };
+  }
+
+  const [rawCandidates, unreadCount] = await Promise.all([
+    prisma.notification.findMany({
+      where: filteredWhere,
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      take: 500,
+    }),
+    getAdminInboxUnreadCount(userId),
+  ]);
+
+  const matching = rawCandidates
+    .map(toAdminDTO)
+    .filter(
+      (item: AdminNotificationDTO | null): item is AdminNotificationDTO =>
+        item !== null && item.adminCategory === category,
+    );
+
+  const total = matching.length;
+  const totalPages = Math.max(1, Math.ceil(total / limit));
+  const safePage = Math.min(page, totalPages);
+  const start = (safePage - 1) * limit;
+
+  return {
+    items: matching.slice(start, start + limit),
+    total,
+    page: safePage,
+    limit,
+    totalPages,
+    unreadCount,
+  };
+}
+
+async function markAdminAllAsRead(userId: string): Promise<{ count: number; unreadCount: number }> {
+  if (!userId) {
+    throw AppError.unauthorized("Authentication required");
+  }
+
+  const res = await prisma.notification.updateMany({
+    where: {
+      ...buildAdminInboxWhere(userId),
+      isRead: false,
+    },
+    data: {
+      isRead: true,
+      readAt: new Date(),
+    },
+  });
+
+  if (res.count > 0) await invalidateUserNotifications(userId);
+  const unreadCount = await getAdminInboxUnreadCount(userId);
+
+  return { count: res.count, unreadCount };
+}
+
+/**
+ * Fans out an actionable administrative notification to active ADMIN accounts
+ * with deterministic per-admin deduplication keys and strict /admin/* destinations.
+ */
+async function notifyAdmins(params: {
+  eventKey: string;
+  type: NotificationType;
+  title: string;
+  message: string;
+  entityId?: string | null;
+  entityType: string;
+  link: string;
+  metadata?: Record<string, unknown>;
+}): Promise<void> {
+  const admins = await prisma.user.findMany({
+    where: {
+      status: "ACTIVE",
+      OR: [{ role: Role.ADMIN }, { adminRoleId: { not: null } }],
+    },
+    select: { id: true },
+    take: 50,
+  });
+
+  if (!admins.length) return;
+
+  const mergedMetadata: Record<string, unknown> = {
+    ...(params.metadata || {}),
+    role: "admin",
+    recipientRole: "ADMIN",
+  };
+  const resolved = resolveAdminNotificationDestination({
+    type: params.type,
+    title: params.title,
+    message: params.message,
+    entityId: params.entityId,
+    entityType: params.entityType,
+    link: params.link,
+    metadata: mergedMetadata,
+  });
+
+  await Promise.all(
+    admins.map((admin: { id: string }) =>
+      create({
+        userId: admin.id,
+        type: params.type,
+        title: params.title,
+        message: params.message,
+        entityId: params.entityId,
+        entityType: params.entityType,
+        link: resolved.targetUrl,
+        metadata: mergedMetadata as Prisma.InputJsonValue,
+        deduplicationKey: `admin:${params.eventKey}:${admin.id}`,
+      }).catch((err: unknown) => {
+        console.warn("[notificationService.notifyAdmins] Failed to notify admin:", err);
+      }),
+    ),
+  );
+}
+
 export const notificationService = {
   create,
   listForUser,
+  listForAdminInbox,
   getUnreadCount,
+  getAdminInboxUnreadCount,
   markAsRead,
   markAsUnread,
   markAllAsRead,
+  markAdminAllAsRead,
   deleteNotification,
   syncRealEventsForUser,
+  notifyAdmins,
   sendHostMessageNotification,
   sendMessageNotification,
   sendCampaignInvitationNotification,

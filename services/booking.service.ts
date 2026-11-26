@@ -988,6 +988,23 @@ async function create(
         },
       });
     }
+
+    await notificationService.notifyAdmins({
+      eventKey: `booking-created:${booking.id}`,
+      type: NotificationType.BOOKING,
+      title: isAutoConfirmed
+        ? `New Booking Confirmed: ${listing.title}`
+        : `New Booking Request: ${listing.title}`,
+      message: `${actor.name || actor.email || "A guest"} ${isAutoConfirmed ? "booked" : "requested to book"} ${listing.title} (${input.startDate} to ${input.endDate}).`,
+      entityId: booking.id,
+      entityType: "admin_booking",
+      link: `/admin/bookings/all?search=${encodeURIComponent(booking.id)}&bookingId=${encodeURIComponent(booking.id)}`,
+      metadata: {
+        bookingId: booking.id,
+        listingId: listing.id,
+        status: booking.status,
+      },
+    });
   } catch (err) {
     console.warn("[booking.service] Failed to create booking notification:", err);
   }
@@ -2054,6 +2071,22 @@ async function cancelNonRefundableByGuest(actor: AuthUser, id: string): Promise<
         },
       });
     }
+
+    await notificationService.notifyAdmins({
+      eventKey: `booking-cancelled:${cancelled.id}`,
+      type: NotificationType.BOOKING,
+      title: `Booking Cancelled by Guest: ${cancelled.listing.title}`,
+      message: `A guest cancelled reservation ${cancelled.id} for ${cancelled.listing.title}.`,
+      entityId: cancelled.id,
+      entityType: "admin_booking_cancelled",
+      link: `/admin/bookings/cancellations?search=${encodeURIComponent(cancelled.id)}`,
+      metadata: {
+        bookingId: cancelled.id,
+        listingId: cancelled.listingId,
+        status: BookingStatus.CANCELLED,
+        cancelledBy: "GUEST",
+      },
+    });
   } catch (err) {
     console.warn("[booking.service] Failed to create cancellation notification:", err);
   }
@@ -2273,6 +2306,22 @@ async function cancelBookingByGuest(actor: AuthUser, id: string): Promise<Bookin
         },
       });
     }
+
+    await notificationService.notifyAdmins({
+      eventKey: `booking-cancelled:${cancelled.id}`,
+      type: NotificationType.BOOKING,
+      title: `Booking Cancelled by Guest: ${cancelled.listing.title}`,
+      message: `A guest cancelled reservation ${cancelled.id} for ${cancelled.listing.title}.`,
+      entityId: cancelled.id,
+      entityType: "admin_booking_cancelled",
+      link: `/admin/bookings/cancellations?search=${encodeURIComponent(cancelled.id)}`,
+      metadata: {
+        bookingId: cancelled.id,
+        listingId: cancelled.listingId,
+        status: BookingStatus.CANCELLED,
+        cancelledBy: "GUEST",
+      },
+    });
   } catch (err) {
     console.warn("[booking.service] Failed to create cancellation notification:", err);
   }
@@ -2433,6 +2482,22 @@ async function cancelBookingByHost(
         cancelledBy: "HOST",
         reason: reason?.trim() || null,
         role: "guest",
+      },
+    });
+
+    await notificationService.notifyAdmins({
+      eventKey: `booking-cancelled-host:${cancelled.id}`,
+      type: NotificationType.BOOKING,
+      title: `Booking Cancelled by Host: ${cancelled.listing.title}`,
+      message: `The host cancelled reservation ${cancelled.id} for ${cancelled.listing.title}.`,
+      entityId: cancelled.id,
+      entityType: "admin_booking_cancelled",
+      link: `/admin/bookings/cancellations?search=${encodeURIComponent(cancelled.id)}`,
+      metadata: {
+        bookingId: cancelled.id,
+        listingId: cancelled.listingId,
+        status: BookingStatus.CANCELLED,
+        cancelledBy: "HOST",
       },
     });
   } catch (err) {

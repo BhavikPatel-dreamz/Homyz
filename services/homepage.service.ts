@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/db/prisma";
 import { getCounter, getOrSetCache } from "@/lib/redis/cache";
+import type { CampaignAppearance } from "@/lib/cms/campaign-registry";
 import { CACHE_KEYS } from "@/lib/redis/keys";
 import { CACHE_TTL } from "@/lib/redis/ttl";
 import { BookingStatus, CmsContentTypeEnum, ListingStatus } from "@/generated/prisma/enums";
@@ -27,7 +28,7 @@ import { cmsPublicService } from "@/services/cms-public.service";
 import { FeaturedListingsPayloadSchema } from "@/lib/cms/content-types";
 import { homepageSectionsService } from "@/services/homepage-sections.service";
 import { SECTION_TEMPLATE_REGISTRY, getSectionTypeConfig, isCampaignPresentationTemplate, type SectionTemplateId } from "@/lib/cms/section-registry";
-import { formatDiscountSummary, getCampaignEffectiveStatus, type HostParticipationRecord, validateCampaignPayload } from "@/lib/cms/campaign-registry";
+import { formatDiscountSummary, getCampaignEffectiveStatus, hasCampaignAppearanceConfig, resolveCampaignAppearance, type HostParticipationRecord, validateCampaignPayload } from "@/lib/cms/campaign-registry";
 import { campaignEligibilityService } from "@/services/campaign-eligibility.service";
 import { financialCampaignDiscountsEnabled } from "@/services/campaign-discount.service";
 import { buildCampaignCtaHref } from "@/lib/campaign/cta-navigation";
@@ -155,6 +156,8 @@ export type CampaignHomepagePlacement = {
   description: string;
   coverImageUrl: string;
   coverImageAlt: string;
+  appearance: CampaignAppearance;
+  appearanceConfigured: boolean;
   promotionalLabel?: string;
   offerDescription?: string;
   campaignType: "MARKETING" | "AUTOMATIC_DISCOUNT" | "COUPON";
@@ -165,6 +168,17 @@ export type CampaignHomepagePlacement = {
   /** Authoritative eligible count, not merely the first carousel page. */
   propertyCount: number;
   priority: number;
+};
+
+type CampaignHomepagePlacementResolution = {
+  placements: CampaignHomepagePlacement[];
+  /** The next scheduled start/end transition for a campaign referenced by the homepage. */
+  nextLifecycleBoundary: Date | null;
+};
+
+type CachedHomepageData = HomepageData & {
+  /** Internal cache metadata; stripped before data reaches a React component. */
+  nextCampaignLifecycleAt?: string;
 };
 
 function toFeaturedDestinationHomepageData(featuredDestinations: Awaited<ReturnType<typeof resolveFeaturedDestinations>>) {
@@ -1817,14 +1831,14 @@ async function resolvePublishedCmsHomepageRows(
 /** Resolve the campaign and its listings once, then project the selected presentation. */
 async function resolvePublishedCampaignHomepagePlacements(
   visitorCountryCode?: string | null,
-): Promise<CampaignHomepagePlacement[]> {
+): Promise<CampaignHomepagePlacementResolution> {
   const configuration = await homepageSectionsService.getPublishedConfiguration();
-  if (!configuration) return [];
+  if (!configuration) return { placements: [], nextLifecycleBoundary: null };
 
   const sections = configuration.sections
     .filter((section) => section.isVisible && isCampaignPresentationTemplate(section.templateId) && section.campaignId)
     .sort((a, b) => a.displayOrder - b.displayOrder || a.sectionKey.localeCompare(b.sectionKey));
-  if (!sections.length) return [];
+  if (!sections.length) return { placements: [], nextLifecycleBoundary: null };
 
   const campaignIds = [...new Set(sections.map((section) => section.campaignId!).filter(Boolean))];
   const campaigns = await prisma.cmsContent.findMany({
@@ -1832,7 +1846,9 @@ async function resolvePublishedCampaignHomepagePlacements(
     include: { publication: { include: { version: true } } },
   });
   const byId = new Map(campaigns.map((campaign) => [campaign.id, campaign]));
-  const resolved = new Map<string, { payload: ReturnType<typeof validateCampaignPayload>; versionId: string; properties: HomepageProperty[]; propertyCount: number }>();
+  const resolved = new Map<string, { payload: ReturnType<typeof validateCampaignPayload>; versionId: string; properties: HomepageProperty[]; propertyCount: number; appearanceConfigured: boolean }>();
+  const now = Date.now();
+  let nextLifecycleBoundary: Date | null = null;
 
   for (const campaignId of campaignIds) {
     const campaign = byId.get(campaignId);
@@ -1846,6 +1862,13 @@ async function resolvePublishedCampaignHomepagePlacements(
       payload = validateCampaignPayload(version.payload);
     } catch {
       continue;
+    }
+    for (const lifecycleAt of [payload.schedule.startAt, payload.schedule.endAt]) {
+      if (!lifecycleAt) continue;
+      const boundary = new Date(lifecycleAt);
+      if (boundary.getTime() > now && (!nextLifecycleBoundary || boundary < nextLifecycleBoundary)) {
+        nextLifecycleBoundary = boundary;
+      }
     }
     const lifecycle = getCampaignEffectiveStatus({
       publicationState: campaign.status,
@@ -1874,6 +1897,7 @@ async function resolvePublishedCampaignHomepagePlacements(
       versionId: version.id,
       properties: listings.map((listing) => toProperty(listing)),
       propertyCount: campaignProperties.total,
+      appearanceConfigured: hasCampaignAppearanceConfig(version.payload),
     });
   }
 
@@ -1902,7 +1926,7 @@ async function resolvePublishedCampaignHomepagePlacements(
     destinationsByReference.set(destination.slug, destination);
   }
 
-  return sections.flatMap((section) => {
+  const placements = sections.flatMap((section) => {
     const campaign = resolved.get(section.campaignId!);
     if (!campaign) return [];
     const requiresProperties = section.templateId === "CAMPAIGN_PROPERTY_CAROUSEL" || section.templateId === "CAMPAIGN_HERO_AND_PROPERTY_CAROUSEL";
@@ -1929,6 +1953,8 @@ async function resolvePublishedCampaignHomepagePlacements(
       description: campaign.payload.description,
       coverImageUrl: campaign.payload.coverImageUrl,
       coverImageAlt: campaign.payload.coverImageAlt || title,
+      appearance: resolveCampaignAppearance(campaign.payload.appearance),
+      appearanceConfigured: campaign.appearanceConfigured,
       promotionalLabel: campaign.payload.promotionalLabel || undefined,
       offerDescription: campaign.payload.campaignType === "MARKETING"
         ? undefined
@@ -1946,6 +1972,7 @@ async function resolvePublishedCampaignHomepagePlacements(
       priority: section.displayOrder,
     } satisfies CampaignHomepagePlacement];
   });
+  return { placements, nextLifecycleBoundary };
 }
 
 export interface CmsSectionResults {
@@ -2192,6 +2219,7 @@ async function assembleHomepageData(params: {
   const seenListingIds = new Set<string>();
   const addSection = createSectionBuilder(seenListingIds, sections);
   let campaignPlacements: CampaignHomepagePlacement[] = [];
+  let nextCampaignLifecycleAt: string | undefined;
 
   // Load published CMS configuration - render each row exactly once in displayOrder
   try {
@@ -2224,7 +2252,9 @@ async function assembleHomepageData(params: {
   }
 
   try {
-    campaignPlacements = await resolvePublishedCampaignHomepagePlacements(visitorCountryCode);
+    const campaignResolution = await resolvePublishedCampaignHomepagePlacements(visitorCountryCode);
+    campaignPlacements = campaignResolution.placements;
+    nextCampaignLifecycleAt = campaignResolution.nextLifecycleBoundary?.toISOString();
   } catch (error) {
     console.warn("[homepage] Unable to resolve campaign placements:", error);
   }
@@ -2526,7 +2556,17 @@ async function assembleHomepageData(params: {
     campaignPlacements,
     trendingLocations,
     featuredDestinations: featuredDestinationMetadata,
-  };
+    nextCampaignLifecycleAt,
+  } as CachedHomepageData;
+}
+
+function resolveHomepageCacheTtl(data: CachedHomepageData): number {
+  if (!data.nextCampaignLifecycleAt) return CACHE_TTL.HOMEPAGE_DISCOVERY;
+  const millisecondsUntilBoundary = new Date(data.nextCampaignLifecycleAt).getTime() - Date.now();
+  // Expire before the transition whenever whole-second cache TTLs allow it.
+  // A one-second minimum covers sub-second race windows without retaining the
+  // normal two-minute discovery response beyond a campaign lifecycle change.
+  return Math.max(1, Math.min(CACHE_TTL.HOMEPAGE_DISCOVERY, Math.floor(millisecondsUntilBoundary / 1000)));
 }
 
 async function getHomepageData(input: {
@@ -2565,7 +2605,7 @@ async function getHomepageData(input: {
   const cacheKey = `${CACHE_KEYS.HOMEPAGE_DISCOVERY(version, cacheKeyCity)}:${cacheMode}:${cacheQuery}:location:${cacheLocationCity}:country:${cacheCountryCode}:destinations:${featuredDestinationsVersion}:cms:${homepageCmsVersion}`;
 
   // Cache public discovery response
-  const publicData = await getOrSetCache<HomepageData>(
+  const cachedHomepageData = await getOrSetCache<CachedHomepageData>(
     cacheKey,
     () => assembleHomepageData({
       searchContext: input.searchContext,
@@ -2576,8 +2616,11 @@ async function getHomepageData(input: {
       visitorLat: visitorLocation.latitude,
       visitorLng: visitorLocation.longitude,
     }),
-    { ttl: CACHE_TTL.HOMEPAGE_DISCOVERY },
+    { ttl: CACHE_TTL.HOMEPAGE_DISCOVERY, resolveTtl: resolveHomepageCacheTtl },
   );
+  const { nextCampaignLifecycleAt: _nextCampaignLifecycleAt, ...publicData } = cachedHomepageData;
+  // The metadata controls cache expiry only and must never become homepage UI data.
+  void _nextCampaignLifecycleAt;
 
   // Property discovery is cached, but the destination section has an
   // independent CMS lifecycle. Resolve it after the cached read so a publish

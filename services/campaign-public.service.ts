@@ -1,7 +1,7 @@
 import { CmsContentStatus, CmsContentTypeEnum } from "@/generated/prisma/enums";
 import { financialCampaignDiscountsEnabled } from "@/services/campaign-discount.service";
 import { campaignEligibilityService } from "@/services/campaign-eligibility.service";
-import { formatDiscountSummary, getCampaignEffectiveStatus, type CampaignPayload, type HostParticipationRecord, validateCampaignPayload } from "@/lib/cms/campaign-registry";
+import { formatDiscountSummary, getCampaignEffectiveStatus, hasCampaignAppearanceConfig, resolveCampaignAppearance, type CampaignAppearance, type CampaignPayload, type HostParticipationRecord, validateCampaignPayload } from "@/lib/cms/campaign-registry";
 import { prisma } from "@/lib/db/prisma";
 
 export type PublicCampaignContext = {
@@ -12,6 +12,8 @@ export type PublicCampaignContext = {
   description: string;
   coverImageUrl: string;
   coverImageAlt: string;
+  appearance: CampaignAppearance;
+  appearanceConfigured: boolean;
   promotionalLabel?: string;
   offerDescription?: string;
   campaignType: CampaignPayload["campaignType"];
@@ -48,7 +50,7 @@ function publicOfferDescription(payload: CampaignPayload): string | undefined {
   return discount === "No financial discount" ? payload.promotionalLabel || undefined : `${discount} eligible stays`;
 }
 
-function toContext(id: string, versionId: string, payload: CampaignPayload): PublicCampaignContext {
+function toContext(id: string, versionId: string, payload: CampaignPayload, appearanceConfigured: boolean): PublicCampaignContext {
   return {
     id,
     versionId,
@@ -57,6 +59,8 @@ function toContext(id: string, versionId: string, payload: CampaignPayload): Pub
     description: payload.description,
     coverImageUrl: payload.coverImageUrl,
     coverImageAlt: payload.coverImageAlt || payload.publicHeading,
+    appearance: resolveCampaignAppearance(payload.appearance),
+    appearanceConfigured,
     promotionalLabel: payload.promotionalLabel || undefined,
     offerDescription: publicOfferDescription(payload),
     campaignType: payload.campaignType,
@@ -143,7 +147,7 @@ class CampaignPublicService {
     const ids = matchingProperties.map((property) => property.id);
     const start = (page - 1) * limit;
     return {
-      campaign: toContext(campaign.id, campaign.publication.version.id, payload),
+      campaign: toContext(campaign.id, campaign.publication.version.id, payload, hasCampaignAppearanceConfig(campaign.publication.version.payload)),
       listingIds: ids.slice(start, start + limit),
       total: matchingProperties.length,
       page,

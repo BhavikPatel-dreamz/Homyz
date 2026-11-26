@@ -456,6 +456,19 @@ async function verifyForListing(actor: AuthUser, listingId: string, input: strin
     link: `/host/listings/${listingId}/regulations`,
   });
 
+  if (result.status !== PropertyLicenseStatus.ACTIVE || !result.authorizesHost) {
+    await notificationService.notifyAdmins({
+      eventKey: `saudi-license-review:${listingId}:${result.status}:${now.toISOString().slice(0, 13)}`,
+      type: NotificationType.SYSTEM,
+      title: `Saudi License Verification Needs Review: ${listing.title}`,
+      message: `License check returned ${result.status} for "${listing.title}". Review property regulations and eligibility.`,
+      entityId: listingId,
+      entityType: "admin_license_verification",
+      link: `/admin/listings/${encodeURIComponent(listingId)}?section=regulations`,
+      metadata: { listingId, licenseStatus: result.status },
+    });
+  }
+
   // A revoked, suspended, invalid, or expired licence applies to every linked
   // property. Do not wait for the scheduled expiry pass before removing those
   // properties from search and new-booking eligibility.
@@ -894,6 +907,16 @@ async function enforceExpiry() {
           entityId: link.listing.id,
           entityType: `SAUDI_LICENSE_EXPIRED:${license.id}`,
           link: `/host/listings/${link.listing.id}/regulations`,
+        });
+        await notificationService.notifyAdmins({
+          eventKey: `saudi-license-expired:${link.listing.id}:${license.id}`,
+          type: NotificationType.SYSTEM,
+          title: `Saudi License Expired: ${link.listing.title}`,
+          message: `"${link.listing.title}" was automatically unlisted because its Saudi license expired.`,
+          entityId: link.listing.id,
+          entityType: "admin_license_verification",
+          link: `/admin/listings/${encodeURIComponent(link.listing.id)}?section=regulations`,
+          metadata: { listingId: link.listing.id, licenseId: license.id },
         });
       }
     }

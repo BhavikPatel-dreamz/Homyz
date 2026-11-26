@@ -750,7 +750,9 @@ class CmsService {
       return { updated, contentType: content.type, contentSlug: content.slug };
     });
 
-    await invalidateCmsCache(result.contentType, result.contentSlug);
+    if (content.status === CmsContentStatus.PUBLISHED || content.publication) {
+      await invalidateCmsCache(result.contentType, result.contentSlug);
+    }
     return result.updated;
   }
 

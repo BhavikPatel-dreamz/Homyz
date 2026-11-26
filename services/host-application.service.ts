@@ -2,8 +2,9 @@ import path from "node:path";
 import { prisma } from "@/lib/db/prisma";
 import { AppError } from "@/lib/api/errors";
 import { auditService } from "./audit.service";
+import { notificationService } from "./notification.service";
 import type { AuthUser } from "@/lib/auth/types";
-import { Role } from "@/generated/prisma/enums";
+import { NotificationType, Role } from "@/generated/prisma/enums";
 import { sendHostApplicationSubmittedEmail } from "@/lib/services/email";
 import {
   deleteManagedMediaUrl,
@@ -400,6 +401,19 @@ export class HostApplicationService {
       applicationId: updated.applicationId,
     });
 
+    await notificationService
+      .notifyAdmins({
+        eventKey: `host-application:${req.id}`,
+        type: NotificationType.SYSTEM,
+        title: `New Host Application (${updated.applicationId})`,
+        message: `${updated.applicantName || updated.applicantEmail} submitted a host registration request for verification.`,
+        entityId: user.id,
+        entityType: "admin_host_registered",
+        link: `/admin/hosts/${encodeURIComponent(user.id)}`,
+        metadata: { hostId: user.id, registrationId: req.id, applicationId: updated.applicationId },
+      })
+      .catch(() => undefined);
+
     return {
       application: updated,
       progress: this.calculateProgress(updated),
@@ -714,6 +728,19 @@ export class HostApplicationService {
       resourceId: user.id,
       description: `User ${user.email} converted account to HOST role`,
     });
+
+    await notificationService
+      .notifyAdmins({
+        eventKey: `host-converted:${user.id}`,
+        type: NotificationType.SYSTEM,
+        title: "New Host Registered",
+        message: `${user.name || user.email} registered as a Host account.`,
+        entityId: user.id,
+        entityType: "admin_host_registered",
+        link: `/admin/hosts/${encodeURIComponent(user.id)}`,
+        metadata: { hostId: user.id },
+      })
+      .catch(() => undefined);
 
     return {
       success: true,

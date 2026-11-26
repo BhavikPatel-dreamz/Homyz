@@ -27,6 +27,7 @@ const ROUTE_NAV_KEY: Array<{ prefix: string; key: string; exact?: boolean }> = [
   { prefix: "/admin/support", key: "support-cases" },
   { prefix: "/admin/bookings/disputes", key: "disputes" },
   { prefix: "/admin/bookings/communications", key: "communications" },
+  { prefix: "/admin/notifications", key: "notifications" },
   { prefix: "/admin/bookings/notifications", key: "notifications" },
   { prefix: "/admin/moderation/reviews", key: "moderation-reviews" },
   { prefix: "/admin/moderation/reported-listings", key: "moderation-listings" },
@@ -482,7 +483,7 @@ export function AdminSidebar({
         {
           key: "notifications",
           label: "Notifications",
-          href: "/admin/bookings/notifications",
+          href: "/admin/notifications",
           requiredPermission: [PERMISSIONS.NOTIFICATIONS_VIEW, PERMISSIONS.BOOKINGS_VIEW],
           icon: (
             <svg className="size-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24">

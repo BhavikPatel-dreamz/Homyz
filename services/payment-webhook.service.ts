@@ -410,6 +410,27 @@ export async function processPaymentWebhook(
     }
   }
 
+  if (result.updated && result.status === PaymentStatus.FAILED && payment.booking) {
+    try {
+      await notificationService.notifyAdmins({
+        eventKey: `payment-failed:${payment.id}:${eventId}`,
+        type: NotificationType.SYSTEM,
+        title: "Payment Failed",
+        message: `Payment ${payment.id} of SAR ${(paymentAmount / 100).toFixed(2)} for ${payment.booking.listing.title} failed at the payment gateway.`,
+        entityId: payment.id,
+        entityType: "admin_payment_failed",
+        link: `/admin/bookings/payments/${encodeURIComponent(payment.id)}`,
+        metadata: {
+          paymentId: payment.id,
+          bookingId: payment.booking.id,
+          status: PaymentStatus.FAILED,
+        },
+      });
+    } catch (err) {
+      console.warn("[payment-webhook] Failed to dispatch admin payment failure notification:", err);
+    }
+  }
+
   return {
     success: true,
     duplicate: Boolean(result.duplicate),

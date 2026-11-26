@@ -4,6 +4,7 @@
 
 import { useState, useEffect, useMemo, useCallback } from "react";
 import { ModalOverlay } from "@/components/ui/modal-overlay";
+import { toast } from "@/components/ui/toast";
 import { CmsMediaPickerModal } from "@/components/admin/cms/cms-media-picker-modal";
 import {
   SearchableFilterCombobox,
@@ -21,6 +22,8 @@ import {
   AUDIENCE_TYPE_METADATA,
   DEFAULT_PROPERTY_SELECTION,
   DEFAULT_AUDIENCE_TARGETING,
+  DEFAULT_CAMPAIGN_APPEARANCE,
+  resolveCampaignAppearance,
   type CampaignType,
   type DiscountType,
   type FundingSource,
@@ -30,6 +33,7 @@ import {
   type AudienceType,
   type PropertySelection,
   type AudienceTargeting,
+  type CampaignAppearance,
   generateCampaignSlug,
   normalizeCouponCode,
   formatAudienceSummary,
@@ -171,6 +175,44 @@ const COMMON_TIMEZONES = [
 
 const POPULAR_AMENITIES = CANONICAL_AMENITIES.slice(0, 10);
 
+function hexLuminance(hex: string) {
+  const values = [1, 3, 5].map((index) => Number.parseInt(hex.slice(index, index + 2), 16) / 255);
+  const [red, green, blue] = values.map((value) => value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);
+  return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+}
+
+function contrastRatio(foreground: string, background: string) {
+  const [lighter, darker] = [hexLuminance(foreground), hexLuminance(background)].sort((a, b) => b - a);
+  return (lighter + 0.05) / (darker + 0.05);
+}
+
+function AppearanceColorControl({
+  label,
+  value,
+  defaultValue,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  defaultValue: string;
+  onChange: (value: string) => void;
+}) {
+  const valid = /^#[0-9A-Fa-f]{6}$/.test(value);
+  return (
+    <div className="rounded-lg border border-zinc-200 p-2 dark:border-zinc-700">
+      <div className="flex items-center justify-between gap-2">
+        <label className="truncate text-[11px] font-medium leading-4 text-zinc-800 dark:text-zinc-100" title={label}>{label}</label>
+        <button type="button" onClick={() => onChange(defaultValue)} aria-label={`Reset ${label} to default`} title="Reset to default" className="shrink-0 text-xs font-semibold text-amber-700 hover:text-amber-800">↺</button>
+      </div>
+      <div className="mt-1 flex items-center gap-1.5">
+        <input aria-label={`${label} picker`} type="color" value={valid ? value : defaultValue} onChange={(event) => onChange(event.target.value.toUpperCase())} className="size-6 shrink-0 cursor-pointer rounded border-0 bg-transparent p-0" />
+        <input aria-label={`${label} HEX value`} value={value} onChange={(event) => onChange(event.target.value.toUpperCase())} maxLength={7} spellCheck={false} className="min-w-0 flex-1 rounded-md border border-zinc-200 px-1.5 py-1 font-mono text-[11px] text-zinc-900 focus:border-amber-500 focus:outline-none" />
+      </div>
+      {!valid && <p className="mt-1 text-xs text-rose-600">Enter a six-digit HEX color.</p>}
+    </div>
+  );
+}
+
 export function CampaignModal({
   isOpen,
   onClose,
@@ -203,6 +245,7 @@ export function CampaignModal({
   const [ctaLabel, setCtaLabel] = useState("");
   const [ctaTargetType, setCtaTargetType] = useState<CtaTargetType>("NONE");
   const [ctaTargetReference, setCtaTargetReference] = useState("");
+  const [appearance, setAppearance] = useState<CampaignAppearance>({ ...DEFAULT_CAMPAIGN_APPEARANCE });
 
   // Tab 3: Properties & Eligibility Selection
   const [selectionMethod, setSelectionMethod] = useState<SelectionMethod>("AUTOMATIC");
@@ -386,6 +429,7 @@ export function CampaignModal({
       setCoverImageAssetId(campaign.payload?.coverImageAssetId ?? null);
       setCoverImageAlt(campaign.coverImageAlt || "");
       setPromotionalLabel(campaign.promotionalLabel || "");
+      setAppearance(resolveCampaignAppearance(campaign.payload?.appearance));
 
       if (campaign.cta) {
         setCtaLabel(campaign.cta.label || "");
@@ -473,6 +517,7 @@ export function CampaignModal({
       setCtaLabel("");
       setCtaTargetType("NONE");
       setCtaTargetReference("");
+      setAppearance({ ...DEFAULT_CAMPAIGN_APPEARANCE });
 
       setSelectionMethod("AUTOMATIC");
       setFilterCountry("");
@@ -608,6 +653,7 @@ export function CampaignModal({
       coverImageUrl: coverImageUrl.trim(),
       coverImageAlt: coverImageAlt.trim(),
       promotionalLabel: promotionalLabel.trim(),
+      appearance,
       cta: {
         label: ctaLabel.trim(),
         targetType: ctaTargetType,
@@ -678,6 +724,7 @@ export function CampaignModal({
     coverImageUrl,
     coverImageAlt,
     promotionalLabel,
+    appearance,
     ctaLabel,
     ctaTargetType,
     ctaTargetReference,
@@ -826,13 +873,31 @@ export function CampaignModal({
     endAtLocal,
   ]);
 
-  const isValid = validationErrors.length === 0;
+  const appearanceValidationError = Object.entries(appearance).find(([key, value]) =>
+    key === "overlayOpacity"
+      ? typeof value !== "number" || value < 0 || value > 80
+      : !/^#[0-9A-F]{6}$/.test(value as string),
+  );
+  const appearanceContrastWarnings = [
+    contrastRatio(appearance.ctaTextColor, appearance.ctaBackgroundColor) < 4.5 ? "CTA text may be difficult to read against its button background." : null,
+    contrastRatio(appearance.badgeTextColor, appearance.badgeBackgroundColor) < 4.5 ? "Promotional badge text may be difficult to read." : null,
+  ].filter(Boolean) as string[];
+  const isValid = validationErrors.length === 0 && !appearanceValidationError;
 
   // Save Draft
   const handleSaveDraft = async () => {
     if (!campaignName.trim() || !publicHeading.trim() || !slug.trim()) {
-      setErrorMessage("Please fill out campaign name, public heading, and slug before saving.");
+      const message = "Please fill out campaign name, public heading, and slug before saving.";
+      setErrorMessage(message);
+      toast.error(message, { title: "Campaign save failed" });
       setActiveTab(0);
+      return;
+    }
+    if (appearanceValidationError) {
+      const message = `Fix the ${appearanceValidationError[0]} appearance value before saving.`;
+      setErrorMessage(message);
+      toast.error(message, { title: "Campaign save failed" });
+      setActiveTab(1);
       return;
     }
 
@@ -863,9 +928,17 @@ export function CampaignModal({
       }
 
       onSaved(data.data);
+      toast.success(
+        isEdit
+          ? `Campaign "${data.data.campaignName}" draft updated. The published homepage remains unchanged until you publish.`
+          : `Campaign "${data.data.campaignName}" draft created successfully.`,
+        { title: "Campaign saved" },
+      );
       onClose();
     } catch (err: unknown) {
-      setErrorMessage(err instanceof Error ? err.message : "An unexpected error occurred while saving draft.");
+      const message = err instanceof Error ? err.message : "An unexpected error occurred while saving draft.";
+      setErrorMessage(message);
+      toast.error(message, { title: "Campaign save failed" });
     } finally {
       setSavingDraft(false);
     }
@@ -874,8 +947,10 @@ export function CampaignModal({
   // Publish
   const handlePublish = async () => {
     if (!isValid) {
-      setErrorMessage(validationErrors[0] || "Please resolve validation errors before publishing.");
-      setActiveTab(5);
+      const message = validationErrors[0] || "Fix the appearance color values before publishing.";
+      setErrorMessage(message);
+      toast.error(message, { title: "Campaign publish failed" });
+      setActiveTab(appearanceValidationError ? 1 : 5);
       return;
     }
 
@@ -910,9 +985,14 @@ export function CampaignModal({
       }
 
       onSaved(pubData.data);
+      toast.success(`Campaign "${pubData.data.campaignName}" is now live. Homepage content has been refreshed.`, {
+        title: "Campaign published",
+      });
       onClose();
     } catch (err: unknown) {
-      setErrorMessage(err instanceof Error ? err.message : "An unexpected error occurred while publishing.");
+      const message = err instanceof Error ? err.message : "An unexpected error occurred while publishing.";
+      setErrorMessage(message);
+      toast.error(message, { title: "Campaign publish failed" });
     } finally {
       setPublishing(false);
     }
@@ -2098,26 +2178,53 @@ export function CampaignModal({
           {/* TAB 6: Preview & Review */}
           {activeTab === 5 && (
             <div className="space-y-6">
+              <section className="rounded-xl border border-zinc-200 bg-zinc-50/60 p-3 dark:border-zinc-700 dark:bg-zinc-800/40">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <h3 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">Text Appearance</h3>
+                    <p className="text-[11px] text-zinc-500">Changes update the preview below immediately.</p>
+                  </div>
+                  <button type="button" onClick={() => setAppearance({ ...DEFAULT_CAMPAIGN_APPEARANCE })} className="rounded-md border border-zinc-300 bg-white px-2 py-1 text-[11px] font-medium text-zinc-700 hover:bg-zinc-50">Reset all</button>
+                </div>
+                <div className="mt-2 grid grid-cols-2 gap-2 md:grid-cols-4">
+                  <AppearanceColorControl label="Public Headline Color" value={appearance.headlineColor} defaultValue={DEFAULT_CAMPAIGN_APPEARANCE.headlineColor} onChange={(headlineColor) => setAppearance((current) => ({ ...current, headlineColor }))} />
+                  <AppearanceColorControl label="Subtitle Color" value={appearance.subtitleColor} defaultValue={DEFAULT_CAMPAIGN_APPEARANCE.subtitleColor} onChange={(subtitleColor) => setAppearance((current) => ({ ...current, subtitleColor }))} />
+                  <AppearanceColorControl label="Description Color" value={appearance.descriptionColor} defaultValue={DEFAULT_CAMPAIGN_APPEARANCE.descriptionColor} onChange={(descriptionColor) => setAppearance((current) => ({ ...current, descriptionColor }))} />
+                  <AppearanceColorControl label="CTA Button Text Color" value={appearance.ctaTextColor} defaultValue={DEFAULT_CAMPAIGN_APPEARANCE.ctaTextColor} onChange={(ctaTextColor) => setAppearance((current) => ({ ...current, ctaTextColor }))} />
+                  <AppearanceColorControl label="CTA Button Background Color" value={appearance.ctaBackgroundColor} defaultValue={DEFAULT_CAMPAIGN_APPEARANCE.ctaBackgroundColor} onChange={(ctaBackgroundColor) => setAppearance((current) => ({ ...current, ctaBackgroundColor }))} />
+                  <AppearanceColorControl label="Promotional Badge Text Color" value={appearance.badgeTextColor} defaultValue={DEFAULT_CAMPAIGN_APPEARANCE.badgeTextColor} onChange={(badgeTextColor) => setAppearance((current) => ({ ...current, badgeTextColor }))} />
+                  <AppearanceColorControl label="Promotional Badge Background Color" value={appearance.badgeBackgroundColor} defaultValue={DEFAULT_CAMPAIGN_APPEARANCE.badgeBackgroundColor} onChange={(badgeBackgroundColor) => setAppearance((current) => ({ ...current, badgeBackgroundColor }))} />
+                  <AppearanceColorControl label="Banner Overlay Color" value={appearance.overlayColor} defaultValue={DEFAULT_CAMPAIGN_APPEARANCE.overlayColor} onChange={(overlayColor) => setAppearance((current) => ({ ...current, overlayColor }))} />
+                </div>
+                <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px]">
+                  <label htmlFor="campaign-overlay-opacity" className="font-medium text-zinc-700">Overlay opacity <span className="text-zinc-500">{appearance.overlayOpacity}%</span></label>
+                  <input id="campaign-overlay-opacity" type="range" min="0" max="80" step="1" value={appearance.overlayOpacity} onChange={(event) => setAppearance((current) => ({ ...current, overlayOpacity: Number(event.target.value) }))} className="h-1.5 w-44 accent-amber-600" />
+                  <p className="text-zinc-500">Display layer only; the original image stays unchanged.</p>
+                </div>
+                {(appearanceValidationError || appearanceContrastWarnings.length > 0) && <div className="mt-2 rounded-md border border-amber-200 bg-amber-50 p-2 text-[11px] text-amber-900"><p className="font-medium">Contrast & validation</p>{appearanceValidationError && <p>Fix the {appearanceValidationError[0]} appearance value before saving.</p>}{appearanceContrastWarnings.map((warning) => <p key={warning}>{warning}</p>)}</div>}
+              </section>
+
               {/* Content Card Preview */}
               <div>
                 <h3 className="text-sm font-medium text-zinc-900 mb-3">Live Content Card Preview</h3>
-                <div className="relative overflow-hidden rounded-2xl border border-zinc-200 bg-zinc-900 text-white shadow-md">
+                <div className="relative overflow-hidden rounded-2xl border border-zinc-200 bg-zinc-900 shadow-md">
                   {coverImageUrl && (
                     <div className="absolute inset-0">
                       <img
                         src={coverImageUrl}
                         alt={coverImageAlt || "Campaign preview"}
-                        className="h-full w-full object-cover opacity-40"
+                        className="h-full w-full object-cover"
                       />
                     </div>
                   )}
+                  <div className="absolute inset-0" style={{ backgroundColor: appearance.overlayColor, opacity: appearance.overlayOpacity / 100 }} />
                   <div className="relative z-10 p-6 sm:p-8 space-y-3">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="rounded-full bg-white/20 backdrop-blur-md px-3 py-1 text-xs font-medium uppercase tracking-wide">
                         {CAMPAIGN_TYPE_METADATA[campaignType].badgeLabel}
                       </span>
                       {promotionalLabel && (
-                        <span className="rounded-full bg-amber-400/90 text-zinc-950 px-3 py-1 text-xs font-medium uppercase tracking-wide">
+                        <span className="rounded-full px-3 py-1 text-xs font-medium uppercase tracking-wide" style={{ backgroundColor: appearance.badgeBackgroundColor, color: appearance.badgeTextColor }}>
                           {promotionalLabel}
                         </span>
                       )}
@@ -2128,18 +2235,18 @@ export function CampaignModal({
                       )}
                     </div>
 
-                    <h2 className="text-2xl sm:text-3xl font-medium tracking-tight">
+                    <h2 className="text-2xl sm:text-3xl font-medium tracking-tight" style={{ color: appearance.headlineColor }}>
                       {publicHeading || "Your Public Campaign Heading"}
                     </h2>
 
-                    {subtitle && <p className="text-sm text-zinc-200 max-w-xl">{subtitle}</p>}
+                    {subtitle && <p className="max-w-xl text-sm" style={{ color: appearance.subtitleColor }}>{subtitle}</p>}
                     {description && (
-                      <p className="text-xs text-zinc-300 max-w-2xl line-clamp-2">{description}</p>
+                      <p className="max-w-2xl line-clamp-2 text-xs" style={{ color: appearance.descriptionColor }}>{description}</p>
                     )}
 
                     {ctaTargetType !== "NONE" && ctaLabel && (
                       <div className="pt-2">
-                        <span className="inline-block rounded-xl bg-white px-4 py-2 text-sm font-medium text-zinc-900 shadow-sm">
+                        <span className="inline-block rounded-xl px-4 py-2 text-sm font-medium shadow-sm" style={{ backgroundColor: appearance.ctaBackgroundColor, color: appearance.ctaTextColor }}>
                           {ctaLabel}
                         </span>
                       </div>

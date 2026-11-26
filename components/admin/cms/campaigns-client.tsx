@@ -8,6 +8,7 @@ import { useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import { CampaignModal, type CampaignModalItem } from "@/components/admin/cms/campaign-modal";
 import { ModalOverlay } from "@/components/ui/modal-overlay";
+import { toast } from "@/components/ui/toast";
 import { hasPermission, PERMISSIONS } from "@/lib/permissions/permissions";
 import {
   type CampaignEffectiveStatus,
@@ -125,7 +126,9 @@ export function CampaignsClient() {
       setTotalPages(data.data.totalPages || 1);
       setTotalCount(data.data.total || 0);
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "An error occurred while loading campaigns.");
+      const message = err instanceof Error ? err.message : "An error occurred while loading campaigns.";
+      setError(message);
+      toast.error(message, { title: "Campaigns failed to load" });
     } finally {
       setLoading(false);
     }
@@ -199,12 +202,16 @@ export function CampaignsClient() {
         duplicate: "duplicated as a new draft",
       };
 
-      setNotice(`Campaign successfully ${actionLabels[actionName] || actionName}.`);
+      const message = `Campaign successfully ${actionLabels[actionName] || actionName}.`;
+      setNotice(message);
+      toast.success(message, { title: "Campaign updated" });
       startTransition(() => {
         fetchCampaigns();
       });
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : `Failed to execute ${actionName}.`);
+      const message = err instanceof Error ? err.message : `Failed to execute ${actionName}.`;
+      setError(message);
+      toast.error(message, { title: "Campaign action failed" });
     } finally {
       setActionLoading(null);
     }
@@ -226,13 +233,17 @@ export function CampaignsClient() {
           : data?.error?.message || "Failed to delete campaign.";
         throw new Error(msg);
       }
-      setNotice(data?.data?.message || `Campaign "${deleteConfirmCampaign.campaignName}" deleted successfully.`);
+      const message = data?.data?.message || `Campaign "${deleteConfirmCampaign.campaignName}" deleted successfully.`;
+      setNotice(message);
+      toast.success(message, { title: "Campaign removed" });
       setDeleteConfirmCampaign(null);
       startTransition(() => {
         fetchCampaigns();
       });
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Failed to delete campaign.");
+      const message = err instanceof Error ? err.message : "Failed to delete campaign.";
+      setError(message);
+      toast.error(message, { title: "Campaign delete failed" });
     } finally {
       setIsDeleting(false);
     }
@@ -280,7 +291,9 @@ export function CampaignsClient() {
       if (!response.ok) throw new Error(data?.error?.message || "Failed to load host participation.");
       setParticipationDetails(data.data);
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Failed to load host participation.");
+      const message = err instanceof Error ? err.message : "Failed to load host participation.";
+      setError(message);
+      toast.error(message, { title: "Campaign participation failed" });
     } finally {
       setParticipationLoading(false);
     }
@@ -298,11 +311,15 @@ export function CampaignsClient() {
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data?.error?.message || "Failed to send invitations.");
-      setNotice(resend ? "Pending host invitation reminders were sent." : "Pending host invitations were sent.");
+      const message = resend ? "Pending host invitation reminders were sent." : "Pending host invitations were sent.";
+      setNotice(message);
+      toast.success(message, { title: "Campaign invitations sent" });
       await openParticipation(participationCampaign);
       fetchCampaigns();
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Failed to send invitations.");
+      const message = err instanceof Error ? err.message : "Failed to send invitations.";
+      setError(message);
+      toast.error(message, { title: "Campaign invitation failed" });
     } finally {
       setParticipationSending(null);
     }
@@ -931,11 +948,6 @@ export function CampaignsClient() {
           initialTab={modalInitialTab}
           onSaved={() => {
             fetchCampaigns();
-            setNotice(
-              selectedCampaign
-                ? `Campaign "${selectedCampaign.campaignName}" updated.`
-                : "New campaign draft created successfully."
-            );
           }}
         />
       )}

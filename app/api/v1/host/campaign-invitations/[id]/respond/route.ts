@@ -3,7 +3,7 @@ import { apiHandler } from "@/lib/api/handler";
 import { ok } from "@/lib/api/response";
 import { requireApiRole } from "@/lib/permissions/guards";
 import { campaignEligibilityService } from "@/services/campaign-eligibility.service";
-import { invalidateCmsCache, invalidateHomepagePropertySectionsCache } from "@/lib/cms/cache";
+import { invalidateCmsCache } from "@/lib/cms/cache";
 
 // POST /api/v1/host/campaign-invitations/[id]/respond
 export const POST = apiHandler(async (req, { params }) => {
@@ -28,10 +28,7 @@ export const POST = apiHandler(async (req, { params }) => {
     termsAcknowledged,
     notes,
   });
-  await Promise.all([
-    invalidateCmsCache("PROMOTIONAL_CAMPAIGN"),
-    invalidateHomepagePropertySectionsCache(),
-  ]);
+  await invalidateCmsCache("PROMOTIONAL_CAMPAIGN");
 
   return ok({
     success: true,

@@ -1,6 +1,34 @@
 import { revalidatePath, revalidateTag } from "next/cache";
-import { incrCounter } from "@/lib/redis/cache";
+import { deleteCacheByPattern, incrCounter } from "@/lib/redis/cache";
 import { CACHE_KEYS } from "@/lib/redis/keys";
+
+/**
+ * Makes every public homepage variant stale after a published homepage
+ * mutation. The namespace bump is the authoritative operation: requests that
+ * began before it can only repopulate the old versioned key. The narrow
+ * pattern delete additionally clears L1/Redis entries immediately, without
+ * touching listing, booking, or user caches.
+ */
+export async function invalidateHomepageCache(options: { featuredDestinations?: boolean } = {}) {
+  const operations: Promise<void>[] = [
+    incrCounter(CACHE_KEYS.HOMEPAGE_CMS_VER()),
+    deleteCacheByPattern("homyz:home:discovery:*"),
+  ];
+
+  if (options.featuredDestinations) {
+    operations.push(incrCounter(CACHE_KEYS.FEATURED_DESTINATIONS_VER()));
+  }
+
+  try {
+    await Promise.all(operations);
+    // The homepage route is intentionally dynamic, but this also clears any
+    // Next.js client/router route entry created before the CMS mutation.
+    revalidatePath("/");
+  } catch (err) {
+    console.error("[cms-cache] Homepage cache invalidation failed after a published mutation:", err);
+    throw err;
+  }
+}
 
 /**
  * Perform targeted cache invalidation when CMS content is published, unpublished, or rolled back.
@@ -23,29 +51,19 @@ export async function invalidateCmsCache(type: string, slug?: string | null) {
   }
 
   try {
-    // Invalidate affected frontend pages
+    // Invalidate affected frontend pages. Only callers that have already
+    // changed published state reach this function; draft saves never do.
     switch (type) {
       case "HOMEPAGE_BANNER":
       case "HERO_SECTION":
       case "FEATURED_CITIES":
-        // Homepage discovery has its own Redis cache. A scoped version bump
-        // makes every process resolve a fresh entry without scanning or
-        // clearing unrelated discovery keys.
-        await incrCounter(CACHE_KEYS.FEATURED_DESTINATIONS_VER());
-        revalidatePath("/");
-        break;
       case "FEATURED_LISTINGS":
       case "PROPERTY_COLLECTION":
       case "PROMOTIONAL_CAMPAIGN":
-        // These published CMS documents are projected into the homepage
-        // discovery payload. Bump only that payload's version so drafts never
-        // leak into an existing Redis response and no unrelated caches are
-        // flushed.
-        await incrCounter(CACHE_KEYS.HOMEPAGE_CMS_VER());
-        revalidatePath("/");
-        break;
       case "ANNOUNCEMENT_BAR":
-        revalidatePath("/");
+        await invalidateHomepageCache({
+          featuredDestinations: type === "HOMEPAGE_BANNER" || type === "HERO_SECTION" || type === "FEATURED_CITIES",
+        });
         break;
       case "STATIC_PAGE":
         if (slug) {
@@ -64,16 +82,12 @@ export async function invalidateCmsCache(type: string, slug?: string | null) {
         break;
     }
   } catch (err) {
-    console.warn("[cms-cache] Route cache revalidation warning:", err);
+    console.error("[cms-cache] Route cache invalidation failed after a published mutation:", err);
+    throw err;
   }
 }
 
 /** Invalidate only the public discovery payload that projects homepage rows. */
 export async function invalidateHomepagePropertySectionsCache() {
-  try {
-    await incrCounter(CACHE_KEYS.HOMEPAGE_CMS_VER());
-    revalidatePath("/");
-  } catch (err) {
-    console.warn("[cms-cache] Homepage section cache revalidation warning:", err);
-  }
+  return invalidateHomepageCache();
 }

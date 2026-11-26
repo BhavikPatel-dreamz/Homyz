@@ -101,25 +101,25 @@ export async function recordCampaignAnalyticsEvent(input: {
   const occurredAt = new Date();
   const scope = input.dedupeScope || dayKey(occurredAt);
   const dedupeKey = hash([input.eventType, input.campaignId, input.listingId || "", input.bookingId || "", sessionId || "", scope].join(":"));
-  try {
-    await prisma.campaignAnalyticsEvent.create({
-      data: {
-        campaignId: input.campaignId,
-        eventType: input.eventType,
-        listingId: input.listingId || null,
-        bookingId: input.bookingId || null,
-        sessionHash: sessionId ? hash(sessionId) : null,
-        dedupeKey,
-        occurredAt,
-      },
-    });
-    return { recorded: true };
-  } catch (error: unknown) {
-    if (typeof error === "object" && error && "code" in error && (error as { code?: string }).code === "P2002") {
-      return { recorded: false, deduplicated: true };
-    }
-    throw error;
-  }
+  // Browser telemetry is deliberately best-effort and can be retried by the
+  // network or mounted twice during a client navigation. Let PostgreSQL ignore
+  // an existing dedupe key instead of issuing a failing insert (P2002), which
+  // otherwise pollutes server logs even though the event is correctly unique.
+  const result = await prisma.campaignAnalyticsEvent.createMany({
+    data: {
+      campaignId: input.campaignId,
+      eventType: input.eventType,
+      listingId: input.listingId || null,
+      bookingId: input.bookingId || null,
+      sessionHash: sessionId ? hash(sessionId) : null,
+      dedupeKey,
+      occurredAt,
+    },
+    skipDuplicates: true,
+  });
+  return result.count === 1
+    ? { recorded: true }
+    : { recorded: false, deduplicated: true };
 }
 
 export async function recordCampaignRedemptionAnalyticsEvent(input: {

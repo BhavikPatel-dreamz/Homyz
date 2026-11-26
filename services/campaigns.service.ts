@@ -2,7 +2,7 @@ import { CmsContentStatus, CmsContentTypeEnum } from "@/generated/prisma/enums";
 import type { Prisma } from "@/generated/prisma/client";
 import { AppError } from "@/lib/api/errors";
 import type { AuthUser } from "@/lib/auth/types";
-import { invalidateCmsCache, invalidateHomepagePropertySectionsCache } from "@/lib/cms/cache";
+import { invalidateCmsCache } from "@/lib/cms/cache";
 import {
   type CampaignEffectiveStatus,
   type CampaignOffer,
@@ -16,6 +16,7 @@ import {
   formatSelectionSummary,
   DEFAULT_PROPERTY_SELECTION,
   DEFAULT_AUDIENCE_TARGETING,
+  DEFAULT_CAMPAIGN_APPEARANCE,
   generateCampaignSlug,
   getCampaignEffectiveStatus,
   getCampaignFinancialReadiness,
@@ -77,6 +78,7 @@ function parsePayload(value: Prisma.JsonValue | null): CampaignPayload | null {
       coverImageUrl: String(raw.coverImageUrl || raw.imageUrl || ""),
       coverImageAlt: String(raw.coverImageAlt || raw.imageAlt || ""),
       promotionalLabel: String(raw.promotionalLabel || ""),
+      appearance: DEFAULT_CAMPAIGN_APPEARANCE,
       cta: {
         label: String((raw.cta as Record<string, unknown>)?.label || raw.ctaText || ""),
         targetType: "NONE",
@@ -682,6 +684,9 @@ class CampaignsService {
         .catch((e) => console.warn("[Campaigns] Media reference sync warning:", e));
     }
 
+    // A draft is not public content. Keep the current published homepage
+    // cache intact until this exact revision is published.
+
     return transformCampaignView(result);
   }
 
@@ -817,10 +822,7 @@ class CampaignsService {
     // Invitations are created only after the financial revision is committed
     // and published. Draft saves must never contact hosts.
     await campaignEligibilityService.syncCampaignHostInvitations({ campaignId: id });
-    await Promise.all([
-      invalidateCmsCache("PROMOTIONAL_CAMPAIGN"),
-      invalidateHomepagePropertySectionsCache(),
-    ]);
+    await invalidateCmsCache("PROMOTIONAL_CAMPAIGN");
     return transformCampaignView(result);
   }
 
@@ -910,10 +912,7 @@ class CampaignsService {
     });
 
     await campaignEligibilityService.syncCampaignHostInvitations({ campaignId: id });
-    await Promise.all([
-      invalidateCmsCache("PROMOTIONAL_CAMPAIGN"),
-      invalidateHomepagePropertySectionsCache(),
-    ]);
+    await invalidateCmsCache("PROMOTIONAL_CAMPAIGN");
     return transformCampaignView(result);
   }
 
@@ -961,10 +960,7 @@ class CampaignsService {
       description: `Paused campaign "${content.title}"`,
     });
 
-    await Promise.all([
-      invalidateCmsCache("PROMOTIONAL_CAMPAIGN"),
-      invalidateHomepagePropertySectionsCache(),
-    ]);
+    await invalidateCmsCache("PROMOTIONAL_CAMPAIGN");
 
     const participations = (metadata.hostParticipations && typeof metadata.hostParticipations === "object"
       ? (metadata.hostParticipations as Record<string, { status?: string }>)
@@ -1046,10 +1042,7 @@ class CampaignsService {
       description: `Resumed campaign "${content.title}"`,
     });
 
-    await Promise.all([
-      invalidateCmsCache("PROMOTIONAL_CAMPAIGN"),
-      invalidateHomepagePropertySectionsCache(),
-    ]);
+    await invalidateCmsCache("PROMOTIONAL_CAMPAIGN");
 
     const participations = (metadata.hostParticipations && typeof metadata.hostParticipations === "object"
       ? (metadata.hostParticipations as Record<string, { status?: string }>)
@@ -1120,10 +1113,9 @@ class CampaignsService {
       .filter(([, rec]) => rec?.status === "ACCEPTED" || rec?.status === "PENDING")
       .map(([hostId]) => hostId);
 
-    await Promise.all([
-      invalidateCmsCache("PROMOTIONAL_CAMPAIGN"),
-      invalidateHomepagePropertySectionsCache(),
-    ]);
+    if (content.status === CmsContentStatus.PUBLISHED) {
+      await invalidateCmsCache("PROMOTIONAL_CAMPAIGN");
+    }
 
     if (affectedHostIds.length > 0) {
       await Promise.allSettled(
@@ -1222,10 +1214,9 @@ class CampaignsService {
       description: `Archived campaign "${content.title}" to preserve campaign history and references`,
     });
 
-    await Promise.all([
-      invalidateCmsCache("PROMOTIONAL_CAMPAIGN"),
-      invalidateHomepagePropertySectionsCache(),
-    ]);
+    if (content.status === CmsContentStatus.PUBLISHED || content.publication) {
+      await invalidateCmsCache("PROMOTIONAL_CAMPAIGN");
+    }
     return { id, action: "ARCHIVED", message: `Campaign "${content.title}" archived successfully.` };
   }
 }

@@ -692,12 +692,39 @@ export async function createModerationReport(
     },
   );
   if (result.createdCase) {
-    await notifyEligibleModerators(result.createdCase).catch((error) =>
-      console.warn(
-        "[moderation.service] Failed to notify priority case:",
-        error,
-      ),
-    );
+    if (isPriorityCase(result.createdCase)) {
+      await notifyEligibleModerators(result.createdCase).catch((error) =>
+        console.warn(
+          "[moderation.service] Failed to notify priority case:",
+          error,
+        ),
+      );
+    } else {
+      const targetEntityType =
+        input.targetType === ModerationTargetType.LISTING
+          ? "admin_reported_listing"
+          : input.targetType === ModerationTargetType.REVIEW
+            ? "admin_review_moderation"
+            : "moderation-report";
+      const reportTitle =
+        input.targetType === ModerationTargetType.LISTING
+          ? `Reported Listing (${result.caseReference})`
+          : input.targetType === ModerationTargetType.REVIEW
+            ? `Reported Review (${result.caseReference})`
+            : `New Moderation Report (${result.caseReference})`;
+      await notificationService
+        .notifyAdmins({
+          eventKey: `moderation-report:${result.caseId}`,
+          type: NotificationType.SYSTEM,
+          title: reportTitle,
+          message: `Case ${result.caseReference} was opened (${input.category}) and is ready for review.`,
+          entityId: result.caseId,
+          entityType: targetEntityType,
+          link: `/admin/moderation/cases/${encodeURIComponent(result.caseId)}`,
+          metadata: { moderationCaseId: result.caseId, targetType: input.targetType },
+        })
+        .catch(() => undefined);
+    }
   }
   const { createdCase: _createdCase, ...report } = result;
   return report;

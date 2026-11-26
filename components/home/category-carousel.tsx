@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import Link from "next/link";
 import { PropertyCard, PropertyCardData } from "./property-card";
 import { SeeAllCard, SeeAllCard as ShowMoreCard } from "./see-all-card";
@@ -17,6 +17,7 @@ interface HomePropertySectionProps {
   onLoadMore?: () => void | Promise<void>;
   hasMore?: boolean;
   isLoadingMore?: boolean;
+  titleStyle?: CSSProperties;
 }
 
 export function getTranslatedSectionTitle(
@@ -126,6 +127,7 @@ function HomePropertySectionComponent({
   onLoadMore,
   hasMore = false,
   isLoadingMore = false,
+  titleStyle,
 }: HomePropertySectionProps) {
   const { t } = useLanguage();
   const displayTitle = getTranslatedSectionTitle(title, t);
@@ -294,7 +296,7 @@ function HomePropertySectionComponent({
     <section data-purpose="category-carousel">
       <div className="mb-3 flex items-center justify-between sm:mb-5">
         <div className="flex items-center gap-3">
-          <h2 className="max-w-[calc(100vw-7rem)] truncate text-[18px] font-medium leading-6 tracking-[-.25px] text-[#1f1f1f] sm:max-w-none sm:text-[22px] sm:leading-8 sm:font-medium">
+          <h2 style={titleStyle} className="max-w-[calc(100vw-7rem)] truncate text-[18px] font-medium leading-6 tracking-[-.25px] text-[#1f1f1f] sm:max-w-none sm:text-[22px] sm:leading-8 sm:font-medium">
             {displayTitle}
           </h2>
           {canViewAll && seeAllHref && (

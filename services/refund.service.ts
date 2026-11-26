@@ -12,6 +12,8 @@ import {
   type RefundCalculationResult,
 } from "@/lib/refund/policy-engine";
 import { auditService } from "./audit.service";
+import { notificationService } from "./notification.service";
+import { NotificationType } from "@/generated/prisma/enums";
 import { sanitizeListingSecrets } from "@/lib/booking/booking-lifecycle";
 import { moyasarAdapter } from "@/lib/payment/moyasar-adapter";
 import { nanoid } from "nanoid";
@@ -374,6 +376,24 @@ async function createRefundRequest(
     });
   } catch (err) {
     console.warn("[refund.service] Failed to record audit log for refund request:", err);
+  }
+
+  try {
+    await notificationService.notifyAdmins({
+      eventKey: `refund-requested:${result.refund.id}`,
+      type: NotificationType.BOOKING,
+      title: `New Refund Request (${result.refund.refundReference})`,
+      message: `${actor.name || actor.email || "A guest"} requested a refund of ${(amount / 100).toFixed(2)} ${result.refund.currency} for booking ${input.bookingId}.`,
+      entityId: result.refund.id,
+      entityType: "admin_refund_request",
+      link: `/admin/bookings/refunds/${encodeURIComponent(result.refund.id)}`,
+      metadata: {
+        refundId: result.refund.id,
+        bookingId: input.bookingId,
+      },
+    });
+  } catch (err) {
+    console.warn("[refund.service] Failed to dispatch admin refund notification:", err);
   }
 
   return result.refund;

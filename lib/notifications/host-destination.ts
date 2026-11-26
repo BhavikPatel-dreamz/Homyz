@@ -1,4 +1,5 @@
 import { NotificationType } from "@/generated/prisma/enums";
+import { resolveAdminNotificationDestination } from "@/lib/notifications/admin-destination";
 
 export interface NotificationLike {
   id?: string;
@@ -314,10 +315,7 @@ export function resolveNotificationRoute(
       metadata,
     });
   } else if (context === "ADMIN") {
-    targetUrl =
-      !isUnsafeUrl(rawLink) && rawLink.startsWith("/admin")
-        ? rawLink
-        : "/admin";
+    targetUrl = resolveAdminNotificationDestination(notification).targetUrl;
   } else {
     // SYSTEM context
     targetUrl =
@@ -662,6 +660,10 @@ export function resolveNotificationDestination(
   options?: { mode?: NotificationNavigationMode },
 ): string {
   const mode = options?.mode ?? "guest";
+
+  if (mode === "admin") {
+    return resolveAdminNotificationDestination(notification).targetUrl;
+  }
 
   if (mode === "host") {
     return resolveHostNotificationDestination(notification);

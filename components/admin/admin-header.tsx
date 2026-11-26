@@ -4,8 +4,9 @@ import React, { useState, useRef, useEffect } from "react";
 import Link from "next/link";
 import { useSession } from "next-auth/react";
 import { LogoutButton } from "./logout-button";
-import { ThemeSwitcher } from "@/components/theme/theme-switcher";
+// import { ThemeSwitcher } from "@/components/theme/theme-switcher";
 import { AdminBreadcrumb } from "./admin-breadcrumb";
+import { AdminNotificationDropdown } from "./notifications/admin-notification-dropdown";
 import { useLanguage } from "@/lib/i18n/language-context";
 import {
   invalidateUnreadNotificationCount,
@@ -31,26 +32,43 @@ export function AdminHeader({
   const unreadCount = useUnreadNotificationCount();
 
   const [menuOpen, setMenuOpen] = useState(false);
+  const [notifOpen, setNotifOpen] = useState(false);
   const [quickSearch, setQuickSearch] = useState("");
   const menuRef = useRef<HTMLDivElement>(null);
+  const notifRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
-      if (menuRef.current && !menuRef.current.contains(event.target as Node)) {
+      const target = event.target as Node;
+      if (menuRef.current && !menuRef.current.contains(target)) {
         setMenuOpen(false);
+      }
+      if (notifRef.current && !notifRef.current.contains(target)) {
+        setNotifOpen(false);
+      }
+    }
+    function handleEscapeKey(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setMenuOpen(false);
+        setNotifOpen(false);
       }
     }
     document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
+    document.addEventListener("keydown", handleEscapeKey);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("keydown", handleEscapeKey);
+    };
   }, []);
 
   useEffect(() => {
     resetUnreadNotificationCount();
     if (!hasUser) return;
-    void refreshUnreadNotificationCount();
+    const adminCountEndpoint = "/api/v1/admin/notifications?countOnly=true";
+    void refreshUnreadNotificationCount({ endpoint: adminCountEndpoint });
     const refresh = () => {
       invalidateUnreadNotificationCount();
-      void refreshUnreadNotificationCount({ force: true });
+      void refreshUnreadNotificationCount({ force: true, endpoint: adminCountEndpoint });
     };
     const onVisible = () => {
       if (document.visibilityState === "visible") refresh();
@@ -120,8 +138,8 @@ export function AdminHeader({
           </div>
         </div>
 
-        {/* Right Side: Quick Search, Notifications, Theme, Profile Dropdown */}
-        <div className="flex items-center gap-3 shrink-0">
+        {/* Right Side: Quick Search, Notifications, Profile Dropdown */}
+        <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
           {/* Header Quick Search */}
           <div className="relative hidden md:block w-48 lg:w-64">
             <input
@@ -167,46 +185,68 @@ export function AdminHeader({
             )}
           </div>
 
-          {/* Notifications Bell */}
-          <Link
-            href="/admin/bookings/notifications"
-            className="relative flex size-9 items-center justify-center rounded-full border border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-50 hover:text-zinc-900 transition-colors shadow-2xs cursor-pointer"
-            title={t("header_notifications", "Notifications")}
-            aria-label={
-              unreadCount && unreadCount > 0
-                ? `${t("header_notifications", "Notifications")}, ${unreadCount} unread`
-                : t("header_notifications", "Notifications")
-            }
-          >
-            <svg
-              className="size-4"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              viewBox="0 0 24 24"
+          {/* Notifications Bell Dropdown */}
+          <div className="relative" ref={notifRef}>
+            <button
+              type="button"
+              onClick={() => {
+                setMenuOpen(false);
+                setNotifOpen((prev) => !prev);
+              }}
+              aria-expanded={notifOpen}
+              aria-haspopup="dialog"
+              className={`relative flex size-9 items-center justify-center rounded-full border transition-colors shadow-2xs cursor-pointer ${
+                notifOpen
+                  ? "border-zinc-900 bg-zinc-900 text-white"
+                  : "border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-50 hover:text-zinc-900"
+              }`}
+              title={t("header_notifications", "Notifications")}
+              aria-label={
+                unreadCount && unreadCount > 0
+                  ? `${t("header_notifications", "Notifications")}, ${unreadCount} unread`
+                  : t("header_notifications", "Notifications")
+              }
             >
-              <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
-              <path d="M13.73 21a2 2 0 0 1-3.46 0" />
-            </svg>
-            {unreadCount !== null && unreadCount > 0 && (
-              <span className="absolute -right-0.5 -top-0.5 flex size-4 items-center justify-center rounded-full bg-amber-500 px-1 text-[9px] font-medium text-white ring-2 ring-white">
-                {unreadCount > 99 ? "99+" : unreadCount}
-              </span>
-            )}
-          </Link>
+              <svg
+                className="size-4"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                viewBox="0 0 24 24"
+              >
+                <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
+                <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+              </svg>
+              {unreadCount !== null && unreadCount > 0 && (
+                <span className="absolute -right-1 -top-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-amber-500 px-1 text-[10px] font-medium leading-none tabular-nums text-white ring-2 ring-white">
+                  {unreadCount > 99 ? "99+" : unreadCount}
+                </span>
+              )}
+            </button>
 
-          {/* Theme Selector */}
+            <AdminNotificationDropdown
+              isOpen={notifOpen}
+              unreadCount={unreadCount}
+              onClose={() => setNotifOpen(false)}
+            />
+          </div>
+
+          {/* Theme Selector (commented out per requirement — theme switcher & provider remain intact)
           <div className="hidden sm:block">
             <ThemeSwitcher />
           </div>
+          */}
 
           {/* Profile Dropdown Menu */}
           <div className="relative" ref={menuRef}>
             <button
               type="button"
-              onClick={() => setMenuOpen(!menuOpen)}
+              onClick={() => {
+                setNotifOpen(false);
+                setMenuOpen(!menuOpen);
+              }}
               className="flex items-center gap-2 rounded-full border border-zinc-200 bg-white p-1 pr-3 hover:border-zinc-300 transition-all shadow-2xs cursor-pointer"
             >
               <div className="flex size-7 items-center justify-center rounded-full bg-amber-100 text-amber-900 font-medium text-xs overflow-hidden border border-amber-200/50">

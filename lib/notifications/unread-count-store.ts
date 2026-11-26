@@ -6,6 +6,7 @@ type Listener = () => void;
 
 let unreadCount: number | null = null;
 let fetchedAt = 0;
+let lastEndpoint = "/api/v1/notifications?countOnly=true";
 let inFlight: Promise<number | null> | null = null;
 let requestGeneration = 0;
 const listeners = new Set<Listener>();
@@ -49,14 +50,21 @@ export function resetUnreadNotificationCount() {
   emit();
 }
 
-export async function refreshUnreadNotificationCount(options?: { force?: boolean }) {
-  if (!options?.force && unreadCount !== null && Date.now() - fetchedAt < FRESH_FOR_MS) {
+export async function refreshUnreadNotificationCount(options?: {
+  force?: boolean;
+  endpoint?: string;
+}) {
+  const endpoint = options?.endpoint || lastEndpoint;
+  const endpointChanged = endpoint !== lastEndpoint;
+  lastEndpoint = endpoint;
+
+  if (!options?.force && !endpointChanged && unreadCount !== null && Date.now() - fetchedAt < FRESH_FOR_MS) {
     return unreadCount;
   }
-  if (inFlight) return inFlight;
+  if (inFlight && !endpointChanged) return inFlight;
 
   const generation = requestGeneration;
-  const request = fetch("/api/v1/notifications?countOnly=true", {
+  const request = fetch(endpoint, {
     cache: "no-store",
     headers: { Accept: "application/json" },
   })

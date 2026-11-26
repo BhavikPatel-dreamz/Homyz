@@ -1238,9 +1238,10 @@ export function ListingsResultsClient({
         <section className="mb-5 min-h-40 overflow-hidden rounded-2xl border border-zinc-200 bg-zinc-50 sm:flex sm:min-h-44">
           {campaign.coverImageUrl && <img src={campaign.coverImageUrl} alt={campaign.coverImageAlt} className="h-40 w-full shrink-0 object-cover sm:h-44 sm:w-72" />}
           <div className="flex flex-1 flex-col justify-center p-4 sm:p-5">
-            {campaign.promotionalLabel && <p className="text-xs font-semibold uppercase tracking-wide text-amber-700">{campaign.promotionalLabel}</p>}
-            <h1 className="mt-1 text-xl font-semibold tracking-tight text-zinc-950">{campaign.heading}</h1>
-            {(campaign.subtitle || campaign.description || campaign.offerDescription) && <p className="mt-1 text-sm text-zinc-600">{campaign.subtitle || campaign.description || campaign.offerDescription}</p>}
+            {campaign.promotionalLabel && <p className="w-fit rounded-full px-2 py-1 text-xs font-semibold uppercase tracking-wide" style={{ backgroundColor: campaign.appearance.badgeBackgroundColor, color: campaign.appearance.badgeTextColor }}>{campaign.promotionalLabel}</p>}
+            <h1 className="mt-1 text-xl font-semibold tracking-tight" style={{ color: campaign.appearance.headlineColor === "#FFFFFF" ? "#18181B" : campaign.appearance.headlineColor }}>{campaign.heading}</h1>
+            {campaign.subtitle && <p className="mt-1 text-sm" style={{ color: campaign.appearance.subtitleColor === "#FFFFFF" ? "#3F3F46" : campaign.appearance.subtitleColor }}>{campaign.subtitle}</p>}
+            {(campaign.description || campaign.offerDescription) && <p className="mt-1 text-sm" style={{ color: campaign.appearance.descriptionColor === "#FFFFFF" ? "#52525B" : campaign.appearance.descriptionColor }}>{campaign.description || campaign.offerDescription}</p>}
             {campaign.offerDescription && campaign.subtitle && <p className="mt-1 text-xs font-medium text-emerald-700">{campaign.offerDescription}</p>}
             {campaign.campaignType === "COUPON" && campaign.couponCode && <p className="mt-2 text-xs font-medium text-emerald-700">Coupon: <span className="font-mono tracking-wide">{campaign.couponCode}</span> · Applied automatically at checkout when eligible.</p>}
             {campaign.minStayNights ? <p className="mt-1 text-xs text-zinc-500">Minimum stay: {campaign.minStayNights} nights.</p> : null}

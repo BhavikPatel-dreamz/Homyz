@@ -23,8 +23,9 @@ import type {
   CreateListingInput,
   UpdateListingInput,
 } from "@/lib/validation/listing";
-import { BookingStatus, ListingCoHostStatus, ListingLicenseEligibilityStatus, ListingStatus, ReviewDirection, ReviewStatus, Role } from "@/generated/prisma/enums";
+import { BookingStatus, ListingCoHostStatus, ListingLicenseEligibilityStatus, ListingStatus, NotificationType, ReviewDirection, ReviewStatus, Role } from "@/generated/prisma/enums";
 import { Prisma, type Listing } from "@/generated/prisma/client";
+import { notificationService } from "./notification.service";
 import { getExpiryThresholdDate, isBookingRequestExpired } from "@/lib/booking/booking-expiry";
 import { validateStayAvailability } from "@/lib/booking/availability";
 import { validatePublicListingSearchFilters } from "@/lib/validation/public-listing-search";
@@ -2073,6 +2074,17 @@ async function submitForReview(actor: AuthUser, id: string): Promise<ListingDTO>
     },
   });
 
+  await notificationService.notifyAdmins({
+    eventKey: `listing-submitted:${id}:${updated.submittedAt?.getTime() || "v1"}`,
+    type: NotificationType.SYSTEM,
+    title: `Listing Pending Approval: ${updated.title}`,
+    message: `${actor.name || actor.email || "A host"} submitted "${updated.title}" for Admin review.`,
+    entityId: id,
+    entityType: "admin_listing_approval",
+    link: `/admin/listings/${encodeURIComponent(id)}?section=admin-review`,
+    metadata: { listingId: id },
+  });
+
   return toListingDTO(updated);
 }
 
@@ -2117,6 +2129,17 @@ async function resubmitForReview(actor: AuthUser, id: string): Promise<ListingDT
     resourceType: "Listing",
     resourceId: id,
     description: `Resubmitted listing "${updated.title}" for Admin review after updating details`,
+  });
+
+  await notificationService.notifyAdmins({
+    eventKey: `listing-resubmitted:${id}:${updated.resubmittedAt?.getTime() || "v1"}`,
+    type: NotificationType.SYSTEM,
+    title: `Listing Resubmitted for Review: ${updated.title}`,
+    message: `${actor.name || actor.email || "A host"} updated and resubmitted "${updated.title}" for Admin review.`,
+    entityId: id,
+    entityType: "admin_listing_approval",
+    link: `/admin/listings/${encodeURIComponent(id)}?section=admin-review`,
+    metadata: { listingId: id },
   });
 
   return toListingDTO(updated);

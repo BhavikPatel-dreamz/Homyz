@@ -233,6 +233,53 @@ export const CampaignCtaSchema = z.object({
 });
 export type CampaignCta = z.infer<typeof CampaignCtaSchema>;
 
+/**
+ * Appearance travels with the campaign payload, so the editor preview, draft
+ * revisions, and published placements all resolve exactly the same values.
+ * Only six-digit hex colors are accepted: this keeps inline styles safe while
+ * still giving editors precise colour control.
+ */
+export const DEFAULT_CAMPAIGN_APPEARANCE = {
+  headlineColor: "#FFFFFF",
+  subtitleColor: "#FFFFFF",
+  descriptionColor: "#FFFFFF",
+  ctaTextColor: "#111827",
+  ctaBackgroundColor: "#FFFFFF",
+  badgeTextColor: "#111827",
+  badgeBackgroundColor: "#FBBF24",
+  overlayColor: "#000000",
+  overlayOpacity: 55,
+} as const;
+
+const HexColorSchema = z.string().trim().regex(/^#[0-9A-Fa-f]{6}$/, "Use a six-digit HEX color, for example #FFFFFF.")
+  .transform((value) => value.toUpperCase());
+
+export const CampaignAppearanceSchema = z.object({
+  headlineColor: HexColorSchema.default(DEFAULT_CAMPAIGN_APPEARANCE.headlineColor),
+  subtitleColor: HexColorSchema.default(DEFAULT_CAMPAIGN_APPEARANCE.subtitleColor),
+  descriptionColor: HexColorSchema.default(DEFAULT_CAMPAIGN_APPEARANCE.descriptionColor),
+  ctaTextColor: HexColorSchema.default(DEFAULT_CAMPAIGN_APPEARANCE.ctaTextColor),
+  ctaBackgroundColor: HexColorSchema.default(DEFAULT_CAMPAIGN_APPEARANCE.ctaBackgroundColor),
+  badgeTextColor: HexColorSchema.default(DEFAULT_CAMPAIGN_APPEARANCE.badgeTextColor),
+  badgeBackgroundColor: HexColorSchema.default(DEFAULT_CAMPAIGN_APPEARANCE.badgeBackgroundColor),
+  overlayColor: HexColorSchema.default(DEFAULT_CAMPAIGN_APPEARANCE.overlayColor),
+  overlayOpacity: z.number().int().min(0).max(80).default(DEFAULT_CAMPAIGN_APPEARANCE.overlayOpacity),
+});
+export type CampaignAppearance = z.infer<typeof CampaignAppearanceSchema>;
+
+/** Resolve legacy campaigns to the same defaults without changing their stored revision. */
+export function resolveCampaignAppearance(value: unknown): CampaignAppearance {
+  const result = CampaignAppearanceSchema.safeParse(value);
+  return result.success ? result.data : { ...DEFAULT_CAMPAIGN_APPEARANCE };
+}
+
+/** Whether an appearance block was explicitly persisted (as opposed to a legacy fallback). */
+export function hasCampaignAppearanceConfig(value: unknown): boolean {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  const raw = value as Record<string, unknown>;
+  return Boolean(raw.appearance && typeof raw.appearance === "object" && !Array.isArray(raw.appearance));
+}
+
 export const CampaignScheduleSchema = z.object({
   startImmediately: z.boolean().default(false),
   startAt: z.string().datetime().nullable().optional().default(null),
@@ -288,6 +335,7 @@ export const CampaignPayloadSchema = z.object({
   coverImageUrl: z.string().trim().max(1000).default(""),
   coverImageAlt: z.string().trim().max(250).default(""),
   promotionalLabel: z.string().trim().max(80).default(""),
+  appearance: CampaignAppearanceSchema.default(DEFAULT_CAMPAIGN_APPEARANCE),
   cta: CampaignCtaSchema.default({ label: "", targetType: "NONE", targetReference: "" }),
   offer: CampaignOfferSchema.default(DEFAULT_CAMPAIGN_OFFER),
   schedule: CampaignScheduleSchema.default({ startImmediately: false, startAt: null, endAt: null, timezone: "UTC" }),
@@ -295,7 +343,12 @@ export const CampaignPayloadSchema = z.object({
   audience: AudienceTargetingSchema.default(DEFAULT_AUDIENCE_TARGETING),
 });
 
-export type CampaignPayload = z.infer<typeof CampaignPayloadSchema>;
+// Keep the appearance field optional in the public TypeScript shape so older
+// integrations that construct a CampaignPayload remain source-compatible.
+// `validateCampaignPayload` always resolves it before persistence or rendering.
+export type CampaignPayload = Omit<z.infer<typeof CampaignPayloadSchema>, "appearance"> & {
+  appearance?: CampaignAppearance;
+};
 
 /**
  * Normalizes coupon codes: trim, uppercase, remove invalid characters.
@@ -364,6 +417,10 @@ export function normalizeCampaignRaw(input: unknown): Record<string, unknown> {
   const coverImageUrl = String(raw.coverImageUrl || raw.imageUrl || "").trim();
   const coverImageAlt = String(raw.coverImageAlt || raw.imageAlt || "").trim();
   const promotionalLabel = String(raw.promotionalLabel || "").trim();
+  // Preserve a supplied value for schema validation. Legacy payloads without
+  // this field receive defaults, but malformed editor input is rejected rather
+  // than silently converted to a different color.
+  const appearance = raw.appearance === undefined ? { ...DEFAULT_CAMPAIGN_APPEARANCE } : raw.appearance;
 
   // CTA normalization
   const rawCta = (raw.cta && typeof raw.cta === "object" && !Array.isArray(raw.cta))
@@ -451,6 +508,7 @@ export function normalizeCampaignRaw(input: unknown): Record<string, unknown> {
     coverImageUrl,
     coverImageAlt,
     promotionalLabel,
+    appearance,
     cta: {
       label: ctaLabel,
       targetType,
@@ -471,7 +529,7 @@ export function validateCampaignPayload(
   options: { isDraft?: boolean } = {}
 ): CampaignPayload {
   const normalized = normalizeCampaignRaw(input);
-  const campaign = CampaignPayloadSchema.parse(normalized);
+  const campaign = CampaignPayloadSchema.parse(normalized) as CampaignPayload & { appearance: CampaignAppearance };
 
   // Timezone validation
   const { timezone, startAt, endAt } = campaign.schedule;

@@ -75,10 +75,16 @@ async function readCache<T>(key: string): Promise<T | typeof CACHE_MISS> {
   try {
     const client = await getRedisClient();
     if (!client || !isRedisAvailable()) return CACHE_MISS;
-    const raw = await withTimeout(client.get(key), redisConfig.connectTimeout);
+    const [raw, remainingTtl] = await Promise.all([
+      withTimeout(client.get(key), redisConfig.connectTimeout),
+      withTimeout(client.ttl(key), redisConfig.connectTimeout),
+    ]);
     if (raw == null) return CACHE_MISS;
     const parsed = JSON.parse(raw) as T;
-    setToMemoryCache(key, parsed, 60);
+    // Never let L1 outlive Redis. This is especially important for campaign
+    // start/end boundaries, where a Redis hit immediately before expiry must
+    // not become a fresh 60-second in-process cache entry.
+    setToMemoryCache(key, parsed, remainingTtl > 0 ? remainingTtl : 1);
     return parsed;
   } catch (err) {
     logOpFailure("get", err);
@@ -270,7 +276,7 @@ const inflight = new Map<string, Promise<unknown>>();
 export async function getOrSetCache<T>(
   key: string,
   fetchFn: () => Promise<T>,
-  opts?: { ttl?: number; revive?: (raw: T) => T },
+  opts?: { ttl?: number; revive?: (raw: T) => T; resolveTtl?: (fresh: T) => number },
 ): Promise<T> {
   const cached = await readCache<T>(key);
   if (cached !== CACHE_MISS) {
@@ -282,7 +288,7 @@ export async function getOrSetCache<T>(
 
   const promise = (async () => {
     const fresh = await fetchFn();
-    await setCache(key, fresh, opts?.ttl);
+    await setCache(key, fresh, opts?.resolveTtl?.(fresh) ?? opts?.ttl);
     return fresh;
   })().finally(() => {
     inflight.delete(key);
