@@ -89,6 +89,7 @@ interface HeaderSearchContextValue {
   handleUseCurrentLocation: () => Promise<void>;
   clearDestination: () => void;
   executeSearch: (overrides?: {
+    destination?: string;
     location?: SelectedLocationData | null;
     checkIn?: string;
     checkOut?: string;
@@ -213,6 +214,7 @@ function HeaderSearchInnerProvider({ children }: { children: ReactNode }) {
   const [isLoadingSuggestions, setIsLoadingSuggestions] = useState<boolean>(false);
   const [recentSearches, setRecentSearches] = useState<RecentSearchItem[]>([]);
   const [isLocating, setIsLocating] = useState<boolean>(false);
+  const executeSearchRef = useRef<HeaderSearchContextValue["executeSearch"] | null>(null);
 
   // Sync state when URL search params change (e.g. forward/back navigation)
   useEffect(() => {
@@ -359,21 +361,27 @@ function HeaderSearchInnerProvider({ children }: { children: ReactNode }) {
 
   // Clear destination field
   const clearDestination = useCallback(() => {
+    const hadSelectedLocation = Boolean(selectedLocation);
     setDestination("");
     setSelectedLocation(null);
     setSuggestions(null);
-  }, []);
+    if (hadSelectedLocation) {
+      executeSearchRef.current?.({ destination: "", location: null });
+    }
+  }, [selectedLocation]);
 
   // Select suggestion item
   const handleSelectSuggestion = useCallback(
     (item: SuggestionLocationItem | string) => {
+      const hadSelectedLocation = Boolean(selectedLocation);
+      let nextDestination = "";
+      let nextLocation: SelectedLocationData | null = null;
       if (typeof item === "string") {
-        setDestination(item);
-        setSelectedLocation(null);
+        nextDestination = item;
       } else {
         const displayLabel = item.name || item.city;
-        setDestination(displayLabel);
-        const selected = {
+        nextDestination = displayLabel;
+        nextLocation = {
           name: item.name || item.city,
           fullAddress: item.fullLabel || item.subtitle || item.city,
           city: item.city,
@@ -386,14 +394,19 @@ function HeaderSearchInnerProvider({ children }: { children: ReactNode }) {
           locationType: item.locationType || item.type || "city",
           providerPlaceId: item.providerPlaceId || `place:${item.city}`,
         };
-        setSelectedLocation(selected);
-        persistVisitorCountry(selected);
+        persistVisitorCountry(nextLocation);
       }
+      setDestination(nextDestination);
+      setSelectedLocation(nextLocation);
       setSuggestions(null);
-      // Seamlessly advance to the date field
-      setActiveField("when");
+      if (hadSelectedLocation) {
+        executeSearchRef.current?.({ destination: nextDestination, location: nextLocation });
+      } else {
+        // Keep the existing guided flow for a first-time search.
+        setActiveField("when");
+      }
     },
-    []
+    [selectedLocation]
   );
 
   // Use Current Location
@@ -489,14 +502,71 @@ function HeaderSearchInnerProvider({ children }: { children: ReactNode }) {
   // Execute Search Navigation
   const executeSearch = useCallback(
     (overrides?: {
+      destination?: string;
       location?: SelectedLocationData | null;
       checkIn?: string;
       checkOut?: string;
       guests?: GuestCounts;
     }) => {
-      const currentParams = new URLSearchParams(searchParams ? searchParams.toString() : "");
-      const activeDest = destination.trim();
+      const currentQuery =
+        typeof window !== "undefined" && pathname === "/listings"
+          ? window.location.search
+          : searchParams
+            ? searchParams.toString()
+            : "";
+      const currentParams = new URLSearchParams(currentQuery);
+      const activeDest = overrides?.destination !== undefined
+        ? overrides.destination.trim()
+        : destination.trim();
       const loc = overrides?.location !== undefined ? overrides.location : selectedLocation;
+
+      // When no destination and no location: try geolocation, then search with coords
+      if (!activeDest && !loc && typeof window !== "undefined" && navigator.geolocation) {
+        setIsLocating(true);
+        navigator.geolocation.getCurrentPosition(
+          async (position) => {
+            const { latitude, longitude } = position.coords;
+            let nearbyLoc: SelectedLocationData | null = null;
+            let nearbyDest = "Nearby";
+            try {
+              const res = await fetch(`/api/v1/listings/reverse-geocode?lat=${latitude}&lng=${longitude}`);
+              if (res.ok) {
+                const response = await res.json();
+                const data = response.data || response;
+                nearbyDest = data.city || data.name || "Nearby";
+                nearbyLoc = {
+                  name: nearbyDest,
+                  fullAddress: data.fullAddress || nearbyDest,
+                  city: data.city || nearbyDest,
+                  country: data.country || "",
+                  countryCode: data.countryCode || null,
+                  latitude,
+                  longitude,
+                  locationType: "current_location",
+                  providerPlaceId: `coords:${latitude.toFixed(4)},${longitude.toFixed(4)}`,
+                };
+                persistVisitorCountry({ country: data.country || "", countryCode: data.countryCode || null, city: data.city || nearbyDest });
+              } else {
+                nearbyLoc = { name: "Nearby", fullAddress: "Nearby", city: "", country: "", latitude, longitude, locationType: "current_location", providerPlaceId: `coords:${latitude.toFixed(4)},${longitude.toFixed(4)}` };
+              }
+            } catch {
+              nearbyLoc = { name: "Nearby", fullAddress: "Nearby", city: "", country: "", latitude, longitude, locationType: "current_location", providerPlaceId: `coords:${latitude.toFixed(4)},${longitude.toFixed(4)}` };
+            } finally {
+              setIsLocating(false);
+            }
+            setDestination(nearbyDest);
+            setSelectedLocation(nearbyLoc);
+            executeSearchRef.current?.({ destination: nearbyDest, location: nearbyLoc, ...overrides });
+          },
+          () => {
+            // Permission denied or unavailable — fall through to unfiltered search
+            setIsLocating(false);
+            executeSearchRef.current?.({ destination: "", location: null, ...overrides });
+          },
+          { timeout: 6000 }
+        );
+        return; // wait for geolocation callback
+      }
       const finalIn = overrides?.checkIn !== undefined ? overrides.checkIn : checkIn;
       const finalOut = overrides?.checkOut !== undefined ? overrides.checkOut : checkOut;
       const finalGuests = overrides?.guests !== undefined ? overrides.guests : guests;
@@ -644,11 +714,16 @@ function HeaderSearchInnerProvider({ children }: { children: ReactNode }) {
       checkOut,
       guests,
       datePreferences,
+      pathname,
       searchParams,
       router,
       loadRecentSearches,
     ]
   );
+
+  useEffect(() => {
+    executeSearchRef.current = executeSearch;
+  }, [executeSearch]);
 
   return (
     <HeaderSearchContext.Provider

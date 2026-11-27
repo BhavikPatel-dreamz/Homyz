@@ -682,7 +682,7 @@ export function HomeView({
 
           {/* Recently Viewed Client Section */}
           {recentlyViewedCards.length > 0 && !propertySections.some((s) => s.id === "recently-viewed") && (
-            <section className="mt-8 sm:mt-[72px]">
+            <section className="mt-8 sm:mt-10 lg:mt-12">
               <HomePropertySection
                 title={t("home_recently_viewed", "Recently viewed")}
                 cards={recentlyViewedCards}
@@ -698,7 +698,7 @@ export function HomeView({
           {isNavigatingSearch ? (
             <HomepageLoadingState />
           ) : (
-            <div className="mt-8 sm:mt-[72px] space-y-8 sm:space-y-10 lg:space-y-[78px]">
+            <div className="mt-8 sm:mt-10 lg:mt-12 space-y-8 sm:space-y-10 lg:space-y-10">
               {propertySections.length === 0 && campaignPlacements.length === 0 && marketingSections.length === 0 ? (
                 <div className="py-16 text-center space-y-4 max-w-lg mx-auto bg-[#F3F4F5] shadow-[0_2px_4px_0px_#00000040] rounded-3xl border border-white p-8">
                   <div className="w-14 h-14 bg-amber-100/70 rounded-full flex items-center justify-center mx-auto text-2xl">
@@ -825,7 +825,7 @@ export function HomeView({
           {/* Trending Locations Destination Cards */}
           {trendingLocations.length > 0 && (
             <LazySection priority={false}>
-              <section className="mt-8 sm:mt-[72px]">
+              <section className="mt-8 sm:mt-10 lg:mt-12">
                 <div className="mb-4 flex items-center justify-between gap-3 sm:mb-6">
                   <div>
                     <h2 className="text-[20px] sm:text-[22px] font-medium leading-7 sm:leading-8 tracking-[-.35px] text-[#1f1f1f]">

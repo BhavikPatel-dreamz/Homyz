@@ -61,6 +61,7 @@ export function UnifiedGuestHeader({ showBottomBorder }: UnifiedGuestHeaderProps
 
   // Scroll detection for homepage
   const [isScrolled, setIsScrolled] = useState<boolean>(false);
+  const [isHomeSearchReady, setIsHomeSearchReady] = useState<boolean>(false);
   const isHomePage = pathname === "/" || pathname === "" || pathname === null;
   const isListingsPage = pathname === "/listings" || pathname === "/listings/";
   const isListingDetailPage = Boolean(
@@ -76,7 +77,7 @@ export function UnifiedGuestHeader({ showBottomBorder }: UnifiedGuestHeaderProps
 
   // The compact search belongs on the search results page, on details pages (desktop),
   // and on the home page after scrolling past the hero search.
-  const showCompactSearch = isListingsPage || isListingDetailPage || (isHomePage && isScrolled);
+  const showCompactSearch = isListingsPage || isListingDetailPage || (isHomePage && isHomeSearchReady && isScrolled);
 
   // Profile menu & modals
   const [menuOpen, setMenuOpen] = useState<boolean>(false);
@@ -88,35 +89,57 @@ export function UnifiedGuestHeader({ showBottomBorder }: UnifiedGuestHeaderProps
   const menuRef = useRef<HTMLDivElement>(null);
   const headerRef = useRef<HTMLElement>(null);
 
-  // Scroll listener for homepage hero transition
+  // Observe the hero search boundary instead of processing every scroll event.
+  // The hero stays mounted, so the header can transition without layout shifts.
   useEffect(() => {
     if (!isHomePage) return;
+    let observer: IntersectionObserver | null = null;
+    let frame: number | null = null;
 
-    const checkScroll = () => {
-      const heroSearchEl =
-        document.getElementById("homepage-hero-search") ||
-        document.getElementById("homepage-mobile-search");
-
-      let scrolled = false;
-      if (heroSearchEl) {
-        const rect = heroSearchEl.getBoundingClientRect();
-        // The hero search bar has scrolled past the 80px header height
-        scrolled = rect.bottom <= 80;
-      } else {
-        // Fallback: 320px down is past the hero search form
-        scrolled = window.scrollY > 320;
+    const observeHeroSearch = () => {
+      if (window.innerWidth < 1024) {
+        setIsScrolled(false);
+        setIsHomeSearchReady(true);
+        return;
+      }
+      const heroSearchEl = document.getElementById("homepage-hero-search");
+      if (!heroSearchEl) {
+        frame = requestAnimationFrame(observeHeroSearch);
+        return;
+      }
+      if (typeof IntersectionObserver === "undefined") {
+        setIsHomeSearchReady(true);
+        return;
       }
 
-      setIsScrolled(scrolled);
-      if (!scrolled && isExpanded) {
-        setIsExpanded(false);
-        setActiveField(null);
-      }
+      observer = new IntersectionObserver(
+        ([entry]) => {
+          const compactMode = entry.boundingClientRect.bottom <= 96;
+          setIsScrolled((current) => (current === compactMode ? current : compactMode));
+          setIsHomeSearchReady(true);
+          if (!compactMode) {
+            setIsExpanded(false);
+            setActiveField(null);
+          }
+        },
+        { rootMargin: "-96px 0px 0px 0px", threshold: [0, 1] },
+      );
+      observer.observe(heroSearchEl);
     };
 
-    window.addEventListener("scroll", checkScroll, { passive: true });
-    return () => window.removeEventListener("scroll", checkScroll);
-  }, [isHomePage, isExpanded, setIsExpanded, setActiveField]);
+    // Let browser scroll restoration finish before deciding whether the compact
+    // search should be visible. This avoids a logo → search → logo flash on refresh.
+    frame = requestAnimationFrame(() => {
+      setIsHomeSearchReady(false);
+      frame = requestAnimationFrame(observeHeroSearch);
+    });
+    return () => {
+      if (frame !== null) cancelAnimationFrame(frame);
+      observer?.disconnect();
+    };
+  }, [isHomePage, setActiveField, setIsExpanded]);
+
+  const showHomepageMasthead = usesCompactHomeHeader && !showCompactSearch && !isSearchExpanded;
 
   // Click outside to close user menu & expanded search
   useEffect(() => {
@@ -200,9 +223,9 @@ export function UnifiedGuestHeader({ showBottomBorder }: UnifiedGuestHeaderProps
     <>
       <header
         ref={headerRef}
-        className={`sticky top-0 ${isSearchExpanded ? "z-[90]" : "z-40"} w-full bg-white text-[#1F1F1F] transition-all duration-300 ease-[cubic-bezier(0.2,0,0,1)] ${
+        className={`sticky top-0 ${isSearchExpanded ? "z-[90]" : "z-40"} w-full bg-white text-[#1F1F1F] shadow-[0_1px_8px_rgba(0,0,0,0.08)] ${isSearchExpanded ? "shadow-[0_4px_24px_rgba(0,0,0,0.10)]" : showCompactSearch ? "shadow-[0_3px_14px_rgba(0,0,0,0.08)]" : ""} transition-all duration-300 ease-[cubic-bezier(0.2,0,0,1)] ${
           isSearchExpanded
-            ? "h-[160px] shadow-[0_4px_24px_rgba(0,0,0,0.06)]"
+            ? "h-[200px] shadow-[0_4px_24px_rgba(0,0,0,0.06)]"
             : isListingsPage
             ? "h-[72px] sm:h-20 lg:h-[96px]"
             : usesCompactHomeHeader
@@ -212,7 +235,7 @@ export function UnifiedGuestHeader({ showBottomBorder }: UnifiedGuestHeaderProps
       >
         {usesCompactHomeHeader && (
           <div className="lg:hidden">
-            <div className="px-4 pt-3 pb-2">
+            <div className="px-4 pt-3 pb-5">
               <button
                 id="homepage-mobile-search"
                 type="button"
@@ -298,41 +321,66 @@ export function UnifiedGuestHeader({ showBottomBorder }: UnifiedGuestHeaderProps
             isListingsPage || usesCompactHomeHeader
               ? "h-[88px] lg:h-[96px]"
               : "h-[80px] md:h-[88px] md:min-h-0 md:py-0 lg:h-[96px]"
-          } ${showBottomBorder || isListingsPage ? "md:border-b md:border-[#727272]/20" : ""}`}
+          }`}
         >
-          {/* ── Left: Homyz Brand Logo ── */}
-          <div className="flex items-center min-w-[140px] lg:min-w-[180px]">
+          {/* ── Left: brand at compact widths, tagline at the home masthead ── */}
+          <div className={`flex items-center ${showHomepageMasthead ? "basis-1/3" : "min-w-[140px] lg:min-w-[180px]"}`}>
+            {showHomepageMasthead ? (
+              <span className="tagline-cursive select-none whitespace-nowrap text-[15px] font-medium tracking-wide text-[#1F1F1F] lg:text-base">
+                Stay like a homie.
+              </span>
+            ) : (
+              <Link
+                href="/"
+                className="flex items-center gap-2.5 transition-opacity hover:opacity-85 focus-visible:outline-none"
+                aria-label="Homyz home"
+              >
+                <BrandLogo
+                  src={branding.mobileLogoUrl}
+                  fallbackSrc="/images/brand/homyz-mobile-logo-dark-v1.svg"
+                  alt=""
+                  width={199}
+                  height={72}
+                  className="h-[32px] w-[37px] max-w-none md:hidden"
+                  priority
+                />
+                <span className="relative hidden aspect-[199/72] w-[125px] md:block md:w-[135px] lg:w-[145px]">
+                  <BrandLogo
+                    src={branding.guestHeaderLogoUrl}
+                    fallbackSrc="/images/brand/homyz-logo-dark-v1.svg"
+                    alt="Homyz"
+                    width={199}
+                    height={72}
+                    className="h-full w-full object-contain"
+                    priority
+                  />
+                </span>
+              </Link>
+            )}
+          </div>
+
+          {/* The absolute center prevents unequal account controls from moving the logo. */}
+          {showHomepageMasthead && (
             <Link
               href="/"
-              className="flex items-center gap-2.5 transition-opacity hover:opacity-85 focus-visible:outline-none"
+              className="absolute left-1/2 top-1/2 flex -translate-x-1/2 -translate-y-1/2 transition-opacity hover:opacity-85 focus-visible:outline-none"
               aria-label="Homyz home"
             >
               <BrandLogo
-                src={branding.mobileLogoUrl}
-                fallbackSrc="/images/brand/homyz-mobile-logo-dark-v1.svg"
-                alt=""
+                src={branding.guestHeaderLogoUrl}
+                fallbackSrc="/images/brand/homyz-logo-dark-v1.svg"
+                alt="Homyz"
                 width={199}
                 height={72}
-                className="h-[32px] w-[37px] max-w-none md:hidden"
+                className="h-[42px] w-[116px] object-contain lg:h-[46px] lg:w-[128px]"
                 priority
               />
-              <span className="relative hidden aspect-[199/72] w-[125px] md:block md:w-[135px] lg:w-[145px]">
-                <BrandLogo
-                  src={branding.guestHeaderLogoUrl}
-                  fallbackSrc="/images/brand/homyz-logo-dark-v1.svg"
-                  alt="Homyz"
-                  width={199}
-                  height={72}
-                  className="h-full w-full object-contain"
-                  priority
-                />
-              </span>
             </Link>
-          </div>
+          )}
 
           {/* ── Center: Homepage/listings search only ── */}
           <div className="flex-1 flex items-center justify-center px-2 min-w-0">
-            {isSearchExpanded ? (
+            {showHomepageMasthead ? null : isSearchExpanded ? (
               /* When search is expanded, top center shows Category tabs */
               <div className="animate-in fade-in duration-200">
                 <CategoryNav />
@@ -347,7 +395,7 @@ export function UnifiedGuestHeader({ showBottomBorder }: UnifiedGuestHeaderProps
 
           {/* ── Right: User Actions & Profile Menu ── */}
           <div
-            className="flex items-center justify-end gap-2 sm:gap-3 min-w-[140px] lg:min-w-[180px] relative"
+            className={`relative flex items-center justify-end gap-2 sm:gap-3 ${showHomepageMasthead ? "basis-1/3" : "min-w-[140px] lg:min-w-[180px]"}`}
             ref={menuRef}
           >
             {sessionLoading ? (
@@ -626,7 +674,7 @@ export function UnifiedGuestHeader({ showBottomBorder }: UnifiedGuestHeaderProps
 
         {/* ── Expanded Search Row (shown when expanded) ── */}
         {isSearchExpanded && (
-          <div className="w-full px-4 sm:px-6 lg:px-12 pb-5 animate-in fade-in slide-in-from-top-2 duration-250">
+          <div className="w-full px-4 sm:px-6 lg:px-12 pb-10 animate-in fade-in slide-in-from-top-2 duration-250">
             <ExpandedSearchBar />
           </div>
         )}

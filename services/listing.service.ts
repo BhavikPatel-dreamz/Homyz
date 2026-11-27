@@ -497,144 +497,27 @@ async function searchPublicListings(
   let appliedRadius = initialRadius;
   let isRadiusExpanded = false;
 
-  const baseClauses: Prisma.ListingWhereInput[] = [
+  const contextBaseClauses: Prisma.ListingWhereInput[] = [
     { published: true },
     { status: ListingStatus.ACTIVE },
     { isPaused: false },
     { deletedAt: null },
   ];
 
-  // Pets policy
-  if (filters.pets && filters.pets > 0) {
-    baseClauses.push({
-      petsAllowed: true,
-      OR: [
-        { maxPets: null },
-        { maxPets: { gte: filters.pets } },
-      ],
-    });
-  }
-
-  // Guest capacity
+  // Guest capacity belongs to the search context (header search bar).
   const totalGuests = (filters.guests && filters.guests > 0)
     ? filters.guests
     : ((filters.adults ?? 0) + (filters.children ?? 0)) > 0
     ? (filters.adults ?? 0) + (filters.children ?? 0)
     : 0;
   if (totalGuests > 0) {
-    baseClauses.push({ guests: { gte: totalGuests } });
+    contextBaseClauses.push({ guests: { gte: totalGuests } });
   }
 
-  if (filters.propertyTypes && filters.propertyTypes.length > 0) {
-    baseClauses.push({
-      propertyType: { in: filters.propertyTypes, mode: "insensitive" },
-    });
-  } else if (filters.propertyType && filters.propertyType.trim()) {
-    baseClauses.push({
-      propertyType: { equals: filters.propertyType.trim(), mode: "insensitive" },
-    });
-  }
-
-  if (filters.listingType && filters.listingType.trim()) {
-    const rawType = filters.listingType.trim().toUpperCase();
-    if (rawType === "ROOM") {
-      baseClauses.push({
-        listingType: { in: ["ROOM", "Private room", "Room", "Shared room"], mode: "insensitive" },
-      });
-    } else if (rawType === "ENTIRE_HOME" || rawType === "ENTIRE_PLACE") {
-      baseClauses.push({
-        listingType: { in: ["ENTIRE_HOME", "ENTIRE_PLACE", "Entire place", "Entire home"], mode: "insensitive" },
-      });
-    } else {
-      baseClauses.push({
-        listingType: { equals: filters.listingType.trim(), mode: "insensitive" },
-      });
-    }
-  }
-
-  // Keep price conditions separate. The filter UI needs an absolute range for
-  // the current search context, rather than a range narrowed by a previously
-  // applied price filter (otherwise its slider can never be expanded again).
-  const priceClauses: Prisma.ListingWhereInput[] = [];
-  if (typeof filters.minPrice === "number") {
-    priceClauses.push({ price: { gte: filters.minPrice } });
-  }
-
-  if (typeof filters.maxPrice === "number") {
-    priceClauses.push({ price: { lte: filters.maxPrice } });
-  }
-  baseClauses.push(...priceClauses);
-
-  if (filters.amenities && filters.amenities.length > 0) {
-    const canonicalAmenityIds = normalizeAmenities(filters.amenities);
-    if (canonicalAmenityIds.length > 0) {
-      if (canonicalAmenityIds.includes("self_check_in")) {
-        const otherAmenities = canonicalAmenityIds.filter((id) => id !== "self_check_in");
-        if (otherAmenities.length > 0) {
-          baseClauses.push({ amenities: { hasEvery: otherAmenities } });
-        }
-        baseClauses.push({
-          OR: [
-            { amenities: { has: "self_check_in" } },
-            { checkInMethod: { in: ["SMART_LOCK", "KEYPAD", "LOCKBOX"] } },
-            { highlights: { has: "Self check-in" } },
-          ],
-        });
-      } else {
-        baseClauses.push({ amenities: { hasEvery: canonicalAmenityIds } });
-      }
-    }
-  }
-
-  if (filters.accessibilityFeatures && filters.accessibilityFeatures.length > 0) {
-    baseClauses.push({
-      OR: [
-        { accessibilityFeatures: { hasSome: filters.accessibilityFeatures } },
-        { amenities: { hasSome: filters.accessibilityFeatures } },
-      ],
-    });
-  }
-
-  const languageIds = normalizeSearchLanguages(filters.languages);
-  if (languageIds.length > 0) {
-    // Hosts can set languages in either the listing's arrival-guide editor or
-    // their shared “About your host” profile. Treat either source as a match.
-    const hostProfileLanguageClauses: Prisma.ListingWhereInput[] = languageIds.map((languageId) => ({
-      host: {
-        publicProfile: {
-          path: ["languages"],
-          array_contains: [languageId],
-        },
-      },
-    }));
-    baseClauses.push({
-      OR: [
-        { languages: { hasSome: languageIds } },
-        ...hostProfileLanguageClauses,
-      ],
-    });
-  }
-
-  if (typeof filters.bedrooms === "number" && filters.bedrooms > 0) {
-    baseClauses.push({ bedrooms: { gte: filters.bedrooms } });
-  }
-  if (typeof filters.bathrooms === "number" && filters.bathrooms > 0) {
-    baseClauses.push({ bathrooms: { gte: filters.bathrooms } });
-  }
-  if (typeof filters.beds === "number" && filters.beds > 0) {
-    baseClauses.push({ beds: { gte: filters.beds } });
-  }
-  if (filters.instantBook === true) {
-    baseClauses.push({ instantBook: true, bookingApprovalMode: "INSTANT" });
-  }
-  if (filters.featured === true) {
-    baseClauses.push({ isFeatured: true });
-  }
-
-  // Geo bounds (map-based search)
+  // Geo bounds (map-based search) belong to the search context.
   if (filters.mapBounds) {
     const { neLat, neLng, swLat, swLng } = filters.mapBounds;
-    baseClauses.push({
+    contextBaseClauses.push({
       latitude: { gte: swLat, lte: neLat },
       longitude: { gte: swLng, lte: neLng },
     });
@@ -648,7 +531,7 @@ async function searchPublicListings(
       requestedStay = { checkIn: bookingDateKey(cIn), checkOut: bookingDateKey(cOut) };
       // 1. Confirmed / Active Pending bookings (unexpired date holds) — database relation filter with NOT EXISTS
       const expiryThreshold = getExpiryThresholdDate();
-      baseClauses.push({
+      contextBaseClauses.push({
         bookings: {
           none: {
             startDate: { lt: cOut },
@@ -669,7 +552,7 @@ async function searchPublicListings(
         cur.setUTCDate(cur.getUTCDate() + 1);
       }
       if (requestedNights.length > 0) {
-        baseClauses.push({
+        contextBaseClauses.push({
           NOT: {
             blockedDates: {
               hasSome: requestedNights,
@@ -680,22 +563,145 @@ async function searchPublicListings(
     }
   }
 
-  const andClauses = [...baseClauses];
+  // Modal & quick-pill filters are kept separate from search-context clauses so
+  // available price range bounds reflect the search inventory rather than
+  // collapsing or zeroing out when filters are narrow or return 0 results.
+  const modalFilterClauses: Prisma.ListingWhereInput[] = [];
 
-  // Coordinate Search with Adaptive Radius Expansion
+  // Pets policy
+  if (filters.pets && filters.pets > 0) {
+    modalFilterClauses.push({
+      petsAllowed: true,
+      OR: [
+        { maxPets: null },
+        { maxPets: { gte: filters.pets } },
+      ],
+    });
+  }
+
+  if (filters.propertyTypes && filters.propertyTypes.length > 0) {
+    modalFilterClauses.push({
+      propertyType: { in: filters.propertyTypes, mode: "insensitive" },
+    });
+  } else if (filters.propertyType && filters.propertyType.trim()) {
+    modalFilterClauses.push({
+      propertyType: { equals: filters.propertyType.trim(), mode: "insensitive" },
+    });
+  }
+
+  if (filters.listingType && filters.listingType.trim()) {
+    const rawType = filters.listingType.trim().toUpperCase();
+    if (rawType === "ROOM") {
+      modalFilterClauses.push({
+        listingType: { in: ["ROOM", "Private room", "Room", "Shared room"], mode: "insensitive" },
+      });
+    } else if (rawType === "ENTIRE_HOME" || rawType === "ENTIRE_PLACE") {
+      modalFilterClauses.push({
+        listingType: { in: ["ENTIRE_HOME", "ENTIRE_PLACE", "Entire place", "Entire home"], mode: "insensitive" },
+      });
+    } else {
+      modalFilterClauses.push({
+        listingType: { equals: filters.listingType.trim(), mode: "insensitive" },
+      });
+    }
+  }
+
+  // Keep price conditions separate. The filter UI needs an absolute range for
+  // the current search context, rather than a range narrowed by a previously
+  // applied price filter (otherwise its slider can never be expanded again).
+  const priceClauses: Prisma.ListingWhereInput[] = [];
+  if (typeof filters.minPrice === "number") {
+    priceClauses.push({ price: { gte: filters.minPrice } });
+  }
+
+  if (typeof filters.maxPrice === "number") {
+    priceClauses.push({ price: { lte: filters.maxPrice } });
+  }
+  modalFilterClauses.push(...priceClauses);
+
+  if (filters.amenities && filters.amenities.length > 0) {
+    const canonicalAmenityIds = normalizeAmenities(filters.amenities);
+    if (canonicalAmenityIds.length > 0) {
+      if (canonicalAmenityIds.includes("self_check_in")) {
+        const otherAmenities = canonicalAmenityIds.filter((id) => id !== "self_check_in");
+        if (otherAmenities.length > 0) {
+          modalFilterClauses.push({ amenities: { hasEvery: otherAmenities } });
+        }
+        modalFilterClauses.push({
+          OR: [
+            { amenities: { has: "self_check_in" } },
+            { checkInMethod: { in: ["SMART_LOCK", "KEYPAD", "LOCKBOX"] } },
+            { highlights: { has: "Self check-in" } },
+          ],
+        });
+      } else {
+        modalFilterClauses.push({ amenities: { hasEvery: canonicalAmenityIds } });
+      }
+    }
+  }
+
+  if (filters.accessibilityFeatures && filters.accessibilityFeatures.length > 0) {
+    modalFilterClauses.push({
+      OR: [
+        { accessibilityFeatures: { hasSome: filters.accessibilityFeatures } },
+        { amenities: { hasSome: filters.accessibilityFeatures } },
+      ],
+    });
+  }
+
+  const languageIds = normalizeSearchLanguages(filters.languages);
+  if (languageIds.length > 0) {
+    // Hosts can set languages in either the listing's arrival-guide editor or
+    // their shared “About your host” profile. Treat either source as a match.
+    const hostProfileLanguageClauses: Prisma.ListingWhereInput[] = languageIds.map((languageId) => ({
+      host: {
+        publicProfile: {
+          path: ["languages"],
+          array_contains: [languageId],
+        },
+      },
+    }));
+    modalFilterClauses.push({
+      OR: [
+        { languages: { hasSome: languageIds } },
+        ...hostProfileLanguageClauses,
+      ],
+    });
+  }
+
+  if (typeof filters.bedrooms === "number" && filters.bedrooms > 0) {
+    modalFilterClauses.push({ bedrooms: { gte: filters.bedrooms } });
+  }
+  if (typeof filters.bathrooms === "number" && filters.bathrooms > 0) {
+    modalFilterClauses.push({ bathrooms: { gte: filters.bathrooms } });
+  }
+  if (typeof filters.beds === "number" && filters.beds > 0) {
+    modalFilterClauses.push({ beds: { gte: filters.beds } });
+  }
+  if (filters.instantBook === true) {
+    modalFilterClauses.push({ instantBook: true, bookingApprovalMode: "INSTANT" });
+  }
+  if (filters.featured === true) {
+    modalFilterClauses.push({ isFeatured: true });
+  }
+
+  const contextAndClauses = [...contextBaseClauses];
+
+  // Coordinate Search with Adaptive Radius Expansion (evaluated against search
+  // context so narrow modal/price filters never expand the geographic radius)
   if (effectiveLat !== undefined && effectiveLng !== undefined) {
     const initialGeoClause = getGeoBoundsClause(effectiveLat, effectiveLng, initialRadius);
     if (filters.radiusKm && filters.radiusKm >= 25) {
       appliedRadius = filters.radiusKm;
-      andClauses.push(initialGeoClause);
+      contextAndClauses.push(initialGeoClause);
     } else {
       const initialCount = await prisma.listing.count({
-        where: { AND: [...baseClauses, initialGeoClause] },
+        where: { AND: [...contextBaseClauses, initialGeoClause] },
       });
 
       if (initialCount >= 3 || initialRadius >= 50) {
         appliedRadius = initialRadius;
-        andClauses.push(initialGeoClause);
+        contextAndClauses.push(initialGeoClause);
       } else {
         // Expand radius: 10km -> 25km -> 50km
         const tiers = [10, 25, 50].filter((t) => t > initialRadius);
@@ -703,7 +709,7 @@ async function searchPublicListings(
         for (const tier of tiers) {
           const tierGeoClause = getGeoBoundsClause(effectiveLat, effectiveLng, tier);
           const count = await prisma.listing.count({
-            where: { AND: [...baseClauses, tierGeoClause] },
+            where: { AND: [...contextBaseClauses, tierGeoClause] },
           });
           chosenTier = tier;
           if (count >= 3) break;
@@ -712,14 +718,14 @@ async function searchPublicListings(
           appliedRadius = chosenTier;
           isRadiusExpanded = true;
         }
-        andClauses.push(getGeoBoundsClause(effectiveLat, effectiveLng, appliedRadius));
+        contextAndClauses.push(getGeoBoundsClause(effectiveLat, effectiveLng, appliedRadius));
       }
     }
   } else if (filters.city && filters.city.trim()) {
     // Text-based fallback when coordinates could not be resolved
     const raw = filters.city.trim();
     const parts = raw.split(/,\s*/).map((p) => p.trim()).filter(Boolean);
-    andClauses.push({
+    contextAndClauses.push({
       OR: [
         { city: { contains: raw, mode: "insensitive" } },
         { district: { contains: raw, mode: "insensitive" } },
@@ -732,7 +738,7 @@ async function searchPublicListings(
   }
 
   if (filters.country && filters.country.trim()) {
-    andClauses.push({
+    contextAndClauses.push({
       country: { contains: filters.country.trim(), mode: "insensitive" },
     });
   }
@@ -752,13 +758,9 @@ async function searchPublicListings(
       blockedDates: string[];
       discounts: unknown;
     }> = await prisma.listing.findMany({
-      // Keep availability eligibility independent of the optional price slider
-      // so the response's absolute price range can still expand again.
-      where: {
-        AND: priceClauses.length
-          ? andClauses.filter((clause) => !priceClauses.includes(clause))
-          : andClauses,
-      },
+      // Keep availability eligibility independent of the optional price/modal
+      // filters so the response's absolute price range can still expand again.
+      where: { AND: contextAndClauses },
       select: {
         id: true,
         guests: true,
@@ -781,7 +783,7 @@ async function searchPublicListings(
         now,
       }).available)
       .map((listing) => listing.id);
-    andClauses.push({ id: { in: eligibleIds } });
+    contextAndClauses.push({ id: { in: eligibleIds } });
   }
 
   // Flexible stays use the same policy engine as an exact booking. Fetching
@@ -792,7 +794,7 @@ async function searchPublicListings(
     const window = flexibleSearchWindow(flexibleCandidates);
     if (window) {
       const candidateListings = await prisma.listing.findMany({
-        where: { AND: andClauses },
+        where: { AND: contextAndClauses },
         select: {
           id: true,
           guests: true,
@@ -837,16 +839,13 @@ async function searchPublicListings(
           unavailableRanges: reservationsByListing.get(listing.id),
         }).available))
         .map((listing) => listing.id);
-      andClauses.push({ id: { in: eligibleIds } });
+      contextAndClauses.push({ id: { in: eligibleIds } });
     }
   }
 
+  const andClauses = [...contextAndClauses, ...modalFilterClauses];
   const where: Prisma.ListingWhereInput = { AND: andClauses };
-  const availablePriceWhere: Prisma.ListingWhereInput = {
-    AND: priceClauses.length
-      ? andClauses.filter((clause) => !priceClauses.includes(clause))
-      : andClauses,
-  };
+  const availablePriceWhere: Prisma.ListingWhereInput = { AND: contextAndClauses };
 
   // Sort order
   let orderBy: Prisma.ListingOrderByWithRelationInput[] = [

@@ -18,6 +18,13 @@ import { useLanguage } from "@/lib/i18n/language-context";
 import { trackListingEvent } from "@/lib/analytics/listing-analytics";
 import { getGoogleMapsUrl, trackGoogleMapsOpen } from "@/lib/location/google-maps";
 import { ListingFilterModal, type ListingFilterValues } from "@/components/listings/listing-filter-modal";
+import {
+  dbMinorToDisplayPrice,
+  formatDisplayFilterPrice,
+  getDisplayPriceBounds,
+  resolveAppliedDisplayPriceRange,
+  toPriceQueryParams,
+} from "@/lib/listings/price-filter";
 import Image from "next/image";
 import type { PublicCampaignContext } from "@/services/campaign-public.service";
 
@@ -431,6 +438,62 @@ export function ListingsResultsClient({
     setActiveFilters(currentFilters);
   }, [currentFilters]);
 
+  const [availablePriceRange, setAvailablePriceRange] = useState<{ min: number; max: number } | undefined>(
+    priceRange,
+  );
+  const searchContextKey = useMemo(
+    () =>
+      JSON.stringify({
+        city: currentFilters.city ?? "",
+        country: currentFilters.country ?? "",
+        placeName: currentFilters.placeName ?? "",
+        lat: currentFilters.lat ?? null,
+        lng: currentFilters.lng ?? null,
+        radiusKm: currentFilters.radiusKm ?? null,
+        placeId: currentFilters.placeId ?? "",
+        locationType: currentFilters.locationType ?? "",
+        checkIn: currentFilters.checkIn ?? "",
+        checkOut: currentFilters.checkOut ?? "",
+        dateMode: currentFilters.dateMode ?? "",
+        dateFlexibility: currentFilters.dateFlexibility ?? null,
+        flexibleDuration: currentFilters.flexibleDuration ?? "",
+        flexibleMonths: currentFilters.flexibleMonths ?? [],
+        guests: currentFilters.guests ?? null,
+        adults: currentFilters.adults ?? null,
+        children: currentFilters.children ?? null,
+        infants: currentFilters.infants ?? null,
+      }),
+    [
+      currentFilters.city,
+      currentFilters.country,
+      currentFilters.placeName,
+      currentFilters.lat,
+      currentFilters.lng,
+      currentFilters.radiusKm,
+      currentFilters.placeId,
+      currentFilters.locationType,
+      currentFilters.checkIn,
+      currentFilters.checkOut,
+      currentFilters.dateMode,
+      currentFilters.dateFlexibility,
+      currentFilters.flexibleDuration,
+      currentFilters.flexibleMonths,
+      currentFilters.guests,
+      currentFilters.adults,
+      currentFilters.children,
+      currentFilters.infants,
+    ],
+  );
+  const prevSearchContextKeyRef = useRef<string>(searchContextKey);
+  useEffect(() => {
+    if (prevSearchContextKeyRef.current !== searchContextKey) {
+      prevSearchContextKeyRef.current = searchContextKey;
+      setAvailablePriceRange(priceRange);
+    } else if (priceRange && priceRange.max > priceRange.min) {
+      setAvailablePriceRange(priceRange);
+    }
+  }, [priceRange, searchContextKey]);
+
   const [activeStatus, setActiveStatus] = useState<"idle" | "loading" | "refining" | "error">(
     hasError ? "error" : "idle"
   );
@@ -479,16 +542,16 @@ export function ListingsResultsClient({
         pets: currentFilters.pets || 0,
         radiusKm: currentFilters.radiusKm || Number(searchParams.get("radius")) || undefined,
         filters: {
-          minPrice: currentFilters.minPrice,
-          maxPrice: currentFilters.maxPrice,
-          propertyType: currentFilters.propertyType,
-          amenities: currentFilters.amenities,
-          bedrooms: currentFilters.bedrooms,
-          bathrooms: currentFilters.bathrooms,
-          beds: currentFilters.beds,
-          instantBook: currentFilters.instantBook,
-          featured: currentFilters.featured,
-          sortBy: currentFilters.sortBy,
+          minPrice: activeFilters.minPrice,
+          maxPrice: activeFilters.maxPrice,
+          propertyType: activeFilters.propertyType,
+          amenities: activeFilters.amenities,
+          bedrooms: activeFilters.bedrooms,
+          bathrooms: activeFilters.bathrooms,
+          beds: activeFilters.beds,
+          instantBook: activeFilters.instantBook,
+          featured: activeFilters.featured,
+          sortBy: activeFilters.sortBy,
         },
       };
       saveLastSearch(searchContext);
@@ -497,6 +560,7 @@ export function ListingsResultsClient({
   }, [
     searchParams,
     currentFilters,
+    activeFilters,
     locationContextName,
     targetCoords,
   ]);
@@ -718,13 +782,58 @@ export function ListingsResultsClient({
     }
   }, [isFilterOpen, currentFilters, priceRange]);
 
-  // Compute active filter count for badge
-  const availableMinPrice = priceRange?.min ?? 0;
-  const availableMaxPrice = priceRange?.max ?? 0;
+  // Compute active filter count and price bounds using the context's un-narrowed inventory
+  const availableMinPrice = availablePriceRange?.min ?? 0;
+  const availableMaxPrice = availablePriceRange?.max ?? 0;
   const effFilters = activeFilters || currentFilters;
+  const currencySymbol = getCurrencySymbol(selectedCurrency);
+  const {
+    availableMin: displayAvailableMin,
+    availableMax: displayAvailableMax,
+    hasPriceRange,
+  } = useMemo(
+    () => getDisplayPriceBounds(availablePriceRange, selectedCurrency),
+    [availablePriceRange, selectedCurrency],
+  );
+  const appliedMinDisplay =
+    typeof effFilters.minPrice === "number" && Number.isFinite(effFilters.minPrice)
+      ? dbMinorToDisplayPrice(effFilters.minPrice, selectedCurrency)
+      : undefined;
+  const appliedMaxDisplay =
+    typeof effFilters.maxPrice === "number" && Number.isFinite(effFilters.maxPrice)
+      ? dbMinorToDisplayPrice(effFilters.maxPrice, selectedCurrency)
+      : undefined;
+  const hasMinPriceFilter = hasPriceRange
+    ? appliedMinDisplay !== undefined && appliedMinDisplay > displayAvailableMin
+    : appliedMinDisplay !== undefined;
+  const hasMaxPriceFilter = hasPriceRange
+    ? appliedMaxDisplay !== undefined && appliedMaxDisplay < displayAvailableMax
+    : appliedMaxDisplay !== undefined;
+  const hasAppliedPriceFilter = hasMinPriceFilter || hasMaxPriceFilter;
+  const appliedPriceChipLabel = useMemo(() => {
+    if (!hasAppliedPriceFilter) return null;
+    if (hasPriceRange) {
+      const clampedMin = Math.min(Math.max(appliedMinDisplay ?? displayAvailableMin, displayAvailableMin), displayAvailableMax);
+      const clampedMax = Math.max(Math.min(appliedMaxDisplay ?? displayAvailableMax, displayAvailableMax), clampedMin);
+      if (clampedMin > displayAvailableMin && clampedMax < displayAvailableMax) {
+        return `${formatDisplayFilterPrice(clampedMin, selectedCurrency)} – ${formatDisplayFilterPrice(clampedMax, selectedCurrency)}`;
+      }
+      if (clampedMin > displayAvailableMin) {
+        return t("listings_from_price", { price: formatDisplayFilterPrice(clampedMin, selectedCurrency) }, `From ${formatDisplayFilterPrice(clampedMin, selectedCurrency)}`);
+      }
+      return t("listings_up_to_price", { price: formatDisplayFilterPrice(clampedMax, selectedCurrency) }, `Up to ${formatDisplayFilterPrice(clampedMax, selectedCurrency)}`);
+    }
+    if (appliedMinDisplay !== undefined && appliedMaxDisplay !== undefined) {
+      return `${formatDisplayFilterPrice(appliedMinDisplay, selectedCurrency)} – ${formatDisplayFilterPrice(appliedMaxDisplay, selectedCurrency)}`;
+    }
+    if (appliedMinDisplay !== undefined) {
+      return t("listings_from_price", { price: formatDisplayFilterPrice(appliedMinDisplay, selectedCurrency) }, `From ${formatDisplayFilterPrice(appliedMinDisplay, selectedCurrency)}`);
+    }
+    return t("listings_up_to_price", { price: formatDisplayFilterPrice(appliedMaxDisplay!, selectedCurrency) }, `Up to ${formatDisplayFilterPrice(appliedMaxDisplay!, selectedCurrency)}`);
+  }, [hasAppliedPriceFilter, hasPriceRange, appliedMinDisplay, appliedMaxDisplay, displayAvailableMin, displayAvailableMax, selectedCurrency, t]);
+
   const activeFilterCount = [
-    typeof effFilters.minPrice === "number" && effFilters.minPrice > availableMinPrice,
-    typeof effFilters.maxPrice === "number" && availableMaxPrice > 0 && effFilters.maxPrice < availableMaxPrice,
+    hasAppliedPriceFilter,
     effFilters.propertyType || (effFilters.propertyTypes ?? []).length > 0,
     effFilters.listingType,
     (effFilters.amenities ?? []).length > 0,
@@ -738,9 +847,8 @@ export function ListingsResultsClient({
     effFilters.pets && effFilters.pets > 0,
   ].filter(Boolean).length;
 
-  const currencySymbol = getCurrencySymbol(selectedCurrency);
   const sliderMin = 0;
-  const sliderMax = priceRange?.max ? Math.ceil(priceRange.max / 100) : 5000;
+  const sliderMax = availablePriceRange?.max ? Math.ceil(availablePriceRange.max / 100) : 5000;
 
   const histogramBars = useMemo(() => {
     const NUM_BINS = 28;
@@ -851,10 +959,14 @@ export function ListingsResultsClient({
       }
 
       // Update active filters state
+      const rawMinPrice = params.get("minPrice");
+      const rawMaxPrice = params.get("maxPrice");
+      const parsedMinPrice = rawMinPrice !== null && rawMinPrice.trim() !== "" ? Number(rawMinPrice) : Number.NaN;
+      const parsedMaxPrice = rawMaxPrice !== null && rawMaxPrice.trim() !== "" ? Number(rawMaxPrice) : Number.NaN;
       const nextFilters: typeof currentFilters = {
         ...activeFilters,
-        minPrice: params.has("minPrice") ? Number(params.get("minPrice")) : undefined,
-        maxPrice: params.has("maxPrice") ? Number(params.get("maxPrice")) : undefined,
+        minPrice: Number.isFinite(parsedMinPrice) ? parsedMinPrice : undefined,
+        maxPrice: Number.isFinite(parsedMaxPrice) ? parsedMaxPrice : undefined,
         propertyType: params.get("propertyType") || undefined,
         propertyTypes: params.get("propertyTypes") ? params.get("propertyTypes")!.split(",") : undefined,
         listingType: params.get("listingType") || undefined,
@@ -871,6 +983,10 @@ export function ListingsResultsClient({
       };
       setActiveFilters(nextFilters);
 
+      const mapBoundsChanged =
+        "neLat" in overrides || "neLng" in overrides || "swLat" in overrides || "swLng" in overrides;
+      const shouldRefreshPriceRange = mapBoundsChanged || !availablePriceRange;
+
       const cacheKey = buildNormalizedSearchKey(params);
       const cached = clientSearchCache.get(cacheKey);
       const now = Date.now();
@@ -879,6 +995,7 @@ export function ListingsResultsClient({
         setTotal(cached.total);
         setCurrentPage(1);
         setHasMore(1 < cached.totalPages);
+        setSelectedPropertyId((prev) => (prev && cached.items.some((l) => l.id === prev) ? prev : null));
         setActiveStatus("idle");
         return;
       }
@@ -892,7 +1009,11 @@ export function ListingsResultsClient({
       activeAbortControllerRef.current = controller;
 
       try {
-        const res = await fetch(`/api/v1/listings?${queryString}`, {
+        const apiParams = new URLSearchParams(queryString);
+        if (shouldRefreshPriceRange) {
+          apiParams.set("includePriceRange", "true");
+        }
+        const res = await fetch(`/api/v1/listings?${apiParams.toString()}`, {
           credentials: "same-origin",
           signal: controller.signal,
         });
@@ -919,6 +1040,10 @@ export function ListingsResultsClient({
           setTotal(resTotal);
           setCurrentPage(1);
           setHasMore(1 < resTotalPages);
+          setSelectedPropertyId((prev) => (prev && items.some((l) => l.id === prev) ? prev : null));
+          if (shouldRefreshPriceRange && data.priceRange && data.priceRange.max > data.priceRange.min) {
+            setAvailablePriceRange(data.priceRange);
+          }
           setActiveStatus("idle");
         } else {
           const payload = await res.json().catch(() => null);
@@ -935,7 +1060,7 @@ export function ListingsResultsClient({
         setActiveStatus("error");
       }
     },
-    [searchParams, pathname, activeFilters, allListings.length]
+    [searchParams, pathname, activeFilters, allListings.length, availablePriceRange]
   );
 
   // Popstate listener for browser Back / Forward
@@ -943,6 +1068,26 @@ export function ListingsResultsClient({
     const handlePopState = () => {
       if (typeof window === "undefined") return;
       const sp = new URLSearchParams(window.location.search);
+      const rawMin = sp.get("minPrice");
+      const rawMax = sp.get("maxPrice");
+      setActiveFilters((prev) => ({
+        ...prev,
+        minPrice: rawMin !== null && rawMin.trim() !== "" && Number.isFinite(Number(rawMin)) ? Number(rawMin) : undefined,
+        maxPrice: rawMax !== null && rawMax.trim() !== "" && Number.isFinite(Number(rawMax)) ? Number(rawMax) : undefined,
+        propertyType: sp.get("propertyType") || undefined,
+        propertyTypes: sp.get("propertyTypes") ? sp.get("propertyTypes")!.split(",") : undefined,
+        listingType: sp.get("listingType") || undefined,
+        amenities: sp.get("amenities") ? sp.get("amenities")!.split(",") : undefined,
+        accessibility: sp.get("accessibility") ? sp.get("accessibility")!.split(",") : undefined,
+        languages: sp.get("languages") ? sp.get("languages")!.split(",") : undefined,
+        bedrooms: sp.has("bedrooms") ? Number(sp.get("bedrooms")) : undefined,
+        bathrooms: sp.has("bathrooms") ? Number(sp.get("bathrooms")) : undefined,
+        beds: sp.has("beds") ? Number(sp.get("beds")) : undefined,
+        instantBook: sp.get("instantBook") === "true",
+        featured: sp.get("featured") === "true",
+        pets: sp.has("pets") ? Number(sp.get("pets")) : undefined,
+        sortBy: (sp.get("sortBy") as SortBy) || "recommended",
+      }));
       const cacheKey = buildNormalizedSearchKey(sp);
       const cached = clientSearchCache.get(cacheKey);
       if (cached && Date.now() - cached.timestamp < CLIENT_CACHE_TTL_MS) {
@@ -1042,10 +1187,16 @@ export function ListingsResultsClient({
   };
 
   const handleNewFilterApply = (filters: ListingFilterValues) => {
-    const selectedMinPrice = filters.minPrice ?? Math.round(availableMinPrice / 100);
-    const selectedMaxPrice = filters.maxPrice ?? Math.round(availableMaxPrice / 100);
-    const absoluteMinPrice = Math.round(availableMinPrice / 100);
-    const absoluteMaxPrice = Math.round(availableMaxPrice / 100);
+    const { minPrice: nextMinPrice, maxPrice: nextMaxPrice } = toPriceQueryParams({
+      minPrice: filters.minPrice,
+      maxPrice: filters.maxPrice,
+      availableMin: displayAvailableMin,
+      availableMax: displayAvailableMax,
+      hasPriceRange,
+      displayCurrency: selectedCurrency,
+      fallbackMinMinor: effFilters.minPrice,
+      fallbackMaxMinor: effFilters.maxPrice,
+    });
     setIsFilterOpen(false);
     trackListingEvent({
       eventType: "listing_filter_applied",
@@ -1054,8 +1205,8 @@ export function ListingsResultsClient({
       resultCount: total,
     });
     executeFilterQuery({
-      minPrice: selectedMinPrice > absoluteMinPrice ? selectedMinPrice * 100 : null,
-      maxPrice: absoluteMaxPrice > 0 && selectedMaxPrice < absoluteMaxPrice ? selectedMaxPrice * 100 : null,
+      minPrice: nextMinPrice,
+      maxPrice: nextMaxPrice,
       propertyType: null,
       propertyTypes: filters.propertyTypes.length ? filters.propertyTypes.join(",") : null,
       listingType: filters.listingType || null,
@@ -1296,6 +1447,21 @@ export function ListingsResultsClient({
 
             {/* Vertical divider line */}
             <div className="h-4.5 w-px bg-zinc-200 shrink-0 mx-0.5" aria-hidden="true" />
+
+            {/* Active Price Range Chip */}
+            {hasAppliedPriceFilter && appliedPriceChipLabel && (
+              <button
+                type="button"
+                onClick={() => {
+                  executeFilterQuery({ minPrice: null, maxPrice: null });
+                }}
+                className="flex h-[32px] sm:h-[34px] items-center justify-center gap-1.5 rounded-full bg-[#1f1f1f] text-white text-[12px] sm:text-[13px] font-normal px-3 sm:px-3.5 hover:bg-[#727272] transition-all shrink-0 cursor-pointer whitespace-nowrap"
+                aria-label={`Remove ${appliedPriceChipLabel} filter`}
+              >
+                <span>{appliedPriceChipLabel}</span>
+                <span className="text-zinc-300 hover:text-white font-normal text-[11px] ml-0.5" aria-hidden="true">✕</span>
+              </button>
+            )}
 
             {/* Active Featured Chip */}
             {(activeFilters.featured || currentFilters.featured) && (
@@ -1796,31 +1962,49 @@ export function ListingsResultsClient({
         </button>
       )}
 
-      {isFilterOpen && <ListingFilterModal
-        open={isFilterOpen}
-        onClose={() => setIsFilterOpen(false)}
-        onApply={handleNewFilterApply}
-        initialFilters={{
-          minPrice: currentFilters.minPrice ? Math.round(currentFilters.minPrice / 100) : Math.round(availableMinPrice / 100),
-          maxPrice: currentFilters.maxPrice ? Math.round(currentFilters.maxPrice / 100) : Math.round(availableMaxPrice / 100),
-          propertyTypes: currentFilters.propertyTypes ?? (currentFilters.propertyType ? [currentFilters.propertyType] : []),
-          listingType: currentFilters.listingType === "ROOM" ? "ROOM" : currentFilters.listingType ? "ENTIRE_PLACE" : "",
-          amenities: currentFilters.amenities ?? [],
-          accessibility: currentFilters.accessibility ?? [],
-          languages: currentFilters.languages ?? [],
-          bedrooms: currentFilters.bedrooms ?? 0,
-          beds: currentFilters.beds ?? 0,
-          bathrooms: currentFilters.bathrooms ?? 0,
-          instantBook: currentFilters.instantBook ?? false,
-          featured: currentFilters.featured ?? false,
-          pets: Boolean(currentFilters.pets && currentFilters.pets > 0),
-        }}
-        availablePriceRange={priceRange}
-        currencySymbol={currencySymbol}
-        baseSearchParams={searchParams.toString()}
-        currentTotal={total}
-        isApplying={isPending}
-      />}
+      {isFilterOpen && (() => {
+        const initialPriceRange = resolveAppliedDisplayPriceRange({
+          appliedMinMinor: effFilters.minPrice,
+          appliedMaxMinor: effFilters.maxPrice,
+          availableMin: displayAvailableMin,
+          availableMax: displayAvailableMax,
+          hasPriceRange,
+          displayCurrency: selectedCurrency,
+        });
+        const liveSearchParams =
+          typeof window !== "undefined" && window.location.search
+            ? window.location.search.replace(/^\?/, "")
+            : searchParams.toString();
+
+        return (
+          <ListingFilterModal
+            open={isFilterOpen}
+            onClose={() => setIsFilterOpen(false)}
+            onApply={handleNewFilterApply}
+            initialFilters={{
+              minPrice: initialPriceRange.minPrice,
+              maxPrice: initialPriceRange.maxPrice,
+              propertyTypes: effFilters.propertyTypes ?? (effFilters.propertyType ? [effFilters.propertyType] : []),
+              listingType: effFilters.listingType === "ROOM" ? "ROOM" : effFilters.listingType ? "ENTIRE_PLACE" : "",
+              amenities: effFilters.amenities ?? [],
+              accessibility: effFilters.accessibility ?? [],
+              languages: effFilters.languages ?? [],
+              bedrooms: effFilters.bedrooms ?? 0,
+              beds: effFilters.beds ?? 0,
+              bathrooms: effFilters.bathrooms ?? 0,
+              instantBook: effFilters.instantBook ?? false,
+              featured: effFilters.featured ?? false,
+              pets: Boolean(effFilters.pets && effFilters.pets > 0),
+            }}
+            availablePriceRange={availablePriceRange}
+            currencyCode={selectedCurrency}
+            currencySymbol={currencySymbol}
+            baseSearchParams={liveSearchParams}
+            currentTotal={total}
+            isApplying={isPending}
+          />
+        );
+      })()}
     </>
   );
 }

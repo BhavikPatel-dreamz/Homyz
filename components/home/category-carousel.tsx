@@ -133,6 +133,9 @@ function HomePropertySectionComponent({
   const displayTitle = getTranslatedSectionTitle(title, t);
   const [activeIndex, setActiveIndex] = useState(0);
   const [pageCount, setPageCount] = useState(4);
+  const [canScroll, setCanScroll] = useState(false);
+  const [atStart, setAtStart] = useState(true);
+  const [atEnd, setAtEnd] = useState(true);
   const containerRef = useRef<HTMLDivElement>(null);
   const slideStepRef = useRef<number>(260);
   const scrollRafRef = useRef<number | null>(null);
@@ -177,6 +180,9 @@ function HomePropertySectionComponent({
     if (!slideStep) return;
 
     const maxScroll = Math.max(0, track.scrollWidth - track.clientWidth);
+    const isScrollable = maxScroll > 2;
+    const isAtStart = track.scrollLeft <= 2;
+    const isAtEnd = track.scrollLeft >= maxScroll - 2;
     const count = Math.max(1, Math.round(maxScroll / slideStep) + 1);
     const nextIndex = Math.min(
       count - 1,
@@ -184,6 +190,9 @@ function HomePropertySectionComponent({
     );
 
     const visibleDots = Math.min(count, 6);
+    setCanScroll((current) => current === isScrollable ? current : isScrollable);
+    setAtStart((current) => current === isAtStart ? current : isAtStart);
+    setAtEnd((current) => current === isAtEnd ? current : isAtEnd);
     setPageCount((prev) => (prev !== visibleDots ? visibleDots : prev));
     setActiveIndex((prev) => {
       const bounded = Math.min(nextIndex, visibleDots - 1);
@@ -200,6 +209,9 @@ function HomePropertySectionComponent({
       if (!track || !slideStep) return;
 
       const maxScroll = Math.max(0, track.scrollWidth - track.clientWidth);
+      const isScrollable = maxScroll > 2;
+      const isAtStart = track.scrollLeft <= 2;
+      const isAtEnd = track.scrollLeft >= maxScroll - 2;
       const count = Math.max(1, Math.round(maxScroll / slideStep) + 1);
       const nextIndex = Math.min(
         count - 1,
@@ -212,6 +224,9 @@ function HomePropertySectionComponent({
       }
 
       const visibleDots = Math.min(count, 6);
+      setCanScroll((current) => current === isScrollable ? current : isScrollable);
+      setAtStart((current) => current === isAtStart ? current : isAtStart);
+      setAtEnd((current) => current === isAtEnd ? current : isAtEnd);
       setPageCount((prev) => (prev !== visibleDots ? visibleDots : prev));
       setActiveIndex((prev) => {
         const bounded = Math.min(nextIndex, visibleDots - 1);
@@ -257,11 +272,7 @@ function HomePropertySectionComponent({
     const maxScroll = Math.max(0, track.scrollWidth - track.clientWidth);
     if (maxScroll <= 0) return;
 
-    if (track.scrollLeft <= 15) {
-      track.scrollTo({ left: maxScroll, behavior: "smooth" });
-    } else {
-      track.scrollBy({ left: -slideStep, behavior: "smooth" });
-    }
+    track.scrollBy({ left: -slideStep, behavior: "smooth" });
   };
 
   const handleNext = () => {
@@ -284,8 +295,6 @@ function HomePropertySectionComponent({
     if (track.scrollLeft >= maxScroll - 15) {
       if (hasMore && !isLoadingMore && onLoadMore) {
         void onLoadMore();
-      } else {
-        track.scrollTo({ left: 0, behavior: "smooth" });
       }
     } else {
       track.scrollBy({ left: slideStep, behavior: "smooth" });
@@ -311,12 +320,14 @@ function HomePropertySectionComponent({
             </Link>
           )}
         </div>
-        <div className="hidden sm:flex w-[112px] shrink-0 items-center justify-end gap-3">
+        {(canScroll || hasMore) && (
+        <div className="hidden sm:flex shrink-0 items-center justify-end gap-2">
           <button
             type="button"
             aria-label="Previous items"
             onClick={handlePrev}
-            className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full border border-[#727272] bg-white text-[#1f1f1f] transition-[width,background-color] duration-200 hover:w-[60px] hover:bg-[#f3f4f5] focus-visible:w-[60px] focus-visible:bg-[#f3f4f5] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1f1f1f] focus-visible:ring-offset-2 active:w-[60px]"
+            disabled={atStart}
+            className="flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full border border-zinc-200 bg-white text-[#1f1f1f] shadow-sm transition-colors duration-150 hover:bg-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1f1f1f] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-35"
           >
             <svg
               aria-hidden="true"
@@ -337,7 +348,8 @@ function HomePropertySectionComponent({
             type="button"
             aria-label="Next items"
             onClick={handleNext}
-            className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full border border-[#727272] bg-white text-[#1f1f1f] transition-[width,background-color] duration-200 hover:w-[60px] hover:bg-[#f3f4f5] focus-visible:w-[60px] focus-visible:bg-[#f3f4f5] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1f1f1f] focus-visible:ring-offset-2 active:w-[60px]"
+            disabled={atEnd && !hasMore}
+            className="flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full border border-zinc-200 bg-white text-[#1f1f1f] shadow-sm transition-colors duration-150 hover:bg-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1f1f1f] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-35"
           >
             <svg
               aria-hidden="true"
@@ -355,13 +367,14 @@ function HomePropertySectionComponent({
             </svg>
           </button>
         </div>
+        )}
       </div>
 
       {/* Horizontally scrollable, snap-aligned card track */}
       <div
         ref={containerRef}
         onScroll={handleScroll}
-        className="no-scrollbar grid snap-x snap-mandatory grid-flow-col gap-2.5 overflow-x-auto overscroll-x-contain auto-cols-[calc((100%-0.75rem)/2.16)] sm:gap-3 sm:auto-cols-[calc((100%-2rem)/3)] md:gap-4 md:auto-cols-[calc((100%-2rem)/3)] lg:gap-4 lg:auto-cols-[calc((100%-3rem)/4)] xl:gap-5 xl:auto-cols-[calc((100%-5rem)/5)] 2xl:gap-6 2xl:auto-cols-[calc((100%-7.5rem)/6)]"
+        className="no-scrollbar grid snap-x snap-mandatory grid-flow-col gap-3 overflow-x-auto overscroll-x-contain auto-cols-[calc((100%-0.75rem)/2.16)] sm:gap-3 sm:auto-cols-[calc((100%-2rem)/3)] md:gap-4 md:auto-cols-[calc((100%-3rem)/4)] lg:auto-cols-[calc((100%-4rem)/5)] xl:auto-cols-[calc((100%-5rem)/6)] 2xl:auto-cols-[calc((100%-6rem)/7)]"
       >
         {displayCards.map((card) => (
           <div key={card.id} className="min-w-0 snap-start">

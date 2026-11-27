@@ -495,7 +495,7 @@ export function HeroSection({ onSearch, isSearching: externalIsSearching = false
         persistVisitorCountry(loc);
 
         setIsLocating(false);
-        setDesktopPanel(null);
+        setDesktopPanel(isMobileSearchOpen ? null : "checkIn");
         if (isMobileSearchOpen) setIsMobileSearchOpen(false);
       },
       (err) => {
@@ -670,7 +670,7 @@ export function HeroSection({ onSearch, isSearching: externalIsSearching = false
     }
     setSuggestions({ primaryCity: null, places: [], districts: [], cities: [], properties: [] });
     setSuggestIndex(-1);
-    setDesktopPanel(null);
+    setDesktopPanel(isMobileSearchOpen ? null : "checkIn");
     if (isMobileSearchOpen) setIsMobileSearchOpen(false);
   }, [allSuggestItems, isMobileSearchOpen]);
 
@@ -835,7 +835,6 @@ export function HeroSection({ onSearch, isSearching: externalIsSearching = false
                 type="button"
                 onClick={() => {
                   selectSuggestion(primaryCity);
-                  setDesktopPanel(null);
                 }}
                 className={`flex w-full items-center justify-between gap-3 text-left rounded-2xl p-2.5 transition-all cursor-pointer ${suggestIndex === getIndexForLabel(primaryCity.name || primaryCity.city)
                   ? "bg-[#fcdf9c]/40 ring-1 ring-[#fcdf9c]"
@@ -874,7 +873,6 @@ export function HeroSection({ onSearch, isSearching: externalIsSearching = false
                       type="button"
                       onClick={() => {
                         selectSuggestion(p);
-                        setDesktopPanel(null);
                       }}
                       className={`flex w-full items-center justify-between gap-3 text-left rounded-2xl p-2.5 transition-all cursor-pointer ${suggestIndex === idx ? "bg-[#fcdf9c]/40 ring-1 ring-[#fcdf9c]" : "hover:bg-zinc-100/80"
                         }`}
@@ -914,7 +912,6 @@ export function HeroSection({ onSearch, isSearching: externalIsSearching = false
                       type="button"
                       onClick={() => {
                         selectSuggestion(d);
-                        setDesktopPanel(null);
                       }}
                       className={`flex w-full items-center justify-between gap-3 text-left rounded-2xl p-2.5 transition-all cursor-pointer ${suggestIndex === idx ? "bg-[#fcdf9c]/40 ring-1 ring-[#fcdf9c]" : "hover:bg-zinc-100/80"
                         }`}
@@ -951,7 +948,6 @@ export function HeroSection({ onSearch, isSearching: externalIsSearching = false
                     type="button"
                     onClick={() => {
                       selectSuggestion(c);
-                      setDesktopPanel(null);
                     }}
                     className={`flex w-full items-center justify-between gap-3 text-left rounded-2xl p-2.5 transition-all cursor-pointer ${suggestIndex === idx ? "bg-[#fcdf9c]/40 ring-1 ring-[#fcdf9c]" : "hover:bg-zinc-100/80"
                       }`}
@@ -995,7 +991,6 @@ export function HeroSection({ onSearch, isSearching: externalIsSearching = false
                       type="button"
                       onClick={() => {
                         selectSuggestion(p.title);
-                        setDesktopPanel(null);
                       }}
                       className={`flex w-full items-center justify-between gap-3 text-left rounded-2xl p-2.5 transition-all cursor-pointer ${suggestIndex === idx ? "bg-[#fcdf9c]/40 ring-1 ring-[#fcdf9c]" : "hover:bg-zinc-100/80"
                         }`}
@@ -1064,7 +1059,6 @@ export function HeroSection({ onSearch, isSearching: externalIsSearching = false
                   type="button"
                   onClick={() => {
                     selectSuggestion(term);
-                    setDesktopPanel(null);
                   }}
                   className="flex w-full items-center gap-3 text-left rounded-2xl p-2.5 transition-colors hover:bg-zinc-100/80 cursor-pointer"
                 >
@@ -1092,7 +1086,6 @@ export function HeroSection({ onSearch, isSearching: externalIsSearching = false
                     type="button"
                     onClick={() => {
                       selectSuggestion(d);
-                      setDesktopPanel(null);
                     }}
                     className="flex w-full items-center justify-between gap-3 text-left rounded-2xl p-2.5 transition-colors hover:bg-zinc-100/80 cursor-pointer"
                   >
@@ -1203,11 +1196,11 @@ export function HeroSection({ onSearch, isSearching: externalIsSearching = false
 
       {/* Desktop / Tablet Hero Section (screens >= md) */}
       <section
-        className={`relative isolate hidden min-h-[512px] w-full items-center rounded-[60px] bg-[#ddd] lg:flex ${desktopPanel ? "z-[60]" : "z-20"
+        className={`relative isolate hidden min-h-[380px] w-full items-center rounded-[40px] bg-[#ddd] lg:flex xl:min-h-[400px] ${desktopPanel ? "z-[60]" : "z-20"
           }`}
       >
         {/* Background Travel Imagery */}
-        <div className="absolute inset-0 z-0 overflow-hidden rounded-[32px] lg:rounded-[60px]">
+        <div className="absolute inset-0 z-0 overflow-hidden rounded-[32px] lg:rounded-[40px]">
           <Image
             alt="Traveler with backpack planning journey"
             className="object-cover"
@@ -1223,7 +1216,7 @@ export function HeroSection({ onSearch, isSearching: externalIsSearching = false
 
         {/* Hero Content & Search Bar */}
         <div className="relative z-10 w-full px-7 sm:px-12 lg:px-8 xl:px-8">
-          <h1 className="mb-11 max-w-[470px] text-[32px] leading-[1.12] text-[#1f1f1f] md:text-[34px] lg:text-[42px] lg:leading-[1.08] xl:text-[48px]">
+          <h1 className="mb-7 max-w-[470px] text-[32px] leading-[1.12] text-[#1f1f1f] md:text-[34px] lg:text-[40px] lg:leading-[1.08] xl:text-[44px]">
             <span className="block font-light">{t("home_hero_title_line_one", "Book cozy stays")}</span>
             <span className="block font-medium">{t("home_hero_title_line_two", "that feel like home")}</span>
           </h1>
@@ -1294,10 +1287,8 @@ export function HeroSection({ onSearch, isSearching: externalIsSearching = false
                         const itm = allSuggestItems[suggestIndex];
                         if (itm.raw) selectSuggestion(itm.raw);
                         else selectSuggestion(itm.label);
-                        setDesktopPanel(null);
                       } else if (cities.length > 0) {
                         selectSuggestion(cities[0]);
-                        setDesktopPanel(null);
                       } else {
                         handleSearchSubmit(event);
                       }
@@ -1442,6 +1433,7 @@ export function HeroSection({ onSearch, isSearching: externalIsSearching = false
                         setCheckIn(start);
                         setCheckOut(end);
                         if (start && !end) setDesktopPanel("checkOut");
+                        if (start && end) setDesktopPanel("who");
                       }}
                       preferences={datePreferences}
                       onPreferencesChange={(nextPreferences) => {

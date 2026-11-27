@@ -26,6 +26,10 @@ export function ExpandedSearchBar() {
   const containerRef = useRef<HTMLDivElement>(null);
   const destinationInputRef = useRef<HTMLInputElement>(null);
 
+  const toggleField = (field: "where" | "when" | "who") => {
+    setActiveField(activeField === field ? null : field);
+  };
+
   // Auto-focus input when Where is selected
   useEffect(() => {
     if (activeField === "where") {
@@ -71,11 +75,11 @@ export function ExpandedSearchBar() {
         <div
           role="button"
           tabIndex={0}
-          onClick={() => setActiveField("where")}
+          onClick={() => toggleField("where")}
           onKeyDown={(e) => {
             if (e.key === "Enter" || e.key === " ") {
               e.preventDefault();
-              setActiveField("where");
+              toggleField("where");
             }
           }}
           className={`relative z-10 flex h-full flex-[1.4] flex-col justify-center rounded-full px-7 text-left transition-all duration-200 cursor-pointer ${
@@ -98,7 +102,13 @@ export function ExpandedSearchBar() {
               placeholder={t("home_search_where_placeholder", "Search destinations")}
               value={destination}
               onChange={(e) => setDestination(e.target.value)}
-              onFocus={() => setActiveField("where")}
+              onFocus={() => {
+                if (activeField !== "where") setActiveField("where");
+              }}
+              onClick={(e) => {
+                e.stopPropagation();
+                toggleField("where");
+              }}
               onKeyDown={(e) => {
                 if (e.key === "Enter") {
                   e.preventDefault();
@@ -136,11 +146,11 @@ export function ExpandedSearchBar() {
         <div
           role="button"
           tabIndex={0}
-          onClick={() => setActiveField("when")}
+          onClick={() => toggleField("when")}
           onKeyDown={(e) => {
             if (e.key === "Enter" || e.key === " ") {
               e.preventDefault();
-              setActiveField("when");
+              toggleField("when");
             }
           }}
           className={`relative z-10 flex h-full flex-1 flex-col justify-center rounded-full px-6 text-left transition-all duration-200 cursor-pointer ${
@@ -175,11 +185,11 @@ export function ExpandedSearchBar() {
         <div
           role="button"
           tabIndex={0}
-          onClick={() => setActiveField("who")}
+          onClick={() => toggleField("who")}
           onKeyDown={(e) => {
             if (e.key === "Enter" || e.key === " ") {
               e.preventDefault();
-              setActiveField("who");
+              toggleField("who");
             }
           }}
           className={`relative z-10 flex h-full flex-[1.4] items-center justify-between rounded-full pl-6 pr-2.5 text-left transition-all duration-200 cursor-pointer ${
@@ -245,4 +255,3 @@ export function ExpandedSearchBar() {
     </div>
   );
 }
-

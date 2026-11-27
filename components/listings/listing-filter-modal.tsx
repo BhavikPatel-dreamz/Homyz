@@ -1,11 +1,17 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type ComponentPropsWithoutRef, type RefObject } from "react";
+import { useEffect, useMemo, useRef, useState, type ComponentPropsWithoutRef, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type RefObject } from "react";
 import { ModalOverlay } from "@/components/ui/modal-overlay";
 import { AmenityIcon } from "@/components/ui/amenity-icon";
 import { CANONICAL_AMENITIES, getAmenityTranslationKey } from "@/lib/constants/amenities";
 import { LANGUAGE_OPTIONS } from "@/lib/utils/language-options";
 import { useLanguage } from "@/lib/i18n/language-context";
+import { LISTING_CURRENCY } from "@/lib/currency";
+import {
+  formatDisplayFilterPrice,
+  getDisplayPriceBounds,
+  toPriceQueryParams,
+} from "@/lib/listings/price-filter";
 
 export type ListingFilterValues = {
   minPrice?: number;
@@ -29,6 +35,7 @@ type Props = {
   onApply: (filters: ListingFilterValues) => void;
   initialFilters: ListingFilterValues;
   availablePriceRange?: { min: number; max: number };
+  currencyCode?: string;
   currencySymbol: string;
   baseSearchParams: string;
   currentTotal: number;
@@ -124,22 +131,77 @@ function ChevronIcon({ open, className = "" }: { open: boolean; className?: stri
   );
 }
 
-export function ListingFilterModal({ open, onClose, onApply, initialFilters, availablePriceRange, currencySymbol, baseSearchParams, currentTotal, isApplying = false }: Props) {
-  const availableMin = Math.max(0, Math.round((availablePriceRange?.min ?? 0) / 100));
-  const availableMax = Math.max(availableMin, Math.round((availablePriceRange?.max ?? 0) / 100));
-  const hasPriceRange = availableMax > availableMin;
+function normaliseFilters(
+  filters: ListingFilterValues,
+  availableMin: number,
+  availableMax: number,
+  hasPriceRange: boolean,
+): ListingFilterValues {
+  if (!hasPriceRange) {
+    return copyFilters(filters);
+  }
+  const minPrice = Math.min(Math.max(filters.minPrice ?? availableMin, availableMin), availableMax);
+  const maxPrice = Math.max(Math.min(filters.maxPrice ?? availableMax, availableMax), minPrice);
+  return {
+    ...copyFilters(filters),
+    minPrice,
+    maxPrice,
+  };
+}
+
+export function ListingFilterModal({ open, onClose, onApply, initialFilters, availablePriceRange, currencyCode = LISTING_CURRENCY, currencySymbol, baseSearchParams, currentTotal, isApplying = false }: Props) {
+  const { availableMin, availableMax, hasPriceRange } = getDisplayPriceBounds(availablePriceRange, currencyCode);
   const closeRef = useRef<HTMLButtonElement>(null);
   const dialogRef = useRef<HTMLElement>(null);
   const scrollAreaRef = useRef<HTMLDivElement>(null);
+  const sliderTrackRef = useRef<HTMLDivElement>(null);
   const accessibilitySectionRef = useRef<HTMLDivElement>(null);
   const languagesSectionRef = useRef<HTMLDivElement>(null);
   const restoreFocusRef = useRef<HTMLElement | null>(null);
+  const wasOpenRef = useRef(open);
   const [draft, setDraft] = useState(() => copyFilters(initialFilters));
+  const [minInput, setMinInput] = useState(() => {
+    const init = normaliseFilters(initialFilters, availableMin, availableMax, hasPriceRange);
+    return hasPriceRange ? String(init.minPrice ?? availableMin) : "";
+  });
+  const [maxInput, setMaxInput] = useState(() => {
+    const init = normaliseFilters(initialFilters, availableMin, availableMax, hasPriceRange);
+    return hasPriceRange ? String(init.maxPrice ?? availableMax) : "";
+  });
+  const [isDraggingRange, setIsDraggingRange] = useState(false);
+  const [activeThumb, setActiveThumb] = useState<"min" | "max" | null>(null);
   const [showAllAmenities, setShowAllAmenities] = useState(false);
   const [showAccessibility, setShowAccessibility] = useState(false);
   const [showLanguages, setShowLanguages] = useState(false);
   const [draftCount, setDraftCount] = useState<number | null>(null);
   const [isCounting, setIsCounting] = useState(false);
+
+  // Sync draft state from applied initialFilters whenever the modal opens
+  useEffect(() => {
+    if (open && !wasOpenRef.current) {
+      const nextDraft = copyFilters(initialFilters);
+      const nextNormalised = normaliseFilters(nextDraft, availableMin, availableMax, hasPriceRange);
+      setDraft(nextDraft);
+      setMinInput(hasPriceRange ? String(nextNormalised.minPrice ?? availableMin) : "");
+      setMaxInput(hasPriceRange ? String(nextNormalised.maxPrice ?? availableMax) : "");
+      setDraftCount(null);
+      setIsCounting(false);
+      setIsDraggingRange(false);
+      setActiveThumb(null);
+    }
+    wasOpenRef.current = open;
+  }, [open, initialFilters, availableMin, availableMax, hasPriceRange]);
+
+  useEffect(() => {
+    if (!isDraggingRange) return;
+    const stopDragging = () => setIsDraggingRange(false);
+    window.addEventListener("pointerup", stopDragging);
+    window.addEventListener("pointercancel", stopDragging);
+    return () => {
+      window.removeEventListener("pointerup", stopDragging);
+      window.removeEventListener("pointercancel", stopDragging);
+    };
+  }, [isDraggingRange]);
 
   const scrollAccordionToTop = (sectionRef: RefObject<HTMLDivElement | null>) => {
     window.requestAnimationFrame(() => {
@@ -194,37 +256,55 @@ export function ListingFilterModal({ open, onClose, onApply, initialFilters, ava
     };
   }, [open, onClose]);
 
-  const normalisedDraft = useMemo(() => ({
-    ...draft,
-    minPrice: Math.min(Math.max(draft.minPrice ?? availableMin, availableMin), availableMax),
-    maxPrice: Math.max(Math.min(draft.maxPrice ?? availableMax, availableMax), availableMin),
-  }), [draft, availableMin, availableMax]);
-  const normalisedInitialFilters = useMemo(() => ({
-    ...initialFilters,
-    minPrice: Math.min(Math.max(initialFilters.minPrice ?? availableMin, availableMin), availableMax),
-    maxPrice: Math.max(Math.min(initialFilters.maxPrice ?? availableMax, availableMax), availableMin),
-  }), [initialFilters, availableMin, availableMax]);
+  const normalisedDraft = useMemo(
+    () => normaliseFilters(draft, availableMin, availableMax, hasPriceRange),
+    [draft, availableMin, availableMax, hasPriceRange],
+  );
+  const normalisedInitialFilters = useMemo(
+    () => normaliseFilters(initialFilters, availableMin, availableMax, hasPriceRange),
+    [initialFilters, availableMin, availableMax, hasPriceRange],
+  );
   const hasDraftChanges = filterSignature(normalisedDraft) !== filterSignature(normalisedInitialFilters);
 
-  const clearAll = () => setDraft({
-    minPrice: availableMin,
-    maxPrice: availableMax,
-    propertyTypes: [],
-    listingType: "",
-    amenities: [],
-    accessibility: [],
-    languages: [],
-    bedrooms: 0,
-    beds: 0,
-    bathrooms: 0,
-    instantBook: false,
-    featured: false,
-    pets: false,
-  });
+  const resetPriceToDefault = () => {
+    setDraft((previous) => ({
+      ...previous,
+      minPrice: hasPriceRange ? availableMin : undefined,
+      maxPrice: hasPriceRange ? availableMax : undefined,
+    }));
+    setMinInput(hasPriceRange ? String(availableMin) : "");
+    setMaxInput(hasPriceRange ? String(availableMax) : "");
+  };
+
+  const clearAll = () => {
+    setDraft({
+      minPrice: hasPriceRange ? availableMin : undefined,
+      maxPrice: hasPriceRange ? availableMax : undefined,
+      propertyTypes: [],
+      listingType: "",
+      amenities: [],
+      accessibility: [],
+      languages: [],
+      bedrooms: 0,
+      beds: 0,
+      bathrooms: 0,
+      instantBook: false,
+      featured: false,
+      pets: false,
+    });
+    setMinInput(hasPriceRange ? String(availableMin) : "");
+    setMaxInput(hasPriceRange ? String(availableMax) : "");
+  };
 
   useEffect(() => {
-    if (!open || !hasDraftChanges) return;
+    if (!open || !hasDraftChanges) {
+      setDraftCount(null);
+      setIsCounting(false);
+      return;
+    }
+    if (isDraggingRange) return;
     const controller = new AbortController();
+    setIsCounting(true);
     const timer = window.setTimeout(async () => {
       const params = new URLSearchParams(baseSearchParams);
       ADVANCED_FILTER_KEYS.forEach((key) => params.delete(key));
@@ -232,8 +312,16 @@ export function ListingFilterModal({ open, onClose, onApply, initialFilters, ava
       params.set("page", "1");
       params.set("limit", "1");
       params.set("countOnly", "true");
-      if (normalisedDraft.minPrice > availableMin) params.set("minPrice", String(normalisedDraft.minPrice * 100));
-      if (normalisedDraft.maxPrice < availableMax) params.set("maxPrice", String(normalisedDraft.maxPrice * 100));
+      const { minPrice: queryMinPrice, maxPrice: queryMaxPrice } = toPriceQueryParams({
+        minPrice: normalisedDraft.minPrice,
+        maxPrice: normalisedDraft.maxPrice,
+        availableMin,
+        availableMax,
+        hasPriceRange,
+        displayCurrency: currencyCode,
+      });
+      if (queryMinPrice !== null) params.set("minPrice", String(queryMinPrice));
+      if (queryMaxPrice !== null) params.set("maxPrice", String(queryMaxPrice));
       if (normalisedDraft.propertyTypes.length) params.set("propertyTypes", normalisedDraft.propertyTypes.join(","));
       if (normalisedDraft.listingType) params.set("listingType", normalisedDraft.listingType);
       if (normalisedDraft.amenities.length) params.set("amenities", normalisedDraft.amenities.join(","));
@@ -243,20 +331,21 @@ export function ListingFilterModal({ open, onClose, onApply, initialFilters, ava
       if (normalisedDraft.instantBook) params.set("instantBook", "true");
       if (normalisedDraft.featured) params.set("featured", "true");
       if (normalisedDraft.pets) params.set("pets", "1");
-      setIsCounting(true);
       try {
         const response = await fetch(`/api/v1/listings?${params}`, { credentials: "same-origin", signal: controller.signal });
         if (!response.ok) return;
         const payload = await response.json();
-        setDraftCount(payload.pagination?.total ?? payload.total ?? 0);
+        if (!controller.signal.aborted) {
+          setDraftCount(payload.pagination?.total ?? payload.total ?? 0);
+        }
       } catch (error) {
         if ((error as Error).name !== "AbortError") setDraftCount(null);
       } finally {
-        setIsCounting(false);
+        if (!controller.signal.aborted) setIsCounting(false);
       }
-    }, 350);
+    }, 250);
     return () => { window.clearTimeout(timer); controller.abort(); };
-  }, [open, hasDraftChanges, baseSearchParams, normalisedDraft, availableMin, availableMax]);
+  }, [open, hasDraftChanges, isDraggingRange, baseSearchParams, normalisedDraft, availableMin, availableMax, hasPriceRange, currencyCode, initialFilters.minPrice, initialFilters.maxPrice]);
 
   const { t } = useLanguage();
   if (!open) return null;
@@ -265,14 +354,120 @@ export function ListingFilterModal({ open, onClose, onApply, initialFilters, ava
   const accessibilityAmenities = CANONICAL_AMENITIES.filter((amenity) => amenity.category === "accessibility");
   const shownCount = hasDraftChanges ? (draftCount ?? currentTotal) : currentTotal;
 
-  const updatePrice = (key: "minPrice" | "maxPrice", rawValue: string) => {
-    if (rawValue === "") return setDraft((previous) => ({ ...previous, [key]: key === "minPrice" ? availableMin : availableMax }));
+  const updateSliderPrice = (key: "minPrice" | "maxPrice", rawValue: string) => {
     const value = Number(rawValue);
     if (!Number.isFinite(value)) return;
     const bounded = Math.min(availableMax, Math.max(availableMin, Math.round(value)));
-    setDraft((previous) => key === "minPrice"
-      ? { ...previous, minPrice: Math.min(bounded, previous.maxPrice ?? availableMax) }
-      : { ...previous, maxPrice: Math.max(bounded, previous.minPrice ?? availableMin) });
+    if (key === "minPrice") {
+      const nextMin = Math.min(bounded, normalisedDraft.maxPrice ?? availableMax);
+      setDraft((previous) => ({ ...previous, minPrice: nextMin }));
+      setMinInput(String(nextMin));
+    } else {
+      const nextMax = Math.max(bounded, normalisedDraft.minPrice ?? availableMin);
+      setDraft((previous) => ({ ...previous, maxPrice: nextMax }));
+      setMaxInput(String(nextMax));
+    }
+  };
+
+  const handleTrackPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (!hasPriceRange || !sliderTrackRef.current) return;
+    const target = event.target as HTMLElement | null;
+    if (target?.tagName === "INPUT") return;
+    const rect = sliderTrackRef.current.getBoundingClientRect();
+    if (rect.width <= 0) return;
+    const ratio = Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width));
+    const clickedValue = Math.round(availableMin + ratio * (availableMax - availableMin));
+    const currentMin = normalisedDraft.minPrice ?? availableMin;
+    const currentMax = normalisedDraft.maxPrice ?? availableMax;
+    const distToMin = Math.abs(clickedValue - currentMin);
+    const distToMax = Math.abs(clickedValue - currentMax);
+    if (distToMin <= distToMax && clickedValue <= currentMax) {
+      setActiveThumb("min");
+      updateSliderPrice("minPrice", String(clickedValue));
+    } else {
+      setActiveThumb("max");
+      updateSliderPrice("maxPrice", String(clickedValue));
+    }
+  };
+
+  const handleManualInputChange = (key: "minPrice" | "maxPrice", rawValue: string) => {
+    const digits = rawValue.replace(/[^0-9]/g, "");
+    if (key === "minPrice") {
+      setMinInput(digits);
+      if (digits !== "") {
+        const parsed = Number(digits);
+        const currentMax = normalisedDraft.maxPrice ?? availableMax;
+        if (Number.isFinite(parsed) && parsed >= availableMin && parsed <= currentMax) {
+          setDraft((previous) => ({ ...previous, minPrice: parsed }));
+        }
+      }
+    } else {
+      setMaxInput(digits);
+      if (digits !== "") {
+        const parsed = Number(digits);
+        const currentMin = normalisedDraft.minPrice ?? availableMin;
+        if (Number.isFinite(parsed) && parsed <= availableMax && parsed >= currentMin) {
+          setDraft((previous) => ({ ...previous, maxPrice: parsed }));
+        }
+      }
+    }
+  };
+
+  const commitPriceInput = (key: "minPrice" | "maxPrice") => {
+    if (!hasPriceRange) return;
+    if (key === "minPrice") {
+      const currentMax = normalisedDraft.maxPrice ?? availableMax;
+      if (minInput.trim() === "") {
+        setDraft((previous) => ({ ...previous, minPrice: availableMin }));
+        setMinInput(String(availableMin));
+        return;
+      }
+      const parsed = Number(minInput);
+      const clamped = Number.isFinite(parsed)
+        ? Math.min(Math.max(Math.round(parsed), availableMin), currentMax)
+        : availableMin;
+      setDraft((previous) => ({ ...previous, minPrice: clamped }));
+      setMinInput(String(clamped));
+    } else {
+      const currentMin = normalisedDraft.minPrice ?? availableMin;
+      if (maxInput.trim() === "") {
+        setDraft((previous) => ({ ...previous, maxPrice: availableMax }));
+        setMaxInput(String(availableMax));
+        return;
+      }
+      const parsed = Number(maxInput);
+      const clamped = Number.isFinite(parsed)
+        ? Math.max(Math.min(Math.round(parsed), availableMax), currentMin)
+        : availableMax;
+      setDraft((previous) => ({ ...previous, maxPrice: clamped }));
+      setMaxInput(String(clamped));
+    }
+  };
+
+  const handleManualInputKeyDown = (key: "minPrice" | "maxPrice", event: ReactKeyboardEvent<HTMLInputElement>) => {
+    if (event.key === "Enter") {
+      commitPriceInput(key);
+    }
+  };
+
+  const handleApplyClick = () => {
+    if (!hasPriceRange) {
+      onApply(normalisedDraft);
+      return;
+    }
+    const rawMin = minInput.trim() === "" ? availableMin : Number(minInput);
+    const rawMax = maxInput.trim() === "" ? availableMax : Number(maxInput);
+    const clampedMin = Number.isFinite(rawMin)
+      ? Math.min(Math.max(Math.round(rawMin), availableMin), availableMax)
+      : (normalisedDraft.minPrice ?? availableMin);
+    const clampedMax = Number.isFinite(rawMax)
+      ? Math.max(Math.min(Math.round(rawMax), availableMax), clampedMin)
+      : Math.max(normalisedDraft.maxPrice ?? availableMax, clampedMin);
+    onApply({
+      ...normalisedDraft,
+      minPrice: clampedMin,
+      maxPrice: clampedMax,
+    });
   };
 
   const propertyTypeLabels = new Map<string, string>([
@@ -283,14 +478,20 @@ export function ListingFilterModal({ open, onClose, onApply, initialFilters, ava
   ]);
   const languageLabels = new Map(FILTER_LANGUAGE_OPTIONS.map((language) => [language.id, language.name]));
   const selectedFilters: Array<{ id: string; label: string; clear: () => void }> = [];
-  const priceChanged = normalisedDraft.minPrice > availableMin || normalisedDraft.maxPrice < availableMax;
+  const priceChanged = hasPriceRange
+    ? (normalisedDraft.minPrice ?? availableMin) > availableMin || (normalisedDraft.maxPrice ?? availableMax) < availableMax
+    : normalisedDraft.minPrice !== undefined || normalisedDraft.maxPrice !== undefined;
   if (priceChanged) {
-    const label = normalisedDraft.minPrice > availableMin && normalisedDraft.maxPrice < availableMax
-      ? `${currencySymbol}${normalisedDraft.minPrice.toLocaleString()} – ${currencySymbol}${normalisedDraft.maxPrice.toLocaleString()}`
-      : normalisedDraft.minPrice > availableMin
-        ? t("listings_from_price", { price: `${currencySymbol}${normalisedDraft.minPrice.toLocaleString()}` }, `From ${currencySymbol}${normalisedDraft.minPrice.toLocaleString()}`)
-        : t("listings_up_to_price", { price: `${currencySymbol}${normalisedDraft.maxPrice.toLocaleString()}` }, `Up to ${currencySymbol}${normalisedDraft.maxPrice.toLocaleString()}`);
-    selectedFilters.push({ id: "price", label, clear: () => setDraft((previous) => ({ ...previous, minPrice: availableMin, maxPrice: availableMax })) });
+    const draftMin = normalisedDraft.minPrice ?? availableMin;
+    const draftMax = normalisedDraft.maxPrice ?? availableMax;
+    const hasMinFilter = hasPriceRange ? draftMin > availableMin : normalisedDraft.minPrice !== undefined;
+    const hasMaxFilter = hasPriceRange ? draftMax < availableMax : normalisedDraft.maxPrice !== undefined;
+    const label = hasMinFilter && hasMaxFilter
+      ? `${formatDisplayFilterPrice(draftMin, currencyCode)} – ${formatDisplayFilterPrice(draftMax, currencyCode)}`
+      : hasMinFilter
+        ? t("listings_from_price", { price: formatDisplayFilterPrice(draftMin, currencyCode) }, `From ${formatDisplayFilterPrice(draftMin, currencyCode)}`)
+        : t("listings_up_to_price", { price: formatDisplayFilterPrice(draftMax, currencyCode) }, `Up to ${formatDisplayFilterPrice(draftMax, currencyCode)}`);
+    selectedFilters.push({ id: "price", label, clear: resetPriceToDefault });
   }
   if (normalisedDraft.listingType) selectedFilters.push({ id: "listingType", label: normalisedDraft.listingType === "ROOM" ? t("listings_room", "Room") : t("listings_entire_home", "Entire home"), clear: () => setDraft((previous) => ({ ...previous, listingType: "" })) });
   normalisedDraft.propertyTypes.forEach((type) => selectedFilters.push({ id: `type-${type}`, label: propertyTypeLabels.get(type) ?? type, clear: () => setDraft((previous) => ({ ...previous, propertyTypes: previous.propertyTypes.filter((item) => item !== type) })) }));
@@ -358,18 +559,76 @@ export function ListingFilterModal({ open, onClose, onApply, initialFilters, ava
           <div className="border-b border-zinc-200 py-7">
             <h3 className="text-lg font-medium text-[#1F1F1F]">{t("listings_price_range", "Price range")}</h3>
             <p className="mt-1 text-sm text-[#727272]">{t("listings_price_subtitle", "Nightly price, before taxes and fees")}</p>
-            {hasPriceRange ? <>
+            {hasPriceRange ? (() => {
+              const sliderMinVal = normalisedDraft.minPrice ?? availableMin;
+              const sliderMaxVal = normalisedDraft.maxPrice ?? availableMax;
+              const rangeSpan = availableMax - availableMin;
+              const minZIndex =
+                sliderMinVal >= availableMax
+                  ? "z-30"
+                  : sliderMaxVal <= availableMin
+                    ? "z-20"
+                    : sliderMinVal === sliderMaxVal
+                      ? sliderMinVal > (availableMin + availableMax) / 2
+                        ? "z-30"
+                        : "z-20"
+                      : activeThumb === "min"
+                        ? "z-30"
+                        : "z-20";
+              const maxZIndex = minZIndex === "z-30" ? "z-20" : "z-30";
+
+              return <>
               <div className="mt-7 h-14 border-b border-zinc-300" aria-hidden="true"><div className="flex h-full items-end gap-1">{Array.from({ length: 32 }, (_, index) => <span key={index} className="flex-1 rounded-t bg-zinc-300" style={{ height: `${18 + Math.round(70 * Math.sin((index / 31) * Math.PI))}%` }} />)}</div></div>
-              <div className="relative mt-1 h-9">
-                <div className="absolute top-4 h-1 rounded bg-zinc-200" style={{ left: 0, right: 0 }} />
-                <div className="absolute top-4 h-1 rounded bg-zinc-950" style={{ left: `${((normalisedDraft.minPrice - availableMin) / (availableMax - availableMin)) * 100}%`, right: `${100 - ((normalisedDraft.maxPrice - availableMin) / (availableMax - availableMin)) * 100}%` }} />
-                <input type="range" min={availableMin} max={availableMax} step={Math.max(1, Math.round((availableMax - availableMin) / 200))} value={normalisedDraft.minPrice} onChange={(event) => updatePrice("minPrice", event.target.value)} aria-label="Minimum price" className="absolute inset-0 z-10 h-9 w-full cursor-pointer appearance-none bg-transparent [&::-webkit-slider-runnable-track]:h-1 [&::-webkit-slider-runnable-track]:bg-transparent [&::-webkit-slider-thumb]:mt-[-6px] [&::-webkit-slider-thumb]:size-5 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:border [&::-webkit-slider-thumb]:border-zinc-300 [&::-webkit-slider-thumb]:bg-white [&::-webkit-slider-thumb]:shadow-md [&::-moz-range-track]:h-1 [&::-moz-range-track]:bg-transparent [&::-moz-range-thumb]:size-5 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border [&::-moz-range-thumb]:border-zinc-300 [&::-moz-range-thumb]:bg-white" />
-                <input type="range" min={availableMin} max={availableMax} step={Math.max(1, Math.round((availableMax - availableMin) / 200))} value={normalisedDraft.maxPrice} onChange={(event) => updatePrice("maxPrice", event.target.value)} aria-label="Maximum price" className="pointer-events-none absolute inset-0 z-20 h-9 w-full appearance-none bg-transparent [&::-webkit-slider-runnable-track]:h-1 [&::-webkit-slider-runnable-track]:bg-transparent [&::-webkit-slider-thumb]:pointer-events-auto [&::-webkit-slider-thumb]:mt-[-6px] [&::-webkit-slider-thumb]:size-5 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:border [&::-webkit-slider-thumb]:border-zinc-300 [&::-webkit-slider-thumb]:bg-white [&::-webkit-slider-thumb]:shadow-md [&::-moz-range-track]:h-1 [&::-moz-range-track]:bg-transparent [&::-moz-range-thumb]:pointer-events-auto [&::-moz-range-thumb]:size-5 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border [&::-moz-range-thumb]:border-zinc-300 [&::-moz-range-thumb]:bg-white" />
+              <div ref={sliderTrackRef} onPointerDown={handleTrackPointerDown} className="relative mt-1 h-9 touch-none cursor-pointer">
+                <div className="pointer-events-none absolute top-4 h-1 rounded bg-zinc-200" style={{ left: 0, right: 0 }} />
+                <div className="pointer-events-none absolute top-4 h-1 rounded bg-zinc-950" style={{ left: `${((sliderMinVal - availableMin) / rangeSpan) * 100}%`, right: `${100 - ((sliderMaxVal - availableMin) / rangeSpan) * 100}%` }} />
+                <input
+                  type="range"
+                  min={availableMin}
+                  max={availableMax}
+                  step={1}
+                  value={sliderMinVal}
+                  onPointerDown={() => { setActiveThumb("min"); setIsDraggingRange(true); }}
+                  onChange={(event) => updateSliderPrice("minPrice", event.target.value)}
+                  aria-label="Minimum price"
+                  className={`pointer-events-none absolute inset-0 ${minZIndex} h-9 w-full appearance-none bg-transparent [&::-webkit-slider-runnable-track]:h-1 [&::-webkit-slider-runnable-track]:bg-transparent [&::-webkit-slider-thumb]:pointer-events-auto [&::-webkit-slider-thumb]:mt-[-6px] [&::-webkit-slider-thumb]:size-5 [&::-webkit-slider-thumb]:cursor-grab [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:border [&::-webkit-slider-thumb]:border-zinc-300 [&::-webkit-slider-thumb]:bg-white [&::-webkit-slider-thumb]:shadow-md [&::-moz-range-track]:h-1 [&::-moz-range-track]:bg-transparent [&::-moz-range-thumb]:pointer-events-auto [&::-moz-range-thumb]:size-5 [&::-moz-range-thumb]:cursor-grab [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border [&::-moz-range-thumb]:border-zinc-300 [&::-moz-range-thumb]:bg-white`}
+                />
+                <input
+                  type="range"
+                  min={availableMin}
+                  max={availableMax}
+                  step={1}
+                  value={sliderMaxVal}
+                  onPointerDown={() => { setActiveThumb("max"); setIsDraggingRange(true); }}
+                  onChange={(event) => updateSliderPrice("maxPrice", event.target.value)}
+                  aria-label="Maximum price"
+                  className={`pointer-events-none absolute inset-0 ${maxZIndex} h-9 w-full appearance-none bg-transparent [&::-webkit-slider-runnable-track]:h-1 [&::-webkit-slider-runnable-track]:bg-transparent [&::-webkit-slider-thumb]:pointer-events-auto [&::-webkit-slider-thumb]:mt-[-6px] [&::-webkit-slider-thumb]:size-5 [&::-webkit-slider-thumb]:cursor-grab [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:border [&::-webkit-slider-thumb]:border-zinc-300 [&::-webkit-slider-thumb]:bg-white [&::-webkit-slider-thumb]:shadow-md [&::-moz-range-track]:h-1 [&::-moz-range-track]:bg-transparent [&::-moz-range-thumb]:pointer-events-auto [&::-moz-range-thumb]:size-5 [&::-moz-range-thumb]:cursor-grab [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border [&::-moz-range-thumb]:border-zinc-300 [&::-moz-range-thumb]:bg-white`}
+                />
               </div>
               <div className="mt-5 grid grid-cols-2 gap-3">
-                {([["minPrice", t("listings_minimum", "Minimum")], ["maxPrice", t("listings_maximum", "Maximum")]] as const).map(([key, label]) => <label key={key} className="rounded-xl border border-zinc-300 px-3 py-2 focus-within:border-zinc-950 focus-within:ring-1 focus-within:ring-zinc-950"><span className="block text-[11px] font-medium text-[#727272]">{label}</span><span className="mt-0.5 flex items-center gap-1"><span className="text-sm text-[#727272]">{currencySymbol}</span><input inputMode="numeric" value={normalisedDraft[key]} onChange={(event) => updatePrice(key, event.target.value.replace(/[^0-9]/g, ""))} className="min-w-0 w-full bg-transparent text-sm font-medium outline-none" /></span></label>)}
+                {([
+                  ["minPrice", t("listings_minimum", "Minimum"), minInput],
+                  ["maxPrice", t("listings_maximum", "Maximum"), maxInput],
+                ] as const).map(([key, label, inputValue]) => (
+                  <label key={key} className="rounded-xl border border-zinc-300 px-3 py-2 focus-within:border-zinc-950 focus-within:ring-1 focus-within:ring-zinc-950">
+                    <span className="block text-[11px] font-medium text-[#727272]">{label}</span>
+                    <span className="mt-0.5 flex items-center gap-1">
+                      <span className="text-sm text-[#727272]">{currencySymbol}</span>
+                      <input
+                        inputMode="numeric"
+                        aria-label={label}
+                        value={inputValue}
+                        onChange={(event) => handleManualInputChange(key, event.target.value)}
+                        onBlur={() => commitPriceInput(key)}
+                        onKeyDown={(event) => handleManualInputKeyDown(key, event)}
+                        className="min-w-0 w-full bg-transparent text-sm font-medium outline-none"
+                      />
+                    </span>
+                  </label>
+                ))}
               </div>
-            </> : <p className="mt-5 rounded-xl bg-zinc-50 p-4 text-sm text-zinc-600">{t("listings_price_controls_unavailable", "Price controls become available when matching homes have prices.")}</p>}
+            </>;
+            })() : <p className="mt-5 rounded-xl bg-zinc-50 p-4 text-sm text-zinc-600">{t("listings_price_controls_unavailable", "Price controls become available when matching homes have prices.")}</p>}
           </div>
 
           <div className="space-y-4 border-b border-zinc-200 py-7">
@@ -421,7 +680,7 @@ export function ListingFilterModal({ open, onClose, onApply, initialFilters, ava
 
         <footer className="flex shrink-0 items-center justify-between gap-4 border-t border-zinc-200 bg-white px-5 py-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:px-6">
           <button type="button" onClick={clearAll} className="text-sm font-medium underline underline-offset-2 hover:text-zinc-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-950">{t("listings_clear_all", "Clear all")}</button>
-          <button type="button" disabled={isApplying || (hasDraftChanges && isCounting)} onClick={() => onApply(normalisedDraft)} className="min-h-12 rounded-full bg-[#FCDF9C] px-5 text-sm font-medium text-[#1f1f1f] hover:text-white transition hover:bg-[#1f1f1f] disabled:cursor-wait disabled:opacity-60 focus-visible:outline-none focus-visible:outline-offset-2 focus-visible:outline-zinc-950">{hasDraftChanges && isCounting ? t("listings_finding_places", "Finding places…") : shownCount === 1 ? t("listings_show_place", { count: shownCount }, "Show 1 place") : t("listings_show_places", { count: shownCount.toLocaleString() }, `Show ${shownCount.toLocaleString()} places`)}</button>
+          <button type="button" disabled={isApplying || (hasDraftChanges && isCounting)} onClick={handleApplyClick} className="min-h-12 rounded-full bg-[#FCDF9C] px-5 text-sm font-medium text-[#1f1f1f] hover:text-white transition hover:bg-[#1f1f1f] disabled:cursor-wait disabled:opacity-60 focus-visible:outline-none focus-visible:outline-offset-2 focus-visible:outline-zinc-950">{hasDraftChanges && isCounting ? t("listings_finding_places", "Finding places…") : shownCount === 1 ? t("listings_show_place", { count: shownCount }, "Show 1 place") : t("listings_show_places", { count: shownCount.toLocaleString() }, `Show ${shownCount.toLocaleString()} places`)}</button>
         </footer>
       </section>
     </ModalOverlay>

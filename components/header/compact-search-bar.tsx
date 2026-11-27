@@ -9,12 +9,19 @@ export function CompactSearchBar() {
     compactDestination,
     compactDates,
     compactGuests,
+    activeField,
+    isExpanded,
     setIsExpanded,
     setActiveField,
     setIsMobileSearchOpen,
   } = useHeaderSearch();
 
   const handleOpenDesktop = (field: "where" | "when" | "who") => {
+    if (isExpanded && activeField === field) {
+      setActiveField(null);
+      setIsExpanded(false);
+      return;
+    }
     setIsExpanded(true);
     setActiveField(field);
   };
@@ -72,7 +79,7 @@ export function CompactSearchBar() {
             e.stopPropagation();
             handleOpenDesktop("where");
           }}
-          className="ml-0.5 flex size-8 shrink-0 items-center justify-center rounded-full bg-[#e31c5f] text-white shadow-sm transition-colors duration-200 hover:bg-[#c91550] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e31c5f] focus-visible:ring-offset-2"
+          className="ml-0.5 flex size-8 shrink-0 items-center justify-center rounded-full bg-[#FCDF9C] text-[#1F1F1F] shadow-sm transition-colors duration-150 hover:bg-[#f3cf77] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d9a52c] focus-visible:ring-offset-2"
         >
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" className="size-3.5">
             <circle cx="11" cy="11" r="7" />

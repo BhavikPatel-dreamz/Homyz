@@ -200,8 +200,9 @@ export const GET = apiHandler(async (req) => {
     limit: numberParam("limit"),
   });
 
+  const includePriceRange = sp.get("includePriceRange") === "true" && !countOnly;
   const hasFilters = Boolean(
-    countOnly || validated.city || validated.country || destination || placeName || lat !== undefined || lng !== undefined || guests || adults || children || infants || propertyType || propertyTypes?.length || listingType || minPrice || maxPrice ||
+    countOnly || includePriceRange || validated.city || validated.country || destination || placeName || lat !== undefined || lng !== undefined || guests || adults || children || infants || propertyType || propertyTypes?.length || listingType || minPrice !== undefined || maxPrice !== undefined ||
     checkIn || checkOut || dateMode || dateFlexibility !== undefined || flexibleDuration || flexibleMonths?.length || amenities || bedrooms || bathrooms || beds ||
     instantBook || featured || pets || accessibilityFeatures || languages ||
     sortBy || mapBounds,
@@ -212,9 +213,7 @@ export const GET = apiHandler(async (req) => {
         ...validated,
         destination,
         countOnly,
-        // This endpoint exposes pagination only; slider bounds are produced by
-        // the server-rendered listings page, so skip the extra aggregate here.
-        includePriceRange: false,
+        includePriceRange,
         skip,
         take,
       })
