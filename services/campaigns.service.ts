@@ -561,7 +561,7 @@ class CampaignsService {
       : null;
     const validActorId = userExists ? actor.id : null;
 
-    await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
+    const result = await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
       // 1. Create CmsContent
       const content = await tx.cmsContent.create({
         data: {
@@ -606,7 +606,7 @@ class CampaignsService {
 
       // 4. Record audit log
       await auditService.record({
-        actorId: actor.id,
+        actorId: validActorId ?? undefined,
         actorEmail: actor.email,
         action: "CMS_CAMPAIGN_CREATE",
         resourceType: "CMS_CAMPAIGN",
@@ -687,7 +687,7 @@ class CampaignsService {
       : null;
     const validActorId = userExists ? actor.id : null;
 
-    await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
+    const result = await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
       // 1. Create new immutable version
       const newVersion = await tx.cmsContentVersion.create({
         data: {
@@ -724,7 +724,7 @@ class CampaignsService {
 
       // 3. Audit log
       await auditService.record({
-        actorId: actor.id,
+        actorId: validActorId ?? undefined,
         actorEmail: actor.email,
         action: "CMS_CAMPAIGN_DRAFT_UPDATE",
         resourceType: "CMS_CAMPAIGN",
@@ -805,7 +805,7 @@ class CampaignsService {
       : null;
     const validActorId = userExists ? actor.id : null;
 
-    await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
+    const result = await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
       // 1. Create new immutable version
       const newVersion = await tx.cmsContentVersion.create({
         data: {
@@ -860,7 +860,7 @@ class CampaignsService {
 
       // 4. Audit log
       await auditService.record({
-        actorId: actor.id,
+        actorId: validActorId ?? undefined,
         actorEmail: actor.email,
         action: "CMS_CAMPAIGN_PUBLISH",
         resourceType: "CMS_CAMPAIGN",
@@ -959,7 +959,7 @@ class CampaignsService {
       });
 
       await auditService.record({
-        actorId: actor.id,
+        actorId: validActorId ?? undefined,
         actorEmail: actor.email,
         action: "CMS_CAMPAIGN_PUBLISH",
         resourceType: "CMS_CAMPAIGN",
@@ -1015,7 +1015,7 @@ class CampaignsService {
     });
 
     await auditService.record({
-      actorId: actor.id,
+      actorId: validActorId ?? undefined,
       actorEmail: actor.email,
       action: "CMS_CAMPAIGN_PAUSE",
       resourceType: "CMS_CAMPAIGN",
@@ -1097,7 +1097,7 @@ class CampaignsService {
     });
 
     await auditService.record({
-      actorId: actor.id,
+      actorId: validActorId ?? undefined,
       actorEmail: actor.email,
       action: "CMS_CAMPAIGN_RESUME",
       resourceType: "CMS_CAMPAIGN",
@@ -1160,7 +1160,7 @@ class CampaignsService {
     });
 
     await auditService.record({
-      actorId: actor.id,
+      actorId: validActorId ?? undefined,
       actorEmail: actor.email,
       action: "CMS_CAMPAIGN_UNPUBLISH",
       resourceType: "CMS_CAMPAIGN",

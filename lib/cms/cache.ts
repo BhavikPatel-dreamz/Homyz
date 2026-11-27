@@ -3,6 +3,41 @@ import { deleteCacheByPattern, incrCounter } from "@/lib/redis/cache";
 import { CACHE_KEYS } from "@/lib/redis/keys";
 
 /**
+ * Cache mutations may also be run by a scheduler or an integration test, both
+ * of which are outside Next's route/server-action revalidation context. The
+ * Redis namespace bump remains authoritative in those environments; attempting
+ * to call Next's APIs would otherwise turn an already committed CMS mutation
+ * into a false failure. Real Next cache failures still propagate.
+ */
+function isMissingNextRevalidationContext(error: unknown) {
+  return error instanceof Error && error.message.includes("static generation store missing");
+}
+
+function revalidatePathWhenAvailable(path: string, type?: "page" | "layout") {
+  try {
+    revalidatePath(path, type);
+  } catch (error) {
+    if (isMissingNextRevalidationContext(error)) {
+      console.warn(`[cms-cache] Next route cache revalidation skipped outside a Next request: ${path}`);
+      return;
+    }
+    throw error;
+  }
+}
+
+function revalidateTagWhenAvailable(tag: string) {
+  try {
+    revalidateTag(tag, "max");
+  } catch (error) {
+    if (isMissingNextRevalidationContext(error)) {
+      console.warn(`[cms-cache] Next data cache revalidation skipped outside a Next request: ${tag}`);
+      return;
+    }
+    throw error;
+  }
+}
+
+/**
  * Makes every public homepage variant stale after a published homepage
  * mutation. The namespace bump is the authoritative operation: requests that
  * began before it can only repopulate the old versioned key. The narrow
@@ -25,9 +60,9 @@ export async function invalidateHomepageCache(options: { featuredDestinations?: 
     await Promise.all(operations);
     // The homepage route is intentionally dynamic, but this also clears any
     // Next.js client/router route entry created before the CMS mutation.
-    revalidatePath("/");
-    revalidatePath("/listings");
-    revalidatePath("/sitemap.xml");
+    revalidatePathWhenAvailable("/");
+    revalidatePathWhenAvailable("/listings");
+    revalidatePathWhenAvailable("/sitemap.xml");
   } catch (err) {
     console.error("[cms-cache] Homepage cache invalidation failed after a published mutation:", err);
     throw err;
@@ -41,10 +76,10 @@ export async function invalidateHomepageCache(options: { featuredDestinations?: 
 export async function invalidateCmsCache(type: string, slug?: string | null) {
   try {
     // Invalidate global CMS cache tag
-    revalidateTag("cms-content", "max");
-    revalidateTag(`cms-${type.toLowerCase()}`, "max");
+    revalidateTagWhenAvailable("cms-content");
+    revalidateTagWhenAvailable(`cms-${type.toLowerCase()}`);
     if (slug) {
-      revalidateTag(`cms-${type.toLowerCase()}-${slug}`, "max");
+      revalidateTagWhenAvailable(`cms-${type.toLowerCase()}-${slug}`);
     }
 
   } catch (err) {
@@ -75,17 +110,17 @@ export async function invalidateCmsCache(type: string, slug?: string | null) {
           deleteCacheByPattern("homyz:cms:sitemap:doc:*"),
         ]);
         if (slug) {
-          revalidatePath(`/${slug}`);
+          revalidatePathWhenAvailable(`/${slug}`);
         }
-        revalidatePath("/sitemap.xml");
+        revalidatePathWhenAvailable("/sitemap.xml");
         break;
       case "FAQ_ITEM":
       case "FAQ_CATEGORY":
-        revalidatePath("/help");
+        revalidatePathWhenAvailable("/help");
         break;
       case "NAVIGATION_CONFIG":
       case "FOOTER_CONFIG":
-        revalidatePath("/", "layout");
+        revalidatePathWhenAvailable("/", "layout");
         break;
       default:
         break;
@@ -118,17 +153,17 @@ export async function invalidateSeoCache(options: { paths?: string[]; includeRoo
   }
 
   try {
-    revalidateTag("cms-seo", "max");
-    revalidateTag("cms-sitemap", "max");
-    revalidatePath("/sitemap.xml");
-    revalidatePath("/robots.txt");
+    revalidateTagWhenAvailable("cms-seo");
+    revalidateTagWhenAvailable("cms-sitemap");
+    revalidatePathWhenAvailable("/sitemap.xml");
+    revalidatePathWhenAvailable("/robots.txt");
     if (options.includeRootLayout) {
-      revalidateTag("app-settings", "max");
-      revalidatePath("/", "layout");
+      revalidateTagWhenAvailable("app-settings");
+      revalidatePathWhenAvailable("/", "layout");
     }
     const uniquePaths = [...new Set((options.paths || []).map((p) => p.trim()).filter((p) => p.startsWith("/")))];
     for (const path of uniquePaths) {
-      revalidatePath(path);
+      revalidatePathWhenAvailable(path);
     }
   } catch (err) {
     console.warn("[cms-cache] SEO Next.js cache revalidation warning:", err);
