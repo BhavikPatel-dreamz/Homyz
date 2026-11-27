@@ -88,6 +88,17 @@ export function UnifiedGuestHeader({ showBottomBorder }: UnifiedGuestHeaderProps
 
   const menuRef = useRef<HTMLDivElement>(null);
   const headerRef = useRef<HTMLElement>(null);
+  const [isListingsFilterDocked, setIsListingsFilterDocked] = useState<boolean>(false);
+
+  useEffect(() => {
+    if (!isListingsPage) return;
+    const handleDockChange = (event: Event) => {
+      const detail = (event as CustomEvent<{ docked?: boolean }>).detail;
+      setIsListingsFilterDocked(Boolean(detail?.docked));
+    };
+    window.addEventListener("homyz:listings-sticky-dock", handleDockChange);
+    return () => window.removeEventListener("homyz:listings-sticky-dock", handleDockChange);
+  }, [isListingsPage]);
 
   // Observe the hero search boundary instead of processing every scroll event.
   // The hero stays mounted, so the header can transition without layout shifts.
@@ -223,14 +234,22 @@ export function UnifiedGuestHeader({ showBottomBorder }: UnifiedGuestHeaderProps
     <>
       <header
         ref={headerRef}
-        className={`sticky top-0 ${isSearchExpanded ? "z-[90]" : "z-40"} w-full bg-white text-[#1F1F1F] shadow-[0_1px_8px_rgba(0,0,0,0.08)] ${isSearchExpanded ? "shadow-[0_4px_24px_rgba(0,0,0,0.10)]" : showCompactSearch ? "shadow-[0_3px_14px_rgba(0,0,0,0.08)]" : ""} transition-all duration-300 ease-[cubic-bezier(0.2,0,0,1)] ${
+        data-guest-header="true"
+        data-search-expanded={isSearchExpanded ? "true" : undefined}
+        className={`sticky top-0 ${isSearchExpanded ? "z-[90]" : "z-40"} w-full bg-white text-[#1F1F1F] transition-all duration-200 ease-[cubic-bezier(0.2,0,0,1)] ${
           isSearchExpanded
-            ? "h-[200px] shadow-[0_4px_24px_rgba(0,0,0,0.06)]"
+            ? "h-[200px] shadow-[0_4px_24px_rgba(0,0,0,0.08)]"
             : isListingsPage
-            ? "h-[72px] sm:h-20 lg:h-[96px]"
+            ? isListingsFilterDocked
+              ? "h-[68px] sm:h-[74px] lg:h-[80px] border-b border-zinc-200/60 shadow-none"
+              : "h-[68px] sm:h-[74px] lg:h-[80px] border-b border-zinc-200/80 shadow-[0_1px_6px_rgba(0,0,0,0.04)]"
             : usesCompactHomeHeader
-            ? "min-h-[78px] pt-[env(safe-area-inset-top)] lg:h-[96px] lg:min-h-0 lg:pt-0"
-            : "min-h-[80px]"
+            ? "min-h-[78px] pt-[env(safe-area-inset-top)] lg:h-[96px] lg:min-h-0 lg:pt-0 shadow-[0_1px_8px_rgba(0,0,0,0.08)]"
+            : "min-h-[80px] shadow-[0_1px_8px_rgba(0,0,0,0.08)]"
+        } ${
+          !isSearchExpanded && !isListingsPage && showCompactSearch
+            ? "shadow-[0_3px_14px_rgba(0,0,0,0.08)]"
+            : ""
         }`}
       >
         {usesCompactHomeHeader && (
@@ -318,7 +337,11 @@ export function UnifiedGuestHeader({ showBottomBorder }: UnifiedGuestHeaderProps
           className={`mx-auto box-border w-full max-w-[1600px] items-center justify-between px-6 ${
             isListingsPage || usesCompactHomeHeader ? "hidden lg:flex" : "flex"
           } ${
-            isListingsPage || usesCompactHomeHeader
+            isListingsPage
+              ? isSearchExpanded
+                ? "h-[84px]"
+                : "h-full"
+              : usesCompactHomeHeader
               ? "h-[88px] lg:h-[96px]"
               : "h-[80px] md:h-[88px] md:min-h-0 md:py-0 lg:h-[96px]"
           }`}

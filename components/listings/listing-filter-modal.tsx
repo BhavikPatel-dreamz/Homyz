@@ -173,8 +173,7 @@ export function ListingFilterModal({ open, onClose, onApply, initialFilters, ava
   const [showAllAmenities, setShowAllAmenities] = useState(false);
   const [showAccessibility, setShowAccessibility] = useState(false);
   const [showLanguages, setShowLanguages] = useState(false);
-  const [draftCount, setDraftCount] = useState<number | null>(null);
-  const [isCounting, setIsCounting] = useState(false);
+  const [countState, setCountState] = useState<{ signature: string; count: number | null; error?: boolean } | null>(null);
 
   // Sync draft state from applied initialFilters whenever the modal opens
   useEffect(() => {
@@ -184,8 +183,7 @@ export function ListingFilterModal({ open, onClose, onApply, initialFilters, ava
       setDraft(nextDraft);
       setMinInput(hasPriceRange ? String(nextNormalised.minPrice ?? availableMin) : "");
       setMaxInput(hasPriceRange ? String(nextNormalised.maxPrice ?? availableMax) : "");
-      setDraftCount(null);
-      setIsCounting(false);
+      setCountState(null);
       setIsDraggingRange(false);
       setActiveThumb(null);
     }
@@ -264,7 +262,10 @@ export function ListingFilterModal({ open, onClose, onApply, initialFilters, ava
     () => normaliseFilters(initialFilters, availableMin, availableMax, hasPriceRange),
     [initialFilters, availableMin, availableMax, hasPriceRange],
   );
-  const hasDraftChanges = filterSignature(normalisedDraft) !== filterSignature(normalisedInitialFilters);
+  const draftSignature = useMemo(() => filterSignature(normalisedDraft), [normalisedDraft]);
+  const hasDraftChanges = draftSignature !== filterSignature(normalisedInitialFilters);
+  const isCounting = hasDraftChanges && !isDraggingRange && countState?.signature !== draftSignature;
+  const draftCount = countState?.signature === draftSignature ? countState.count : null;
 
   const resetPriceToDefault = () => {
     setDraft((previous) => ({
@@ -297,14 +298,8 @@ export function ListingFilterModal({ open, onClose, onApply, initialFilters, ava
   };
 
   useEffect(() => {
-    if (!open || !hasDraftChanges) {
-      setDraftCount(null);
-      setIsCounting(false);
-      return;
-    }
-    if (isDraggingRange) return;
+    if (!open || !hasDraftChanges || isDraggingRange) return;
     const controller = new AbortController();
-    setIsCounting(true);
     const timer = window.setTimeout(async () => {
       const params = new URLSearchParams(baseSearchParams);
       ADVANCED_FILTER_KEYS.forEach((key) => params.delete(key));
@@ -333,19 +328,24 @@ export function ListingFilterModal({ open, onClose, onApply, initialFilters, ava
       if (normalisedDraft.pets) params.set("pets", "1");
       try {
         const response = await fetch(`/api/v1/listings?${params}`, { credentials: "same-origin", signal: controller.signal });
-        if (!response.ok) return;
+        if (!response.ok) {
+          if (!controller.signal.aborted) {
+            setCountState({ signature: draftSignature, count: null, error: true });
+          }
+          return;
+        }
         const payload = await response.json();
         if (!controller.signal.aborted) {
-          setDraftCount(payload.pagination?.total ?? payload.total ?? 0);
+          setCountState({ signature: draftSignature, count: payload.pagination?.total ?? payload.total ?? 0 });
         }
       } catch (error) {
-        if ((error as Error).name !== "AbortError") setDraftCount(null);
-      } finally {
-        if (!controller.signal.aborted) setIsCounting(false);
+        if ((error as Error).name !== "AbortError") {
+          setCountState({ signature: draftSignature, count: null, error: true });
+        }
       }
     }, 250);
     return () => { window.clearTimeout(timer); controller.abort(); };
-  }, [open, hasDraftChanges, isDraggingRange, baseSearchParams, normalisedDraft, availableMin, availableMax, hasPriceRange, currencyCode, initialFilters.minPrice, initialFilters.maxPrice]);
+  }, [open, hasDraftChanges, isDraggingRange, baseSearchParams, normalisedDraft, draftSignature, availableMin, availableMax, hasPriceRange, currencyCode]);
 
   const { t } = useLanguage();
   if (!open) return null;

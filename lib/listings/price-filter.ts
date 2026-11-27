@@ -137,7 +137,7 @@ export function toPriceQueryParams(params: {
   const min = Math.min(Math.max(params.minPrice ?? params.availableMin, params.availableMin), params.availableMax);
   const max = Math.max(Math.min(params.maxPrice ?? params.availableMax, params.availableMax), min);
 
-  let minMinor = min > params.availableMin ? displayMajorToDbMinor(min, displayCurrency) : null;
+  const minMinor = min > params.availableMin ? displayMajorToDbMinor(min, displayCurrency) : null;
   let maxMinor = max < params.availableMax ? displayMajorToDbMinor(max, displayCurrency) : null;
 
   if (minMinor !== null && maxMinor !== null && maxMinor < minMinor) {

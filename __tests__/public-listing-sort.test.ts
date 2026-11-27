@@ -17,6 +17,7 @@ const candidates: ReviewSortCandidate[] = [
 
 assert.equal(parsePublicListingSort("price_low"), "price_low");
 assert.equal(parsePublicListingSort("most_reviewed"), "most_reviewed");
+assert.equal(parsePublicListingSort("newest"), "newest");
 assert.equal(parsePublicListingSort("unknown"), undefined);
 assert.equal(parsePublicListingSort(null), undefined);
 

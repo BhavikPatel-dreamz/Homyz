@@ -516,7 +516,7 @@ export function ListingCard({
         });
         if (campaignId) trackCampaignEvent({ campaignId, eventType: "PROPERTY_CLICK", listingId: listing.id });
       }}
-      className={`group relative overflow-hidden text-left ${isSearchGridCard
+      className={`group relative isolate z-0 overflow-hidden text-left ${isSearchGridCard
           ? "flex flex-col h-full rounded-[20px] border border-[#1F1F1F] bg-white focus-within:ring-0 focus-visible:shadow-none"
           : "block"
         } ${isNavigating ? "opacity-90 cursor-wait" : ""} ${className}`}

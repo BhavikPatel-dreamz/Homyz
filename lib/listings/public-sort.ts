@@ -4,6 +4,7 @@ export const PUBLIC_LISTING_SORT_VALUES = [
   "price_high",
   "top_rated",
   "most_reviewed",
+  "newest",
 ] as const;
 
 export type PublicListingSort = (typeof PUBLIC_LISTING_SORT_VALUES)[number];

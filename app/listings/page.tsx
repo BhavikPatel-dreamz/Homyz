@@ -374,7 +374,7 @@ export default async function ListingsSearchPage({ searchParams }: SearchPagePro
     : null;
 
   return (
-    <div className="flex min-h-screen flex-col bg-white font-sans text-[#1f1f1f] antialiased">
+    <div className="flex min-h-screen flex-col overflow-x-clip bg-white font-sans text-[#1f1f1f] antialiased">
       {collectionJsonLd ? <JsonLdScript data={collectionJsonLd} /> : null}
       <AppHeader />
 

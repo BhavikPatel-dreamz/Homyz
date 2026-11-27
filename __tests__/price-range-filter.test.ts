@@ -219,7 +219,7 @@ describe("Price Range Filter Wiring & Architecture Contracts", () => {
     assert.match(modalSrc, /commitPriceInput/);
     assert.match(modalSrc, /resetPriceToDefault/);
     assert.match(modalSrc, /toPriceQueryParams\(/);
-    assert.match(modalSrc, /if \(!controller\.signal\.aborted\) setIsCounting\(false\);/);
+    assert.match(modalSrc, /countState\?\.signature !== draftSignature/);
   });
 
   it("retains active URL filters when changing destination in HeaderSearchContext", () => {

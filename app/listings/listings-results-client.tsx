@@ -438,9 +438,6 @@ export function ListingsResultsClient({
     setActiveFilters(currentFilters);
   }, [currentFilters]);
 
-  const [availablePriceRange, setAvailablePriceRange] = useState<{ min: number; max: number } | undefined>(
-    priceRange,
-  );
   const searchContextKey = useMemo(
     () =>
       JSON.stringify({
@@ -484,15 +481,23 @@ export function ListingsResultsClient({
       currentFilters.infants,
     ],
   );
-  const prevSearchContextKeyRef = useRef<string>(searchContextKey);
-  useEffect(() => {
-    if (prevSearchContextKeyRef.current !== searchContextKey) {
-      prevSearchContextKeyRef.current = searchContextKey;
-      setAvailablePriceRange(priceRange);
-    } else if (priceRange && priceRange.max > priceRange.min) {
+  const [trackedContextKey, setTrackedContextKey] = useState<string>(searchContextKey);
+  const [trackedSsrPriceRange, setTrackedSsrPriceRange] = useState<{ min: number; max: number } | undefined>(
+    priceRange,
+  );
+  const [availablePriceRange, setAvailablePriceRange] = useState<{ min: number; max: number } | undefined>(
+    priceRange,
+  );
+  if (trackedContextKey !== searchContextKey) {
+    setTrackedContextKey(searchContextKey);
+    setTrackedSsrPriceRange(priceRange);
+    setAvailablePriceRange(priceRange);
+  } else if (trackedSsrPriceRange !== priceRange) {
+    setTrackedSsrPriceRange(priceRange);
+    if (priceRange && priceRange.max > priceRange.min) {
       setAvailablePriceRange(priceRange);
     }
-  }, [priceRange, searchContextKey]);
+  }
 
   const [activeStatus, setActiveStatus] = useState<"idle" | "loading" | "refining" | "error">(
     hasError ? "error" : "idle"
@@ -584,10 +589,12 @@ export function ListingsResultsClient({
     deduplicateListings(initialListings)
   );
   const [currentPage, setCurrentPage] = useState(initialPage);
+  const [totalPages, setTotalPages] = useState(initialTotalPages);
   const [hasMore, setHasMore] = useState(initialPage < initialTotalPages);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
   const isLoadingMoreRef = useRef(false);
   const [total, setTotal] = useState(initialTotal);
+  const querySeqRef = useRef(0);
   // Match the server's `false` value during hydration, then respond to the
   // browser breakpoint without rendering a different initial tree.
   const isDesktop = useSyncExternalStore(
@@ -595,6 +602,88 @@ export function ListingsResultsClient({
     getDesktopBreakpointSnapshot,
     getServerDesktopBreakpointSnapshot,
   );
+
+  // Sticky filter bar & dynamic map offset state
+  const filterSentinelRef = useRef<HTMLDivElement>(null);
+  const filterBarRef = useRef<HTMLDivElement>(null);
+  const [isFilterDocked, setIsFilterDocked] = useState(false);
+  const [headerHeight, setHeaderHeight] = useState(80);
+  const [filterBarHeight, setFilterBarHeight] = useState(52);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const headerEl = document.querySelector<HTMLElement>('[data-guest-header="true"]');
+    const barEl = filterBarRef.current;
+
+    const measureHeader = () => {
+      if (!headerEl || headerEl.hasAttribute("data-search-expanded")) return;
+      const next = Math.round(headerEl.getBoundingClientRect().height);
+      if (next > 0) setHeaderHeight((prev) => (prev === next ? prev : next));
+    };
+
+    const measureBar = () => {
+      if (!barEl) return;
+      const next = Math.round(barEl.getBoundingClientRect().height);
+      if (next > 0) setFilterBarHeight((prev) => (prev === next ? prev : next));
+    };
+
+    measureHeader();
+    measureBar();
+
+    const resizeObserver =
+      typeof ResizeObserver !== "undefined"
+        ? new ResizeObserver(() => {
+            measureHeader();
+            measureBar();
+          })
+        : null;
+
+    if (resizeObserver) {
+      if (headerEl) resizeObserver.observe(headerEl);
+      if (barEl) resizeObserver.observe(barEl);
+    }
+
+    return () => {
+      resizeObserver?.disconnect();
+    };
+  }, [isDesktop]);
+
+  useEffect(() => {
+    if (typeof window === "undefined" || typeof IntersectionObserver === "undefined") return;
+    const sentinel = filterSentinelRef.current;
+    if (!sentinel) return;
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry) return;
+        const shouldDock = !entry.isIntersecting && entry.boundingClientRect.top <= headerHeight;
+        setIsFilterDocked((prev) => (prev === shouldDock ? prev : shouldDock));
+      },
+      {
+        rootMargin: `-${headerHeight}px 0px 0px 0px`,
+        threshold: 0,
+      },
+    );
+
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [headerHeight]);
+
+  useEffect(() => {
+    window.dispatchEvent(
+      new CustomEvent("homyz:listings-sticky-dock", { detail: { docked: isFilterDocked } }),
+    );
+  }, [isFilterDocked]);
+
+  useEffect(() => {
+    return () => {
+      window.dispatchEvent(
+        new CustomEvent("homyz:listings-sticky-dock", { detail: { docked: false } }),
+      );
+    };
+  }, []);
+
+  const mapStickyTop = headerHeight + filterBarHeight + 16;
 
   // UI state
   const [isFilterOpen, setIsFilterOpen] = useState(false);
@@ -1002,6 +1091,12 @@ export function ListingsResultsClient({
 
       setActiveStatus(allListings.length > 0 ? "refining" : "loading");
 
+      const requestSeq = ++querySeqRef.current;
+      if (abortControllerRef.current) {
+        abortControllerRef.current.abort();
+        isLoadingMoreRef.current = false;
+        setIsLoadingMore(false);
+      }
       if (activeAbortControllerRef.current) {
         activeAbortControllerRef.current.abort();
       }
@@ -1017,9 +1112,11 @@ export function ListingsResultsClient({
           credentials: "same-origin",
           signal: controller.signal,
         });
+        if (requestSeq !== querySeqRef.current) return;
 
         if (res.ok) {
           const data = await res.json();
+          if (requestSeq !== querySeqRef.current) return;
           const items: PublicListingCardDTO[] = data.items ?? data.data ?? [];
           const resTotal = data.total ?? data.pagination?.total ?? items.length;
           const resTotalPages = data.totalPages ?? data.pagination?.totalPages ?? 1;
@@ -1039,6 +1136,7 @@ export function ListingsResultsClient({
           setAllListings(items);
           setTotal(resTotal);
           setCurrentPage(1);
+          setTotalPages(resTotalPages);
           setHasMore(1 < resTotalPages);
           setSelectedPropertyId((prev) => (prev && items.some((l) => l.id === prev) ? prev : null));
           if (shouldRefreshPriceRange && data.priceRange && data.priceRange.max > data.priceRange.min) {
@@ -1047,6 +1145,7 @@ export function ListingsResultsClient({
           setActiveStatus("idle");
         } else {
           const payload = await res.json().catch(() => null);
+          if (requestSeq !== querySeqRef.current) return;
           setActiveErrorMessage(
             payload?.error?.details?.[0]?.message ||
             payload?.error?.message ||
@@ -1055,7 +1154,7 @@ export function ListingsResultsClient({
           setActiveStatus("error");
         }
       } catch (err: any) {
-        if (err?.name === "AbortError") return;
+        if (err?.name === "AbortError" || requestSeq !== querySeqRef.current) return;
         setActiveErrorMessage("Something went wrong while searching. Please try again or clear your filters.");
         setActiveStatus("error");
       }
@@ -1116,7 +1215,7 @@ export function ListingsResultsClient({
 
   // Quick amenity chip toggle
   const handleAmenityChip = (amenityId: string) => {
-    const current = (activeFilters.amenities ?? currentFilters.amenities ?? []);
+    const current = effFilters.amenities ?? [];
     const next = current.includes(amenityId)
       ? current.filter((a) => a !== amenityId)
       : [...current, amenityId];
@@ -1290,18 +1389,22 @@ export function ListingsResultsClient({
     const params = new URLSearchParams(typeof window !== "undefined" ? window.location.search || searchParams.toString() : searchParams.toString());
     params.set("page", String(nextPage));
 
+    const startSeq = querySeqRef.current;
     try {
       const res = await fetch(`/api/v1/listings?${params.toString()}`, {
         credentials: "same-origin",
         signal: controller.signal,
       });
+      if (startSeq !== querySeqRef.current) return;
       if (res.ok) {
         const data = await res.json();
+        if (startSeq !== querySeqRef.current) return;
         const newItems: PublicListingCardDTO[] = data.items ?? data.data ?? [];
         setAllListings((prev) => deduplicateListings([...prev, ...newItems]));
         setCurrentPage(nextPage);
-        const totalPages = data.pagination?.totalPages ?? data.totalPages ?? initialTotalPages;
-        setHasMore(nextPage < totalPages);
+        const nextTotalPages = data.pagination?.totalPages ?? data.totalPages ?? totalPages;
+        setTotalPages(nextTotalPages);
+        setHasMore(nextPage < nextTotalPages);
       }
     } catch (err: any) {
       if (err?.name === "AbortError") return;
@@ -1319,6 +1422,7 @@ export function ListingsResultsClient({
     }
     setAllListings(deduplicateListings(initialListings));
     setCurrentPage(initialPage);
+    setTotalPages(initialTotalPages);
     setHasMore(initialPage < initialTotalPages);
     setTotal(initialTotal);
     // Clear or maintain selectedPropertyId if still present in new search result set
@@ -1414,184 +1518,257 @@ export function ListingsResultsClient({
         isPending={isPending}
       />
 
-      {/* ── Top Control Bar (Sticky Filter Row beneath header) ─────────────── */}
-      <div className="sticky top-[72px] sm:top-20 z-30 mb-3 border-b border-zinc-200/80 bg-white/95 py-1.5 backdrop-blur-xs sm:mb-4 sm:py-2">
-        {/* Row 1: Scrollable filter pills */}
-        <div className="flex items-center justify-between gap-2 sm:gap-3">
-          <div className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto no-scrollbar py-0.5 flex-1 min-w-0">
-            {/* Filters button */}
-            <button
-              type="button"
-              onClick={() => setIsFilterOpen(true)}
-              className={`relative flex h-[32px] sm:h-[34px] items-center justify-center gap-1.5 rounded-full border px-3 sm:px-3.5 text-[12px] sm:text-[13px] font-normal transition-all shrink-0 cursor-pointer ${
-                activeFilterCount > 0
-                  ? "border-[#1F1F1F] bg-[#1F1F1F] text-white"
-                  : "border-zinc-300 bg-white text-[#1F1F1F] hover:border-[#1F1F1F]"
-              }`}
-            >
-              <Image
-                src="/images/icons/filter-icon.svg"
-                alt=""
-                aria-hidden="true"
-                className={activeFilterCount > 0 ? "brightness-0 invert" : ""}
-                width={14}
-                height={14}
-              />
-              <span className="whitespace-nowrap">{t("listings_filters", "Filters")}</span>
-              {activeFilterCount > 0 && (
-                <span className="flex h-4 w-4 items-center justify-center rounded-full bg-white text-[10px] font-normal text-[#1F1F1F] ml-0.5">
-                  {activeFilterCount}
-                </span>
-              )}
-            </button>
-
-            {/* Vertical divider line */}
-            <div className="h-4.5 w-px bg-zinc-200 shrink-0 mx-0.5" aria-hidden="true" />
-
-            {/* Active Price Range Chip */}
-            {hasAppliedPriceFilter && appliedPriceChipLabel && (
-              <button
-                type="button"
-                onClick={() => {
-                  executeFilterQuery({ minPrice: null, maxPrice: null });
-                }}
-                className="flex h-[32px] sm:h-[34px] items-center justify-center gap-1.5 rounded-full bg-[#1f1f1f] text-white text-[12px] sm:text-[13px] font-normal px-3 sm:px-3.5 hover:bg-[#727272] transition-all shrink-0 cursor-pointer whitespace-nowrap"
-                aria-label={`Remove ${appliedPriceChipLabel} filter`}
-              >
-                <span>{appliedPriceChipLabel}</span>
-                <span className="text-zinc-300 hover:text-white font-normal text-[11px] ml-0.5" aria-hidden="true">✕</span>
-              </button>
-            )}
-
-            {/* Active Featured Chip */}
-            {(activeFilters.featured || currentFilters.featured) && (
-              <button
-                type="button"
-                onClick={() => {
-                  executeFilterQuery({ featured: null });
-                }}
-                className="flex h-[32px] sm:h-[34px] items-center justify-center gap-1.5 rounded-full bg-[#1f1f1f] text-white text-[12px] sm:text-[13px] font-normal px-3 sm:px-3.5 hover:bg-[#727272] transition-all shrink-0 cursor-pointer whitespace-nowrap"
-                aria-label="Clear featured filter"
-              >
-                <span>✨ {t("listings_guest_favourite", "Featured")}</span>
-                <span className="text-zinc-300 hover:text-white font-normal text-[11px] ml-0.5">✕</span>
-              </button>
-            )}
-
-            {/* Quick Filter Option Pills */}
-            {TOP_FILTER_OPTIONS.map((opt) => {
-              let isSelected = false;
-              let handleClick = () => { };
-
-              if (opt.type === "amenity") {
-                const amenities = activeFilters.amenities ?? currentFilters.amenities ?? [];
-                isSelected = amenities.includes(opt.id);
-                handleClick = () => handleAmenityChip(opt.id);
-              } else if (opt.type === "bathrooms") {
-                const bathrooms = activeFilters.bathrooms ?? currentFilters.bathrooms;
-                isSelected =
-                  typeof bathrooms === "number" &&
-                  bathrooms >= opt.count;
-                handleClick = () => {
-                  executeFilterQuery({ bathrooms: isSelected ? null : opt.count });
-                };
-              } else if (opt.type === "instantBook") {
-                const instantBook = activeFilters.instantBook ?? currentFilters.instantBook;
-                isSelected = instantBook === true;
-                handleClick = () => {
-                  executeFilterQuery({ instantBook: isSelected ? null : true });
-                };
-              }
-
-              const translatedLabel =
-                opt.type === "amenity"
-                  ? opt.id === "self_check_in" ? t("listings_self_check_in", "Self check-in")
-                    : opt.id === "free_parking" ? t("listings_free_parking", "Free parking")
-                      : opt.id === "air_conditioning" ? t("listings_air_conditioning", "Air conditioning")
-                        : opt.id === "wifi" ? t("listings_wifi", "Wifi")
-                          : opt.id === "washer" ? t("listings_washing_machine", "Washing machine")
-                            : opt.id === "pool" ? t("listings_pool", "Pool")
-                              : opt.id === "tv" ? t("listings_tv", "TV")
-                                : opt.label
-                  : opt.type === "bathrooms"
-                    ? t("listings_one_plus_bathrooms", "1+ bathrooms")
-                    : t("listings_instant_book", "Instant Book");
-
-              return (
+      {/* ── Top Control Bar (Inline below heading, docks smoothly into sticky header on scroll) ── */}
+      <div ref={filterSentinelRef} className="h-0 w-full pointer-events-none" aria-hidden="true" />
+      <div
+        className="mb-3 sm:mb-4"
+        style={isFilterDocked && filterBarHeight > 0 ? { height: `${filterBarHeight}px` } : undefined}
+      >
+        <div
+          ref={filterBarRef}
+          data-listings-filter-bar="true"
+          data-docked={isFilterDocked ? "true" : "false"}
+          style={{
+            ...(isFilterDocked ? { top: `${headerHeight}px` } : {}),
+            zIndex: isFilterDocked ? 39 : 30,
+          }}
+          className={`transition-[box-shadow,border-color,background-color] duration-200 ease-out ${
+            isFilterDocked
+              ? "fixed left-0 right-0 z-30 border-b border-zinc-200 bg-white shadow-[0_6px_16px_-4px_rgba(0,0,0,0.08)]"
+              : "relative z-30 border-b border-zinc-200/80 bg-white"
+          }`}
+        >
+          <div
+            className={
+              isFilterDocked
+                ? "mx-auto box-border w-full max-w-[1600px] px-6 py-1.5 sm:py-2"
+                : "py-1.5 sm:py-2"
+            }
+          >
+            {/* Row 1: Scrollable filter pills & desktop sort */}
+            <div className="flex items-center justify-between gap-2 sm:gap-3">
+              <div className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto no-scrollbar py-0.5 flex-1 min-w-0">
+                {/* Filters button */}
                 <button
-                  key={opt.label}
                   type="button"
-                  aria-pressed={isSelected}
-                  onClick={handleClick}
-                  className={`flex h-[32px] sm:h-[34px] items-center justify-center rounded-full font-normal text-[12px] sm:text-[13px] px-3 sm:px-3.5 transition-all duration-200 whitespace-nowrap shrink-0 border cursor-pointer ${
-                    isSelected
-                      ? "bg-[#1f1f1f] text-white border-[#1f1f1f]"
-                      : "bg-white hover:bg-zinc-100 text-[#1f1f1f] border-zinc-300 hover:border-[#1f1f1f]"
+                  onClick={() => setIsFilterOpen(true)}
+                  className={`relative flex h-[32px] sm:h-[34px] items-center justify-center gap-1.5 rounded-full border px-3 sm:px-3.5 text-[12px] sm:text-[13px] font-normal transition-all shrink-0 cursor-pointer ${
+                    activeFilterCount > 0
+                      ? "border-[#1F1F1F] bg-[#1F1F1F] text-white"
+                      : "border-zinc-300 bg-white text-[#1F1F1F] hover:border-[#1F1F1F]"
                   }`}
                 >
-                  {translatedLabel}
+                  <Image
+                    src="/images/icons/filter-icon.svg"
+                    alt=""
+                    aria-hidden="true"
+                    className={activeFilterCount > 0 ? "brightness-0 invert" : ""}
+                    width={14}
+                    height={14}
+                  />
+                  <span className="whitespace-nowrap">{t("listings_filters", "Filters")}</span>
+                  {activeFilterCount > 0 && (
+                    <span className="flex h-4 w-4 items-center justify-center rounded-full bg-white text-[10px] font-normal text-[#1F1F1F] ml-0.5">
+                      {activeFilterCount}
+                    </span>
+                  )}
                 </button>
-              );
-            })}
-          </div>
 
-          {/* Desktop Right: Sort dropdown */}
-          <div className="hidden lg:flex shrink-0 pl-1 items-center">
-            <div className="relative shrink-0 flex items-center">
-              <select
-                value={activeFilters.sortBy ?? currentFilters.sortBy ?? "recommended"}
-                onChange={(e) => handleSortChange(e.target.value as SortBy)}
-                className="appearance-none h-[32px] sm:h-[34px] rounded-lg border border-zinc-300 bg-white py-0 pl-3 pr-8 text-[12px] sm:text-[13px] font-medium text-[#1f1f1f] outline-none hover:border-[#1f1f1f] focus:border-[#1f1f1f] cursor-pointer"
-                aria-label={t("listings_sort_by", "Sort by")}
-              >
-                <option value="recommended">{t("listings_sort_recommended", "Recommended")}</option>
-                <option value="price_low">{t("listings_sort_price_low", "Price: Low to High")}</option>
-                <option value="price_high">{t("listings_sort_price_high", "Price: High to Low")}</option>
-                <option value="top_rated">{t("listings_sort_top_rated", "Top Rated")}</option>
-                <option value="most_reviewed">{t("listings_sort_most_reviewed", "Most Reviewed")}</option>
-              </select>
-              <svg
-                aria-hidden="true"
-                viewBox="0 0 16 16"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.75"
-                className="pointer-events-none absolute right-2.5 top-1/2 size-3.5 -translate-y-1/2 text-zinc-600"
-              >
-                <path d="m4 6 4 4 4-4" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
+                {/* Vertical divider line */}
+                <div className="h-4.5 w-px bg-zinc-200 shrink-0 mx-0.5" aria-hidden="true" />
+
+                {/* Active Price Range Chip */}
+                {hasAppliedPriceFilter && appliedPriceChipLabel && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      executeFilterQuery({ minPrice: null, maxPrice: null });
+                    }}
+                    className="flex h-[32px] sm:h-[34px] items-center justify-center gap-1.5 rounded-full bg-[#1f1f1f] text-white text-[12px] sm:text-[13px] font-normal px-3 sm:px-3.5 hover:bg-[#727272] transition-all shrink-0 cursor-pointer whitespace-nowrap"
+                    aria-label={`Remove ${appliedPriceChipLabel} filter`}
+                  >
+                    <span>{appliedPriceChipLabel}</span>
+                    <span className="text-zinc-300 hover:text-white font-normal text-[11px] ml-0.5" aria-hidden="true">✕</span>
+                  </button>
+                )}
+
+                {/* Active Featured Chip */}
+                {effFilters.featured && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      executeFilterQuery({ featured: null });
+                    }}
+                    className="flex h-[32px] sm:h-[34px] items-center justify-center gap-1.5 rounded-full bg-[#1f1f1f] text-white text-[12px] sm:text-[13px] font-normal px-3 sm:px-3.5 hover:bg-[#727272] transition-all shrink-0 cursor-pointer whitespace-nowrap"
+                    aria-label="Clear featured filter"
+                  >
+                    <span>✨ {t("listings_guest_favourite", "Featured")}</span>
+                    <span className="text-zinc-300 hover:text-white font-normal text-[11px] ml-0.5">✕</span>
+                  </button>
+                )}
+
+                {/* Active Bedrooms Chip (when set via modal) */}
+                {typeof effFilters.bedrooms === "number" && effFilters.bedrooms > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => executeFilterQuery({ bedrooms: null })}
+                    className="flex h-[32px] sm:h-[34px] items-center justify-center gap-1.5 rounded-full bg-[#1f1f1f] text-white text-[12px] sm:text-[13px] font-normal px-3 sm:px-3.5 hover:bg-[#727272] transition-all shrink-0 cursor-pointer whitespace-nowrap"
+                    aria-label={`Remove ${effFilters.bedrooms}+ bedrooms filter`}
+                  >
+                    <span>{`${effFilters.bedrooms}+ ${t("listings_bedrooms", "bedrooms").toLowerCase()}`}</span>
+                    <span className="text-zinc-300 hover:text-white font-normal text-[11px] ml-0.5" aria-hidden="true">✕</span>
+                  </button>
+                )}
+
+                {/* Active Beds Chip (when set via modal) */}
+                {typeof effFilters.beds === "number" && effFilters.beds > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => executeFilterQuery({ beds: null })}
+                    className="flex h-[32px] sm:h-[34px] items-center justify-center gap-1.5 rounded-full bg-[#1f1f1f] text-white text-[12px] sm:text-[13px] font-normal px-3 sm:px-3.5 hover:bg-[#727272] transition-all shrink-0 cursor-pointer whitespace-nowrap"
+                    aria-label={`Remove ${effFilters.beds}+ beds filter`}
+                  >
+                    <span>{`${effFilters.beds}+ ${t("listings_beds", "beds").toLowerCase()}`}</span>
+                    <span className="text-zinc-300 hover:text-white font-normal text-[11px] ml-0.5" aria-hidden="true">✕</span>
+                  </button>
+                )}
+
+                {/* Active Listing Type Chip (when set via modal) */}
+                {effFilters.listingType && (
+                  <button
+                    type="button"
+                    onClick={() => executeFilterQuery({ listingType: null })}
+                    className="flex h-[32px] sm:h-[34px] items-center justify-center gap-1.5 rounded-full bg-[#1f1f1f] text-white text-[12px] sm:text-[13px] font-normal px-3 sm:px-3.5 hover:bg-[#727272] transition-all shrink-0 cursor-pointer whitespace-nowrap"
+                    aria-label="Remove type of place filter"
+                  >
+                    <span>
+                      {effFilters.listingType === "ROOM"
+                        ? t("listings_room", "Room")
+                        : t("listings_entire_home", "Entire home")}
+                    </span>
+                    <span className="text-zinc-300 hover:text-white font-normal text-[11px] ml-0.5" aria-hidden="true">✕</span>
+                  </button>
+                )}
+
+                {/* Quick Filter Option Pills */}
+                {TOP_FILTER_OPTIONS.map((opt) => {
+                  let isSelected = false;
+                  let handleClick = () => { };
+
+                  if (opt.type === "amenity") {
+                    const amenities = effFilters.amenities ?? [];
+                    isSelected = amenities.includes(opt.id);
+                    handleClick = () => handleAmenityChip(opt.id);
+                  } else if (opt.type === "bathrooms") {
+                    const bathrooms = effFilters.bathrooms;
+                    isSelected =
+                      typeof bathrooms === "number" &&
+                      bathrooms >= opt.count;
+                    handleClick = () => {
+                      executeFilterQuery({ bathrooms: isSelected ? null : opt.count });
+                    };
+                  } else if (opt.type === "instantBook") {
+                    isSelected = effFilters.instantBook === true;
+                    handleClick = () => {
+                      executeFilterQuery({ instantBook: isSelected ? null : true });
+                    };
+                  }
+
+                  const translatedLabel =
+                    opt.type === "amenity"
+                      ? opt.id === "self_check_in" ? t("listings_self_check_in", "Self check-in")
+                        : opt.id === "free_parking" ? t("listings_free_parking", "Free parking")
+                          : opt.id === "air_conditioning" ? t("listings_air_conditioning", "Air conditioning")
+                            : opt.id === "wifi" ? t("listings_wifi", "Wifi")
+                              : opt.id === "washer" ? t("listings_washing_machine", "Washing machine")
+                                : opt.id === "pool" ? t("listings_pool", "Pool")
+                                  : opt.id === "tv" ? t("listings_tv", "TV")
+                                    : opt.label
+                      : opt.type === "bathrooms"
+                        ? typeof effFilters.bathrooms === "number" && effFilters.bathrooms > opt.count
+                          ? `${effFilters.bathrooms}+ ${t("listings_bathrooms", "bathrooms").toLowerCase()}`
+                          : t("listings_one_plus_bathrooms", "1+ bathrooms")
+                        : t("listings_instant_book", "Instant Book");
+
+                  return (
+                    <button
+                      key={opt.label}
+                      type="button"
+                      aria-pressed={isSelected}
+                      onClick={handleClick}
+                      className={`flex h-[32px] sm:h-[34px] items-center justify-center rounded-full font-normal text-[12px] sm:text-[13px] px-3 sm:px-3.5 transition-all duration-200 whitespace-nowrap shrink-0 border cursor-pointer ${
+                        isSelected
+                          ? "bg-[#1f1f1f] text-white border-[#1f1f1f]"
+                          : "bg-white hover:bg-zinc-100 text-[#1f1f1f] border-zinc-300 hover:border-[#1f1f1f]"
+                      }`}
+                    >
+                      {translatedLabel}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Desktop Right: Sort dropdown */}
+              <div className="hidden lg:flex shrink-0 pl-1 items-center">
+                <div className="relative shrink-0 flex items-center">
+                  <select
+                    value={effFilters.sortBy ?? "recommended"}
+                    onChange={(e) => handleSortChange(e.target.value as SortBy)}
+                    className="appearance-none h-[34px] rounded-lg border border-zinc-300 bg-white py-0 pl-3 pr-8 text-[13px] font-medium text-[#1f1f1f] outline-none hover:border-[#1f1f1f] focus:border-[#1f1f1f] cursor-pointer"
+                    aria-label={t("listings_sort_by", "Sort by")}
+                  >
+                    <option value="recommended">{t("listings_sort_recommended", "Recommended")}</option>
+                    <option value="price_low">{t("listings_sort_price_low", "Price: Low to High")}</option>
+                    <option value="price_high">{t("listings_sort_price_high", "Price: High to Low")}</option>
+                    <option value="top_rated">{t("listings_sort_top_rated", "Top Rated")}</option>
+                    <option value="most_reviewed">{t("listings_sort_most_reviewed", "Most Reviewed")}</option>
+                    <option value="newest">{t("listings_sort_newest", "Newly added")}</option>
+                  </select>
+                  <svg
+                    aria-hidden="true"
+                    viewBox="0 0 16 16"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.75"
+                    className="pointer-events-none absolute right-2.5 top-1/2 size-3.5 -translate-y-1/2 text-zinc-600"
+                  >
+                    <path d="m4 6 4 4 4-4" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
+                </div>
+              </div>
             </div>
-          </div>
-        </div>
 
-        {/* Row 2 (Mobile & Tablet < lg only): Dedicated Sorting Row */}
-        <div className="flex lg:hidden items-center justify-between pt-2 pb-0.5 mt-1 border-t border-zinc-100/90">
-          <span className="text-xs font-medium text-zinc-500">
-            {t("listings_sort_by", "Sort by")}
-          </span>
-          <div className="relative flex items-center">
-            <select
-              value={activeFilters.sortBy ?? currentFilters.sortBy ?? "recommended"}
-              onChange={(e) => handleSortChange(e.target.value as SortBy)}
-              className="appearance-none h-[32px] rounded-lg border border-zinc-300 bg-white py-0 pl-3 pr-8 text-xs font-medium text-[#1f1f1f] outline-none hover:border-[#1f1f1f] focus:border-[#1f1f1f] cursor-pointer"
-              aria-label={t("listings_sort_by", "Sort by")}
-            >
-              <option value="recommended">{t("listings_sort_recommended", "Recommended")}</option>
-              <option value="price_low">{t("listings_sort_price_low", "Price: Low to High")}</option>
-              <option value="price_high">{t("listings_sort_price_high", "Price: High to Low")}</option>
-              <option value="top_rated">{t("listings_sort_top_rated", "Top Rated")}</option>
-              <option value="most_reviewed">{t("listings_sort_most_reviewed", "Most Reviewed")}</option>
-            </select>
-            <svg
-              aria-hidden="true"
-              viewBox="0 0 16 16"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.75"
-              className="pointer-events-none absolute right-2.5 top-1/2 size-3.5 -translate-y-1/2 text-zinc-600"
-            >
-              <path d="m4 6 4 4 4-4" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
+            {/* Row 2 (Mobile & Tablet < lg only): Compact Sorting Row */}
+            <div className="flex lg:hidden items-center justify-between pt-1.5 pb-0.5 mt-1 border-t border-zinc-100/90">
+              <span className="text-xs font-medium text-zinc-500">
+                {t("listings_sort_by", "Sort by")}
+              </span>
+              <div className="relative flex items-center">
+                <select
+                  value={effFilters.sortBy ?? "recommended"}
+                  onChange={(e) => handleSortChange(e.target.value as SortBy)}
+                  className="appearance-none h-[30px] rounded-lg border border-zinc-300 bg-white py-0 pl-2.5 pr-7 text-xs font-medium text-[#1f1f1f] outline-none hover:border-[#1f1f1f] focus:border-[#1f1f1f] cursor-pointer"
+                  aria-label={t("listings_sort_by", "Sort by")}
+                >
+                  <option value="recommended">{t("listings_sort_recommended", "Recommended")}</option>
+                  <option value="price_low">{t("listings_sort_price_low", "Price: Low to High")}</option>
+                  <option value="price_high">{t("listings_sort_price_high", "Price: High to Low")}</option>
+                  <option value="top_rated">{t("listings_sort_top_rated", "Top Rated")}</option>
+                  <option value="most_reviewed">{t("listings_sort_most_reviewed", "Most Reviewed")}</option>
+                  <option value="newest">{t("listings_sort_newest", "Newly added")}</option>
+                </select>
+                <svg
+                  aria-hidden="true"
+                  viewBox="0 0 16 16"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.75"
+                  className="pointer-events-none absolute right-2 top-1/2 size-3.5 -translate-y-1/2 text-zinc-600"
+                >
+                  <path d="m4 6 4 4 4-4" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              </div>
+            </div>
           </div>
         </div>
       </div>
@@ -1686,7 +1863,7 @@ export function ListingsResultsClient({
                 >
                   {t("listings_clear_all_filters", "Clear all filters")}
                 </button>
-                {((activeFilters.amenities && activeFilters.amenities.length > 0) || (currentFilters.amenities && currentFilters.amenities.length > 0)) && (
+                {(effFilters.amenities && effFilters.amenities.length > 0) && (
                   <button
                     type="button"
                     onClick={() => executeFilterQuery({ amenities: null })}
@@ -1700,7 +1877,7 @@ export function ListingsResultsClient({
           ) : (
             <>
               <div
-                className={`grid gap-3 transition-opacity duration-150 sm:gap-5 ${activeStatus === "refining" ? "opacity-75 pointer-events-none" : "opacity-100"
+                className={`relative z-0 grid gap-3 transition-opacity duration-150 sm:gap-5 ${activeStatus === "refining" ? "opacity-75 pointer-events-none" : "opacity-100"
                   } ${showMap
                     ? "grid-cols-1 sm:grid-cols-2 xl:grid-cols-3"
                     : "grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4"
@@ -1759,7 +1936,7 @@ export function ListingsResultsClient({
                 </div>
               )}
 
-              {initialTotalPages > 1 && (
+              {totalPages > 1 && (
                 <nav
                   aria-label="Property search pagination"
                   className="mt-8 flex flex-wrap items-center justify-center gap-2 border-t border-zinc-100 pt-6 text-xs"
@@ -1773,7 +1950,7 @@ export function ListingsResultsClient({
                       return qs ? `${pathname}?${qs}` : pathname;
                     };
                     const start = Math.max(1, currentPage - 2);
-                    const end = Math.min(initialTotalPages, currentPage + 2);
+                    const end = Math.min(totalPages, currentPage + 2);
                     const pageNumbers: number[] = [];
                     for (let p = start; p <= end; p += 1) pageNumbers.push(p);
 
@@ -1801,7 +1978,7 @@ export function ListingsResultsClient({
                             {pageNum}
                           </Link>
                         ))}
-                        {currentPage < initialTotalPages && (
+                        {currentPage < totalPages && (
                           <Link
                             href={buildPageHref(currentPage + 1)}
                             className="rounded-lg border border-zinc-200 px-3 py-1.5 font-medium text-zinc-700 hover:bg-zinc-50"
@@ -1820,7 +1997,14 @@ export function ListingsResultsClient({
 
         {/* Right: sticky map (desktop) */}
         {isDesktop && showMap && (
-          <div className="hidden lg:block w-full lg:w-[42%] xl:w-[44%] shrink-0 sticky top-[84px] h-[calc(100vh-104px)] rounded-[20px] overflow-hidden border border-[#1f1f1f] z-10 isolate">
+          <div
+            data-sticky-map-wrapper="true"
+            style={{
+              top: `${mapStickyTop}px`,
+              height: `calc(100vh - ${mapStickyTop + 20}px)`,
+            }}
+            className="hidden lg:block w-full lg:w-[42%] xl:w-[44%] shrink-0 sticky rounded-[20px] overflow-hidden border border-[#1f1f1f] z-10 isolate transition-[top,height] duration-200 ease-out"
+          >
             <SearchMap
               listings={allListings}
               highlightedId={effectiveHighlightedId}

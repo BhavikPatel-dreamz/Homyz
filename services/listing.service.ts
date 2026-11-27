@@ -622,20 +622,32 @@ async function searchPublicListings(
   if (filters.amenities && filters.amenities.length > 0) {
     const canonicalAmenityIds = normalizeAmenities(filters.amenities);
     if (canonicalAmenityIds.length > 0) {
-      if (canonicalAmenityIds.includes("self_check_in")) {
-        const otherAmenities = canonicalAmenityIds.filter((id) => id !== "self_check_in");
-        if (otherAmenities.length > 0) {
-          modalFilterClauses.push({ amenities: { hasEvery: otherAmenities } });
+      const specialGroups: Record<string, string[]> = {
+        pool: ["pool", "private_pool", "shared_pool"],
+        tv: ["tv", "smart_tv"],
+      };
+      const exactAmenities: string[] = [];
+
+      for (const id of canonicalAmenityIds) {
+        if (id === "self_check_in") {
+          modalFilterClauses.push({
+            OR: [
+              { amenities: { has: "self_check_in" } },
+              { checkInMethod: { in: ["SMART_LOCK", "KEYPAD", "LOCKBOX"] } },
+              { highlights: { has: "Self check-in" } },
+            ],
+          });
+        } else if (specialGroups[id]) {
+          modalFilterClauses.push({
+            amenities: { hasSome: specialGroups[id] },
+          });
+        } else {
+          exactAmenities.push(id);
         }
-        modalFilterClauses.push({
-          OR: [
-            { amenities: { has: "self_check_in" } },
-            { checkInMethod: { in: ["SMART_LOCK", "KEYPAD", "LOCKBOX"] } },
-            { highlights: { has: "Self check-in" } },
-          ],
-        });
-      } else {
-        modalFilterClauses.push({ amenities: { hasEvery: canonicalAmenityIds } });
+      }
+
+      if (exactAmenities.length > 0) {
+        modalFilterClauses.push({ amenities: { hasEvery: exactAmenities } });
       }
     }
   }
@@ -859,6 +871,9 @@ async function searchPublicListings(
       break;
     case "price_high":
       orderBy = [{ price: "desc" }, { createdAt: "desc" }, { id: "asc" }];
+      break;
+    case "newest":
+      orderBy = [{ createdAt: "desc" }, { id: "asc" }];
       break;
     case "top_rated":
     case "most_reviewed":
