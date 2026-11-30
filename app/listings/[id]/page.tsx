@@ -5,7 +5,7 @@ import { listingService } from "@/services/listing.service";
 import { seoService } from "@/services/seo.service";
 import { JsonLdScript } from "@/components/seo/json-ld";
 import { buildListingJsonLd } from "@/lib/seo/structured-data";
-import { bookingService, type BookingQuote } from "@/services/booking.service";
+import { bookingService } from "@/services/booking.service";
 import { PublicListingDetailClient } from "./public-listing-detail-client";
 import { cookies } from "next/headers";
 import { LAST_SEARCH_COOKIE, parseServerLastSearch } from "@/lib/storage/client-history";
@@ -14,6 +14,9 @@ import { campaignPublicService, type PublicCampaignContext } from "@/services/ca
 import { getSessionUser } from "@/lib/auth/session";
 import { getVisitorCountryFromRequest } from "@/services/visitor-country.service";
 import { headers } from "next/headers";
+import { reviewService } from "@/services/review.service";
+import { getPublicListingBookedDateRanges } from "@/lib/booking/booked-dates-query";
+import { shiftBookingDateKey } from "@/lib/booking/booking-date";
 
 interface ListingDetailPageProps {
   params: Promise<{ id: string }>;
@@ -105,8 +108,31 @@ export async function generateMetadata({ params }: ListingDetailPageProps): Prom
 export default async function PublicListingPage({ params, searchParams }: ListingDetailPageProps) {
   const { id } = await params;
   const sp = await searchParams;
+  const campaignId = sp.campaign?.trim() || undefined;
 
-  const cookieStore = await cookies();
+  // Stage 1: Fetch independent request context, listing details, and SEO config in parallel
+  const [cookieStore, listingResult, seoBundle, campaignHeaders, campaignSession] = await Promise.all([
+    cookies(),
+    resolveListing(id).catch((err: unknown) => ({ __error: err })),
+    seoService.getPublishedBundle(),
+    campaignId ? headers() : Promise.resolve(null),
+    campaignId ? getSessionUser() : Promise.resolve(null),
+  ]);
+
+  if (listingResult && "__error" in listingResult) {
+    const error = listingResult.__error as { statusCode?: number; status?: number; message?: string } | null;
+    if (error?.statusCode === 404 || error?.status === 404 || error?.message?.includes("not available")) {
+      notFound();
+    }
+    console.error("Failed to load public listing:", listingResult.__error);
+    notFound();
+  }
+
+  const listing = listingResult;
+  if (!listing) {
+    notFound();
+  }
+
   const serverLastSearch = parseServerLastSearch(cookieStore.get(LAST_SEARCH_COOKIE)?.value);
 
   // Explicit URL values take precedence over persisted state, including invalid
@@ -151,69 +177,63 @@ export default async function PublicListingPage({ params, searchParams }: Listin
   const searchInfants = sp.infants !== undefined ? infantsParam.value : serverLastSearch?.infants || undefined;
   const searchPets = sp.pets !== undefined ? petsParam.value : serverLastSearch?.pets || undefined;
   const specialOfferId = sp.specialOfferId || undefined;
-  const campaignId = sp.campaign?.trim() || undefined;
-
-  let listing: Awaited<ReturnType<typeof resolveListing>> | null = null;
-
-  try {
-    listing = await resolveListing(id);
-  } catch (err: unknown) {
-    const error = err as { statusCode?: number; status?: number; message?: string } | null;
-    if (error?.statusCode === 404 || error?.status === 404 || error?.message?.includes("not available")) {
-      notFound();
-    }
-    console.error("Failed to load public listing:", err);
-    notFound();
-  }
-
-  if (!listing) {
-    notFound();
-  }
 
   let campaign: PublicCampaignContext | null = null;
-  let campaignGuest: Awaited<ReturnType<typeof getSessionUser>> | null = null;
-  if (campaignId) {
-    const [visitor, user] = await Promise.all([
-      getVisitorCountryFromRequest(await headers()),
-      getSessionUser(),
-    ]);
-    campaignGuest = user;
+  if (campaignId && campaignHeaders) {
+    const visitor = await getVisitorCountryFromRequest(campaignHeaders);
     campaign = await campaignPublicService.getPublishedCampaignForListing({
       campaignId,
       listingId: listing.id,
       visitorCountry: visitor.countryCode,
-      guestId: user?.id,
+      guestId: campaignSession?.id,
     });
   }
 
-  // Pre-compute authoritative booking quote server-side when dates are valid
-  let initialQuote: BookingQuote | null = null;
+  const now = new Date();
+  const baseMonthStart = bookingDateKey(new Date(now.getFullYear(), now.getMonth(), 1));
+  const baseMonthEnd = bookingDateKey(new Date(now.getFullYear(), now.getMonth() + 2, 1));
+  const availStartKey = searchCheckIn && searchCheckIn < baseMonthStart ? searchCheckIn : baseMonthStart;
+  const selectedAvailEndKey = searchCheckOut || (searchCheckIn ? shiftBookingDateKey(searchCheckIn, 1) : "");
+  const availEndKey = selectedAvailEndKey && selectedAvailEndKey > baseMonthEnd ? selectedAvailEndKey : baseMonthEnd;
+
   const effectiveGuests = (searchAdults || 0) + (searchChildren || 0) || searchGuests || 1;
-  if (
+  const hasQuoteDates = Boolean(
     searchCheckIn &&
     searchCheckOut &&
     /^\d{4}-\d{2}-\d{2}$/.test(searchCheckIn) &&
     /^\d{4}-\d{2}-\d{2}$/.test(searchCheckOut) &&
-    searchCheckOut > searchCheckIn
-  ) {
-    try {
-      initialQuote = await bookingService.getBookingQuote({
-        listingId: listing.id,
-        checkIn: searchCheckIn,
-        checkOut: searchCheckOut,
-        guests: effectiveGuests,
-        pets: searchPets || 0,
-        nonRefundable: false,
-        specialOfferId,
-        couponCode: campaign?.campaignType === "COUPON" ? campaign.couponCode || undefined : undefined,
-        actor: campaignGuest || undefined,
-      });
-    } catch {
-      // If dates unavailable or invalid, initialQuote stays null and client handles gracefully
-    }
-  }
+    searchCheckOut > searchCheckIn,
+  );
 
-  const seoBundle = await seoService.getPublishedBundle();
+  // Stage 2: Fetch initial availability window, client-only reviews page 1, review stats breakdown, and booking quote in parallel
+  const [initialBookedDateRanges, initialReviewsPage, initialReviewStats, initialQuote] = await Promise.all([
+    getPublicListingBookedDateRanges({
+      listingId: listing.id,
+      rangeStartKey: availStartKey,
+      rangeEndKey: availEndKey,
+      blockedDates: listing.blockedDates,
+    }).catch(() => undefined),
+    listing.reviewsCount > 0
+      ? reviewService.getListingReviews(listing.id, { page: 1, pageSize: 4 }).catch(() => null)
+      : Promise.resolve({ reviews: [], total: 0, page: 1, totalPages: 0, hasMore: false }),
+    listing.reviewsCount > 0
+      ? reviewService.getReviewStats(listing.id).catch(() => null)
+      : Promise.resolve(null),
+    hasQuoteDates && searchCheckIn && searchCheckOut
+      ? bookingService.getBookingQuote({
+          listingId: listing.id,
+          checkIn: searchCheckIn,
+          checkOut: searchCheckOut,
+          guests: effectiveGuests,
+          pets: searchPets || 0,
+          nonRefundable: false,
+          specialOfferId,
+          couponCode: campaign?.campaignType === "COUPON" ? campaign.couponCode || undefined : undefined,
+          actor: campaignSession || undefined,
+        }).catch(() => null)
+      : Promise.resolve(null),
+  ]);
+
   const jsonLd = buildListingJsonLd({ bundle: seoBundle, listing });
 
   return (
@@ -231,6 +251,11 @@ export default async function PublicListingPage({ params, searchParams }: Listin
         initialSelectionError={initialSelectionError}
         initialSpecialOfferId={specialOfferId}
         initialQuote={initialQuote}
+        initialBookedDateRanges={initialBookedDateRanges}
+        initialAvailabilityWindow={initialBookedDateRanges ? { start: availStartKey, end: availEndKey } : undefined}
+        initialReviews={initialReviewsPage?.reviews}
+        initialReviewsTotal={initialReviewsPage?.total}
+        initialReviewStats={initialReviewStats ?? undefined}
         campaign={campaign}
       />
     </div>

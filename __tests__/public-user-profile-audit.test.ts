@@ -37,12 +37,12 @@ describe("Public user profile safeguards", () => {
     assert.match(publicLoader, /host\.travelProfile\?\.visibility === TravelProfileVisibility\.PUBLIC/);
   });
 
-  it("renders role-aware cards and conditions the Travel Profile link on server-approved data", () => {
+  it("renders role-aware cards without surfacing travel-profile navigation in the host profile", () => {
     const view = read("components/users/public-host-profile-view.tsx");
     const card = read("components/users/public-host-identity-card.tsx");
     assert.match(view, /roleLabel=\{host\.isHost \? "Host" : "Guest"\}/);
-    assert.match(view, /host\.publicTravelProfileId/);
-    assert.match(view, /href=\{`\/travelers\/\$\{encodeURIComponent\(host\.publicTravelProfileId\)\}`\}/);
+    assert.doesNotMatch(view, /View travel profile/);
+    assert.doesNotMatch(view, /\/travelers\//);
     assert.match(view, /guestReviews\.length > 0/);
     assert.match(view, /has not added any public profile details yet/);
     assert.match(card, /roleLabel = "Host"/);

@@ -10,7 +10,7 @@ import { GuestPopover } from "./popovers/guest-popover";
 export function ExpandedSearchBar() {
   const {
     destination,
-    setDestination,
+    updateDestinationInput,
     clearDestination,
     checkIn,
     checkOut,
@@ -101,13 +101,16 @@ export function ExpandedSearchBar() {
               spellCheck={false}
               placeholder={t("home_search_where_placeholder", "Search destinations")}
               value={destination}
-              onChange={(e) => setDestination(e.target.value)}
+              onChange={(e) => {
+                updateDestinationInput(e.target.value);
+                if (activeField !== "where") setActiveField("where");
+              }}
               onFocus={() => {
                 if (activeField !== "where") setActiveField("where");
               }}
               onClick={(e) => {
                 e.stopPropagation();
-                toggleField("where");
+                if (activeField !== "where") setActiveField("where");
               }}
               onKeyDown={(e) => {
                 if (e.key === "Enter") {

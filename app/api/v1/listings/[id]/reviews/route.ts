@@ -68,7 +68,9 @@ export const GET = apiHandler(async (req, ctx: Ctx) => {
     sort,
     rating,
   });
-  return paginated(result.reviews, buildPagination(result.page, limit, result.total));
+  const response = paginated(result.reviews, buildPagination(result.page, limit, result.total));
+  response.headers.set("Cache-Control", "public, max-age=30, s-maxage=60, stale-while-revalidate=300");
+  return response;
 });
 
 // POST /api/v1/listings/[id]/reviews

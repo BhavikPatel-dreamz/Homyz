@@ -351,19 +351,24 @@ export function HomeView({
     // Ignore placeholder values from the old static suggestions
     const staticValues = new Set(["Recent searches", "Nearby", "Suggested destinations"]);
     const resolvedDestination = (params.destination || params.city || params.placeName || "").trim();
+    const isCountrySelection = params.locationType === "country";
     if (resolvedDestination && !staticValues.has(resolvedDestination)) {
       sp.set("location", resolvedDestination);
       sp.set("destination", resolvedDestination);
-      sp.set("city", (params.city || resolvedDestination).trim());
+      if (isCountrySelection) sp.delete("city");
+      else sp.set("city", (params.city || resolvedDestination).trim());
     } else if (params.city && !staticValues.has(params.city)) {
       sp.set("city", params.city.trim());
     }
     if (params.placeName) sp.set("placeName", params.placeName);
     if (params.fullAddress) sp.set("fullAddress", params.fullAddress);
     if (params.country) sp.set("country", params.country.trim());
-    if (typeof params.lat === "number" && !isNaN(params.lat)) sp.set("lat", String(params.lat));
-    if (typeof params.lng === "number" && !isNaN(params.lng)) sp.set("lng", String(params.lng));
-    if (typeof params.radiusKm === "number" && !isNaN(params.radiusKm)) sp.set("radius", String(params.radiusKm));
+    if (!isCountrySelection && typeof params.lat === "number" && !isNaN(params.lat)) sp.set("lat", String(params.lat));
+    else if (isCountrySelection) sp.delete("lat");
+    if (!isCountrySelection && typeof params.lng === "number" && !isNaN(params.lng)) sp.set("lng", String(params.lng));
+    else if (isCountrySelection) sp.delete("lng");
+    if (!isCountrySelection && typeof params.radiusKm === "number" && !isNaN(params.radiusKm)) sp.set("radius", String(params.radiusKm));
+    else if (isCountrySelection) sp.delete("radius");
     if (params.placeId) sp.set("placeId", params.placeId);
     if (params.locationType) sp.set("locationType", params.locationType);
 
@@ -660,7 +665,7 @@ export function HomeView({
   }, [recentlyViewed, currentRecentBadges, propertySections, uniquePastSections, canFavorite, activeContext]);
 
   return (
-    <div className="flex min-h-screen flex-col bg-white font-sans text-[#1f1f1f] antialiased">
+    <div className="home-page flex min-h-screen flex-col bg-white font-sans text-[#1f1f1f] antialiased">
       {/* App Header */}
       <AppHeader />
 

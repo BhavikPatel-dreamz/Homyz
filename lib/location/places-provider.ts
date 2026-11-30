@@ -7,6 +7,7 @@
 
 import { City, Country, State } from "country-state-city";
 import { searchWorldLandmarks, findLandmarkByNameOrId } from "./world-landmarks";
+import { normalizeCountry } from "./country-normalization";
 
 export type LocationType =
   | "city"
@@ -434,6 +435,30 @@ function searchCSCPlaces(query: string, limit: number = 8): UnifiedLocationSugge
 
   const results: UnifiedLocationSuggestion[] = [];
   const seenIds = new Set<string>();
+
+  // Put a canonical country result first for ISO codes and common aliases
+  // (for example KSA/UAE). This keeps autocomplete and direct URL resolution
+  // on the same country identity without relying on substring matches.
+  const normalizedCountry = normalizeCountry(query);
+  if (normalizedCountry) {
+    const country = Country.getCountryByCode(normalizedCountry.code);
+    const id = `csc_country_${normalizedCountry.code}`;
+    seenIds.add(id);
+    results.push({
+      id,
+      name: normalizedCountry.name,
+      fullAddress: normalizedCountry.name,
+      city: normalizedCountry.name,
+      state: "",
+      country: normalizedCountry.name,
+      countryCode: normalizedCountry.code,
+      latitude: country?.latitude ? parseFloat(country.latitude) : 0,
+      longitude: country?.longitude ? parseFloat(country.longitude) : 0,
+      locationType: "country",
+      providerPlaceId: `csc:${normalizedCountry.code}`,
+      provider: "csc",
+    });
+  }
 
   // Check countries
   const allCountries = Country.getAllCountries();

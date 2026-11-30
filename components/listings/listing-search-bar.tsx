@@ -606,9 +606,11 @@ export function ListingSearchBar() {
 
     const staticValues = new Set(["Recent searches", "Nearby", "Suggested destinations"]);
     const resolvedDestination = (destinationValue || "").trim();
+    const isCountrySelection = effectiveLoc?.locationType === "country";
     if (resolvedDestination && !staticValues.has(resolvedDestination)) {
       sp.set("destination", resolvedDestination);
-      sp.set("city", (effectiveLoc?.city || resolvedDestination).trim());
+      if (isCountrySelection) sp.delete("city");
+      else sp.set("city", (effectiveLoc?.city || resolvedDestination).trim());
     } else {
       sp.delete("destination");
       sp.delete("city");
@@ -623,19 +625,19 @@ export function ListingSearchBar() {
     if (effectiveLoc?.country) sp.set("country", effectiveLoc.country);
     else sp.delete("country");
 
-    if (typeof effectiveLoc?.latitude === "number" && !isNaN(effectiveLoc.latitude)) {
+    if (!isCountrySelection && typeof effectiveLoc?.latitude === "number" && !isNaN(effectiveLoc.latitude)) {
       sp.set("lat", String(effectiveLoc.latitude));
     } else {
       sp.delete("lat");
     }
 
-    if (typeof effectiveLoc?.longitude === "number" && !isNaN(effectiveLoc.longitude)) {
+    if (!isCountrySelection && typeof effectiveLoc?.longitude === "number" && !isNaN(effectiveLoc.longitude)) {
       sp.set("lng", String(effectiveLoc.longitude));
     } else {
       sp.delete("lng");
     }
 
-    if (effectiveLoc) {
+    if (effectiveLoc && !isCountrySelection) {
       sp.set("radius", String(initialRadius));
     } else {
       sp.delete("radius");

@@ -35,6 +35,7 @@ import {
   type FlexibleDuration,
 } from "@/lib/search/flexible-stays";
 import { isSaudiArabia } from "@/lib/location/address-countries";
+import { normalizeCountry } from "@/lib/location/country-normalization";
 
 import { auditService } from "./audit.service";
 import { qualificationService } from "./qualification.service";
@@ -193,6 +194,7 @@ export async function getPublishedReviewSummaries(listingIds: string[]): Promise
       listingId: { in: listingIds },
       status: "PUBLISHED",
       direction: ReviewDirection.GUEST_TO_PROPERTY,
+      author: { role: Role.USER },
     },
     _avg: { rating: true },
     _count: { _all: true },
@@ -468,9 +470,41 @@ async function searchPublicListings(
   let effectiveLng = typeof filters.lng === "number" && !isNaN(filters.lng) ? filters.lng : undefined;
   let effectivePlaceName = filters.placeName || filters.destination || filters.city;
   let effectiveLocationType = filters.locationType;
+  let effectiveCity = filters.city?.trim() || undefined;
+  let effectiveDistrict: string | undefined;
+  let effectiveCountry = filters.country?.trim() || undefined;
+  let countryIdentity = normalizeCountry(effectiveCountry);
+  const destinationCountry = normalizeCountry(effectivePlaceName);
+  let isCountrySearch = effectiveLocationType === "country";
+
+  // A country may arrive from an autocomplete selection, a legacy shared URL,
+  // or a direct `?country=` link. Resolve it before considering coordinates so
+  // a country centroid can never accidentally become a small radial search.
+  if (isCountrySearch) {
+    countryIdentity = countryIdentity || destinationCountry || normalizeCountry(effectiveCity);
+    if (countryIdentity) {
+      effectiveCountry = countryIdentity.name;
+      effectiveCity = undefined;
+      effectiveLat = undefined;
+      effectiveLng = undefined;
+    }
+  } else if (
+    destinationCountry &&
+    (!effectiveCity || normalizeCountry(effectiveCity)?.code === destinationCountry.code)
+  ) {
+    isCountrySearch = true;
+    countryIdentity = destinationCountry;
+    effectiveCountry = destinationCountry.name;
+    effectiveCity = undefined;
+    effectiveLat = undefined;
+    effectiveLng = undefined;
+  } else if (!effectiveCity && countryIdentity) {
+    isCountrySearch = true;
+    effectiveCountry = countryIdentity.name;
+  }
 
   // Forward geocoding fallback if coordinates are missing but search text was provided
-  if ((effectiveLat === undefined || effectiveLng === undefined) && effectivePlaceName && effectivePlaceName.trim()) {
+  if (!isCountrySearch && (effectiveLat === undefined || effectiveLng === undefined) && effectivePlaceName && effectivePlaceName.trim()) {
     try {
       const geocoded = await forwardGeocodeQuery(effectivePlaceName.trim());
       if (geocoded && typeof geocoded.latitude === "number" && typeof geocoded.longitude === "number" && geocoded.latitude !== 0) {
@@ -478,6 +512,16 @@ async function searchPublicListings(
         effectiveLng = geocoded.longitude;
         effectivePlaceName = geocoded.name || effectivePlaceName;
         effectiveLocationType = geocoded.locationType || effectiveLocationType;
+        effectiveCity = geocoded.city || effectiveCity;
+        effectiveDistrict = geocoded.locality || undefined;
+        effectiveCountry = effectiveCountry || geocoded.country || undefined;
+        countryIdentity = countryIdentity || normalizeCountry(geocoded.countryCode) || normalizeCountry(geocoded.country);
+        if (effectiveLocationType === "country") {
+          isCountrySearch = true;
+          effectiveCity = undefined;
+          effectiveLat = undefined;
+          effectiveLng = undefined;
+        }
       }
     } catch {}
   }
@@ -492,8 +536,17 @@ async function searchPublicListings(
     effectiveLocationType === "university" ||
     effectiveLocationType === "hospital";
 
+  const isStructuredArea =
+    effectiveLocationType === "city" ||
+    effectiveLocationType === "district" ||
+    effectiveLocationType === "neighborhood" ||
+    effectiveLocationType === "locality" ||
+    effectiveLocationType === "area";
+  const usesRadius = !isCountrySearch && !isStructuredArea;
   const defaultInitialRadius = isLandmarkOrPoi ? 5 : 25;
-  const initialRadius = filters.radiusKm && filters.radiusKm > 0 ? filters.radiusKm : defaultInitialRadius;
+  const initialRadius = usesRadius
+    ? (filters.radiusKm && filters.radiusKm > 0 ? filters.radiusKm : defaultInitialRadius)
+    : 0;
   let appliedRadius = initialRadius;
   let isRadiusExpanded = false;
 
@@ -699,9 +752,37 @@ async function searchPublicListings(
 
   const contextAndClauses = [...contextBaseClauses];
 
+  // Hierarchical destination filters. Country, city, and district selections
+  // use their normalized administrative fields; coordinates are reserved for
+  // point searches such as landmarks and current location.
+  if (countryIdentity) {
+    contextAndClauses.push({
+      OR: countryIdentity.storedValues.map((value) => ({
+        country: { equals: value, mode: "insensitive" },
+      })),
+    });
+  } else if (effectiveCountry) {
+    contextAndClauses.push({ country: { equals: effectiveCountry, mode: "insensitive" } });
+  }
+
+  if (isCountrySearch) {
+    // Country coverage is defined by the country field above, not a map radius.
+  } else if (effectiveLocationType === "city" && effectiveCity) {
+    contextAndClauses.push({ city: { equals: effectiveCity, mode: "insensitive" } });
+  } else if (isStructuredArea && (effectiveDistrict || effectivePlaceName)) {
+    const locality = (effectiveDistrict || effectivePlaceName)!.trim();
+    contextAndClauses.push({
+      OR: [
+        { district: { contains: locality, mode: "insensitive" } },
+        { address: { contains: locality, mode: "insensitive" } },
+      ],
+    });
+    if (effectiveCity) {
+      contextAndClauses.push({ city: { equals: effectiveCity, mode: "insensitive" } });
+    }
   // Coordinate Search with Adaptive Radius Expansion (evaluated against search
   // context so narrow modal/price filters never expand the geographic radius)
-  if (effectiveLat !== undefined && effectiveLng !== undefined) {
+  } else if (usesRadius && effectiveLat !== undefined && effectiveLng !== undefined) {
     const initialGeoClause = getGeoBoundsClause(effectiveLat, effectiveLng, initialRadius);
     if (filters.radiusKm && filters.radiusKm >= 25) {
       appliedRadius = filters.radiusKm;
@@ -733,9 +814,9 @@ async function searchPublicListings(
         contextAndClauses.push(getGeoBoundsClause(effectiveLat, effectiveLng, appliedRadius));
       }
     }
-  } else if (filters.city && filters.city.trim()) {
+  } else if (effectiveCity) {
     // Text-based fallback when coordinates could not be resolved
-    const raw = filters.city.trim();
+    const raw = effectiveCity;
     const parts = raw.split(/,\s*/).map((p) => p.trim()).filter(Boolean);
     contextAndClauses.push({
       OR: [
@@ -746,12 +827,6 @@ async function searchPublicListings(
         { title: { contains: raw, mode: "insensitive" } },
         ...parts.map((p) => ({ city: { contains: p, mode: "insensitive" as const } })),
       ],
-    });
-  }
-
-  if (filters.country && filters.country.trim()) {
-    contextAndClauses.push({
-      country: { contains: filters.country.trim(), mode: "insensitive" },
     });
   }
 
@@ -1101,6 +1176,7 @@ async function getPublicListingDetail(
         listingId: listing.id,
         status: "PUBLISHED",
         direction: ReviewDirection.GUEST_TO_PROPERTY,
+        author: { role: Role.USER },
       },
       _avg: { rating: true },
       _count: { _all: true },
@@ -1111,6 +1187,7 @@ async function getPublicListingDetail(
             listing: { hostId: listing.hostId },
             status: "PUBLISHED",
             direction: ReviewDirection.GUEST_TO_PROPERTY,
+            author: { role: Role.USER },
           },
           _avg: { rating: true },
           _count: { _all: true },
@@ -1161,7 +1238,7 @@ async function getCachedPublicListingDetail(
 ): Promise<PublicListingDetail> {
   const version = await getCounter(keys.listingsPublicVersion());
   return getOrSetCache(
-    `homyz:listings:detail:v1:v${version}:${cacheIdentity}`,
+    `homyz:listings:detail:v2:v${version}:${cacheIdentity}`,
     () => getPublicListingDetail(where),
     { ttl: PUBLIC_LISTING_DETAIL_TTL, revive: revivePublicListingDetail },
   );

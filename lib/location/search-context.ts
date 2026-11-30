@@ -3,8 +3,8 @@ import {
   forwardGeocodeQuery,
   reverseGeocodeCoords,
   type LocationType,
-  type UnifiedLocationSuggestion,
 } from "./places-provider";
+import { normalizeCountry } from "./country-normalization";
 
 export interface SearchContext {
   query: string;
@@ -111,10 +111,26 @@ export async function resolveSearchContext(raw: RawSearchInput): Promise<SearchC
   let resolvedLng: number | null = lng;
   let resolvedPlaceId: string | null = normalizeText(raw.placeId);
 
-  // 1. If explicit query provided, check if it matches a known World Landmark or City
+  // 1. Resolve exact countries before generic geocoding. A country centroid is
+  // useful for map framing but must never turn a country-wide search into a
+  // small radius around that point.
   if (explicitQuery) {
-    const landmark = findLandmarkByNameOrId(explicitQuery);
-    if (landmark) {
+    const country = normalizeCountry(explicitQuery);
+    if (country) {
+      resolvedPlaceType = "country";
+      resolvedDisplayName = country.name;
+      resolvedCity = null;
+      resolvedDistrict = null;
+      resolvedNeighborhood = null;
+      resolvedState = null;
+      resolvedCountry = country.name;
+      resolvedCountryCode = country.code;
+      resolvedLat = null;
+      resolvedLng = null;
+      resolvedPlaceId = `country:${country.code}`;
+    } else {
+      const landmark = findLandmarkByNameOrId(explicitQuery);
+      if (landmark) {
       resolvedPlaceType = landmark.type;
       resolvedDisplayName = landmark.name;
       resolvedCity = landmark.city;
@@ -124,7 +140,7 @@ export async function resolveSearchContext(raw: RawSearchInput): Promise<SearchC
       resolvedLat = landmark.latitude;
       resolvedLng = landmark.longitude;
       resolvedPlaceId = `landmark:${landmark.id}`;
-    } else {
+      } else {
       // Forward geocode if coordinates are missing or need enrichment
       try {
         const geocoded = await forwardGeocodeQuery(explicitQuery);
@@ -145,6 +161,7 @@ export async function resolveSearchContext(raw: RawSearchInput): Promise<SearchC
           }
         }
       } catch {}
+      }
     }
   }
 
@@ -194,4 +211,3 @@ export async function resolveSearchContext(raw: RawSearchInput): Promise<SearchC
     radiusKm: radiusKm ?? undefined,
   };
 }
-

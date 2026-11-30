@@ -100,12 +100,16 @@ export function UnifiedGuestHeader({ showBottomBorder }: UnifiedGuestHeaderProps
     return () => window.removeEventListener("homyz:listings-sticky-dock", handleDockChange);
   }, [isListingsPage]);
 
-  // Observe the hero search boundary instead of processing every scroll event.
-  // The hero stays mounted, so the header can transition without layout shifts.
+  // Observe the hero boundary and verify it on scroll. The direct measurement
+  // keeps the compact search in sync when an intersection callback is delayed.
   useEffect(() => {
     if (!isHomePage) return;
     let observer: IntersectionObserver | null = null;
     let frame: number | null = null;
+    let scrollFrame: number | null = null;
+    let isListeningForScroll = false;
+    let syncCompactSearchVisibility: (() => void) | null = null;
+    let handleScroll: (() => void) | null = null;
 
     const observeHeroSearch = () => {
       if (window.innerWidth < 1024) {
@@ -118,24 +122,43 @@ export function UnifiedGuestHeader({ showBottomBorder }: UnifiedGuestHeaderProps
         frame = requestAnimationFrame(observeHeroSearch);
         return;
       }
-      if (typeof IntersectionObserver === "undefined") {
+
+      syncCompactSearchVisibility = () => {
+        const headerBottom = headerRef.current?.getBoundingClientRect().bottom ?? 96;
+        const compactMode = heroSearchEl.getBoundingClientRect().bottom <= headerBottom;
+        setIsScrolled((current) => (current === compactMode ? current : compactMode));
         setIsHomeSearchReady(true);
+        if (!compactMode) {
+          setIsExpanded(false);
+          setActiveField(null);
+        }
+      };
+
+      handleScroll = () => {
+        if (scrollFrame !== null) return;
+        scrollFrame = requestAnimationFrame(() => {
+          scrollFrame = null;
+          syncCompactSearchVisibility?.();
+        });
+      };
+
+      if (typeof IntersectionObserver === "undefined") {
+        syncCompactSearchVisibility();
+        window.addEventListener("scroll", handleScroll, { passive: true });
+        window.addEventListener("resize", syncCompactSearchVisibility);
+        isListeningForScroll = true;
         return;
       }
 
-      observer = new IntersectionObserver(
-        ([entry]) => {
-          const compactMode = entry.boundingClientRect.bottom <= 96;
-          setIsScrolled((current) => (current === compactMode ? current : compactMode));
-          setIsHomeSearchReady(true);
-          if (!compactMode) {
-            setIsExpanded(false);
-            setActiveField(null);
-          }
-        },
-        { rootMargin: "-96px 0px 0px 0px", threshold: [0, 1] },
-      );
+      observer = new IntersectionObserver(syncCompactSearchVisibility, {
+        rootMargin: "-96px 0px 0px 0px",
+        threshold: [0, 1],
+      });
       observer.observe(heroSearchEl);
+      syncCompactSearchVisibility();
+      window.addEventListener("scroll", handleScroll, { passive: true });
+      window.addEventListener("resize", syncCompactSearchVisibility);
+      isListeningForScroll = true;
     };
 
     // Let browser scroll restoration finish before deciding whether the compact
@@ -146,7 +169,12 @@ export function UnifiedGuestHeader({ showBottomBorder }: UnifiedGuestHeaderProps
     });
     return () => {
       if (frame !== null) cancelAnimationFrame(frame);
+      if (scrollFrame !== null) cancelAnimationFrame(scrollFrame);
       observer?.disconnect();
+      if (isListeningForScroll) {
+        if (handleScroll) window.removeEventListener("scroll", handleScroll);
+        if (syncCompactSearchVisibility) window.removeEventListener("resize", syncCompactSearchVisibility);
+      }
     };
   }, [isHomePage, setActiveField, setIsExpanded]);
 

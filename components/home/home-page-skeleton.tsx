@@ -10,27 +10,26 @@ export function HomePageSkeleton() {
       <AppHeader />
 
       {/* ── Main Content Skeleton ── */}
-      <main className="homepage-main sm:mt-5 w-full flex-1 pb-16 sm:pb-[150px]">
+      <main className="homepage-main w-full flex-1 pb-[calc(5.75rem+env(safe-area-inset-bottom))] sm:mt-5 sm:pb-[150px] lg:pb-[150px]">
         <Container>
-          {/* Mobile Hero Section Skeleton */}
-          <div className="block md:hidden animate-pulse">
-            <div className="mt-6 h-8 w-64 rounded-xl bg-zinc-200" />
-            <div className="mt-5 h-[56px] w-full rounded-full bg-zinc-100 border border-zinc-200 flex items-center justify-between pl-6 pr-2">
-              <div className="h-4 w-32 rounded bg-zinc-200" />
-              <div className="size-11 rounded-full bg-[#fcdf9c]/80" />
+          {/* Mirrors HeroSection's mobile image-first layout below lg. */}
+          <div className="block lg:hidden animate-pulse">
+            <div className="relative aspect-[358/512] w-full overflow-hidden rounded-[28px] bg-zinc-200 shadow-xs">
+              <div className="absolute inset-x-5 bottom-6 space-y-3">
+                <div className="h-8 w-[78%] rounded-lg bg-zinc-300/80" />
+                <div className="h-8 w-[58%] rounded-lg bg-zinc-300/80" />
+              </div>
             </div>
           </div>
 
-          {/* Desktop / Tablet Hero Section Skeleton */}
-          <div className="relative z-20 hidden md:flex min-h-[410px] w-full items-center rounded-[32px] bg-zinc-200/70 sm:min-h-[460px] lg:min-h-[512px] lg:rounded-[60px] animate-pulse px-7 sm:px-12 lg:px-8 xl:px-8">
+          {/* Mirrors HeroSection's desktop dimensions and content placement. */}
+          <div className="relative z-20 hidden min-h-[380px] w-full items-center rounded-[40px] bg-zinc-200/70 lg:flex xl:min-h-[400px] animate-pulse px-7 sm:px-12 lg:px-8 xl:px-8">
             <div className="w-full">
-              {/* Hero Title Shimmer */}
-              <div className="mb-11 space-y-3 max-w-[470px]">
-                <div className="h-10 sm:h-12 w-full rounded-2xl bg-zinc-300/80" />
-                <div className="h-10 sm:h-12 w-3/4 rounded-2xl bg-zinc-300/80" />
+              <div className="mb-7 max-w-[470px] space-y-2.5">
+                <div className="h-10 w-full rounded-xl bg-zinc-300/80 lg:h-11" />
+                <div className="h-10 w-3/4 rounded-xl bg-zinc-300/80 lg:h-11" />
               </div>
 
-              {/* Floating Search Bar Pill Shimmer */}
               <div className="flex h-[66px] w-full max-w-[820px] items-center rounded-full border border-zinc-200 bg-white/90 shadow-md px-6 justify-between">
                 <div className="flex-1 space-y-1.5 px-3">
                   <div className="h-3.5 w-16 rounded bg-zinc-300" />

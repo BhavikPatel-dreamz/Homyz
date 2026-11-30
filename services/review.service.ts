@@ -119,10 +119,6 @@ type PublicListingReviewRow = {
   authorName: string | null;
   authorImage: string | null;
   authorCreatedAt: Date | null;
-  responseComment: string | null;
-  responseCreatedAt: Date | null;
-  responseAuthorName: string | null;
-  responseAuthorImage: string | null;
   total: bigint | number;
 };
 
@@ -160,14 +156,6 @@ function toPublicListingReviewRowDTO(review: PublicListingReviewRow): PublicRevi
       : null,
     createdAt: review.createdAt,
     publishedAt: review.publishedAt ?? review.createdAt,
-    hostResponse: review.responseComment !== null && review.responseCreatedAt !== null
-      ? {
-          comment: review.responseComment,
-          createdAt: review.responseCreatedAt,
-          hostName: review.responseAuthorName,
-          hostImage: review.responseAuthorImage,
-        }
-      : null,
   };
 }
 
@@ -291,6 +279,7 @@ export const reviewService = {
       Prisma.sql`r."listingId" = ${listingId}`,
       Prisma.sql`r."status" = 'PUBLISHED'`,
       Prisma.sql`r."direction" = 'GUEST_TO_PROPERTY'`,
+      Prisma.sql`reviewer."role" = 'USER'`,
     ];
 
     if (filterTopic) {
@@ -341,23 +330,17 @@ export const reviewService = {
     return getOrSetCache<PublicListingReviewPage>(
       cacheKey,
       async () => {
-        // A single joined query replaces the old count + Review + author +
-        // response waterfall. `COUNT(*) OVER()` retains exact pagination
-        // metadata without a second query for normal non-empty pages.
+        // Single joined query selecting strictly client (USER role) reviews
+        // without host/admin response payloads.
         const reviews = await prisma.$queryRaw(Prisma.sql`
           SELECT
             r."id", r."listingId", r."bookingId", r."direction", r."rating",
             r."comment", r."topics", r."createdAt", r."publishedAt",
             reviewer."id" AS "authorId", reviewer."name" AS "authorName",
             reviewer."image" AS "authorImage", reviewer."createdAt" AS "authorCreatedAt",
-            response."comment" AS "responseComment", response."createdAt" AS "responseCreatedAt",
-            responseAuthor."name" AS "responseAuthorName", responseAuthor."image" AS "responseAuthorImage",
             COUNT(*) OVER() AS "total"
           FROM "Review" r
           INNER JOIN "User" reviewer ON reviewer."id" = r."authorId"
-          LEFT JOIN "ReviewResponse" response
-            ON response."reviewId" = r."id" AND response."status" = 'PUBLISHED'
-          LEFT JOIN "User" responseAuthor ON responseAuthor."id" = response."authorId"
           WHERE ${Prisma.join(conditions, " AND ")}
           ORDER BY ${orderBy}
           OFFSET ${(safePage - 1) * safePageSize}
@@ -405,12 +388,14 @@ export const reviewService = {
         // fourth 100-comment scan whenever legacy reviews lacked topic tags.
         const [row] = await prisma.$queryRaw(Prisma.sql`
           WITH filtered AS (
-            SELECT "rating", "cleanlinessRating", "accuracyRating", "checkInRating",
-              "communicationRating", "locationRating", "valueRating", "topics"
-            FROM "Review"
-            WHERE "listingId" = ${listingId}
-              AND "status" = 'PUBLISHED'
-              AND "direction" = 'GUEST_TO_PROPERTY'
+            SELECT r."rating", r."cleanlinessRating", r."accuracyRating", r."checkInRating",
+              r."communicationRating", r."locationRating", r."valueRating", r."topics"
+            FROM "Review" r
+            INNER JOIN "User" reviewer ON reviewer."id" = r."authorId"
+            WHERE r."listingId" = ${listingId}
+              AND r."status" = 'PUBLISHED'
+              AND r."direction" = 'GUEST_TO_PROPERTY'
+              AND reviewer."role" = 'USER'
           ),
           summary AS (
             SELECT

@@ -10,7 +10,7 @@ export function HomeSectionSkeleton({
   title?: string;
 }) {
   return (
-    <div className="animate-pulse space-y-4 sm:space-y-6" aria-hidden="true">
+    <div className="animate-pulse space-y-3 sm:space-y-5" aria-hidden="true">
       {/* Title skeleton */}
       <div className="flex items-center justify-between">
         {title ? (
@@ -29,14 +29,11 @@ export function HomeSectionSkeleton({
       {/* Cards track skeleton matching CategoryCarousel layout */}
       <div className="no-scrollbar grid grid-flow-col gap-3 overflow-hidden auto-cols-[calc((100%-0.75rem)/2.16)] sm:gap-3 sm:auto-cols-[calc((100%-2rem)/3)] md:gap-4 md:auto-cols-[calc((100%-3rem)/4)] lg:auto-cols-[calc((100%-4rem)/5)] xl:auto-cols-[calc((100%-5rem)/6)] 2xl:auto-cols-[calc((100%-6rem)/7)]">
         {Array.from({ length: count }).map((_, i) => (
-          <div
-            key={i}
-            className="overflow-hidden rounded-[20px] sm:rounded-[22px] border border-zinc-200 bg-white"
-          >
+          <div key={i} className="overflow-hidden">
             {/* Image shimmer */}
-            <div className="aspect-[233/246] w-full bg-zinc-200" />
+            <div className="aspect-square w-full rounded-[16px] bg-zinc-200 sm:rounded-[20px]" />
             {/* Info shimmer */}
-            <div className="p-3 sm:p-3.5 space-y-2">
+            <div className="space-y-2 px-0.5 pt-2 sm:px-1 sm:pt-2.5">
               <div className="h-4 w-3/4 rounded bg-zinc-200" />
               <div className="h-3 w-1/2 rounded bg-zinc-200" />
               <div className="flex justify-between pt-1">

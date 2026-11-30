@@ -128,6 +128,10 @@ export interface ListingCardProps {
   favoriteVariant?: "heart" | "remove";
   /** Compact bordered card treatment used by the search-results grid. */
   variant?: "default" | "search-grid";
+  /** Image ratio for the compact search-results card treatment. */
+  searchGridImageRatio?: "square" | "landscape";
+  /** Open the listing detail in a separate browser tab. */
+  openInNewTab?: boolean;
   /** Campaign context is preserved to make listing eligibility authoritative on details. */
   campaignId?: string;
   campaignOffer?: string;
@@ -156,6 +160,8 @@ export function ListingCard({
   campaignOffer,
   favoriteVariant = "heart",
   variant = "default",
+  searchGridImageRatio = "square",
+  openInNewTab = false,
 }: ListingCardProps) {
   const { formatPrice } = useCurrency();
   const { t } = useLanguage();
@@ -420,6 +426,9 @@ export function ListingCard({
     ? `${targetHrefBase}${targetHrefBase.includes("?") ? "&" : "?"}campaign=${encodeURIComponent(campaignId)}`
     : targetHrefBase;
   const isSearchGridCard = variant === "search-grid";
+  const searchGridImageClass = searchGridImageRatio === "landscape"
+    ? "aspect-[4/3] rounded-t-[16px] shadow-none sm:rounded-none"
+    : "aspect-[4/3] rounded-t-[16px] shadow-none sm:aspect-square sm:rounded-none";
   const cardRef = useRef<HTMLAnchorElement>(null);
   const impressionTrackedRef = useRef(false);
 
@@ -507,16 +516,18 @@ export function ListingCard({
     <Link
       ref={cardRef}
       href={targetHref}
-      aria-label={listing.title || "View property"}
+      target={openInNewTab ? "_blank" : undefined}
+      rel={openInNewTab ? "noopener noreferrer" : undefined}
+      aria-label={`${listing.title || "View property"}${openInNewTab ? " (opens in a new tab)" : ""}`}
       onClick={() => {
-        setIsNavigating(true);
+        if (!openInNewTab) setIsNavigating(true);
         trackListingEvent({
           eventType: "property_card_click",
           propertyId: listing.id,
         });
         if (campaignId) trackCampaignEvent({ campaignId, eventType: "PROPERTY_CLICK", listingId: listing.id });
       }}
-      className={`group relative isolate z-0 overflow-hidden text-left ${isSearchGridCard
+      className={`group relative isolate z-0 overflow-hidden text-left ${openInNewTab ? "cursor-pointer" : ""} ${isSearchGridCard
           ? "flex flex-col h-full rounded-[20px] border border-[#1F1F1F] bg-white focus-within:ring-0 focus-visible:shadow-none"
           : "block"
         } ${isNavigating ? "opacity-90 cursor-wait" : ""} ${className}`}
@@ -532,7 +543,7 @@ export function ListingCard({
       )}
       {/* ── Image Carousel ── */}
       <div
-        className={`relative w-full shrink-0 overflow-hidden bg-zinc-100 select-none ${isSearchGridCard ? "aspect-[4/3] rounded-t-[16px] shadow-none sm:aspect-square sm:rounded-none" : "aspect-square rounded-2xl shadow-xs"}`}
+        className={`relative w-full shrink-0 overflow-hidden bg-zinc-100 select-none ${isSearchGridCard ? searchGridImageClass : "aspect-square rounded-2xl shadow-xs"}`}
         onTouchStart={handleTouchStart}
         onTouchMove={handleTouchMove}
         onTouchEnd={handleTouchEnd}

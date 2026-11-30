@@ -442,9 +442,6 @@ async function getPublicHostProfile(userId: string, options: { reviewLimit?: num
   const rawProfile = host.publicProfile && typeof host.publicProfile === "object" && !Array.isArray(host.publicProfile)
     ? (host.publicProfile as Record<string, unknown>)
     : {};
-  if (rawProfile.profileVisible === false) throw AppError.notFound("User profile is private");
-  const profile = toSafePublicProfile(host.publicProfile);
-
   const publicListingWhere = {
     hostId: host.id,
     published: true,
@@ -452,6 +449,20 @@ async function getPublicHostProfile(userId: string, options: { reviewLimit?: num
     isPaused: false,
     deletedAt: null,
   };
+
+  // `profileVisible` belonged to the older, general user-profile experience.
+  // A host with an active public listing is intentionally discoverable through
+  // that listing's “Meet your host” card, so that legacy flag must not turn the
+  // linked host profile into a 404. The profile response remains constrained to
+  // the allowlisted fields below and to the host's public inventory only.
+  const profileIsExplicitlyPrivate = rawProfile.profileVisible === false;
+  const publicListingCountWhenPrivate = profileIsExplicitlyPrivate
+    ? await prisma.listing.count({ where: publicListingWhere })
+    : null;
+  if (profileIsExplicitlyPrivate && publicListingCountWhenPrivate === 0) {
+    throw AppError.notFound("User profile is private");
+  }
+  const profile = toSafePublicProfile(host.publicProfile);
   const [listings, listingCount, reviewSummary, latestReviews, guestReviewSummary, guestReviews] = await Promise.all([
     prisma.listing.findMany({
       where: publicListingWhere,
@@ -459,7 +470,9 @@ async function getPublicHostProfile(userId: string, options: { reviewLimit?: num
       orderBy: { updatedAt: "desc" },
       take: 12,
     }),
-    prisma.listing.count({ where: publicListingWhere }),
+    publicListingCountWhenPrivate === null
+      ? prisma.listing.count({ where: publicListingWhere })
+      : Promise.resolve(publicListingCountWhenPrivate),
     prisma.review.aggregate({
       where: {
         status: ReviewStatus.PUBLISHED,

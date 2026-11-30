@@ -1785,7 +1785,7 @@ export function ListingsResultsClient({
           )}
 
           {(isPending || activeStatus === "loading") && allListings.length === 0 ? (
-            <div className={`grid gap-3 sm:gap-5 ${showMap ? "grid-cols-1 sm:grid-cols-2 xl:grid-cols-3" : "grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4"}`}>
+            <div className={`grid gap-3 sm:gap-5 ${showMap ? "grid-cols-1 sm:grid-cols-2" : "grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4"}`}>
               {Array.from({ length: 6 }).map((_, i) => (
                 <SkeletonCard key={i} />
               ))}
@@ -1879,7 +1879,7 @@ export function ListingsResultsClient({
               <div
                 className={`relative z-0 grid gap-3 transition-opacity duration-150 sm:gap-5 ${activeStatus === "refining" ? "opacity-75 pointer-events-none" : "opacity-100"
                   } ${showMap
-                    ? "grid-cols-1 sm:grid-cols-2 xl:grid-cols-3"
+                    ? "grid-cols-1 sm:grid-cols-2"
                     : "grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4"
                   }`}
               >
@@ -1918,6 +1918,8 @@ export function ListingsResultsClient({
                       campaignId={campaign?.id}
                       campaignOffer={campaign?.offerDescription}
                       variant="search-grid"
+                      searchGridImageRatio="landscape"
+                      openInNewTab
                       className="h-full flex flex-col"
                     />
                   </div>

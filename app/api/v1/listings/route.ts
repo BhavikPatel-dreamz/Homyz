@@ -94,7 +94,7 @@ export const GET = apiHandler(async (req) => {
 
   const destination = firstQueryValue("destination", "location") || undefined;
   const city = firstQueryValue("city") || destination;
-  const country = sp.has("country") ? sp.get("country") ?? "" : undefined;
+  const country = firstQueryValue("country", "countryCode") ?? undefined;
   const placeName = firstQueryValue("placeName") || destination || city || undefined;
   const lat = numberParam("lat");
   const lng = numberParam("lng");

@@ -320,23 +320,35 @@ export function ListingHeaderSearch() {
     const loc = overrideLoc !== undefined ? overrideLoc : selectedLocation;
     const finalIn = overrideDates?.checkIn !== undefined ? overrideDates.checkIn : checkIn;
     const finalOut = overrideDates?.checkOut !== undefined ? overrideDates.checkOut : checkOut;
+    const isCountrySelection = loc?.locationType === "country";
 
     // Destination & City
     if (activeDest) {
       currentParams.set("destination", activeDest);
-      currentParams.set("city", loc?.city || activeDest);
+      if (isCountrySelection) {
+        currentParams.delete("city");
+        if (loc?.country) currentParams.set("country", loc.country);
+      } else {
+        currentParams.set("city", loc?.city || activeDest);
+      }
     } else {
       currentParams.delete("destination");
       currentParams.delete("city");
     }
 
     // Coordinates & Location metadata
-    if (loc?.latitude && loc?.longitude) {
+    if (!isCountrySelection && loc?.latitude && loc?.longitude) {
       currentParams.set("lat", String(loc.latitude));
       currentParams.set("lng", String(loc.longitude));
       currentParams.set("placeId", loc.providerPlaceId || "");
       currentParams.set("locationType", loc.locationType || "city");
       currentParams.set("radius", "25");
+    } else if (isCountrySelection) {
+      currentParams.delete("lat");
+      currentParams.delete("lng");
+      currentParams.set("placeId", loc?.providerPlaceId || "");
+      currentParams.set("locationType", "country");
+      currentParams.delete("radius");
     } else {
       currentParams.delete("lat");
       currentParams.delete("lng");

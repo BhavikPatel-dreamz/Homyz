@@ -9,5 +9,7 @@ type Ctx = { params: Promise<{ id: string }> };
 export const GET = apiHandler(async (req, ctx: Ctx) => {
   const { id } = await ctx.params;
   const stats = await reviewService.getReviewStats(id);
-  return ok(stats);
+  const response = ok(stats);
+  response.headers.set("Cache-Control", "public, max-age=60, s-maxage=120, stale-while-revalidate=300");
+  return response;
 });

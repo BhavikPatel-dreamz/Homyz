@@ -31,11 +31,32 @@ function publicList(profile: Record<string, unknown>, key: string): string[] {
     : typeof value === "string" && value.trim() ? [value.trim()] : [];
 }
 
+type ProfileFact = {
+  icon: "work" | "home" | "skill" | "language";
+  text: string;
+};
+
+function ProfileFactIcon({ icon }: Pick<ProfileFact, "icon">) {
+  const common = { fill: "none", stroke: "currentColor", strokeWidth: 1.7, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
+
+  if (icon === "work") {
+    return <svg className="size-5 shrink-0" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="18" height="13" rx="2" {...common} /><path d="M8 7V5a2 2 0 012-2h4a2 2 0 012 2v2M3 12h18M10 12v2h4v-2" {...common} /></svg>;
+  }
+  if (icon === "home") {
+    return <svg className="size-5 shrink-0" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10H3Z" {...common} /><path d="M9 20v-6h6v6" {...common} /></svg>;
+  }
+  if (icon === "skill") {
+    return <svg className="size-5 shrink-0" viewBox="0 0 24 24" aria-hidden="true"><path d="m14 4 6 6M3 21l8.5-8.5M5 5l2 2M3 9l2 2M9 3l2 2M15 13l-4-4 5-5 4 4-5 5Z" {...common} /></svg>;
+  }
+  return <svg className="size-5 shrink-0" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Z" {...common} /><path d="M3.6 9h16.8M3.6 15h16.8M12 3c2.2 2.4 3.3 5.4 3.3 9S14.2 18.6 12 21c-2.2-2.4-3.3-5.4-3.3-9S9.8 5.4 12 3Z" {...common} /></svg>;
+}
+
 export function PublicHostProfileView({ host, stats, reviews, guestStats, guestReviews, listings }: PublicHostProfileViewProps) {
   const { t } = useLanguage();
   const { data: session, status: sessionStatus } = useSession();
   const [mountedTime] = useState(() => Date.now());
   const [isReportHostOpen, setIsReportHostOpen] = useState(false);
+  const [showAllAbout, setShowAllAbout] = useState(false);
 
   const isAuthenticated = sessionStatus === "authenticated";
   const canReportHost = isAuthenticated && session?.user?.id !== host.id;
@@ -62,7 +83,27 @@ export function PublicHostProfileView({ host, stats, reviews, guestStats, guestR
   const homeUnique = publicText(prompts, "homeUnique");
   const guestsShouldKnow = publicText(prompts, "guestsShouldKnow");
   const perfectGuest = publicText(prompts, "perfectGuest");
-  const hasPublicDetails = Boolean(hostBio || bioTitle || location || work || education || funFact || hobbies || pets || decadeBorn || uselessSkill || favoriteSong || obsessedWith || homeUnique || guestsShouldKnow || perfectGuest || languages.length || interests.length);
+  const primaryFacts: ProfileFact[] = [
+    work ? { icon: "work", text: t("public_host_my_work", "My work: {work}").replace("{work}", work) } : null,
+    homeUnique ? { icon: "home", text: `What makes my home special: ${homeUnique}` } : null,
+    uselessSkill ? { icon: "skill", text: `Most useless skill: ${uselessSkill}` } : null,
+    languages.length > 0 ? { icon: "language", text: t("public_host_speaks", "Speaks {languages}").replace("{languages}", languages.join(", ")) } : null,
+  ].filter((fact): fact is ProfileFact => fact !== null);
+  const additionalDetails = [
+    bioTitle && { label: "About", value: bioTitle },
+    location && { label: "Lives in", value: location },
+    education && { label: "Education", value: education },
+    hobbies && { label: "Interests", value: hobbies },
+    funFact && { label: "Fun fact", value: funFact },
+    pets && { label: "Pets", value: pets },
+    decadeBorn && { label: "Born in", value: decadeBorn },
+    favoriteSong && { label: "Favorite song", value: favoriteSong },
+    obsessedWith && { label: "Currently into", value: obsessedWith },
+    guestsShouldKnow && { label: "Good to know", value: guestsShouldKnow },
+    perfectGuest && { label: "A great guest", value: perfectGuest },
+    interests.length > 0 && { label: "Enjoys", value: interests.join(", ") },
+  ].filter((detail): detail is { label: string; value: string } => Boolean(detail));
+  const hasPublicDetails = Boolean(hostBio || primaryFacts.length || additionalDetails.length);
   const shownReviewStats = host.isHost ? stats : guestStats;
 
   const nowYear = new Date(mountedTime).getFullYear();
@@ -124,36 +165,40 @@ export function PublicHostProfileView({ host, stats, reviews, guestStats, guestR
               <span aria-hidden="true">★</span> {t("public_host_superhost_label", "Superhost")}
             </p>
           )}
+          {primaryFacts.length > 0 && (
+            <ul className="mt-7 max-w-2xl space-y-4 text-base leading-6 text-[#1f1f1f]">
+              {primaryFacts.map((fact) => (
+                <li key={fact.text} className="flex items-start gap-3">
+                  <ProfileFactIcon icon={fact.icon} />
+                  <span>{fact.text}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+          {additionalDetails.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setShowAllAbout((current) => !current)}
+              aria-expanded={showAllAbout}
+              className="mt-7 inline-flex min-h-12 items-center rounded-xl bg-[#f3f3f3] px-5 text-sm font-medium text-[#1f1f1f] transition-colors hover:bg-zinc-200"
+            >
+              {showAllAbout ? "Show less" : "Show all"}
+            </button>
+          )}
+          {showAllAbout && additionalDetails.length > 0 && (
+            <dl className="mt-6 grid max-w-2xl gap-x-8 gap-y-4 text-sm leading-6 text-[#1f1f1f] sm:grid-cols-2">
+              {additionalDetails.map((detail) => (
+                <div key={detail.label}>
+                  <dt className="font-medium">{detail.label}</dt>
+                  <dd className="mt-0.5 text-[#727272]">{detail.value}</dd>
+                </div>
+              ))}
+            </dl>
+          )}
           {hostBio && (
-            <p className="mt-2 max-w-2xl whitespace-pre-line text-base font-normal leading-6 text-[#727272]">
+            <p className="mt-7 max-w-2xl whitespace-pre-line text-base font-normal leading-6 text-[#1f1f1f]">
               {hostBio}
             </p>
-          )}
-          <div className="mt-6 grid max-w-2xl gap-3 text-sm text-[#1f1f1f] sm:grid-cols-2">
-            {bioTitle && <p><span className="font-medium">About:</span> {bioTitle}</p>}
-            {location && <p><span className="font-medium">Lives in:</span> {location}</p>}
-            {work && <p>{t("public_host_my_work", "My work: {work}").replace("{work}", work)}</p>}
-            {education && <p><span className="font-medium">Education:</span> {education}</p>}
-            {hobbies && <p><span className="font-medium">Interests:</span> {hobbies}</p>}
-            {funFact && <p><span className="font-medium">Fun fact:</span> {funFact}</p>}
-            {pets && <p><span className="font-medium">Pets:</span> {pets}</p>}
-            {decadeBorn && <p><span className="font-medium">Born in:</span> {decadeBorn}</p>}
-            {uselessSkill && <p><span className="font-medium">Hidden talent:</span> {uselessSkill}</p>}
-            {favoriteSong && <p><span className="font-medium">Favorite song:</span> {favoriteSong}</p>}
-            {obsessedWith && <p><span className="font-medium">Currently into:</span> {obsessedWith}</p>}
-            {homeUnique && <p><span className="font-medium">What makes my home special:</span> {homeUnique}</p>}
-            {guestsShouldKnow && <p><span className="font-medium">Good to know:</span> {guestsShouldKnow}</p>}
-            {perfectGuest && <p><span className="font-medium">A great guest:</span> {perfectGuest}</p>}
-          </div>
-          {(languages.length > 0 || interests.length > 0) && (
-            <div className="mt-5 space-y-3 text-base text-[#1f1f1f]">
-              {languages.length > 0 && (
-                <p>
-                  {t("public_host_speaks", "Speaks {languages}").replace("{languages}", languages.join(", "))}
-                </p>
-              )}
-              {interests.length > 0 && <p><span className="font-medium">Enjoys:</span> {interests.join(", ")}</p>}
-            </div>
           )}
           </>}
           {!hasPublicDetails && (
@@ -170,31 +215,8 @@ export function PublicHostProfileView({ host, stats, reviews, guestStats, guestR
               </p>
             </div>
           )}
-          {host.publicTravelProfileId && (
-            <Link
-              href={`/travelers/${encodeURIComponent(host.publicTravelProfileId)}`}
-              className={`${hasPublicDetails ? "mt-7" : "mt-1"} inline-flex min-h-10 items-center rounded-full border border-[#1f1f1f] px-4 text-sm font-medium text-[#1f1f1f] transition-colors hover:bg-[#1f1f1f] hover:text-white`}
-            >
-              View travel profile
-            </Link>
-          )}
         </div>
       </section>
-
-      {canReportHost && (
-        <div className="flex justify-end pb-2 pt-1">
-          <button
-            type="button"
-            onClick={() => setIsReportHostOpen(true)}
-            className="inline-flex items-center gap-1.5 text-xs text-[#727272] underline underline-offset-4 transition-colors hover:text-red-600"
-          >
-            <svg className="size-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden="true">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M3 3l1.664 9.526A2 2 0 006.644 14H17m0 0l1 5H6M17 14l1-7H7.5" />
-            </svg>
-            Report this profile
-          </button>
-        </div>
-      )}
 
       {/* Reviews received as a host are scoped to active public listings. */}
       {host.isHost && <section className="border-b border-zinc-200/80 py-8 sm:py-12" aria-labelledby="host-reviews-heading">
@@ -317,6 +339,21 @@ export function PublicHostProfileView({ host, stats, reviews, guestStats, guestR
             {stats.listingCount > listings.length && <p className="mt-5 text-sm text-[#727272]">Showing the latest {listings.length} of {stats.listingCount} public listings.</p>}
           </> : <p className="mt-3 text-sm text-[#727272]">No public listings currently.</p>}
         </section>
+      )}
+
+      {canReportHost && (
+        <div className="border-t border-zinc-200/80 py-6">
+          <button
+            type="button"
+            onClick={() => setIsReportHostOpen(true)}
+            className="inline-flex items-center gap-1.5 text-sm text-[#727272] underline underline-offset-4 transition-colors hover:text-red-600"
+          >
+            <svg className="size-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden="true">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M3 3l1.664 9.526A2 2 0 006.644 14H17m0 0l1 5H6M17 14l1-7H7.5" />
+            </svg>
+            Report this host
+          </button>
+        </div>
       )}
 
       {isReportHostOpen && (

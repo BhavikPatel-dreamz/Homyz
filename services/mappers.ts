@@ -721,10 +721,12 @@ export function toPublicReviewDTO(
     } : null,
     createdAt: r.createdAt,
     publishedAt: r.publishedAt ?? r.createdAt,
-    hostResponse,
+    hostResponse: hostResponse as PublicReviewHostResponseDTO | null | undefined,
   };
 }
-export type PublicReviewDTO = ReturnType<typeof toPublicReviewDTO>;
+export type PublicReviewDTO = Omit<ReturnType<typeof toPublicReviewDTO>, "hostResponse"> & {
+  hostResponse?: PublicReviewHostResponseDTO | null;
+};
 
 export function reviveReviewDTO(r: ReviewDTO): ReviewDTO {
   return {
@@ -736,7 +738,7 @@ export function reviveReviewDTO(r: ReviewDTO): ReviewDTO {
   };
 }
 
-export function revivePublicReviewDTO(r: PublicReviewDTO): PublicReviewDTO {
+export function revivePublicReviewDTO<T extends PublicReviewDTO>(r: T): T {
   return {
     ...r,
     createdAt: new Date(r.createdAt),
@@ -744,9 +746,13 @@ export function revivePublicReviewDTO(r: PublicReviewDTO): PublicReviewDTO {
       ...r.author,
       createdAt: r.author.createdAt ? new Date(r.author.createdAt) : undefined,
     } : null,
-    hostResponse: r.hostResponse ? {
-      ...r.hostResponse,
-      createdAt: new Date(r.hostResponse.createdAt),
-    } : null,
+    ...(r.hostResponse
+      ? {
+          hostResponse: {
+            ...r.hostResponse,
+            createdAt: new Date(r.hostResponse.createdAt),
+          },
+        }
+      : {}),
   };
 }

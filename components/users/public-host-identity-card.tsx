@@ -31,7 +31,7 @@ export function PublicHostIdentityCard({
   const initial = name.charAt(0).toUpperCase() || "H";
 
   return (
-    <div className="min-h-[260px] rounded-[10px] border border-[#dedede] bg-white px-7 py-7 shadow-[0_2px_5px_rgba(0,0,0,0.14)] transition-shadow hover:shadow-[0_5px_14px_rgba(0,0,0,0.14)] sm:rounded-[30px]">
+    <div className="h-fit self-start min-h-[260px] rounded-[10px] border border-[#dedede] bg-white px-7 py-7 shadow-[0_2px_5px_rgba(0,0,0,0.14)] transition-shadow hover:shadow-[0_5px_14px_rgba(0,0,0,0.14)] sm:rounded-[30px]">
       <div className="grid grid-cols-2 gap-x-7 gap-y-4">
         <div className="flex flex-col items-center justify-center text-center">
           {image && !imageFailed ? (

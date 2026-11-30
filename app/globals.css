@@ -636,6 +636,60 @@ body {
   scrollbar-width: none;
 }
 
+/* Long-form discovery, search-result, and listing-detail views retain a visible
+   page scrollbar, while compact scrollers elsewhere intentionally hide theirs. */
+html:has(.home-page),
+html:has(.listings-page),
+html:has(.listing-detail-page),
+body:has(.home-page),
+body:has(.listings-page),
+body:has(.listing-detail-page) {
+  -ms-overflow-style: auto;
+  scrollbar-color: #9b9b9b transparent;
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+}
+
+html:has(.home-page)::-webkit-scrollbar,
+html:has(.listings-page)::-webkit-scrollbar,
+html:has(.listing-detail-page)::-webkit-scrollbar,
+body:has(.home-page)::-webkit-scrollbar,
+body:has(.listings-page)::-webkit-scrollbar,
+body:has(.listing-detail-page)::-webkit-scrollbar {
+  display: block;
+  width: 10px;
+}
+
+html:has(.home-page)::-webkit-scrollbar-track,
+html:has(.listings-page)::-webkit-scrollbar-track,
+html:has(.listing-detail-page)::-webkit-scrollbar-track,
+body:has(.home-page)::-webkit-scrollbar-track,
+body:has(.listings-page)::-webkit-scrollbar-track,
+body:has(.listing-detail-page)::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+html:has(.home-page)::-webkit-scrollbar-thumb,
+html:has(.listings-page)::-webkit-scrollbar-thumb,
+html:has(.listing-detail-page)::-webkit-scrollbar-thumb,
+body:has(.home-page)::-webkit-scrollbar-thumb,
+body:has(.listings-page)::-webkit-scrollbar-thumb,
+body:has(.listing-detail-page)::-webkit-scrollbar-thumb {
+  border: 2px solid transparent;
+  border-radius: 9999px;
+  background-clip: padding-box;
+  background-color: #9b9b9b;
+}
+
+html:has(.home-page)::-webkit-scrollbar-thumb:hover,
+html:has(.listings-page)::-webkit-scrollbar-thumb:hover,
+html:has(.listing-detail-page)::-webkit-scrollbar-thumb:hover,
+body:has(.home-page)::-webkit-scrollbar-thumb:hover,
+body:has(.listings-page)::-webkit-scrollbar-thumb:hover,
+body:has(.listing-detail-page)::-webkit-scrollbar-thumb:hover {
+  background-color: #727272;
+}
+
 /* Opt-in scrollbar for compact menus that need a visible scroll affordance. */
 .visible-scrollbar {
   -ms-overflow-style: auto !important;

@@ -31,12 +31,12 @@ export const CACHE_KEYS = {
   LISTING_DETAILS: (listingId: string) => `${NS}:listing:${listingId}:details`,
   HOST_LISTINGS: (hostId: string) => `${NS}:host:${hostId}:listings`,
 
-  /** Versioned public review summary and paginated response cache. */
+  /** Versioned public review summary and paginated response cache (v3: client USER role only, no hostResponse). */
   LISTING_REVIEWS_VER: (listingId: string) => `${NS}:listing:${listingId}:reviews:ver`,
   LISTING_REVIEW_STATS: (listingId: string, version: number) =>
-    `${NS}:listing:${listingId}:reviews:stats:v${version}`,
+    `${NS}:listing:${listingId}:reviews:stats:v2:v${version}`,
   LISTING_REVIEW_PAGE: (listingId: string, version: number, filterHash: string) =>
-    `${NS}:listing:${listingId}:reviews:page:v${version}:${filterHash}`,
+    `${NS}:listing:${listingId}:reviews:page:v3:v${version}:${filterHash}`,
 
   /** Version-tagged public listings search */
   LISTINGS_PUBLIC_VER: () => `${NS}:listings:published:ver`,

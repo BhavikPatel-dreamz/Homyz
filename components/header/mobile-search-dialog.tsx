@@ -66,6 +66,7 @@ export function MobileSearchDialog() {
     setIsMobileSearchOpen,
     destination,
     setDestination,
+    updateDestinationInput,
     setSelectedLocation,
     clearDestination,
     checkIn,
@@ -170,6 +171,8 @@ export function MobileSearchDialog() {
         locationType: item.locationType || "city",
         providerPlaceId: item.placeId || "",
       });
+    } else {
+      setSelectedLocation(null);
     }
     if (item.checkIn) setCheckIn(item.checkIn);
     if (item.checkOut) setCheckOut(item.checkOut);
@@ -292,7 +295,7 @@ export function MobileSearchDialog() {
                   type="text"
                   value={destination}
                   onChange={(e) => {
-                    setDestination(e.target.value);
+                    updateDestinationInput(e.target.value);
                     setIsTyping(true);
                   }}
                   onFocus={() => setIsTyping(true)}

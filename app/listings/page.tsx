@@ -40,6 +40,7 @@ interface SearchPageProps {
     location?: string;
     city?: string;
     country?: string;
+    countryCode?: string;
     destination?: string;
     placeName?: string;
     fullAddress?: string;
@@ -119,7 +120,7 @@ export default async function ListingsSearchPage({ searchParams }: SearchPagePro
   // falling back to an older, unrelated search.
   const destination = firstPresent(sp.location, sp.destination, sp.city);
   const city = firstPresent(sp.city, sp.location, sp.destination);
-  const country = sp.country !== undefined ? sp.country : persistedSearch?.country || undefined;
+  const country = sp.country !== undefined ? sp.country : sp.countryCode !== undefined ? sp.countryCode : persistedSearch?.country || undefined;
   const placeName = firstPresent(sp.placeName, sp.location, sp.destination, sp.city);
   const lat = numberParam(sp.lat);
   const lng = numberParam(sp.lng);
@@ -374,7 +375,7 @@ export default async function ListingsSearchPage({ searchParams }: SearchPagePro
     : null;
 
   return (
-    <div className="flex min-h-screen flex-col overflow-x-clip bg-white font-sans text-[#1f1f1f] antialiased">
+    <div className="listings-page flex min-h-screen flex-col overflow-x-clip bg-white font-sans text-[#1f1f1f] antialiased">
       {collectionJsonLd ? <JsonLdScript data={collectionJsonLd} /> : null}
       <AppHeader />
 
@@ -389,7 +390,7 @@ export default async function ListingsSearchPage({ searchParams }: SearchPagePro
                     <div className="h-7 w-72 bg-zinc-200 rounded-md mb-2" />
                     <div className="h-4 w-48 bg-zinc-200 rounded-md" />
                   </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-5">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
                     {Array.from({ length: 6 }).map((_, i) => (
                       <div key={i} className="rounded-[20px] border border-[#1f1f1f] overflow-hidden animate-pulse">
                         <div className="aspect-[4/3] bg-zinc-200 w-full" />

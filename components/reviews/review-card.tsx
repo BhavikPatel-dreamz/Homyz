@@ -71,7 +71,6 @@ export function ReviewCard({
   canReport = true,
   author,
   createdAt,
-  hostResponse,
   onShowMore,
   isModalView = false,
 }: ReviewCardProps) {
@@ -175,39 +174,6 @@ export function ReviewCard({
       <p className="mt-3 min-w-0 truncate sm:text-base text-sm font-medium text-[#1f1f1f]">
         {name}
       </p>
-
-      {hostResponse && (
-        <div className="mt-4 rounded-xl border border-zinc-200/80 bg-zinc-50 p-4 pl-4 sm:pl-5">
-          <div className="flex items-center gap-2.5">
-            <div className="flex size-7 shrink-0 items-center justify-center overflow-hidden rounded-full bg-zinc-200 text-xs font-medium text-zinc-800">
-              {hostResponse.hostImage ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={hostResponse.hostImage}
-                  alt=""
-                  className="size-full object-cover"
-                />
-              ) : (
-                (hostResponse.hostName || "H").charAt(0).toUpperCase()
-              )}
-            </div>
-            <div>
-              <p className="text-sm font-medium text-[#1f1f1f]">
-                {t("reviews_response_from_host", "Response from {host}").replace(
-                  "{host}",
-                  hostResponse.hostName || "Host",
-                )}
-              </p>
-              <p className="text-xs text-[#727272]">
-                {formatRelativeDate(hostResponse.createdAt)}
-              </p>
-            </div>
-          </div>
-          <p className="mt-2.5 whitespace-pre-wrap break-words text-sm leading-relaxed text-[#1f1f1f]">
-            {hostResponse.comment}
-          </p>
-        </div>
-      )}
 
       {isReportOpen && (
         <ReportContentModal

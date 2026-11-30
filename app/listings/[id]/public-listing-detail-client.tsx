@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useMemo, useRef } from "react";
+import React, { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import Image from "next/image";
@@ -9,22 +9,27 @@ import { useSession } from "next-auth/react";
 import { AppHeader } from "@/components/dashboard/app-header";
 import { SuperhostBadge } from "@/components/badges/superhost-badge";
 import { Footer } from "@/components/dashboard/footer";
-import { Container } from "@/components/ui";
 import { ModalOverlay } from "@/components/ui/modal-overlay";
-import { ReportContentModal } from "@/components/moderation/report-content-modal";
 import ListingGallery from "@/components/listings/listing-gallery";
+import { GuestReviewsSkeleton } from "@/components/reviews/guest-reviews-skeleton";
+import {
+  PropertyOverviewSection,
+  type OverviewHighlightItem,
+} from "@/components/listings/detail/property-overview-section";
+import { MeetYourHostSection } from "@/components/listings/detail/meet-your-host-section";
+import {
+  ThingsToKnowSection,
+  type ThingsToKnowCardKey,
+} from "@/components/listings/detail/things-to-know-section";
 import { AmenityIcon } from "@/components/ui/amenity-icon";
 import { CANONICAL_AMENITIES, searchAmenitiesCatalog, getAmenityTranslationKey } from "@/lib/constants/amenities";
 import type { BookingQuote } from "@/services/booking.service";
-import type { PublicListingDTO } from "@/services/mappers";
+import type { PublicListingDTO, PublicReviewDTO } from "@/services/mappers";
+import type { ReviewCategoryRatings, ReviewMention } from "@/services/review.service";
 import { saveRecentlyViewedProperty, clearLastSearch, saveLastSearch, getLastSearch, buildBookingCheckoutUrl } from "@/lib/storage/client-history";
 import { getCurrencyForCountry } from "@/lib/currency";
 import { useCurrency } from "@/lib/currency-context";
-import {
-  cancellationPolicyLabel,
-  listingTypeLabel,
-  propertyTypeLabel,
-} from "@/lib/constants/listing-enums";
+import { cancellationPolicyLabel } from "@/lib/constants/listing-enums";
 import { useLanguage } from "@/lib/i18n/language-context";
 import { saveBookingQuote, readBookingQuote, fetchAuthoritativeQuote } from "@/lib/booking/quote-cache";
 import { getLanguageDisplayNames } from "@/lib/utils/language-options";
@@ -46,12 +51,7 @@ const ReviewList = dynamic(
   () => import("@/components/reviews").then((module) => module.ReviewList),
   {
     ssr: false,
-    loading: () => (
-      <section className="border-b border-zinc-200/80 py-8" aria-label="Loading guest reviews">
-        <h2 className="text-[20px] font-normal text-[#1f1f1f]">Guest reviews</h2>
-        <div className="mt-5 h-28 animate-pulse rounded-2xl bg-zinc-100" />
-      </section>
-    ),
+    loading: () => <GuestReviewsSkeleton showHeader />,
   },
 );
 
@@ -62,15 +62,32 @@ const RealMap = dynamic(
   },
 );
 
+const ReportContentModal = dynamic(
+  () => import("@/components/moderation/report-content-modal").then((module) => module.ReportContentModal),
+  { ssr: false },
+);
+
 function DeferredReviewList({
   listingId,
   isGuestFavorite,
   initialSummary,
+  initialReviews,
+  initialTotalCount,
+  initialStats,
   onStatsChange,
 }: {
   listingId: string;
   isGuestFavorite?: boolean;
   initialSummary: { averageRating: number | null; totalCount: number };
+  initialReviews?: PublicReviewDTO[];
+  initialTotalCount?: number;
+  initialStats?: {
+    averageRating: number | null;
+    totalCount: number;
+    ratingDistribution: Record<1 | 2 | 3 | 4 | 5, number>;
+    categoryRatings: ReviewCategoryRatings;
+    mentions: ReviewMention[];
+  };
   onStatsChange: (stats: { rating: number | null; count: number }) => void;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -89,7 +106,7 @@ function DeferredReviewList({
           observer.disconnect();
         }
       },
-      { rootMargin: "250px 0px" },
+      { rootMargin: "350px 0px" },
     );
     observer.observe(target);
     return () => observer.disconnect();
@@ -98,12 +115,21 @@ function DeferredReviewList({
   return (
     <div ref={containerRef}>
       {shouldLoad ? (
-        <ReviewList listingId={listingId} isGuestFavorite={isGuestFavorite} initialSummary={initialSummary} onStatsChange={onStatsChange} />
+        <ReviewList
+          listingId={listingId}
+          isGuestFavorite={isGuestFavorite}
+          initialSummary={initialSummary}
+          initialReviews={initialReviews}
+          initialTotalCount={initialTotalCount}
+          initialStats={initialStats}
+          onStatsChange={onStatsChange}
+        />
       ) : (
-        <section className="border-b border-zinc-200/80 py-8" aria-labelledby="guest-reviews-heading">
-          <h2 id="guest-reviews-heading" className="text-[20px] font-normal text-[#1f1f1f]">Guest reviews</h2>
-          <div className="mt-5 h-28 rounded-2xl bg-zinc-100" />
-        </section>
+        <GuestReviewsSkeleton
+          showHeader
+          isGuestFavorite={isGuestFavorite}
+          count={initialTotalCount ?? initialSummary.totalCount}
+        />
       )}
     </div>
   );
@@ -206,34 +232,24 @@ interface PublicListingDetailClientProps {
   searchPets?: number;
   initialSpecialOfferId?: string;
   initialQuote?: BookingQuote | null;
+  initialBookedDateRanges?: BookedDateRange[];
+  initialAvailabilityWindow?: { start: string; end: string };
+  initialReviews?: PublicReviewDTO[];
+  initialReviewsTotal?: number;
+  initialReviewStats?: {
+    averageRating: number | null;
+    totalCount: number;
+    ratingDistribution: Record<1 | 2 | 3 | 4 | 5, number>;
+    categoryRatings: ReviewCategoryRatings;
+    mentions: ReviewMention[];
+  };
   /** Validation feedback for an explicit URL selection that could not be applied. */
   initialSelectionError?: string;
   campaign?: PublicCampaignContext | null;
 }
 
 type BookedDateRange = { start: string; end: string };
-type TrustHighlightIconName = "award" | "sparkle" | "calendar" | "pricing";
-
-function TrustHighlightIcon({ name }: { name: TrustHighlightIconName }) {
-  const common = {
-    fill: "none",
-    stroke: "currentColor",
-    strokeWidth: 1.45,
-    strokeLinecap: "round" as const,
-    strokeLinejoin: "round" as const,
-  };
-
-  if (name === "award") {
-    return <svg viewBox="0 0 24 24" aria-hidden="true" {...common}><path d="M8.5 3.5h7l1.2 4.2 3.3 2.8-2 3.9.2 4.7-4.3 1.6L12 23l-1.9-2.6-4.3-1.6.2-4.7-2-3.9 3.3-2.8 1.2-4.2Z" /><path d="M9.5 12h5M12 9.5V14.5" /></svg>;
-  }
-  if (name === "calendar") {
-    return <svg viewBox="0 0 24 24" aria-hidden="true" {...common}><rect x="3.5" y="5.5" width="17" height="15" rx="2" /><path d="M7.5 3.5v4M16.5 3.5v4M3.5 10h17M8 14h3M8 17h5" /></svg>;
-  }
-  if (name === "pricing") {
-    return <svg viewBox="0 0 24 24" aria-hidden="true" {...common}><path d="M12 3.5v17M16 7.5c-.8-1-2.2-1.6-4-1.6-2.3 0-3.8 1.1-3.8 2.8 0 1.9 1.7 2.5 3.8 3 2.1.5 3.8 1.1 3.8 3 0 1.8-1.5 3-4 3-1.9 0-3.5-.7-4.4-1.9" /></svg>;
-  }
-  return <svg viewBox="0 0 24 24" aria-hidden="true" {...common}><path d="m12 3 1.3 4.2L17.5 8.5l-4.2 1.3L12 14l-1.3-4.2-4.2-1.3 4.2-1.3L12 3Z" /><path d="m18.5 14 .7 2.3 2.3.7-2.3.7-.7 2.3-.7-2.3-2.3-.7 2.3-.7.7-2.3Z" /></svg>;
-}
+type TrustHighlightIconName = OverviewHighlightItem["icon"];
 
 type RuleIconName = "pets" | "smoking" | "events" | "photo" | "quiet" | "rule";
 
@@ -247,11 +263,19 @@ function RuleIcon({ name }: { name: RuleIconName }) {
     rule: "/images/icons/house-rule-default.svg",
   };
 
-  return <span aria-hidden="true" className="flex size-10 shrink-0 items-center justify-center rounded-full border border-[#1f1f1f]"><Image src={sources[name]} alt="" width={24} height={24} className="size-6" /></span>;
+  return (
+    <span aria-hidden="true" className="flex size-10 shrink-0 items-center justify-center rounded-full border border-[#1f1f1f]">
+      <Image src={sources[name]} alt="" width={24} height={24} className="size-6" />
+    </span>
+  );
 }
 
 function RuleCheckIcon() {
-  return <span aria-hidden="true" className="flex size-10 shrink-0 items-center justify-center rounded-full border border-[#1f1f1f]"><Image src="/images/icons/right-mark.svg" alt="" width={18} height={18} className="size-[18px]" /></span>;
+  return (
+    <span aria-hidden="true" className="flex size-10 shrink-0 items-center justify-center rounded-full border border-[#1f1f1f]">
+      <Image src="/images/icons/right-mark.svg" alt="" width={18} height={18} className="size-[18px]" />
+    </span>
+  );
 }
 
 function overlapsBookedRange(checkIn: string, checkOut: string, ranges: BookedDateRange[]): boolean {
@@ -303,93 +327,7 @@ function AmenityRow({ amenity }: { amenity: { id: string; category?: string; lab
   );
 }
 
-function HostIdentityCard({
-  host,
-  imageFailed,
-  onImageError,
-  hostTenure,
-  reviewRating,
-  reviewCount,
-}: {
-  host: {
-    name?: string | null;
-    image?: string | null;
-    isSuperhost?: boolean;
-    rating?: number | null;
-    reviewsCount?: number | null;
-  };
-  imageFailed: boolean;
-  onImageError: () => void;
-  hostTenure: string | null;
-  reviewRating: number | null;
-  reviewCount: number;
-}) {
-  const effectiveReviewCount =
-    typeof host.reviewsCount === "number" && host.reviewsCount > 0
-      ? host.reviewsCount
-      : reviewCount;
-
-  const effectiveRating =
-    typeof host.rating === "number" && host.rating > 0
-      ? host.rating
-      : reviewRating;
-
-  const formattedRating =
-    effectiveRating !== null && effectiveRating > 0
-      ? Number.isInteger(effectiveRating)
-        ? `${effectiveRating}.0`
-        : effectiveRating.toFixed(2).replace(/0$/, "")
-      : null;
-
-  return (
-    <div className="min-h-[260px] sm:rounded-[30px] rounded-[10px] border border-[#dedede] bg-white px-7 py-7 shadow-[0_2px_5px_rgba(0,0,0,0.14)] transition-shadow hover:shadow-[0_5px_14px_rgba(0,0,0,0.14)]">
-      <div className="grid grid-cols-2 gap-x-7 gap-y-4">
-        <div className="host-left flex flex-col items-center justify-center text-center">
-          {host.image && !imageFailed ? (
-            <img src={host.image} alt={`${host.name || "Host"}'s profile photo`} loading="lazy" decoding="async" onError={onImageError} className="size-[104px] shrink-0 rounded-full border border-zinc-200 object-cover" />
-          ) : (
-            <div aria-hidden="true" className="flex size-[104px] shrink-0 items-center justify-center rounded-full border border-amber-200 bg-amber-100 text-2xl font-medium text-amber-900">
-              {(host.name || "H")[0]?.toUpperCase()}
-            </div>
-          )}
-          <div className="pt-4 text-center">
-            <p className="break-words sm:text-[20px] text-lg font-medium text-[#1f1f1f] capitalize">{host.name || "Homyz host"}</p>
-            <p className="sm:mt-2 mt-1 text-base font-light text-[#1f1f1f]">{host.isSuperhost ? "Superhost" : "Host"}</p>
-          </div>
-        </div>
-
-        <div className="min-w-0 divide-y divide-[#dedede]">
-          <div className="pb-4">
-            <p className="sm:text-[20px] text-lg font-normal leading-5 text-[#1f1f1f]">
-              {effectiveReviewCount > 0 ? effectiveReviewCount : "—"}
-            </p>
-            <p className="mt-1 text-xs font-normal text-[#727272]">Reviews</p>
-          </div>
-          <div className="py-4">
-            <p className="flex items-center gap-1 sm:text-[20px] text-lg font-normal leading-5 text-[#1f1f1f]">
-              {formattedRating ? (
-                <>
-                  <span>{formattedRating}</span>
-                  <span className="text-[#e9a400]">★</span>
-                </>
-              ) : (
-                <span className="text-base font-normal text-[#727272]">★ New</span>
-              )}
-            </p>
-            <p className="mt-2 text-xs font-normal text-[#727272]">Rating</p>
-          </div>
-          <div className="pt-4">
-            <p className="sm:text-[20px] text-base font-normal leading-5 text-[#1f1f1f]">{hostTenure || "—"}</p>
-            <p className="mt-2 text-xs font-normal text-[#727272]">time hosting</p>
-          </div>
-        </div>
-
-      </div>
-    </div>
-  );
-}
-
-function ListingAvailabilityCalendar({
+const ListingAvailabilityCalendar = React.memo(function ListingAvailabilityCalendar({
   month,
   onMonthChange,
   ranges,
@@ -431,7 +369,7 @@ function ListingAvailabilityCalendar({
     ? `${new Intl.DateTimeFormat("en", { month: "short", day: "numeric", year: "numeric" }).format(new Date(`${checkIn}T00:00:00`))} – ${new Intl.DateTimeFormat("en", { month: "short", day: "numeric", year: "numeric" }).format(new Date(`${checkOut}T00:00:00`))}`
     : checkIn
       ? `Check-in: ${new Intl.DateTimeFormat("en", { month: "short", day: "numeric", year: "numeric" }).format(new Date(`${checkIn}T00:00:00`))} – Select checkout`
-      : "Select check-in date";
+      : `Minimum stay: ${minimumNights} ${minimumNights === 1 ? "night" : "nights"}`;
   const nights = checkIn && checkOut
     ? Math.max(0, calendarNights(checkIn, checkOut))
     : 0;
@@ -471,18 +409,21 @@ function ListingAvailabilityCalendar({
     onDateRangeChange(checkIn, key);
   };
 
-  const renderMonth = (calendarMonth: Date) => {
+  const renderMonth = (calendarMonth: Date, monthIndex: number) => {
     const monthFirstDay = new Date(calendarMonth.getFullYear(), calendarMonth.getMonth(), 1);
     const daysInMonth = new Date(calendarMonth.getFullYear(), calendarMonth.getMonth() + 1, 0).getDate();
     const title = monthFirstDay.toLocaleDateString("en", { month: "long", year: "numeric" });
 
     return (
-      <div key={`${calendarMonth.getFullYear()}-${calendarMonth.getMonth()}`} className="min-w-0">
-        <h4 className="mb-4 text-center text-base font-medium text-[#1C1C1C]">{title}</h4>
-        <div className="grid grid-cols-7 gap-y-2 text-center text-[10px] font-medium text-[#727272]">
-          {weekdays.map((day) => <span key={day} aria-hidden="true">{day.slice(0, 1)}</span>)}
+      <div
+        key={`${calendarMonth.getFullYear()}-${calendarMonth.getMonth()}`}
+        className={`min-w-0 ${monthIndex === 1 ? "hidden sm:block" : ""}`}
+      >
+        <h4 className="mb-3 text-center text-sm font-medium text-[#1f1f1f]">{title}</h4>
+        <div className="grid grid-cols-7 gap-y-1 text-center text-[11px] font-medium text-[#727272]">
+          {weekdays.map((day) => <span key={day} aria-hidden="true">{day.slice(0, 2)}</span>)}
         </div>
-        <div className="mt-2 grid grid-cols-7 gap-y-1" role="grid" aria-label={`${title} availability calendar`}>
+        <div className="mt-1.5 grid grid-cols-7 gap-y-1" role="grid" aria-label={`${title} availability calendar`}>
           {Array.from({ length: monthFirstDay.getDay() }, (_, index) => <span key={`empty-${index}`} aria-hidden="true" className="aspect-square" />)}
           {Array.from({ length: daysInMonth }, (_, index) => {
             const date = new Date(calendarMonth.getFullYear(), calendarMonth.getMonth(), index + 1);
@@ -498,7 +439,12 @@ function ListingAvailabilityCalendar({
             const state = past ? "past" : isStart ? "check-in selected" : isEnd ? "check-out selected" : unavailable ? "unavailable" : isInRange ? "selected stay" : "available";
 
             return (
-              <div key={key} className="relative flex aspect-square items-center justify-center">
+              <div
+                key={key}
+                className={`relative flex aspect-square items-center justify-center ${
+                  isInRange ? "bg-[#FCDF9C]/35" : ""
+                } ${isStart && checkOut ? "rounded-l-full bg-[#FCDF9C]/35" : ""} ${isEnd ? "rounded-r-full bg-[#FCDF9C]/35" : ""}`}
+              >
                 <button
                   type="button"
                   disabled={disabled || isLoading}
@@ -514,14 +460,15 @@ function ListingAvailabilityCalendar({
                   role="gridcell"
                   aria-label={`${date.toLocaleDateString("en", { dateStyle: "full" })}, ${state}`}
                   aria-selected={isStart || isEnd}
-                  className={`relative z-10 flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[11px] transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1f1f1f] sm:h-7 sm:w-7 ${isStart || isEnd
-                    ? "bg-[#FCDF9C] font-medium text-[#1f1f1f] shadow-sm"
-                    : isInRange
-                      ? "bg-[#FCDF9C] text-[#1f1f1f] hover:bg-[#F6CF7B]"
-                      : past || unavailable
-                        ? "cursor-not-allowed text-zinc-300 line-through"
-                        : "cursor-pointer text-[#1f1f1f] hover:bg-[#F3F4F5]"
-                    } disabled:opacity-70`}
+                  className={`relative z-10 flex size-8 shrink-0 items-center justify-center rounded-full text-xs transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1f1f1f] sm:size-9 ${
+                    isStart || isEnd
+                      ? "bg-[#1f1f1f] font-medium text-white shadow-xs"
+                      : isInRange
+                        ? "font-medium text-[#1f1f1f] hover:bg-[#FCDF9C]/65"
+                        : past || unavailable
+                          ? "cursor-not-allowed text-zinc-300 line-through"
+                          : "cursor-pointer font-normal text-[#1f1f1f] hover:border hover:border-[#1f1f1f]"
+                  } disabled:opacity-70`}
                 >
                   {index + 1}
                 </button>
@@ -534,9 +481,9 @@ function ListingAvailabilityCalendar({
   };
 
   return (
-    <section className="pb-7" aria-labelledby="availability-heading">
-      <div className="mb-6">
-        <h3 id="availability-heading" className="text-[20px] font-normal text-[#1f1f1f]">
+    <section className="py-7" aria-labelledby="availability-heading">
+      <div className="mb-5">
+        <h3 id="availability-heading" className="text-[22px] font-medium leading-7 text-[#1f1f1f]">
           {nights > 0
             ? nights === 1
               ? t("listing_detail_night_in" as any, { location: locationName }, `1 night in ${locationName}`)
@@ -551,17 +498,57 @@ function ListingAvailabilityCalendar({
           <button type="button" onClick={() => onMonthChange(new Date(month.getFullYear(), month.getMonth(), 1))} className="font-medium underline underline-offset-2 cursor-pointer">Try again</button>
         </div>
       ) : (
-        <div className="max-w-[608px] rounded-2xl bg-[#F3F4F5] p-3 sm:p-4">
-          <div className="rounded-2xl bg-white px-3 py-5 sm:px-5 sm:py-6">
-            <div className="grid grid-cols-[2rem_minmax(0,1fr)_2rem] items-start gap-1 sm:gap-3">
-              <button type="button" aria-label="Previous two months" disabled={!canGoBack || isLoading} onClick={() => onMonthChange(new Date(month.getFullYear(), month.getMonth() - 1, 1))} className="mt-0.5 flex size-8 items-center justify-center rounded-full text-lg text-[#727272] hover:bg-zinc-100 disabled:cursor-not-allowed disabled:opacity-30 cursor-pointer"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="size-6"><path d="m15 18-6-6 6-6" strokeLinecap="round" strokeLinejoin="round" /></svg></button>
-              <div className="grid min-w-0 grid-cols-1 gap-8 sm:grid-cols-2 sm:gap-6">
-                {displayedMonths.map(renderMonth)}
+        <div className="max-w-full">
+          <div className="relative">
+            <div className="mb-2 flex items-center justify-between sm:hidden">
+              <button
+                type="button"
+                aria-label="Previous month"
+                disabled={!canGoBack || isLoading}
+                onClick={() => onMonthChange(new Date(month.getFullYear(), month.getMonth() - 1, 1))}
+                className="flex size-8 items-center justify-center rounded-full text-[#1f1f1f] hover:bg-zinc-100 disabled:cursor-not-allowed disabled:opacity-30 cursor-pointer"
+              >
+                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="size-4.5"><path d="m15 18-6-6 6-6" strokeLinecap="round" strokeLinejoin="round" /></svg>
+              </button>
+              <button
+                type="button"
+                aria-label="Next month"
+                disabled={isLoading}
+                onClick={() => onMonthChange(new Date(month.getFullYear(), month.getMonth() + 1, 1))}
+                className="flex size-8 items-center justify-center rounded-full text-[#1f1f1f] hover:bg-zinc-100 disabled:cursor-not-allowed disabled:opacity-30 cursor-pointer"
+              >
+                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="size-4.5"><path d="m9 18 6-6-6-6" strokeLinecap="round" strokeLinejoin="round" /></svg>
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 items-start gap-8 sm:grid-cols-[2rem_minmax(0,1fr)_2rem] sm:gap-2">
+              <button
+                type="button"
+                aria-label="Previous two months"
+                disabled={!canGoBack || isLoading}
+                onClick={() => onMonthChange(new Date(month.getFullYear(), month.getMonth() - 1, 1))}
+                className="hidden size-8 items-center justify-center rounded-full text-[#1f1f1f] hover:bg-zinc-100 disabled:cursor-not-allowed disabled:opacity-30 sm:flex cursor-pointer"
+              >
+                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="size-4.5"><path d="m15 18-6-6 6-6" strokeLinecap="round" strokeLinejoin="round" /></svg>
+              </button>
+
+              <div className="grid min-w-0 grid-cols-1 gap-8 sm:grid-cols-2 sm:gap-8">
+                {displayedMonths.map((calMonth, idx) => renderMonth(calMonth, idx))}
               </div>
-              <button type="button" aria-label="Next two months" disabled={isLoading} onClick={() => onMonthChange(new Date(month.getFullYear(), month.getMonth() + 1, 1))} className="mt-0.5 flex size-8 items-center justify-center rounded-full text-lg text-[#727272] hover:bg-zinc-100 disabled:cursor-not-allowed disabled:opacity-30 cursor-pointer"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="size-6"><path d="m9 18 6-6-6-6" strokeLinecap="round" strokeLinejoin="round" /></svg></button>
+
+              <button
+                type="button"
+                aria-label="Next two months"
+                disabled={isLoading}
+                onClick={() => onMonthChange(new Date(month.getFullYear(), month.getMonth() + 1, 1))}
+                className="hidden size-8 items-center justify-center rounded-full text-[#1f1f1f] hover:bg-zinc-100 disabled:cursor-not-allowed disabled:opacity-30 sm:flex cursor-pointer"
+              >
+                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="size-4.5"><path d="m9 18 6-6-6-6" strokeLinecap="round" strokeLinejoin="round" /></svg>
+              </button>
             </div>
           </div>
-          <div className="flex flex-wrap items-center justify-between gap-2 px-1 pt-3 text-sm text-[#727272]">
+
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-xs text-[#727272] sm:text-sm">
             <span aria-live="polite">
               {isLoading
                 ? "Updating availability…"
@@ -575,7 +562,7 @@ function ListingAvailabilityCalendar({
               <button
                 type="button"
                 onClick={onClearDates}
-                className="font-medium underline decoration-zinc-400 underline-offset-2 hover:text-[#1f1f1f] cursor-pointer"
+                className="font-medium text-[#1f1f1f] underline decoration-zinc-400 underline-offset-2 hover:text-[#727272] cursor-pointer"
               >
                 Clear dates
               </button>
@@ -585,7 +572,7 @@ function ListingAvailabilityCalendar({
       )}
     </section>
   );
-}
+});
 
 export function PublicListingDetailClient({
   listing,
@@ -599,6 +586,11 @@ export function PublicListingDetailClient({
   searchPets,
   initialSpecialOfferId,
   initialQuote,
+  initialBookedDateRanges,
+  initialAvailabilityWindow,
+  initialReviews,
+  initialReviewsTotal,
+  initialReviewStats,
   initialSelectionError,
   campaign,
 }: PublicListingDetailClientProps) {
@@ -624,7 +616,7 @@ export function PublicListingDetailClient({
   // Modal and Expand States
   const [isAllAmenitiesOpen, setIsAllAmenitiesOpen] = useState(false);
   const [isDescriptionModalOpen, setIsDescriptionModalOpen] = useState(false);
-  const [openThingsCard, setOpenThingsCard] = useState<"rules" | "safety" | "cancellation" | null>(null);
+  const [openThingsCard, setOpenThingsCard] = useState<ThingsToKnowCardKey | null>(null);
   const [isGuestSelectorOpen, setIsGuestSelectorOpen] = useState(false);
   const [amenitySearchQuery, setAmenitySearchQuery] = useState("");
   const [contactHostModalOpen, setContactHostModalOpen] = useState(false);
@@ -726,9 +718,10 @@ export function PublicListingDetailClient({
   const [quoteError, setQuoteError] = useState<string | null>(initialSelectionError ?? null);
   const [isBookingSubmitting, setIsBookingSubmitting] = useState(false);
   const [bookingSuccess, setBookingSuccess] = useState(false);
-  const [bookedDateRanges, setBookedDateRanges] = useState<BookedDateRange[]>(() =>
-    (listing.blockedDates ?? []).map((date: string) => ({ start: date, end: addCalendarDays(date, 1) })),
-  );
+  const [bookedDateRanges, setBookedDateRanges] = useState<BookedDateRange[]>(() => {
+    if (initialBookedDateRanges) return initialBookedDateRanges;
+    return (listing.blockedDates ?? []).map((date: string) => ({ start: date, end: addCalendarDays(date, 1) }));
+  });
   const [availabilityMonth, setAvailabilityMonth] = useState(() => new Date(new Date().getFullYear(), new Date().getMonth(), 1));
   const [isAvailabilityLoading, setIsAvailabilityLoading] = useState(false);
   const [availabilityError, setAvailabilityError] = useState<string | null>(null);
@@ -737,16 +730,16 @@ export function PublicListingDetailClient({
   const [availabilityRequested, setAvailabilityRequested] = useState(true);
   const [availabilityRefreshVersion, setAvailabilityRefreshVersion] = useState(0);
   const [hostImageFailed, setHostImageFailed] = useState(false);
-  const [isBookingPanelSticky, setIsBookingPanelSticky] = useState(true);
 
   // Review Stats State
   const [reviewRating, setReviewRating] = useState<number | null>(listing.rating);
-  const [reviewCount, setReviewCount] = useState(listing.reviewsCount);
+  const [reviewCount, setReviewCount] = useState(initialReviewsTotal ?? listing.reviewsCount);
 
   const amenityCloseRef = useRef<HTMLButtonElement>(null);
-  const calendarSectionRef = useRef<HTMLDivElement>(null);
-  const reviewSectionRef = useRef<HTMLDivElement>(null);
-  const bookingPanelRef = useRef<HTMLDivElement>(null);
+  const fetchedAvailabilityWindowsRef = useRef<Array<{ start: string; end: string }>>(
+    initialAvailabilityWindow ? [initialAvailabilityWindow] : [],
+  );
+  const lastAvailabilityRefreshVersionRef = useRef(0);
   const normalizedDescription = listing.description?.trim() ?? "";
 
   const totalCapacityGuests = adultsCount + childrenCount;
@@ -765,30 +758,6 @@ export function PublicListingDetailClient({
   const hasTrackedViewRef = useRef(false);
   const hasTrackedAvailabilityViewRef = useRef(false);
   const hasTrackedHouseRulesViewRef = useRef(false);
-
-  // Keep the booking panel visible while guests choose dates, then return it
-  // to normal document flow before the full-width sections begin.
-  useEffect(() => {
-    const updateBookingPanelPosition = () => {
-      const calendar = calendarSectionRef.current;
-      const reviews = reviewSectionRef.current;
-      const isDesktop = window.matchMedia("(min-width: 1024px)").matches;
-      const bookingHeight = bookingPanelRef.current?.getBoundingClientRect().height ?? 0;
-      const reviewIsClearOfPanel = !reviews || reviews.getBoundingClientRect().top > 112 + bookingHeight + 24;
-      const shouldStick = Boolean(
-        isDesktop && calendar && calendar.getBoundingClientRect().bottom > 112 && reviewIsClearOfPanel,
-      );
-      setIsBookingPanelSticky((current) => current === shouldStick ? current : shouldStick);
-    };
-
-    updateBookingPanelPosition();
-    window.addEventListener("scroll", updateBookingPanelPosition, { passive: true });
-    window.addEventListener("resize", updateBookingPanelPosition);
-    return () => {
-      window.removeEventListener("scroll", updateBookingPanelPosition);
-      window.removeEventListener("resize", updateBookingPanelPosition);
-    };
-  }, []);
 
   useEffect(() => {
     if (hasTrackedViewRef.current || !listing?.id) return;
@@ -906,6 +875,7 @@ export function PublicListingDetailClient({
     setAvailabilityError(null);
     setAvailabilityRequested(true);
     setIsAvailabilityLoading(false);
+    fetchedAvailabilityWindowsRef.current = [];
     setAvailabilityMonth(nextCheckIn ? new Date(`${nextCheckIn}T00:00:00`) : new Date(new Date().getFullYear(), new Date().getMonth(), 1));
     setAvailabilityRefreshVersion((version) => version + 1);
   }, [listing.id, searchCheckIn, searchCheckOut, searchGuests, searchAdults, searchChildren, searchInfants, searchPets, initialSpecialOfferId, campaignCouponCode]);
@@ -998,7 +968,6 @@ export function PublicListingDetailClient({
     if (!availabilityRequested && !checkIn && !checkOut) {
       return;
     }
-    const controller = new AbortController();
     const calendarRangeStart = dateKey(new Date(availabilityMonth.getFullYear(), availabilityMonth.getMonth(), 1));
     const calendarRangeEnd = dateKey(new Date(availabilityMonth.getFullYear(), availabilityMonth.getMonth() + 2, 1));
     // The selected stay and availability calendar intentionally share the
@@ -1006,6 +975,21 @@ export function PublicListingDetailClient({
     const rangeStart = isDateKey(checkIn) && checkIn < calendarRangeStart ? checkIn : calendarRangeStart;
     const selectedRangeEnd = isDateKey(checkOut) ? checkOut : isDateKey(checkIn) ? addCalendarDays(checkIn, 1) : "";
     const rangeEnd = selectedRangeEnd && selectedRangeEnd > calendarRangeEnd ? selectedRangeEnd : calendarRangeEnd;
+
+    const forceRefresh = lastAvailabilityRefreshVersionRef.current !== availabilityRefreshVersion;
+    if (forceRefresh) {
+      lastAvailabilityRefreshVersionRef.current = availabilityRefreshVersion;
+      fetchedAvailabilityWindowsRef.current = [];
+    }
+
+    const alreadyCovered = !forceRefresh && fetchedAvailabilityWindowsRef.current.some(
+      (win) => rangeStart >= win.start && rangeEnd <= win.end,
+    );
+    if (alreadyCovered) {
+      return;
+    }
+
+    const controller = new AbortController();
     const startRequest = window.setTimeout(() => {
       setIsAvailabilityLoading(true);
       setAvailabilityError(null);
@@ -1021,6 +1005,10 @@ export function PublicListingDetailClient({
             const candidate = range as BookedDateRange;
             return typeof candidate.start === "string" && typeof candidate.end === "string";
           });
+          fetchedAvailabilityWindowsRef.current = [
+            ...fetchedAvailabilityWindowsRef.current,
+            { start: rangeStart, end: rangeEnd },
+          ];
           setBookedDateRanges((currentRanges) => {
             // Replace data in the requested window, while retaining previously
             // loaded months. This prevents a month change from forgetting a
@@ -1074,10 +1062,19 @@ export function PublicListingDetailClient({
     }
   }, [listing]);
 
-  const photos = Array.isArray(listing.photos) ? listing.photos : [];
-  const amenitiesSet = new Set(Array.isArray(listing.amenities) ? listing.amenities : []);
-  const categorizedAmenities = CANONICAL_AMENITIES.filter((amenity) => amenitiesSet.has(amenity.id));
-  const filteredModalAmenities = searchAmenitiesCatalog(amenitySearchQuery).filter((amenity) => amenitiesSet.has(amenity.id));
+  const photos = useMemo(() => (Array.isArray(listing.photos) ? listing.photos : []), [listing.photos]);
+  const amenitiesSet = useMemo(
+    () => new Set(Array.isArray(listing.amenities) ? listing.amenities : []),
+    [listing.amenities],
+  );
+  const categorizedAmenities = useMemo(
+    () => CANONICAL_AMENITIES.filter((amenity) => amenitiesSet.has(amenity.id)),
+    [amenitiesSet],
+  );
+  const filteredModalAmenities = useMemo(
+    () => searchAmenitiesCatalog(amenitySearchQuery).filter((amenity) => amenitiesSet.has(amenity.id)),
+    [amenitySearchQuery, amenitiesSet],
+  );
   const amenityGroups = useMemo(() => {
     const groups = new Map<string, typeof categorizedAmenities>();
     for (const amenity of categorizedAmenities) {
@@ -1089,34 +1086,41 @@ export function PublicListingDetailClient({
 
   // Format price
   const currencyCode = listing.currency ?? getCurrencyForCountry(listing.country);
-  const earliestCheckIn = getEarliestCheckInKey(listing);
-  let defaultDisplayDate = earliestCheckIn;
-  for (let offset = 0; offset < 366; offset += 1) {
-    const candidate = addCalendarDays(earliestCheckIn, offset);
-    const candidateMinimum = getMinimumStayForCheckIn(listing, candidate);
-    const candidateCheckout = addCalendarDays(candidate, candidateMinimum);
-    if (
-      isCheckInDateAllowed(listing, candidate) &&
-      !overlapsBookedRange(candidate, candidateCheckout, bookedDateRanges)
-    ) {
-      defaultDisplayDate = candidate;
-      break;
+  const earliestCheckIn = useMemo(() => getEarliestCheckInKey(listing), [listing]);
+  const defaultDisplayDate = useMemo(() => {
+    let resolved = earliestCheckIn;
+    for (let offset = 0; offset < 366; offset += 1) {
+      const candidate = addCalendarDays(earliestCheckIn, offset);
+      const candidateMinimum = getMinimumStayForCheckIn(listing, candidate);
+      const candidateCheckout = addCalendarDays(candidate, candidateMinimum);
+      if (
+        isCheckInDateAllowed(listing, candidate) &&
+        !overlapsBookedRange(candidate, candidateCheckout, bookedDateRanges)
+      ) {
+        resolved = candidate;
+        break;
+      }
     }
-  }
+    return resolved;
+  }, [earliestCheckIn, listing, bookedDateRanges]);
   // Keep the no-quote detail price identical to homepage and search cards.
   // Those cards resolve the first available calendar date and intentionally
   // exclude the new-listing promotion from browse pricing.
-  const defaultCalendarPricing = resolveCalendarDatePricing({
-    dateKey: defaultDisplayDate,
-    listing: {
-      price: listing.price,
-      weekdayBasePrice: listing.weekdayBasePrice,
-      weekendPrice: listing.weekendPrice,
-      weekendPremium: listing.weekendPremium,
-      customPrices: listing.customPrices,
-      discounts: listing.discounts as Record<string, unknown> | null,
-    },
-  });
+  const defaultCalendarPricing = useMemo(
+    () =>
+      resolveCalendarDatePricing({
+        dateKey: defaultDisplayDate,
+        listing: {
+          price: listing.price,
+          weekdayBasePrice: listing.weekdayBasePrice,
+          weekendPrice: listing.weekendPrice,
+          weekendPremium: listing.weekendPremium,
+          customPrices: listing.customPrices,
+          discounts: listing.discounts as Record<string, unknown> | null,
+        },
+      }),
+    [defaultDisplayDate, listing.price, listing.weekdayBasePrice, listing.weekendPrice, listing.weekendPremium, listing.customPrices, listing.discounts],
+  );
   const effectiveDefaultPrice =
     defaultCalendarPricing.promotion?.promotionalPrice ?? defaultCalendarPricing.originalPrice;
   const displayPrice = effectiveDefaultPrice > 0 ? formatPrice(effectiveDefaultPrice, currencyCode) : null;
@@ -1897,55 +1901,124 @@ export function PublicListingDetailClient({
     }
   };
 
+  const handleHostImageError = useCallback(() => {
+    setHostImageFailed(true);
+  }, []);
+
+  const handleOpenDescriptionModal = useCallback(() => {
+    setIsDescriptionModalOpen(true);
+    trackListingEvent({
+      eventType: "description_expanded",
+      propertyId: listing.id,
+    });
+  }, [listing.id]);
+
+  const handleOpenAllAmenitiesModal = useCallback(() => {
+    setIsAllAmenitiesOpen(true);
+    trackListingEvent({
+      eventType: "amenities_opened",
+      propertyId: listing.id,
+      metadata: { totalAmenities: categorizedAmenities.length },
+    });
+  }, [listing.id, categorizedAmenities.length]);
+
+  const handleOpenContactHost = useCallback(() => {
+    setContactHostModalOpen(true);
+  }, []);
+
+  const handleCalendarDateRangeChange = useCallback((nextCheckIn: string, nextCheckOut: string) => {
+    if (nextCheckIn && !nextCheckOut) {
+      updateCheckIn(nextCheckIn);
+    } else if (nextCheckIn && nextCheckOut) {
+      setCheckIn(nextCheckIn);
+      updateCheckOut(nextCheckOut);
+    }
+  }, [updateCheckIn, updateCheckOut]);
+
+  const initialReviewSummary = useMemo(
+    () => ({ averageRating: listing.rating, totalCount: listing.reviewsCount }),
+    [listing.rating, listing.reviewsCount],
+  );
+
+  const handleReviewStatsChange = useCallback(({ rating, count }: { rating: number | null; count: number }) => {
+    setReviewRating(rating);
+    setReviewCount(count);
+  }, []);
+
+  const handleScrollToReviews = useCallback(() => {
+    document.getElementById("guest-reviews-section")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, []);
+
   return (
-    <div className="flex min-h-screen flex-col bg-white font-sans text-[#1f1f1f] antialiased">
+    <div className="listing-detail-page flex min-h-screen flex-col bg-white font-sans text-[#1f1f1f] antialiased">
       <div className="hidden lg:block">
         <AppHeader />
       </div>
 
-      <main className="w-full flex-1 pb-13 pt-0 lg:pt-10">
-        <Container>
+      <main className="w-full flex-1 pb-24 pt-0 lg:pb-16 lg:pt-7">
+        {/* Unified Centered Container (Show all photos, Where you'll sleep, What this place offers, Message host, Where you'll be) */}
+        <div className="mx-auto w-full max-w-[1160px] px-4 sm:px-6 lg:px-8">
           <div className="single-listing-page">
-            {/* Header Section */}
-            <div className="hidden items-start justify-between gap-4 pb-5 sm:pb-6 lg:flex">
+            {/* Desktop Title & Action Row */}
+            <div className="hidden items-start justify-between gap-4 pb-5 lg:flex">
               <div className="min-w-0 space-y-2">
-                <h1>
+                <h1 className="text-[24px] font-medium leading-tight tracking-tight text-[#1f1f1f] sm:text-[26px]">
                   {listing.title}
                 </h1>
                 {(listing.isGuestFavorite || listing.host?.isSuperhost || listing.isFeatured) && (
                   <div className="flex flex-wrap items-center gap-2" aria-label="Listing distinctions">
                     {listing.isGuestFavorite && (
-                      <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-950">
+                      <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-xs font-medium text-amber-950">
                         <span aria-hidden="true">✦</span> {t("listing_detail_guest_favourite", "Guest favourite")}
                       </span>
                     )}
                     <SuperhostBadge active={listing.host?.isSuperhost} />
                     {listing.isFeatured && (
-                      <span className="inline-flex items-center rounded-full bg-zinc-100 px-3 py-2 text-xs font-medium text-[#1f1f1f]">
+                      <span className="inline-flex items-center rounded-full bg-zinc-100 px-2.5 py-0.5 text-xs font-medium text-[#1f1f1f]">
                         {t("home_featured", "Featured stay")}
                       </span>
                     )}
                   </div>
                 )}
               </div>
-              <div className="flex shrink-0 items-center gap-3 pt-0.5 sm:gap-8">
-                <button type="button" onClick={handleShare} className="group inline-flex items-center gap-3 rounded-full text-base font-normal text-[#1f1f1f] transition-colors hover:text-[#727272]" aria-label="Share this listing">
-                  <span className="flex size-10 items-center justify-center rounded-full border border-[#1f1f1f] bg-white transition-colors group-hover:border-zinc-500 group-hover:bg-zinc-50">
-                    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.55" className="size-6"><circle cx="18" cy="5" r="3" /><circle cx="6" cy="12" r="3" /><circle cx="18" cy="19" r="3" /><path d="m8.6 10.6 6.8-4.1M8.6 13.4l6.8 4.1" /></svg>
-                  </span>
-                  <span className="hidden sm:inline">{t("listing_detail_share", "Share")}</span>
+
+              <div className="flex shrink-0 items-center gap-1 pt-0.5">
+                <button
+                  type="button"
+                  onClick={handleShare}
+                  className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm font-medium text-[#1f1f1f] underline underline-offset-2 transition-colors hover:bg-zinc-100 cursor-pointer"
+                  aria-label="Share this listing"
+                >
+                  <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" className="size-4">
+                    <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8M16 6l-4-4-4 4M12 2v13" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
+                  <span>{t("listing_detail_share", "Share")}</span>
                 </button>
-                <button type="button" onClick={() => void handleSave()} disabled={wishlist.adding.has(listing.id) || wishlist.removeInFlight.has(listing.id)} className="group inline-flex items-center gap-3 rounded-full text-base font-normal text-[#1f1f1f] transition-colors hover:text-[#727272] disabled:opacity-50" aria-pressed={wishlist.has(listing.id)} aria-label={wishlist.has(listing.id) ? "Remove from wishlist" : "Save listing"}>
-                  <span className={`flex size-10 items-center justify-center rounded-full border transition-colors ${wishlist.has(listing.id) ? "border-red-700 bg-red-50 text-red-700" : "border-[#1f1f1f] bg-white group-hover:border-zinc-500 group-hover:bg-zinc-50"}`}>
-                    <svg aria-hidden="true" viewBox="0 0 24 24" fill={wishlist.has(listing.id) ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.55" className="size-6"><path d="M12 20.5 3.8 12a5.2 5.2 0 0 1 7.4-7.3L12 5.5l.8-.8a5.2 5.2 0 0 1 7.4 7.3L12 20.5Z" /></svg>
-                  </span>
-                  <span className="hidden sm:inline">{wishlist.has(listing.id) ? t("listing_detail_saved", "Saved") : t("listing_detail_save", "Save")}</span>
+                <button
+                  type="button"
+                  onClick={() => void handleSave()}
+                  disabled={wishlist.adding.has(listing.id) || wishlist.removeInFlight.has(listing.id)}
+                  className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm font-medium text-[#1f1f1f] underline underline-offset-2 transition-colors hover:bg-zinc-100 disabled:opacity-50 cursor-pointer"
+                  aria-pressed={wishlist.has(listing.id)}
+                  aria-label={wishlist.has(listing.id) ? "Remove from wishlist" : "Save listing"}
+                >
+                  <svg
+                    aria-hidden="true"
+                    viewBox="0 0 24 24"
+                    fill={wishlist.has(listing.id) ? "currentColor" : "none"}
+                    stroke="currentColor"
+                    strokeWidth="1.7"
+                    className={`size-4 ${wishlist.has(listing.id) ? "text-rose-600" : "text-[#1f1f1f]"}`}
+                  >
+                    <path d="M12 20.5 3.8 12a5.2 5.2 0 0 1 7.4-7.3L12 5.5l.8-.8a5.2 5.2 0 0 1 7.4 7.3L12 20.5Z" />
+                  </svg>
+                  <span>{wishlist.has(listing.id) ? t("listing_detail_saved", "Saved") : t("listing_detail_save", "Save")}</span>
                 </button>
               </div>
             </div>
 
-            {/* Photo Gallery (ListingGallery component with Show all photos modal) */}
-            <div className="listing-galelry">
+            {/* Photo Gallery (ListingGallery with Show all photos modal & fullscreen viewer) */}
+            <div className="listing-gallery pt-3 lg:pt-0">
               <ListingGallery
                 key={listing.id}
                 photos={photos}
@@ -1962,18 +2035,19 @@ export function PublicListingDetailClient({
               />
             </div>
 
+            {/* Mobile Title & Distinctions */}
             <div className="mb-4 space-y-2 lg:hidden">
-              <h1>{listing.title}</h1>
+              <h1 className="text-[22px] font-medium leading-tight text-[#1f1f1f]">{listing.title}</h1>
               {(listing.isGuestFavorite || listing.host?.isSuperhost || listing.isFeatured) && (
                 <div className="flex flex-wrap items-center gap-2" aria-label="Listing distinctions">
                   {listing.isGuestFavorite && (
-                    <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-950">
+                    <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-xs font-medium text-amber-950">
                       <span aria-hidden="true">✦</span> {t("listing_detail_guest_favourite", "Guest favourite")}
                     </span>
                   )}
                   <SuperhostBadge active={listing.host?.isSuperhost} />
                   {listing.isFeatured && (
-                    <span className="inline-flex items-center rounded-full bg-zinc-100 px-3 py-2 text-xs font-medium text-[#1f1f1f]">
+                    <span className="inline-flex items-center rounded-full bg-zinc-100 px-2.5 py-0.5 text-xs font-medium text-[#1f1f1f]">
                       {t("home_featured", "Featured stay")}
                     </span>
                   )}
@@ -1981,208 +2055,38 @@ export function PublicListingDetailClient({
               )}
             </div>
 
-            {/* Main Content Layout: Left Details (7 cols) + Right Booking Widget (5 cols) */}
-            <div className="grid grid-cols-1 gap-9 lg:grid-cols-12 lg:gap-10">
+            {/* Main 2-Column Content: Left Overview + Calendar | Right Compact Sticky Reservation Card */}
+            <div className="grid grid-cols-1 gap-8 border-b border-zinc-200/80 pb-6 lg:grid-cols-[minmax(0,1fr)_368px] lg:gap-12 xl:grid-cols-[minmax(0,1fr)_380px] xl:gap-16">
               {/* LEFT COLUMN */}
-              <div className="lg:col-span-7">
-                <section className="pb-1">
-                  <h2 className="text-[18px] font-normal leading-6 text-[#1f1f1f] lg:text-[20px] lg:leading-5">
-                    {listing.listingType ? listingTypeLabel(listing.listingType, t) : "Stay"}{listing.propertyType ? ` in ${propertyTypeLabel(listing.propertyType, t)}` : ""}{locationString ? ` in ${locationString}` : ""}
-                  </h2>
-                  {/* Where you'll sleep */}
-                  <p className="mt-1 text-sm font-light text-[#1F1F1F] lg:mt-2 lg:text-base">
-                    {(listing.guests || 1) === 1 ? t("home_guest_one", "{count} guest").replace("{count}", String(listing.guests || 1)) : t("home_guest_many", "{count} guests").replace("{count}", String(listing.guests || 1))} · {(listing.bedrooms || 1) === 1 ? t("listing_detail_bedroom_one", "{count} bedroom").replace("{count}", String(listing.bedrooms || 1)) : t("listing_detail_bedroom_many", "{count} bedrooms").replace("{count}", String(listing.bedrooms || 1))} · {(listing.beds || 1) === 1 ? t("listing_detail_bed_one", "{count} bed").replace("{count}", String(listing.beds || 1)) : t("listing_detail_bed_many", "{count} beds").replace("{count}", String(listing.beds || 1))} · {(listing.bathrooms || 1) === 1 ? t("listing_detail_bath_one", "{count} bath").replace("{count}", String(listing.bathrooms || 1)) : t("listing_detail_bath_many", "{count} baths").replace("{count}", String(listing.bathrooms || 1))}
-                  </p>
-                </section>
+              <div className="min-w-0">
+                <PropertyOverviewSection
+                  listingId={listing.id}
+                  listingType={listing.listingType}
+                  propertyType={listing.propertyType}
+                  locationString={locationString}
+                  guests={listing.guests}
+                  bedrooms={listing.bedrooms}
+                  beds={listing.beds}
+                  bathrooms={listing.bathrooms}
+                  rooms={listing.rooms}
+                  isGuestFavorite={listing.isGuestFavorite}
+                  reviewRating={reviewRating}
+                  reviewCount={reviewCount}
+                  onScrollToReviews={handleScrollToReviews}
+                  host={listing.host}
+                  hostProfileHref={hostProfileHref}
+                  hostSince={hostSince}
+                  hostImageFailed={hostImageFailed}
+                  onHostImageError={handleHostImageError}
+                  trustHighlights={trustHighlights}
+                  normalizedDescription={normalizedDescription}
+                  aboutLocationDetailsLength={aboutLocationDetails.length}
+                  onOpenDescriptionModal={handleOpenDescriptionModal}
+                  categorizedAmenities={categorizedAmenities}
+                  onOpenAllAmenitiesModal={handleOpenAllAmenitiesModal}
+                />
 
-                {listing.isGuestFavorite && reviewRating !== null && reviewCount > 0 && (
-                  <section className="mt-7 hidden w-full max-w-[720px] overflow-hidden rounded-[40px] border border-[#dedede] bg-white shadow-[0_2px_4px_rgba(0,0,0,0.16)] xl:grid xl:grid-cols-[1.1fr_1.75fr_.85fr_.62fr] xl:px-6" aria-label="Guest favourite rating summary">
-                    <div className="flex min-w-0 items-center justify-center gap-2.5 border-b border-[#dedede] px-4 py-5 md:border-r xl:border-b-0">
-                      <Image src="/images/icons/leaves-left.svg" alt="" width={39} height={71} aria-hidden="true" className="h-[71px] w-[39px] shrink-0" />
-                      <span className="text-[17px] font-normal leading-5 text-[#1f1f1f] text-center">{t("listing_detail_guest_favourite", "Guest favourite")}</span>
-                      <Image src="/images/icons/leaves-right.svg" alt="" width={39} height={71} aria-hidden="true" className="h-[71px] w-[39px] shrink-0" />
-                    </div>
-                    <p className="relative flex min-w-0 items-center border-b border-[#dedede] px-5 py-5 text-base font-normal leading-6 text-[#1f1f1f] xl:border-b-0 xl:after:absolute xl:after:right-0 xl:after:top-1/2 xl:after:h-[58px] xl:after:w-px xl:after:-translate-y-1/2 xl:after:bg-[#a9a9a9]">{t("listing_detail_loved_home", "One of the most loved homes on Homyz, according to guests.")}</p>
-                    <div className="relative flex items-center justify-center border-r border-[#dedede] px-4 py-5 xl:border-r-0 xl:after:absolute xl:after:right-0 xl:after:top-1/2 xl:after:h-[58px] xl:after:w-px xl:after:-translate-y-1/2 xl:after:bg-[#a9a9a9]">
-                      <div>
-                        <p className="text-[26px] font-medium leading-none text-[#1f1f1f]">{reviewRating.toFixed(2)}</p>
-                        <p className="mt-2 text-[15px] leading-none tracking-[0.1em] text-[#e9a400]" aria-label={`${reviewRating.toFixed(2)} out of 5 stars`}>★★★★★</p>
-                      </div>
-                    </div>
-                    <div className="flex items-center justify-center px-3 py-5">
-                      <p className="text-left text-[26px] font-medium leading-5 text-[#1f1f1f]">{reviewCount}<br /><span className="text-[15px] font-normal leading-5 text-[#1f1f1f]">{reviewCount === 1 ? t("listing_detail_review_one", "Review") : t("listing_detail_review_many", "Reviews")}</span></p>
-                    </div>
-                  </section>
-                )}
-
-                {listing.isGuestFavorite && reviewRating !== null && reviewCount > 0 && (
-                  <section className="mt-4 space-y-2 xl:hidden" aria-label="Guest favourite rating summary">
-                    <div className="rounded-[12px] border border-[#dedede] bg-white px-5 py-4 text-center shadow-[0_2px_4px_rgba(0,0,0,0.16)]">
-                      <div className="flex items-center justify-center gap-3">
-                        <Image src="/images/icons/leaves-left.svg" alt="" width={32} height={48} className="h-12 w-8" />
-                        <span className="text-base leading-5 text-[#1f1f1f]">{t("listing_detail_guest_favourite", "Guest favourite")}</span>
-                        <Image src="/images/icons/leaves-right.svg" alt="" width={32} height={48} className="h-12 w-8" />
-                      </div>
-                      <p className="mt-3 text-sm leading-5 text-[#1f1f1f]">{t("listing_detail_loved_home", "One of the most loved homes on Homyz, according to guests.")}</p>
-                    </div>
-                    <div className="grid grid-cols-2 overflow-hidden rounded-[12px] border border-[#dedede] bg-white shadow-[0_2px_4px_rgba(0,0,0,0.16)]">
-                      <div className="px-5 py-4 text-center"><p className="text-2xl font-medium leading-none">{reviewRating.toFixed(2)}</p><p className="mt-2 text-sm tracking-[0.08em] text-[#e9a400]">★★★★★</p></div>
-                      <div className="border-l border-[#a9a9a9] px-5 py-4 text-center"><p className="text-2xl font-medium leading-none">{reviewCount}</p><p className="mt-2 text-sm text-[#1f1f1f]">{reviewCount === 1 ? t("listing_detail_review_one", "Review") : t("listing_detail_review_many", "Reviews")}</p></div>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={handleReportListing}
-                      className="flex items-center justify-center gap-3 py-2 text-sm text-[#1f1f1f] underline underline-offset-2 hover:text-[#727272] transition-colors"
-                    >
-                      <span className="flex size-9 items-center justify-center rounded-full border border-[#1F1F1F]">
-                        <Image src="/images/icons/report-icon.svg" alt="" width={16} height={16} className="size-4" />
-                      </span>
-                      {t("listing_detail_report", "Report this listing")}
-                    </button>
-                  </section>
-                )}
-
-                {/* Property Summary & Host */}
-                <section className="mt-7 flex items-center gap-4 border-b border-[#DDDDDE] pb-7.5 lg:mt-12 lg:gap-6">
-                  <div className="min-w-0 space-y-2">
-                    <h2 className="sm:text-xl text-base font-normal text-[#1f1f1f]">
-                      {hostProfileHref ? (
-                        <Link
-                          href={hostProfileHref}
-                          onClick={() => {
-                            trackListingEvent({
-                              eventType: "host_profile_clicked",
-                              propertyId: listing.id,
-                              metadata: { hostId: listing.host?.id, source: "summary_title" },
-                            });
-                          }}
-                          className="hover:underline underline-offset-2"
-                        >
-                          {t("listing_detail_hosted_by", "Hosted by {name}").replace("{name}", listing.host?.name || "Homyz host")}
-                        </Link>
-                      ) : (
-                        t("listing_detail_hosted_by", "Hosted by {name}").replace("{name}", listing.host?.name || "Homyz host")
-                      )}
-                    </h2>
-                    <p className="sm:text-base text-sm font-light text-[#1F1F1F]">{listing.host?.isSuperhost ? t("home_superhost", "Superhost") : "Homyz host"}{hostSince ? ` · ${t("listing_detail_hosting_since", "Hosting since {date}").replace("{date}", hostSince)}` : ""}</p>
-                  </div>
-                  {hostProfileHref ? (
-                    <Link
-                      href={hostProfileHref}
-                      aria-label={`View ${listing.host?.name || "host"}'s profile`}
-                      onClick={() => {
-                        trackListingEvent({
-                          eventType: "host_profile_clicked",
-                          propertyId: listing.id,
-                          metadata: { hostId: listing.host?.id, source: "summary_avatar" },
-                        });
-                      }}
-                      className="order-first block rounded-full transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1f1f1f] shrink-0"
-                    >
-                      {listing.host?.image && !hostImageFailed ? (
-                        <img
-                          src={listing.host.image}
-                          alt={listing.host.name || "Host"}
-                          onError={() => setHostImageFailed(true)}
-                          className="order-first size-[76px] shrink-0 rounded-full border border-zinc-200 object-cover lg:size-[104px]"
-                        />
-                      ) : (
-                        <div className="order-first flex size-[76px] shrink-0 items-center justify-center rounded-full border border-amber-200 bg-amber-100 text-lg font-normal text-amber-900 lg:size-14">
-                          {(listing.host?.name || "H")[0].toUpperCase()}
-                        </div>
-                      )}
-                    </Link>
-                  ) : (
-                    listing.host?.image && !hostImageFailed ? (
-                      <img
-                        src={listing.host.image}
-                        alt={listing.host.name || "Host"}
-                        onError={() => setHostImageFailed(true)}
-                        className="order-first size-[76px] shrink-0 rounded-full border border-zinc-200 object-cover lg:size-[104px]"
-                      />
-                    ) : (
-                      <div className="order-first flex size-[76px] shrink-0 items-center justify-center rounded-full border border-amber-200 bg-amber-100 text-lg font-normal text-amber-900 lg:size-14">
-                        {(listing.host?.name || "H")[0].toUpperCase()}
-                      </div>
-                    )
-                  )}
-                </section>
-
-                {/* Highlights (if any) */}
-                {trustHighlights.length > 0 && (
-                  <section className="mt-7.5 space-y-3.5 border-b border-zinc-200/80 pb-6" aria-label="Property highlights">
-                    {trustHighlights.map((highlight) => (
-                      <div key={highlight.title} className="flex items-start gap-6">
-                        <span aria-hidden="true" className="flex size-10 shrink-0 items-center justify-center rounded-full border border-[#1F1F1F] p-1.5 text-[#1F1F1F]"><TrustHighlightIcon name={highlight.icon} /></span>
-                        <div><h3 className="text-base font-normal text-[#222222]">{highlight.title}</h3><p className="mt-0.5 text-sm font-normal text-[#6A6A6A]">{highlight.description}</p></div>
-                      </div>
-                    ))}
-                  </section>
-                )}
-
-                {/* Description */}
-                {normalizedDescription && (
-                  <section className="mt-6 border-b border-zinc-200/80 pb-7.5">
-                    <h3 className="text-[20px] font-normal text-[#1f1f1f]">{t("listing_detail_about_place", "About this place")}</h3>
-                    <p className="mt-2.5 line-clamp-4 whitespace-pre-line break-words text-base font-normal text-[#727272]">
-                      {normalizedDescription}
-                    </p>
-                    {(normalizedDescription.length > 200 || aboutLocationDetails.length > 0) && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setIsDescriptionModalOpen(true);
-                          trackListingEvent({
-                            eventType: "description_expanded",
-                            propertyId: listing.id,
-                          });
-                        }}
-                        className="mt-8 rounded-full border border-[#1F1F1F] bg-[#F3F4F5] hover:bg-[#1f1f1f] sm:px-7 px-4 sm:py-3.25 py-2 sm:text-lg text-base font-medium text-[#1F1F1F] hover:text-white transition-colors duration-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1f1f1f]"
-                      >
-                        {t("listing_detail_show_more", "Show more")}
-                      </button>
-                    )}
-                  </section>
-                )}
-
-                {/* Amenities Grid */}
-                <div className="mt-7.5 order-1 space-y-5 border-b border-zinc-200/80 pb-7.5">
-                  <h3 className="text-[20px] font-normal text-[#1f1f1f]">{t("listing_detail_what_place_offers", "What this place offers")}</h3>
-                  {categorizedAmenities.length === 0 ? (
-                    <p className="text-xs text-[#727272]">{t("listing_detail_no_amenities", "This host has not listed any amenities yet.")}</p>
-                  ) : <>
-                    <div className="grid grid-cols-1 gap-x-12 gap-y-2.5 text-[#1f1f1f] sm:grid-cols-2">
-                      {categorizedAmenities.slice(0, 6).map((am) => (
-                        <div key={am.id} className="flex min-w-0 items-center gap-3">
-                          <span className="flex size-9 shrink-0 items-center justify-center rounded-full border border-[#1f1f1f]/65">
-                            <AmenityIcon id={am.id} className="size-[18px]" />
-                          </span>
-                          <span className="break-words text-base font-normal leading-5">{t(getAmenityTranslationKey(am.id) as any, am.label)}</span>
-                        </div>
-                      ))}
-                    </div>
-
-                    {categorizedAmenities.length > 0 && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setIsAllAmenitiesOpen(true);
-                          trackListingEvent({
-                            eventType: "amenities_opened",
-                            propertyId: listing.id,
-                            metadata: { totalAmenities: categorizedAmenities.length },
-                          });
-                        }}
-                        className="mt-3 rounded-full border border-[#1F1F1F] bg-[#F3F4F5] hover:bg-[#1f1f1f] px-7 sm:py-3.25 py-2 sm:text-lg text-base font-medium text-[#1F1F1F] hover:text-white transition-colors duration-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1f1f1f]"
-                      >
-                        {t("listing_detail_show_all_amenities", "Show all amenities")}
-                      </button>
-                    )}
-                  </>}
-                </div>
-
-                {/* Calendar Section Ref */}
-                <div ref={calendarSectionRef} className="order-2 mt-7.5">
+                <div id="availability-calendar-section">
                   <ListingAvailabilityCalendar
                     month={availabilityMonth}
                     onMonthChange={setAvailabilityMonth}
@@ -2195,43 +2099,34 @@ export function PublicListingDetailClient({
                     minimumNights={minimumNights}
                     maximumNights={maximumNights}
                     earliestCheckIn={earliestCheckIn}
-                    onDateRangeChange={(nextCheckIn, nextCheckOut) => {
-                      if (nextCheckIn && !nextCheckOut) {
-                        updateCheckIn(nextCheckIn);
-                      } else if (nextCheckIn && nextCheckOut) {
-                        setCheckIn(nextCheckIn);
-                        updateCheckOut(nextCheckOut);
-                      }
-                    }}
+                    onDateRangeChange={handleCalendarDateRangeChange}
                     onClearDates={clearBookingDates}
                     onErrorMessage={setQuoteError}
                   />
                 </div>
               </div>
 
-              {/* RIGHT COLUMN: BOOKING & PRICING PANEL */}
-              <div className="hidden lg:col-span-5 lg:block">
-                <div ref={bookingPanelRef} className={`space-y-6 ${isBookingPanelSticky ? "lg:sticky lg:top-24" : "lg:relative"}`}>
-                  <div className="flex min-h-[72px] items-center justify-center gap-4 rounded-[30px] bg-[rgba(255,255,255,0.6)] px-4 py-3 text-base text-[#1F1F1F] shadow-[2px_0px_4px_rgba(0,0,0,0.25),0px_2px_4px_rgba(0,0,0,0.25)]">
-                    <span aria-hidden="true" className="flex size-10 shrink-0 items-center justify-center rounded-full border border-[#1F1F1F]">
-                      <Image src="/images/icons/price-icon.svg" alt="" width={24} height={24} className="size-6" />
-                    </span>
-                    {t("listing_detail_prices_include_all_fees", "Prices include all fees")}
-                  </div>
-                  <div className="space-y-4 rounded-[30px] border border-zinc-300 bg-[rgba(255,255,255,0.6)] p-6 shadow-[2px_0px_4px_rgba(0,0,0,0.25),0px_2px_4px_rgba(0,0,0,0.25)] sm:p-5">
+              {/* RIGHT COLUMN: Compact Sticky Reservation Card */}
+              <div className="hidden lg:block">
+                <div className="lg:sticky lg:top-[112px] lg:self-start space-y-4">
+                  <div className="space-y-4 rounded-2xl border border-zinc-200 bg-white p-5 shadow-[0_6px_16px_rgba(0,0,0,0.08)] sm:p-6">
                     {bookingSuccess ? (
-                      <div className="py-8 text-center space-y-3">
-                        <div className="w-12 h-12 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto text-xl font-medium">
+                      <div className="space-y-3 py-6 text-center">
+                        <div className="mx-auto flex size-11 items-center justify-center rounded-full bg-emerald-100 text-lg font-medium text-emerald-700">
                           ✓
                         </div>
-                        <h3 className="text-[20px] font-normal text-[#1f1f1f]">{isInstantBook ? t("listing_detail_reservation_confirmed", "Reservation confirmed") : t("listing_detail_reservation_submitted", "Reservation request submitted")}</h3>
-                        <p className="text-xs text-zinc-500 leading-relaxed font-normal">
+                        <h3 className="text-lg font-medium text-[#1f1f1f]">
+                          {isInstantBook
+                            ? t("listing_detail_reservation_confirmed", "Reservation confirmed")
+                            : t("listing_detail_reservation_submitted", "Reservation request submitted")}
+                        </h3>
+                        <p className="text-xs leading-relaxed text-[#727272]">
                           {t("listing_detail_stay_recorded", "Your stay has been recorded. You can manage your bookings in your trips dashboard.")}
                         </p>
                         <div className="pt-2">
                           <Link
                             href="/profile/tab/upcoming"
-                            className="rounded-full bg-[#1f1f1f] text-white font-medium text-xs px-6 py-2.5 inline-block"
+                            className="inline-block rounded-xl bg-[#1f1f1f] px-5 py-2.5 text-xs font-medium text-white hover:bg-black"
                           >
                             {t("listing_detail_view_your_bookings", "View your bookings")}
                           </Link>
@@ -2239,11 +2134,12 @@ export function PublicListingDetailClient({
                       </div>
                     ) : (
                       <>
-                        <div className="flex items-center justify-between gap-3 pb-1">
+                        {/* Nightly Price & Mode Header */}
+                        <div className="flex items-start justify-between gap-3">
                           <div className="min-w-0">
                             {hasDisplayedPriceReduction && quote ? (
                               <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-                                <span className="text-[24px] font-medium tracking-tight text-[#1F1F1F] tabular-nums">
+                                <span className="text-[22px] font-medium tracking-tight text-[#1f1f1f] tabular-nums sm:text-[24px]">
                                   {formatPrice(quote.discountedDisplayPrice ?? Math.round((quote.accommodationSubtotal ?? (quote.nightlySubtotal - quote.discountAmount)) / quote.nights), currencyCode)}
                                 </span>
                                 <span className="text-sm font-normal text-[#727272] line-through tabular-nums">
@@ -2253,30 +2149,41 @@ export function PublicListingDetailClient({
                               </div>
                             ) : (
                               <div className="flex items-baseline gap-1.5">
-                                <span className="text-[24px] font-medium tracking-tight text-[#1F1F1F] tabular-nums">{displayPrice ?? "Price unavailable"}</span>
+                                <span className="text-[22px] font-medium tracking-tight text-[#1f1f1f] tabular-nums sm:text-[24px]">
+                                  {displayPrice ?? "Price unavailable"}
+                                </span>
                                 <span className="text-sm font-normal text-[#727272]">/ night</span>
                               </div>
                             )}
+                            {reviewRating !== null && reviewCount > 0 && (
+                              <p className="mt-1 flex items-center gap-1 text-xs font-normal text-[#727272]">
+                                <span aria-hidden="true" className="text-[#1f1f1f]">★</span>
+                                <span className="font-medium text-[#1f1f1f] tabular-nums">{reviewRating.toFixed(2)}</span>
+                                <span>· {reviewCount} {reviewCount === 1 ? "review" : "reviews"}</span>
+                              </p>
+                            )}
                           </div>
-                          <span className="shrink-0 rounded-full border border-emerald-200/70 bg-emerald-50/90 px-3 py-1 text-xs font-medium text-emerald-700">
-                            {isInstantBook ? t("listing_detail_instant_book", "Instant Book") : t("listing_detail_host_approval_required", "Host approval required")}
+                          <span className="shrink-0 rounded-full border border-emerald-200/80 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-medium text-emerald-700">
+                            {isInstantBook
+                              ? t("listing_detail_instant_book", "Instant Book")
+                              : t("listing_detail_host_approval_required", "Host approval")}
                           </span>
                         </div>
 
                         {campaign && (
                           <div
-                            className={`flex items-center justify-between gap-3 rounded-2xl border px-3.5 py-2.5 transition-colors ${
+                            className={`flex items-center justify-between gap-2.5 rounded-xl border px-3 py-2 transition-colors ${
                               campaignDiscountApplied
                                 ? "border-emerald-200/80 bg-emerald-50/75"
                                 : quote?.couponError
                                   ? "border-rose-200/80 bg-rose-50/75"
-                                  : "border-zinc-200/90 bg-zinc-50/90"
+                                  : "border-zinc-200 bg-zinc-50"
                             }`}
                           >
-                            <div className="flex items-center gap-2.5 min-w-0">
+                            <div className="flex min-w-0 items-center gap-2">
                               <span
                                 aria-hidden="true"
-                                className={`flex size-8 shrink-0 items-center justify-center rounded-full ${
+                                className={`flex size-7 shrink-0 items-center justify-center rounded-full ${
                                   campaignDiscountApplied
                                     ? "bg-emerald-600 text-white"
                                     : quote?.couponError
@@ -2285,23 +2192,23 @@ export function PublicListingDetailClient({
                                 }`}
                               >
                                 {campaignDiscountApplied ? (
-                                  <svg className="size-4" viewBox="0 0 20 20" fill="currentColor">
+                                  <svg className="size-3.5" viewBox="0 0 20 20" fill="currentColor">
                                     <path fillRule="evenodd" d="M16.704 5.29a1 1 0 0 1 .006 1.414l-7.25 7.3a1 1 0 0 1-1.42 0l-3.75-3.78a1 1 0 1 1 1.42-1.41l3.04 3.065 6.54-6.583a1 1 0 0 1 1.414-.006Z" clipRule="evenodd" />
                                   </svg>
                                 ) : (
-                                  <svg className="size-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6">
+                                  <svg className="size-3.5" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6">
                                     <path strokeLinecap="round" strokeLinejoin="round" d="M3.5 10.2V4.5a1 1 0 0 1 1-1h5.7a1 1 0 0 1 .7.3l5.8 5.8a1 1 0 0 1 0 1.4l-4.7 4.7a1 1 0 0 1-1.4 0l-5.8-5.8a1 1 0 0 1-.3-.7Z" />
                                     <circle cx="7" cy="7" r="1" fill="currentColor" stroke="none" />
                                   </svg>
                                 )}
                               </span>
                               <div className="min-w-0">
-                                <p className="truncate text-sm font-medium capitalize text-[#1F1F1F] leading-tight">
+                                <p className="truncate text-xs font-medium capitalize text-[#1F1F1F] leading-tight">
                                   {campaign.promotionalLabel || campaign.heading}
                                 </p>
                                 {campaignCouponCode ? (
                                   <p
-                                    className={`mt-0.5 truncate text-xs font-medium leading-tight ${
+                                    className={`mt-0.5 truncate text-[11px] font-medium leading-tight ${
                                       campaignDiscountApplied
                                         ? "text-emerald-700"
                                         : quote?.couponError
@@ -2319,7 +2226,7 @@ export function PublicListingDetailClient({
                                           : campaign.offerDescription || "Choose dates to see your savings"}
                                   </p>
                                 ) : (
-                                  <p className="mt-0.5 truncate text-xs font-normal text-[#727272] leading-tight">
+                                  <p className="mt-0.5 truncate text-[11px] font-normal text-[#727272] leading-tight">
                                     {campaign.offerDescription ||
                                       (campaign.minStayNights
                                         ? `Minimum stay ${campaign.minStayNights} ${campaign.minStayNights === 1 ? "night" : "nights"}`
@@ -2329,19 +2236,24 @@ export function PublicListingDetailClient({
                               </div>
                             </div>
                             {campaignCouponCode && (
-                              <span className="shrink-0 rounded-full border border-zinc-200 bg-white px-2.5 py-1 font-mono text-[11px] font-medium tracking-wider text-[#1F1F1F] shadow-2xs">
+                              <span className="shrink-0 rounded-md border border-zinc-200 bg-white px-2 py-0.5 font-mono text-[10px] font-medium tracking-wider text-[#1F1F1F]">
                                 {campaignCouponCode}
                               </span>
                             )}
                           </div>
                         )}
 
-                        {/* Date Pickers */}
-                        <div className={`rounded-[10px] border overflow-hidden divide-y divide-[#727272] bg-[#F3F4F5] text-sm transition-colors ${quoteError && (!checkIn || !checkOut) ? "border-rose-400 ring-2 ring-rose-100" : "border-[#727272]"
-                          }`}>
-                          <div className="grid grid-cols-2 divide-x divide-[#727272]">
-                            <div className="p-3 space-y-1">
-                              <label className="block text-base font-normal text-[#1f1f1f]">
+                        {/* Compact Divided Date + Guests Box */}
+                        <div
+                          className={`overflow-hidden rounded-xl border bg-white text-sm transition-colors ${
+                            quoteError && (!checkIn || !checkOut)
+                              ? "border-rose-400 ring-2 ring-rose-100"
+                              : "border-zinc-300"
+                          }`}
+                        >
+                          <div className="grid grid-cols-2 divide-x divide-zinc-300 border-b border-zinc-300">
+                            <div className="px-3 py-2.5">
+                              <label className="block text-[10px] font-medium uppercase tracking-wider text-[#1f1f1f]">
                                 {t("home_check_in", "Check-in")}
                               </label>
                               <input
@@ -2350,11 +2262,11 @@ export function PublicListingDetailClient({
                                 min={earliestCheckIn}
                                 onFocus={() => setAvailabilityRequested(true)}
                                 onChange={(e) => updateCheckIn(e.target.value)}
-                                className="w-full bg-transparent outline-none font-normal text-[#727272] text-sm cursor-pointer"
+                                className="mt-0.5 w-full bg-transparent text-xs font-normal text-[#1f1f1f] outline-none cursor-pointer sm:text-sm"
                               />
                             </div>
-                            <div className="p-3 space-y-1">
-                              <label className="block text-base font-normal text-[#1f1f1f]">
+                            <div className="px-3 py-2.5">
+                              <label className="block text-[10px] font-medium uppercase tracking-wider text-[#1f1f1f]">
                                 {t("home_check_out", "Check-out")}
                               </label>
                               <input
@@ -2364,13 +2276,13 @@ export function PublicListingDetailClient({
                                 disabled={!checkIn}
                                 onFocus={() => setAvailabilityRequested(true)}
                                 onChange={(e) => updateCheckOut(e.target.value)}
-                                className="w-full bg-transparent outline-none font-normal text-[#727272] text-sm cursor-pointer"
+                                className="mt-0.5 w-full bg-transparent text-xs font-normal text-[#1f1f1f] outline-none disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer sm:text-sm"
                               />
                             </div>
                           </div>
 
-                          <div className="p-3 space-y-1">
-                            <label className="block text-base font-normal text-[#1f1f1f]">
+                          <div className="px-3 py-2.5">
+                            <label className="block text-[10px] font-medium uppercase tracking-wider text-[#1f1f1f]">
                               {t("host_basics_guests", "Guests")}
                             </label>
                             <button
@@ -2388,253 +2300,116 @@ export function PublicListingDetailClient({
                                   });
                                 }
                               }}
-                              className="flex w-full items-center justify-between text-left text-sm font-normal text-[#727272]"
+                              className="mt-0.5 flex w-full items-center justify-between text-left text-xs font-normal text-[#1f1f1f] cursor-pointer sm:text-sm"
                             >
-                              <span>{guestSummaryLabel}</span>
-                              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className={`size-6 transition-transform relative -top-4 ${isGuestSelectorOpen ? "rotate-180" : ""}`}><path d="m6 9 6 6 6-6" /></svg>
+                              <span className="truncate">{guestSummaryLabel}</span>
+                              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className={`size-4 shrink-0 transition-transform ${isGuestSelectorOpen ? "rotate-180" : ""}`}><path d="m6 9 6 6 6-6" /></svg>
                             </button>
                             {isGuestSelectorOpen && (
-                              <div id="guest-selector" className="mt-3 space-y-3.5 rounded-xl border border-zinc-200 bg-zinc-50 p-3.5 text-sm" aria-label="Guest selection">
+                              <div id="guest-selector" className="mt-3 space-y-3 rounded-xl border border-zinc-200 bg-zinc-50 p-3 text-sm" aria-label="Guest selection">
                                 {/* Adults */}
                                 <div className="flex items-center justify-between gap-3">
                                   <div>
-                                    <p className="font-medium text-[#1f1f1f]">{t("home_adults", "Adults")}</p>
+                                    <p className="text-sm font-medium text-[#1f1f1f]">{t("home_adults", "Adults")}</p>
                                     <p className="text-xs text-[#727272]">{t("listing_detail_age_adults", "Age 13+")}</p>
                                   </div>
                                   <div className="flex items-center gap-2">
-                                    <button type="button" onClick={() => updateAdults(-1)} disabled={adultsCount <= 1} aria-label="Remove one adult" className="flex size-7 items-center justify-center rounded-full border border-[#1f1f1f] text-base leading-none hover:bg-white disabled:cursor-not-allowed disabled:opacity-35">−</button>
-                                    <span className="min-w-4 text-center font-medium text-[#1f1f1f]" aria-live="polite">{adultsCount}</span>
-                                    <button type="button" onClick={() => updateAdults(1)} disabled={!canAddCapacityGuest} aria-label="Add one adult" className="flex size-7 items-center justify-center rounded-full border border-[#1f1f1f] text-base leading-none hover:bg-white disabled:cursor-not-allowed disabled:opacity-35">+</button>
+                                    <button type="button" onClick={() => updateAdults(-1)} disabled={adultsCount <= 1} aria-label="Remove one adult" className="flex size-7 items-center justify-center rounded-full border border-zinc-400 text-sm hover:border-[#1f1f1f] hover:bg-white disabled:cursor-not-allowed disabled:opacity-35 cursor-pointer">−</button>
+                                    <span className="min-w-4 text-center text-sm font-medium text-[#1f1f1f] tabular-nums" aria-live="polite">{adultsCount}</span>
+                                    <button type="button" onClick={() => updateAdults(1)} disabled={!canAddCapacityGuest} aria-label="Add one adult" className="flex size-7 items-center justify-center rounded-full border border-zinc-400 text-sm hover:border-[#1f1f1f] hover:bg-white disabled:cursor-not-allowed disabled:opacity-35 cursor-pointer">+</button>
                                   </div>
                                 </div>
 
                                 {/* Children */}
-                                <div className="flex items-center justify-between gap-3 border-t border-zinc-200/80 pt-3">
+                                <div className="flex items-center justify-between gap-3 border-t border-zinc-200/80 pt-2.5">
                                   <div>
-                                    <p className="font-medium text-[#1f1f1f]">{t("home_children", "Children")}</p>
+                                    <p className="text-sm font-medium text-[#1f1f1f]">{t("home_children", "Children")}</p>
                                     <p className="text-xs text-[#727272]">{t("listing_detail_age_children", "Ages 2–12")}</p>
                                   </div>
                                   <div className="flex items-center gap-2">
-                                    <button type="button" onClick={() => updateChildren(-1)} disabled={childrenCount <= 0} aria-label="Remove one child" className="flex size-7 items-center justify-center rounded-full border border-[#1f1f1f] text-base leading-none hover:bg-white disabled:cursor-not-allowed disabled:opacity-35">−</button>
-                                    <span className="min-w-4 text-center font-medium text-[#1f1f1f]" aria-live="polite">{childrenCount}</span>
-                                    <button type="button" onClick={() => updateChildren(1)} disabled={!canAddCapacityGuest} aria-label="Add one child" className="flex size-7 items-center justify-center rounded-full border border-[#1f1f1f] text-base leading-none hover:bg-white disabled:cursor-not-allowed disabled:opacity-35">+</button>
+                                    <button type="button" onClick={() => updateChildren(-1)} disabled={childrenCount <= 0} aria-label="Remove one child" className="flex size-7 items-center justify-center rounded-full border border-zinc-400 text-sm hover:border-[#1f1f1f] hover:bg-white disabled:cursor-not-allowed disabled:opacity-35 cursor-pointer">−</button>
+                                    <span className="min-w-4 text-center text-sm font-medium text-[#1f1f1f] tabular-nums" aria-live="polite">{childrenCount}</span>
+                                    <button type="button" onClick={() => updateChildren(1)} disabled={!canAddCapacityGuest} aria-label="Add one child" className="flex size-7 items-center justify-center rounded-full border border-zinc-400 text-sm hover:border-[#1f1f1f] hover:bg-white disabled:cursor-not-allowed disabled:opacity-35 cursor-pointer">+</button>
                                   </div>
                                 </div>
 
-
-
                                 {/* Infants do not count toward the listing guest capacity. */}
-                                <div className="flex items-center justify-between gap-3 border-t border-zinc-200/80 pt-3">
+                                <div className="flex items-center justify-between gap-3 border-t border-zinc-200/80 pt-2.5">
                                   <div>
-                                    <p className="font-medium text-[#1f1f1f]">{t("home_infants", "Infants")}</p>
+                                    <p className="text-sm font-medium text-[#1f1f1f]">{t("home_infants", "Infants")}</p>
                                     <p className="text-xs text-[#727272]">Under 2</p>
                                   </div>
                                   <div className="flex items-center gap-2">
-                                    <button type="button" onClick={() => updateInfants(-1)} disabled={infantsCount <= 0} aria-label="Remove one infant" className="flex size-7 items-center justify-center rounded-full border border-[#1f1f1f] text-base leading-none hover:bg-white disabled:cursor-not-allowed disabled:opacity-35">−</button>
-                                    <span className="min-w-4 text-center font-medium text-[#1f1f1f]" aria-live="polite">{infantsCount}</span>
-                                    <button type="button" onClick={() => updateInfants(1)} disabled={infantsCount >= 5} aria-label="Add one infant" className="flex size-7 items-center justify-center rounded-full border border-[#1f1f1f] text-base leading-none hover:bg-white disabled:cursor-not-allowed disabled:opacity-35">+</button>
+                                    <button type="button" onClick={() => updateInfants(-1)} disabled={infantsCount <= 0} aria-label="Remove one infant" className="flex size-7 items-center justify-center rounded-full border border-zinc-400 text-sm hover:border-[#1f1f1f] hover:bg-white disabled:cursor-not-allowed disabled:opacity-35 cursor-pointer">−</button>
+                                    <span className="min-w-4 text-center text-sm font-medium text-[#1f1f1f] tabular-nums" aria-live="polite">{infantsCount}</span>
+                                    <button type="button" onClick={() => updateInfants(1)} disabled={infantsCount >= 5} aria-label="Add one infant" className="flex size-7 items-center justify-center rounded-full border border-zinc-400 text-sm hover:border-[#1f1f1f] hover:bg-white disabled:cursor-not-allowed disabled:opacity-35 cursor-pointer">+</button>
                                   </div>
                                 </div>
 
                                 {allowsPets && (
-                                  <div className="flex items-center justify-between gap-3 border-t border-zinc-200/80 pt-3">
+                                  <div className="flex items-center justify-between gap-3 border-t border-zinc-200/80 pt-2.5">
                                     <div>
-                                      <p className="font-medium text-[#1f1f1f]">{t("home_pets", "Pets")}</p>
+                                      <p className="text-sm font-medium text-[#1f1f1f]">{t("home_pets", "Pets")}</p>
                                       <p className="text-xs text-[#727272]">{maxPetsAllowed === 1 ? "Up to 1 pet" : `Up to ${maxPetsAllowed} pets`}</p>
                                     </div>
                                     <div className="flex items-center gap-2">
-                                      <button type="button" onClick={() => updatePets(-1)} disabled={petsCount <= 0} aria-label="Remove one pet" className="flex size-7 items-center justify-center rounded-full border border-[#1f1f1f] text-base leading-none hover:bg-white disabled:cursor-not-allowed disabled:opacity-35">−</button>
-                                      <span className="min-w-4 text-center font-medium text-[#1f1f1f]" aria-live="polite">{petsCount}</span>
-                                      <button type="button" onClick={() => updatePets(1)} disabled={petsCount >= maxPetsAllowed} aria-label="Add one pet" className="flex size-7 items-center justify-center rounded-full border border-[#1f1f1f] text-base leading-none hover:bg-white disabled:cursor-not-allowed disabled:opacity-35">+</button>
+                                      <button type="button" onClick={() => updatePets(-1)} disabled={petsCount <= 0} aria-label="Remove one pet" className="flex size-7 items-center justify-center rounded-full border border-zinc-400 text-sm hover:border-[#1f1f1f] hover:bg-white disabled:cursor-not-allowed disabled:opacity-35 cursor-pointer">−</button>
+                                      <span className="min-w-4 text-center text-sm font-medium text-[#1f1f1f] tabular-nums" aria-live="polite">{petsCount}</span>
+                                      <button type="button" onClick={() => updatePets(1)} disabled={petsCount >= maxPetsAllowed} aria-label="Add one pet" className="flex size-7 items-center justify-center rounded-full border border-zinc-400 text-sm hover:border-[#1f1f1f] hover:bg-white disabled:cursor-not-allowed disabled:opacity-35 cursor-pointer">+</button>
                                     </div>
                                   </div>
                                 )}
 
-                                <div className="border-t border-zinc-200/80 pt-2 text-sm text-[#727272]">
+                                <div className="border-t border-zinc-200/80 pt-2 text-xs text-[#727272]">
                                   {totalCapacityGuests >= maximumGuests ? (
-                                    <p className="font-sm font-medium text-amber-700">Maximum property capacity of {maximumGuests} {maximumGuests === 1 ? "guest" : "guests"} reached.</p>
+                                    <p className="font-medium text-amber-700">Maximum property capacity of {maximumGuests} {maximumGuests === 1 ? "guest" : "guests"} reached.</p>
                                   ) : (
                                     <p>This property accommodates up to {maximumGuests} {maximumGuests === 1 ? "guest" : "guests"}.</p>
                                   )}
                                 </div>
 
-                                <button
-                                  type="button"
-                                  onClick={() => setIsGuestSelectorOpen(false)}
-                                  className="w-full shrink-0 whitespace-nowrap rounded-full bg-[#FCDF9C] hover:bg-[#1F1F1F] px-6 py-3 text-base font-medium text-[#1F1F1F] hover:text-white transition-colors inline-flex justify-center border border-transparent hover:border-[#1F1F1F]"
-                                >
-                                  {t("header_done", "Done")}
-                                </button>
+                                <div className="flex justify-end">
+                                  <button
+                                    type="button"
+                                    onClick={() => setIsGuestSelectorOpen(false)}
+                                    className="rounded-lg bg-[#1f1f1f] px-4 py-1.5 text-xs font-medium text-white hover:bg-black cursor-pointer"
+                                  >
+                                    {t("header_done", "Done")}
+                                  </button>
+                                </div>
                               </div>
                             )}
                           </div>
                         </div>
 
-                        {/* <p className="text-sm leading-relaxed text-[#727272]" aria-live="polite">
-                          {isAvailabilityLoading || (Boolean(checkIn && checkOut) && isQuoteLoading)
-                            ? "Checking availability…"
-                            : isDateKey(checkIn) && isDateKey(checkOut) && overlapsBookedRange(checkIn, checkOut, bookedDateRanges)
-                              ? "Your selected dates are unavailable."
-                              : hasValidQuote
-                                ? "Your selected dates are available."
-                                : "Availability is confirmed before you reserve."}
-                        </p> */}
-
-                        {listing.bookingMessage && <p className="rounded-xl bg-zinc-50 border border-zinc-200 px-3 py-2 text-xs text-[#727272] whitespace-pre-wrap">{listing.bookingMessage}</p>}
-
-                        {/* {(quote?.nonRefundableAvailable || isNonRefundable) && (
-                          <fieldset className="space-y-2 rounded-xl border border-zinc-200 bg-zinc-50/70 p-3 text-xs">
-                            <legend className="px-1 font-medium text-[#1f1f1f]">Rate options</legend>
-                            <label className={`flex cursor-pointer items-start gap-2.5 rounded-lg border p-2.5 transition-colors ${!isNonRefundable ? "border-[#1f1f1f] bg-white shadow-2xs" : "border-transparent hover:bg-zinc-100/60"}`}>
-                              <input type="radio" name="reservation-type" checked={!isNonRefundable} onChange={() => setIsNonRefundable(false)} className="mt-0.5 cursor-pointer" />
-                              <div className="flex-1">
-                                <span className="block font-medium text-[#1f1f1f]">Standard rate</span>
-                                <span className="text-[#727272]">
-                                  {listing.cancellationPolicy ? `Cancellation: ${listing.cancellationPolicy}` : "Uses this listing's normal cancellation policy."}
-                                </span>
-                              </div>
-                            </label>
-                            <label className={`flex cursor-pointer items-start gap-2.5 rounded-lg border p-2.5 transition-colors ${isNonRefundable ? "border-amber-500 bg-amber-50/80 shadow-2xs" : "border-transparent hover:bg-zinc-100/60"}`}>
-                              <input type="radio" name="reservation-type" checked={isNonRefundable} onChange={() => setIsNonRefundable(true)} className="mt-0.5 cursor-pointer" />
-                              <div className="flex-1">
-                                <div className="flex items-center justify-between">
-                                  <span className="font-medium text-[#1f1f1f]">Non-refundable rate</span>
-                                  {quote?.nonRefundableDiscount?.amount ? (
-                                    <span className="font-medium text-emerald-700">Save {formatPrice(quote.nonRefundableDiscount.amount, currencyCode)}</span>
-                                  ) : null}
-                                </div>
-                                <span className="text-[#727272]">No refund if cancelled. Lower price in exchange for an immutable reservation.</span>
-                              </div>
-                            </label>
-                          </fieldset>
+                        {/* {listing.bookingMessage && (
+                          <p className="rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs text-[#727272] whitespace-pre-wrap">
+                            {listing.bookingMessage}
+                          </p>
                         )} */}
 
-                        {/* Live Quote Breakdown */}
                         {isQuoteLoading && !quote && (
-                          <div className="py-4 text-center text-xs text-[#727272] animate-pulse font-medium">
+                          <div className="py-2 text-center text-xs font-medium text-[#727272] animate-pulse">
                             {t("listing_detail_calculating_breakdown", "Calculating price breakdown...")}
                           </div>
                         )}
 
                         {quoteError && (
-                          <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium flex items-start gap-2 animate-in fade-in">
-                            <svg className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" viewBox="0 0 20 20" fill="currentColor">
+                          <div className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs font-medium text-rose-700">
+                            <svg className="mt-0.5 size-4 shrink-0 text-rose-600" viewBox="0 0 20 20" fill="currentColor">
                               <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clipRule="evenodd" />
                             </svg>
                             <span className="flex-1">{quoteError}</span>
                           </div>
                         )}
 
-                        {quote && (
-                          <div className="space-y-2.5 pt-2 border-t border-zinc-100 text-sm">
-                            {/* {isQuoteLoading && (
-                              <p className="text-xs font-medium text-[#727272]" aria-live="polite">Updating price…</p>
-                            )} */}
-                            <div className="flex items-center justify-between text-[#727272]">
-                              <span>
-                                {new Set(quote.breakdown.map((night) => night.price)).size <= 1
-                                  ? `${formatPrice(quote.breakdown[0]?.price ?? quote.baseNightlyPrice, listing.currency ?? getCurrencyForCountry(listing.country))} × ${quote.nights} ${quote.nights === 1 ? "night" : "nights"}`
-                                  : `Accommodation · ${quote.nights} nights (varying rates)`}
-                              </span>
-                              <span>{formatPrice(quote.nightlySubtotal, listing.currency ?? getCurrencyForCountry(listing.country))}</span>
-                            </div>
-
-                            {quote.customPricedNights !== undefined && quote.customPricedNights > 0 && (
-                              <div className="flex items-center justify-between text-amber-700 text-sm font-medium bg-amber-50 px-2 py-0.5 rounded">
-                                <span>Includes {quote.customPricedNights} custom calendar rate {quote.customPricedNights === 1 ? "night" : "nights"}</span>
-                              </div>
-                            )}
-
-                            {quote.weekendNights > 0 && quote.weekendNightlyPrice && (
-                              <div className="flex items-center justify-between text-[#727272] text-sm">
-                                <span>Includes {quote.weekendNights} weekend nights</span>
-                                <span>{formatPrice(quote.weekendNightlyPrice, currencyCode)} / night</span>
-                              </div>
-                            )}
-
-                            {quote.extraGuestFee !== undefined && quote.extraGuestFee > 0 && (
-                              <div className="flex items-center justify-between text-[#727272]">
-                                <span>{t("listing_detail_extra_guest_fee", "Extra guest fee")}</span>
-                                <span>{formatPrice(quote.extraGuestFee, listing.currency ?? getCurrencyForCountry(listing.country))}</span>
-                              </div>
-                            )}
-
-                            {quote.appliedDiscount && (
-                              <div className="flex items-center justify-between text-emerald-700 font-medium">
-                                <span>{quote.selectedDiscount?.label ? `${quote.selectedDiscount.label} (${quote.selectedDiscount.percentage}%)` : quote.appliedDiscount.name}</span>
-                                <span>−{formatPrice(quote.selectedDiscount?.amount ?? quote.appliedDiscount.amount, currencyCode)}</span>
-                              </div>
-                            )}
-
-                            {quote.campaignDiscount && (
-                              <div className="flex items-center justify-between gap-3 rounded-xl bg-emerald-50/80 px-3 py-2 text-emerald-800 font-medium">
-                                <span className="min-w-0 truncate">
-                                  {quote.campaignDiscount.source === "COUPON" && campaignCouponCode
-                                    ? `Coupon (${campaignCouponCode})`
-                                    : quote.campaignDiscount.label}
-                                </span>
-                                <span className="shrink-0 tabular-nums">
-                                  −{formatPrice(quote.campaignDiscount.amount, currencyCode)}
-                                </span>
-                              </div>
-                            )}
-
-                            {quote.nonRefundableDiscount && (
-                              <div className="flex items-center justify-between text-emerald-700 font-medium">
-                                <span>{quote.nonRefundableDiscount.name} ({quote.nonRefundableDiscount.percentage}%)</span>
-                                <span>−{formatPrice(quote.nonRefundableDiscount.amount, currencyCode)}</span>
-                              </div>
-                            )}
-
-                            {quote.taxes && quote.taxes.length > 0 ? (
-                              <>
-                                <div className="pt-2 border-t border-zinc-100 space-y-1.5">
-                                  <div className="flex items-center justify-between text-[#727272]">
-                                    <span className="flex items-center gap-1.5 font-medium">
-                                      {t("listing_detail_taxes_and_fees", "Taxes & fees")}
-                                      {quote.taxes.some((tax) => tax.exemptionApplied) && (
-                                        <span className="text-[10px] text-emerald-700 bg-emerald-50 border border-emerald-200/60 px-1.5 py-0.5 rounded-full font-medium">
-                                          Exemption applied
-                                        </span>
-                                      )}
-                                    </span>
-                                    <span className="font-medium">{formatPrice(quote.taxTotal, listing.currency ?? getCurrencyForCountry(listing.country))}</span>
-                                  </div>
-                                  <div className="pl-2.5 space-y-1 border-l-2 border-[#FCDF9C] text-sm font-light text-[#727272]">
-                                    {quote.taxes.map((tax, idx) => (
-                                      <div key={idx} className="flex items-center justify-between">
-                                        <span>
-                                          {tax.taxName}
-                                          {tax.rate ? ` (${tax.rate}%)` : ""}
-                                          {tax.exemptionApplied ? ` • ${tax.exemptionReason || "Exemption applied"}` : ""}
-                                        </span>
-                                        <span>{formatPrice(tax.taxAmount, listing.currency ?? getCurrencyForCountry(listing.country))}</span>
-                                      </div>
-                                    ))}
-                                  </div>
-                                </div>
-
-                                <div className="pt-2 border-t border-zinc-200 flex items-center justify-between text-lg font-medium text-[#1f1f1f]">
-                                  <span>{campaignDiscountApplied ? "Final total" : t("listing_detail_total", "Total")}</span>
-                                  <span>{formatPrice((quote.guestTotal ?? quote.totalPrice) || 0, listing.currency ?? getCurrencyForCountry(listing.country))}</span>
-                                </div>
-                              </>
-                            ) : (
-                              <div className="pt-2 border-t border-zinc-200 flex items-center justify-between text-lg font-medium text-[#1f1f1f]">
-                                <span>{campaignDiscountApplied ? "Final total" : t("listing_detail_total", "Total")}</span>
-                                <span>{formatPrice((quote.guestTotal ?? quote.totalPrice) || 0, listing.currency ?? getCurrencyForCountry(listing.country))}</span>
-                              </div>
-                            )}
-                          </div>
-                        )}
-
-                        {/* Reserve CTA */}
+                        {/* Brand CTA Button */}
                         <button
                           type="button"
                           disabled={isBookingSubmitting}
                           onClick={() => {
                             if (!checkIn || !checkOut) {
-                              const calendarEl = calendarSectionRef.current || document.getElementById("availability-calendar-section");
+                              const calendarEl = document.getElementById("availability-calendar-section");
                               if (calendarEl) {
                                 calendarEl.scrollIntoView({ behavior: "smooth", block: "center" });
                               }
@@ -2643,10 +2418,11 @@ export function PublicListingDetailClient({
                             }
                             handleReserve();
                           }}
-                          className={`w-full rounded-full py-3.5 text-lg font-medium transition-all shadow-xs ${hasValidQuote && !isBookingSubmitting
-                            ? "border border-[#1f1f1f] bg-[#FCDF9C] text-[#1f1f1f] hover:text-white hover:bg-[#1f1f1f] cursor-pointer"
-                            : "border border-zinc-200 bg-zinc-100 text-[#727272] hover:border-zinc-300 hover:text-[#727272] cursor-pointer"
-                            }`}
+                          className={`h-12 w-full rounded-xl text-[15px] font-medium transition-colors ${
+                            hasValidQuote && !isBookingSubmitting
+                              ? "bg-[#FCDF9C] text-[#1f1f1f] hover:bg-[#f4d078] cursor-pointer"
+                              : "bg-zinc-100 text-[#727272] border border-zinc-200 hover:border-zinc-300 cursor-pointer"
+                          }`}
                           aria-disabled={!hasValidQuote || isBookingSubmitting}
                         >
                           {isBookingSubmitting
@@ -2660,176 +2436,146 @@ export function PublicListingDetailClient({
                                   : "Request to book"}
                         </button>
 
-                        <p className="text-xs text-[#727272] text-center font-normal">
-                          {t("listing_detail_not_charged_yet", "You won't be charged yet. Taxes and additional charges may be calculated at checkout.")}
+                        <p className="text-center text-xs font-normal text-[#727272]">
+                          {t("listing_detail_not_charged_yet_short", "You won't be charged yet")}
                         </p>
+
+                        {/* Live Itemized Price Breakdown */}
+                        {quote && (
+                          <div className="space-y-2.5 border-t border-zinc-200 pt-3.5 text-sm">
+                            <div className="flex items-center justify-between text-[#1f1f1f]">
+                              <span className="underline decoration-zinc-300 underline-offset-2">
+                                {new Set(quote.breakdown.map((night) => night.price)).size <= 1
+                                  ? `${formatPrice(quote.breakdown[0]?.price ?? quote.baseNightlyPrice, listing.currency ?? getCurrencyForCountry(listing.country))} × ${quote.nights} ${quote.nights === 1 ? "night" : "nights"}`
+                                  : `Accommodation · ${quote.nights} nights (varying rates)`}
+                              </span>
+                              <span className="tabular-nums">{formatPrice(quote.nightlySubtotal, listing.currency ?? getCurrencyForCountry(listing.country))}</span>
+                            </div>
+
+                            {quote.customPricedNights !== undefined && quote.customPricedNights > 0 && (
+                              <div className="rounded-lg bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-800">
+                                Includes {quote.customPricedNights} custom calendar rate {quote.customPricedNights === 1 ? "night" : "nights"}
+                              </div>
+                            )}
+
+                            {quote.weekendNights > 0 && quote.weekendNightlyPrice && (
+                              <div className="flex items-center justify-between text-xs text-[#727272]">
+                                <span>Includes {quote.weekendNights} weekend nights</span>
+                                <span className="tabular-nums">{formatPrice(quote.weekendNightlyPrice, currencyCode)} / night</span>
+                              </div>
+                            )}
+
+                            {quote.extraGuestFee !== undefined && quote.extraGuestFee > 0 && (
+                              <div className="flex items-center justify-between text-[#1f1f1f]">
+                                <span>{t("listing_detail_extra_guest_fee", "Extra guest fee")}</span>
+                                <span className="tabular-nums">{formatPrice(quote.extraGuestFee, listing.currency ?? getCurrencyForCountry(listing.country))}</span>
+                              </div>
+                            )}
+
+                            {quote.appliedDiscount && (
+                              <div className="flex items-center justify-between font-medium text-emerald-700">
+                                <span>{quote.selectedDiscount?.label ? `${quote.selectedDiscount.label} (${quote.selectedDiscount.percentage}%)` : quote.appliedDiscount.name}</span>
+                                <span className="tabular-nums">−{formatPrice(quote.selectedDiscount?.amount ?? quote.appliedDiscount.amount, currencyCode)}</span>
+                              </div>
+                            )}
+
+                            {quote.campaignDiscount && (
+                              <div className="flex items-center justify-between gap-2 rounded-lg bg-emerald-50/80 px-2.5 py-1.5 text-xs font-medium text-emerald-800">
+                                <span className="min-w-0 truncate">
+                                  {quote.campaignDiscount.source === "COUPON" && campaignCouponCode
+                                    ? `Coupon (${campaignCouponCode})`
+                                    : quote.campaignDiscount.label}
+                                </span>
+                                <span className="shrink-0 tabular-nums">
+                                  −{formatPrice(quote.campaignDiscount.amount, currencyCode)}
+                                </span>
+                              </div>
+                            )}
+
+                            {quote.nonRefundableDiscount && (
+                              <div className="flex items-center justify-between font-medium text-emerald-700">
+                                <span>{quote.nonRefundableDiscount.name} ({quote.nonRefundableDiscount.percentage}%)</span>
+                                <span className="tabular-nums">−{formatPrice(quote.nonRefundableDiscount.amount, currencyCode)}</span>
+                              </div>
+                            )}
+
+                            {quote.taxes && quote.taxes.length > 0 && (
+                              <div className="space-y-1.5 border-t border-zinc-100 pt-2">
+                                <div className="flex items-center justify-between text-[#1f1f1f]">
+                                  <span className="flex items-center gap-1.5">
+                                    <span>{t("listing_detail_taxes_and_fees", "Taxes & fees")}</span>
+                                    {quote.taxes.some((tax) => tax.exemptionApplied) && (
+                                      <span className="rounded-full border border-emerald-200/60 bg-emerald-50 px-1.5 py-0.5 text-[10px] font-medium text-emerald-700">
+                                        Exemption applied
+                                      </span>
+                                    )}
+                                  </span>
+                                  <span className="tabular-nums">{formatPrice(quote.taxTotal, listing.currency ?? getCurrencyForCountry(listing.country))}</span>
+                                </div>
+                                <div className="space-y-1 border-l-2 border-[#FCDF9C] pl-2.5 text-xs font-normal text-[#727272]">
+                                  {quote.taxes.map((tax, idx) => (
+                                    <div key={idx} className="flex items-center justify-between gap-2">
+                                      <span>
+                                        {tax.taxName}
+                                        {tax.rate ? ` (${tax.rate}%)` : ""}
+                                        {tax.exemptionApplied ? ` • ${tax.exemptionReason || "Exemption applied"}` : ""}
+                                      </span>
+                                      <span className="shrink-0 tabular-nums">{formatPrice(tax.taxAmount, listing.currency ?? getCurrencyForCountry(listing.country))}</span>
+                                    </div>
+                                  ))}
+                                </div>
+                              </div>
+                            )}
+
+                            <div className="flex items-center justify-between border-t border-zinc-200 pt-3 text-base font-medium text-[#1f1f1f]">
+                              <span>{campaignDiscountApplied ? "Final total" : t("listing_detail_total", "Total")}</span>
+                              <span className="tabular-nums">{formatPrice((quote.guestTotal ?? quote.totalPrice) || 0, listing.currency ?? getCurrencyForCountry(listing.country))}</span>
+                            </div>
+                          </div>
+                        )}
                       </>
                     )}
                   </div>
+
                   <button
                     type="button"
                     onClick={handleReportListing}
-                    className="mx-auto flex items-center justify-center gap-4 text-base text-[#1f1f1f] underline underline-offset-2 hover:text-[#727272] group transition-colors"
+                    className="mx-auto flex items-center justify-center gap-2 text-xs font-medium text-[#727272] underline underline-offset-2 transition-colors hover:text-[#1f1f1f] cursor-pointer"
                   >
-                    <span className="flex size-10 shrink-0 items-center justify-center rounded-full border border-[#1F1F1F] no-underline group-hover:border-[#727272]">
-                      <Image src="/images/icons/report-icon.svg" alt="" width={18} height={18} className="size-4.5" />
-                    </span>
-                    {t("listing_detail_report", "Report this listing")}
+                    <Image src="/images/icons/report-icon.svg" alt="" width={14} height={14} className="size-3.5 opacity-75" />
+                    <span>{t("listing_detail_report", "Report this listing")}</span>
                   </button>
                 </div>
               </div>
             </div>
 
-            <div className="mt-7.5 flex flex-col w-full sm:space-y-12 space-y-8">
-
-              {listing.host && (
-                <section className="sm:pt-12 pt-7.5 sm:pb-12 pb-7.5 order-5 border-y border-zinc-200/80 lg:relative lg:z-10 lg:w-[calc(100vw-3rem)] lg:max-w-[1262px] mx-auto  lg:bg-white" aria-labelledby="meet-host-heading">
-                  <h3 id="meet-host-heading" className="mb-6 text-[20px] font-normal text-[#1f1f1f]">{t("listing_detail_meet_host", "Meet your host")}</h3>
-                  <div className="grid gap-8 md:grid-cols-[376px_minmax(0,1fr)] md:gap-[100px]">
-                    <div>
-                      {hostProfileHref ? (
-                        <Link
-                          href={hostProfileHref}
-                          aria-label={`View ${listing.host.name || "host"}'s profile`}
-                          onClick={() => {
-                            trackListingEvent({
-                              eventType: "host_profile_clicked",
-                              propertyId: listing.id,
-                              metadata: { hostId: listing.host?.id },
-                            });
-                          }}
-                          className="block rounded-[25px] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#1f1f1f]"
-                        >
-                          <HostIdentityCard host={listing.host} imageFailed={hostImageFailed} onImageError={() => setHostImageFailed(true)} hostTenure={hostTenure} reviewRating={listing.host?.rating ?? reviewRating} reviewCount={listing.host?.reviewsCount ?? reviewCount} />
-                        </Link>
-                      ) : (
-                        <HostIdentityCard host={listing.host} imageFailed={hostImageFailed} onImageError={() => setHostImageFailed(true)} hostTenure={hostTenure} reviewRating={listing.host?.rating ?? reviewRating} reviewCount={listing.host?.reviewsCount ?? reviewCount} />
-                      )}
-
-                      {(hostWork || hostLanguages.length > 0) && <div className="mt-7 space-y-4 text-base text-[#1f1f1f]">
-                        {hostWork && <p className="flex items-center gap-5"><span aria-hidden="true" className="flex size-12 shrink-0 items-center justify-center rounded-full border border-[#1f1f1f]"><Image src="/images/icons/job-search.svg" alt="" width={24} height={24} className="size-6" /></span><span>{t("listing_detail_host_work", { work: hostWork }, `My work: ${hostWork}`)}</span></p>}
-                        {hostLanguages.length > 0 && <p className="flex items-center gap-5"><span aria-hidden="true" className="flex size-12 shrink-0 items-center justify-center rounded-full border border-[#1f1f1f]"><Image src="/images/icons/translate-icon.svg" alt="" width={24} height={24} className="size-6" /></span><span>{t("listing_detail_host_speaks", { languages: hostLanguages.join(", ") }, `Speaks ${hostLanguages.join(", ")}`)}</span></p>}
-                      </div>}
-                    </div>
-
-                    <div className="min-w-0 pt-1">
-                      <h4 className="text-[20px] font-normal text-[#1f1f1f]">{listing.host.isSuperhost ? t("listing_detail_host_is_superhost", { name: listing.host.name || "This host" }, `${listing.host.name || "This host"} is a superhost`) : t("listing_detail_hosted_by", { name: listing.host.name || "Homyz host" }, "Hosted by {name}").replace("{name}", listing.host.name || "Homyz host")}</h4>
-                      {listing.host.isSuperhost && <p className="mt-2 max-w-2xl text-base leading-6 text-[#727272]">{t("listing_detail_superhost_desc", "Superhosts are experienced, highly rated hosts who are committed to providing great stays for guests.")}</p>}
-                      {hostBio && <p className="mt-2 max-w-2xl line-clamp-3 whitespace-pre-line text-base leading-6 text-[#727272] font-normal">{hostBio}</p>}
-
-                      {(hostSince || listing.host.isSuperhost) && <div className="mt-8 space-y-2">
-                        <h5 className="text-[20px] font-normal text-[#1f1f1f]">{t("listing_detail_host_details_heading", "Host details")}</h5>
-                        {hostSince && <p className="text-base text-[#727272]">{t("listing_detail_joined_in", { date: hostSince }, `Joined Homyz in ${hostSince}`)}</p>}
-                        {listing.host.isSuperhost && <p className="flex items-center gap-1.5 text-base text-[#727272]"><span aria-hidden="true">★</span> {t("home_superhost", "Superhost")}</p>}
-                      </div>}
-
-                      <div className="mt-7 flex flex-wrap items-center gap-3">
-                        {hostProfileHref && (
-                          <Link
-                            href={hostProfileHref}
-                            onClick={() => {
-                              trackListingEvent({
-                                eventType: "host_profile_clicked",
-                                propertyId: listing.id,
-                                metadata: { hostId: listing.host?.id },
-                              });
-                            }}
-                            className="inline-flex min-h-12 items-center gap-2 rounded-full border border-[#1f1f1f] bg-[#F3F4F5] px-5 text-base font-normal text-[#1f1f1f] hover:text-white hover:bg-[#1f1f1f] transition-colors duration-300 group"
-                          >
-                            {t("listing_detail_view_host_profile", "View host profile")}
-                          </Link>
-                        )}
-                        {canMessageHost && (
-                          <button
-                            type="button"
-                            onClick={() => setContactHostModalOpen(true)}
-                            className="inline-flex min-h-12 items-center gap-2 rounded-full border border-[#1F1F1F] bg-[#F3F4F5] px-5 text-base font-normal text-[#1f1f1f] hover:text-white hover:bg-[#1f1f1f] transition-colors duration-300 group"
-                          >
-                            <Image src="/images/icons/messages.svg" alt="" width={18} height={18} className="size-4 group-hover:brightness-0 group-hover:invert transition-colors duration-300" />
-                            {t("listing_detail_message_host", "Message host")}
-                          </button>
-                        )}
-                        {!isHostUser && listing.host && (
-                          <button
-                            type="button"
-                            onClick={handleReportHost}
-                            className="inline-flex min-h-12 items-center gap-2 rounded-full border border-[#1F1F1F] bg-[#F3F4F5] px-5 text-base font-normal text-[#1f1f1f] hover:text-white hover:bg-[#1f1f1f] transition-colors duration-300 group"
-                          >
-                            <Image src="/images/icons/report-icon.svg" alt="" width={18} height={18} className="size-4 group-hover:brightness-0 group-hover:invert transition-colors duration-300" />
-                            Report this host
-                          </button>
-                        )}
-                      </div>
-
-                      <p className="mt-7 max-w-3xl text-sm leading-5 text-[#6A6A6A]">{t("listing_detail_protect_payment_help", "*To help protect your payment, always use Homyz to send money and communicate with hosts.")}</p>
-                    </div>
-                  </div>
-                </section>
-              )}
-
-              {/* Guest Reviews Section */}
-              <div ref={reviewSectionRef} className="order-3 lg:relative lg:bg-white border-t border-[#DDDDDE]">
+            {/* Full-Width Lower Sections (Natural Airbnb Order, Unified Container) */}
+            <div className="w-full">
+              {/* 1. Guest Reviews Section */}
+              <div id="guest-reviews-section" className="scroll-mt-28">
                 <DeferredReviewList
                   listingId={listing.id}
                   isGuestFavorite={listing.isGuestFavorite}
-                  initialSummary={{ averageRating: listing.rating, totalCount: listing.reviewsCount }}
-                  onStatsChange={({ rating, count }) => {
-                    setReviewRating(rating);
-                    setReviewCount(count);
-                  }}
+                  initialSummary={initialReviewSummary}
+                  initialReviews={initialReviews}
+                  initialTotalCount={initialReviewsTotal}
+                  initialStats={initialReviewStats}
+                  onStatsChange={handleReviewStatsChange}
                 />
               </div>
 
-              {/* House Rules */}
-              <section className="order-6 md:pb-12 lg:relative lg:z-10 lg:w-[calc(100vw-3rem)] lg:max-w-[1262px] mx-auto lg:bg-white" aria-labelledby="things-to-know-heading">
-                <h3 id="things-to-know-heading" className="mb-7 text-[20px] font-normal text-[#1f1f1f]">{t("listing_detail_things_to_know", "Things to know")}</h3>
-                <div className="grid sm:gap-8 gap-4 md:grid-cols-[1fr_1fr_1.25fr]">
-                  <div className="order-1 flex min-h-[294px] flex-col sm:rounded-[30px] rounded-[10px] border border-[#dedede] bg-white/60 sm:p-7 py-8 px-5 shadow-[2px_0px_4px_rgba(0,0,0,0.25),0px_2px_4px_rgba(0,0,0,0.25)]" aria-labelledby="house-rules-heading">
-                    <h4 id="house-rules-heading" className="sm:text-[20px] text-lg font-normal text-[#1f1f1f]">{t("listing_detail_house_rules", "House rules")}</h4>
-                    <div className="shrink-0 mt-5 space-y-4 text-base text-[#1f1f1f]">
-                      {houseRuleItems.slice(0, 4).map((item) => (
-                        <div key={item.id} className="shrink-0 flex items-center gap-3">
-                          {item.icon}
-                          <span className="whitespace-pre-line break-words">{item.text}</span>
-                        </div>
-                      ))}
-                    </div>
-                    <button type="button" onClick={() => setOpenThingsCard("rules")} className="mt-auto pt-6 text-left text-base text-[#727272] hover:text-[#1f1f1f] underline underline-offset-2 w-max">{t("listing_detail_show_more", "Show more")}</button>
-                  </div>
-
-                  {(cancellationLabel || longTermCancellationLabel) && <div className="order-3 flex min-h-[294px] flex-col sm:rounded-[30px] rounded-[10px] border border-[#dedede] bg-white py-8 px-5 shadow-[0_2px_5px_rgba(0,0,0,0.14)]" aria-labelledby="cancellation-heading">
-                    <h4 id="cancellation-heading" className="sm:text-[20px] text-lg font-normal text-[#1f1f1f]">{t("listing_detail_cancellation_policy", "Cancellation policy")}</h4>
-                    <div className="mt-4 space-y-4">
-                      {cancellationItems.slice(0, 4).map((item, index) => (
-                        <p key={`${item}-${index}`} className="text-base leading-6 text-[#1f1f1f]">{item}</p>
-                      ))}
-                    </div>
-                    <button type="button" onClick={() => setOpenThingsCard("cancellation")} className="mt-auto pt-6 text-left text-base text-[#727272] hover:text-[#1f1f1f] underline underline-offset-2 w-max">{t("listing_detail_show_more", "Show more")}</button>
-                  </div>}
-
-                  {/* Safety Disclosures */}
-                  <div className="order-2 flex min-h-[294px] flex-col sm:rounded-[30px] rounded-[10px] border border-[#dedede] bg-white py-8 px-5 shadow-[0_2px_5px_rgba(0,0,0,0.14)]">
-                    <h4 className="sm:text-[20px] text-lg font-normal text-[#1f1f1f]">{t("listing_detail_safety_property", "Safety & property")}</h4>
-                    <div className="mt-5 space-y-4 text-base text-[#1f1f1f]">
-                      {safetyItems.slice(0, 4).map((item, index) => (
-                        <p key={`${item}-${index}`}>{item}</p>
-                      ))}
-                      {safetyItems.length === 0 && <p>{t("listing_detail_no_safety_reported", "No safety equipment or property hazards have been reported.")}</p>}
-                    </div>
-                    <button type="button" onClick={() => setOpenThingsCard("safety")} className="mt-auto pt-6 text-left text-base text-[#727272] hover:text-[#1f1f1f] underline underline-offset-2 w-max">{t("listing_detail_show_more", "Show more")}</button>
-                  </div>
-                </div>
-              </section>
-
-              {/* Location & Map Section */}
-              <div className="order-4 space-y-3 sm:pb-12 pb-8 lg:relative lg:z-10 w-full lg:w-[calc(100vw-3rem)] lg:max-w-[1262px] mx-auto lg:bg-white">
-                <h3 className="text-[20px] font-normal text-[#1f1f1f]">{t("listing_detail_where_youll_be", "Where you'll be")}</h3>
-                <p className="mt-1 text-sm text-[#727272] font-normal">
+              {/* 2. Location & Map Section */}
+              <section className="border-b border-zinc-200/80 py-10 sm:py-12" aria-labelledby="where-youll-be-heading">
+                <h2 id="where-youll-be-heading" className="text-[22px] font-medium leading-7 text-[#1f1f1f]">
+                  {t("listing_detail_where_youll_be", "Where you'll be")}
+                </h2>
+                <p className="mt-1.5 text-sm font-normal text-[#727272]">
                   {locationString || "Location details are not available for this listing."}
                   {!listing.showExactLocation && ` · ${t("listing_detail_approx_location", "Approximate location provided to protect host privacy")}`}
                 </p>
+
                 {publicCoordinates ? (
-                  <div className="h-[163px] w-full overflow-hidden sm:rounded-[30px] rounded-[10px] border border-zinc-200 shadow-sm sm:h-[604px] bg-[#F1F1F199]">
+                  <div className="mt-5 h-[280px] w-full overflow-hidden rounded-2xl border border-zinc-200 bg-zinc-100 sm:h-[380px] lg:h-[420px]">
                     <DeferredListingMap
                       address={listing.shortAddress || listing.address || ""}
                       city={listing.city || undefined}
@@ -2841,48 +2587,84 @@ export function PublicListingDetailClient({
                     />
                   </div>
                 ) : (
-                  <p className="rounded-2xl border border-zinc-200 bg-zinc-50 px-4 py-6 text-xs text-[#727272]">
+                  <p className="mt-5 rounded-xl border border-zinc-200 bg-zinc-50 px-4 py-6 text-xs text-[#727272]">
                     {t("listing_detail_map_unavailable", "Map location is not available for this listing.")}
                   </p>
                 )}
-                {/* {guidebooks.length > 0 && (
-                  <div className="pt-5 border-t border-zinc-200/80 space-y-3">
+
+                {guidebooks.length > 0 && (
+                  <div className="mt-6 space-y-3 border-t border-zinc-200/70 pt-5">
                     <div className="flex items-center justify-between">
-                      <h4 className="font-medium text-sm text-[#1f1f1f]">{t("listing_detail_guidebook_heading", "Local Host Guidebook")}</h4>
-                      <span className="text-[11px] text-[#727272]">{t("listing_detail_guidebook_sub", "Curated recommendations")}</span>
+                      <h3 className="text-sm font-medium text-[#1f1f1f]">
+                        {t("listing_detail_guidebook_heading", "Local Host Guidebook")}
+                      </h3>
+                      <span className="text-xs text-[#727272]">
+                        {t("listing_detail_guidebook_sub", "Curated recommendations")}
+                      </span>
                     </div>
-                    <div className="space-y-2.5">
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                       {guidebooks.map((gb) => (
                         <div
                           key={gb.id}
-                          className="rounded-2xl border border-zinc-200 bg-white p-4 flex items-center justify-between gap-4 hover:border-zinc-300 transition-all shadow-2xs"
+                          className="flex items-center justify-between gap-4 rounded-xl border border-zinc-200 bg-white p-3.5 transition-colors hover:border-zinc-300"
                         >
-                          <div className="flex items-center gap-3 min-w-0">
-                            <div className="w-11 h-11 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-center text-lg shrink-0">
+                          <div className="flex min-w-0 items-center gap-3">
+                            <div className="flex size-10 shrink-0 items-center justify-center rounded-lg border border-amber-200 bg-amber-50 text-base">
                               📖
                             </div>
                             <div className="min-w-0">
-                              <h5 className="text-xs font-medium text-[#1f1f1f] truncate">{gb.title}</h5>
-                              <p className="text-base font-light text-[#1F1F1F] truncate">
-                                {t("listing_detail_guidebook_count", { count: gb.itemsCount, host: gb.host?.name || "Host" }, "{count} recommendations by {host}")}
+                              <p className="truncate text-sm font-medium text-[#1f1f1f]">{gb.title}</p>
+                              <p className="truncate text-xs font-normal text-[#727272]">
+                                {t("listing_detail_guidebook_count", { count: gb.itemsCount, host: gb.host?.name || "Host" }, `${gb.itemsCount} recommendations by ${gb.host?.name || "Host"}`)}
                               </p>
                             </div>
                           </div>
                           <Link
                             href={`/guidebooks/${gb.id}`}
-                            className="rounded-full bg-[#FCDF9C] hover:bg-[#FDE047] text-zinc-950 font-medium text-xs px-4 py-2 shadow-2xs shrink-0 transition-all"
+                            className="shrink-0 rounded-lg bg-[#FCDF9C] px-3.5 py-2 text-xs font-medium text-[#1f1f1f] transition-colors hover:bg-[#f4d078]"
                           >
-                            {t("listing_detail_guidebook_heading", "View guidebook")}
+                            View guidebook
                           </Link>
                         </div>
                       ))}
                     </div>
                   </div>
-                )} */}
-              </div>
+                )}
+              </section>
+
+              {/* 3. Meet Your Host */}
+              {listing.host && (
+                <MeetYourHostSection
+                  listingId={listing.id}
+                  host={listing.host}
+                  hostProfileHref={hostProfileHref}
+                  hostImageFailed={hostImageFailed}
+                  onHostImageError={handleHostImageError}
+                  hostTenure={hostTenure}
+                  hostWork={hostWork}
+                  hostLanguages={hostLanguages}
+                  hostBio={hostBio}
+                  hostSince={hostSince}
+                  reviewRating={reviewRating}
+                  reviewCount={reviewCount}
+                  canMessageHost={canMessageHost}
+                  isHostUser={isHostUser}
+                  onOpenContactHost={handleOpenContactHost}
+                  onReportHost={handleReportHost}
+                />
+              )}
+
+              {/* 4. Things to Know */}
+              <ThingsToKnowSection
+                houseRuleItems={houseRuleItems}
+                safetyItems={safetyItems}
+                cancellationItems={cancellationItems}
+                hasCancellationSection={Boolean(cancellationLabel || longTermCancellationLabel)}
+                onOpenModal={setOpenThingsCard}
+              />
             </div>
           </div>
-        </Container>
+        </div>
       </main>
 
       {/* ListingGallery provides an integrated lightbox/modal */}
@@ -3102,12 +2884,11 @@ export function PublicListingDetailClient({
       )}
 
       {/* Mobile Sticky Booking Bar (Visible below lg breakpoint where desktop card is not sticky) */}
-
       <div className="fixed bottom-0 left-0 right-0 z-40 border-t border-zinc-200 bg-white/95 px-4 py-3 shadow-[0_-4px_20px_rgba(0,0,0,0.08)] backdrop-blur-md pb-[calc(0.75rem+env(safe-area-inset-bottom))] lg:hidden">
-        <div className="mx-auto flex max-w-[1180px] items-center justify-between gap-3">
+        <div className="mx-auto flex max-w-[1160px] items-center justify-between gap-3">
           <div className="min-w-0">
             <div className="flex items-baseline gap-1 truncate">
-              <span className="text-[20px] font-normal text-[#1f1f1f] sm:text-lg">
+              <span className="text-lg font-medium text-[#1f1f1f] tabular-nums">
                 {quote?.guestTotal || quote?.totalPrice
                   ? formatPrice((quote.guestTotal ?? quote.totalPrice) || 0, currencyCode)
                   : displayPrice ?? "Price unavailable"}
@@ -3139,7 +2920,7 @@ export function PublicListingDetailClient({
                     calendarEl.scrollIntoView({ behavior: "smooth", block: "center" });
                   }
                 }}
-                className="rounded-2xl border border-amber-400 bg-[#fee09a] px-5 py-2.5 text-xs font-medium text-[#1f1f1f] shadow-xs transition hover:bg-[#fbd775] active:scale-[0.98] cursor-pointer"
+                className="rounded-xl bg-[#FCDF9C] px-5 py-2.5 text-xs font-medium text-[#1f1f1f] transition hover:bg-[#f4d078] active:scale-[0.98] cursor-pointer"
               >
                 {t("listing_detail_check_availability", "Check availability")}
               </button>
@@ -3148,8 +2929,8 @@ export function PublicListingDetailClient({
                 type="button"
                 disabled={isBookingSubmitting || !hasValidQuote}
                 onClick={handleReserve}
-                className={`rounded-2xl px-5 py-2.5 text-xs font-medium transition-all shadow-xs ${hasValidQuote && !isBookingSubmitting
-                  ? "border border-amber-400 bg-[#fee09a] text-[#1f1f1f] hover:bg-[#fbd775] active:scale-[0.98] cursor-pointer"
+                className={`rounded-xl px-5 py-2.5 text-xs font-medium transition-all ${hasValidQuote && !isBookingSubmitting
+                  ? "bg-[#FCDF9C] text-[#1f1f1f] hover:bg-[#f4d078] active:scale-[0.98] cursor-pointer"
                   : "border border-zinc-200 bg-zinc-100 text-[#727272] cursor-not-allowed"
                   }`}
                 aria-disabled={!hasValidQuote || isBookingSubmitting}

@@ -267,8 +267,8 @@ export function ReviewBreakdown({
       {/* 3. Desktop Layout (1024px+): Existing 7-column horizontal layout with dividers */}
       <div className="hidden lg:grid lg:grid-cols-7 lg:items-stretch lg:divide-x lg:divide-zinc-200/80 py-4">
         {/* Column 1: Overall rating distribution (5 to 1) */}
-        <div className="flex min-w-[150px] flex-col justify-between pr-6 lg:min-w-0">
-          <p className="text-sm font-medium text-[#1f1f1f]">
+        <div className="flex min-w-[140px] flex-col justify-between pr-4 xl:pr-5 lg:min-w-0">
+          <p className="text-[13px] xl:text-sm font-medium text-[#1f1f1f]">
             {t("reviews_overall_rating", "Overall rating")}
           </p>
           <div className="mt-3 space-y-1.5" aria-label="Rating star distribution">
@@ -297,13 +297,13 @@ export function ReviewBreakdown({
           return (
             <div
               key={key}
-              className="flex min-w-[100px] flex-col justify-between px-6 lg:min-w-0"
+              className="flex min-w-0 flex-col justify-between px-4 xl:px-5"
             >
               <div>
-                <p className="text-sm font-medium text-[#1f1f1f] truncate" title={t(labelKey, defaultLabel)}>
+                <p className="text-[13px] xl:text-sm font-medium text-[#1f1f1f] whitespace-nowrap" title={t(labelKey, defaultLabel)}>
                   {t(labelKey, defaultLabel)}
                 </p>
-                <p className="mt-1 text-lg font-medium tracking-tight text-[#1f1f1f]">
+                <p className="mt-1 text-lg font-medium tracking-tight text-[#1f1f1f] tabular-nums">
                   {formattedScore}
                 </p>
               </div>

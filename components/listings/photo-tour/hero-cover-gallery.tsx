@@ -66,15 +66,15 @@ export function HeroCoverGallery({
 
   if (total === 0) {
     return (
-      <div className="relative mb-6 lg:mb-8">
-        <div className="aspect-[4/3] sm:aspect-[21/9] w-full rounded-2xl border border-zinc-200 bg-zinc-50 flex flex-col items-center justify-center text-center p-6 shadow-2xs">
-          <div className="size-16 rounded-full bg-amber-50 border border-amber-200 flex items-center justify-center text-3xl mb-3 shadow-2xs">
+      <div className="relative mb-6">
+        <div className="flex h-[260px] w-full flex-col items-center justify-center rounded-xl border border-zinc-200 bg-zinc-50 p-6 text-center sm:h-[340px]">
+          <div className="mb-3 flex size-12 items-center justify-center rounded-full border border-zinc-200 bg-white text-2xl">
             🏡
           </div>
           <p className="text-base font-medium text-[#1f1f1f]">
             Photos not available
           </p>
-          <p className="text-xs text-zinc-500 mt-1 max-w-sm font-normal">
+          <p className="mt-1 max-w-sm text-xs font-normal text-[#727272]">
             Photos for this listing are currently unavailable or being updated by the host.
           </p>
         </div>
@@ -87,7 +87,7 @@ export function HeroCoverGallery({
       {/* MOBILE EXPERIENCE (< 768px): Swipeable Carousel */}
       <div className="block md:hidden">
         <div
-          className="relative aspect-[4/3] w-full overflow-hidden rounded-2xl bg-zinc-100"
+          className="relative aspect-[4/3] w-full overflow-hidden rounded-xl bg-zinc-100"
           onTouchStart={handleTouchStart}
           onTouchEnd={handleTouchEnd}
         >
@@ -184,11 +184,11 @@ export function HeroCoverGallery({
         </div>
       </div>
 
-      {/* DESKTOP & TABLET EXPERIENCE (>= 768px): Airbnb Hero Grid */}
+      {/* DESKTOP & TABLET EXPERIENCE (>= 768px): Compact Airbnb Hero Grid */}
       <div className="hidden md:block">
         {/* 1 Photo Layout */}
         {total === 1 && (
-          <div className="aspect-[21/9] w-full relative overflow-hidden rounded-2xl bg-zinc-100">
+          <div className="relative h-[320px] w-full overflow-hidden rounded-xl bg-zinc-100 lg:h-[400px]">
             <HeroImageCard
               url={photos[0]}
               index={0}
@@ -199,14 +199,14 @@ export function HeroCoverGallery({
               failed={failed[0]}
               unoptimized={Boolean(unoptimizedMap[0])}
               onError={() => handleImgError(0)}
-              sizes="(max-width: 1200px) 100vw, 1200px"
+              sizes="(max-width: 1160px) 100vw, 1160px"
             />
           </div>
         )}
 
         {/* 2 Photos Layout */}
         {total === 2 && (
-          <div className="grid grid-cols-2 gap-2 aspect-[21/9] w-full overflow-hidden rounded-2xl bg-zinc-100">
+          <div className="grid h-[320px] w-full grid-cols-2 gap-1.5 overflow-hidden rounded-xl bg-zinc-100 lg:h-[400px]">
             {photos.slice(0, 2).map((url, idx) => (
               <div key={idx} className="relative h-full w-full overflow-hidden">
                 <HeroImageCard
@@ -219,7 +219,7 @@ export function HeroCoverGallery({
                   failed={failed[idx]}
                   unoptimized={Boolean(unoptimizedMap[idx])}
                   onError={() => handleImgError(idx)}
-                  sizes="50vw"
+                  sizes="(max-width: 1160px) 50vw, 580px"
                 />
               </div>
             ))}
@@ -228,8 +228,8 @@ export function HeroCoverGallery({
 
         {/* 3 Photos Layout */}
         {total === 3 && (
-          <div className="grid grid-cols-3 gap-2 aspect-[21/9] w-full overflow-hidden rounded-2xl bg-zinc-100">
-            <div className="col-span-2 relative h-full w-full overflow-hidden">
+          <div className="grid h-[320px] w-full grid-cols-3 gap-1.5 overflow-hidden rounded-xl bg-zinc-100 lg:h-[420px]">
+            <div className="relative col-span-2 h-full w-full overflow-hidden">
               <HeroImageCard
                 url={photos[0]}
                 index={0}
@@ -240,10 +240,10 @@ export function HeroCoverGallery({
                 failed={failed[0]}
                 unoptimized={Boolean(unoptimizedMap[0])}
                 onError={() => handleImgError(0)}
-                sizes="66vw"
+                sizes="(max-width: 1160px) 66vw, 770px"
               />
             </div>
-            <div className="flex flex-col gap-2 h-full">
+            <div className="flex h-full flex-col gap-1.5">
               {photos.slice(1, 3).map((url, idx) => {
                 const globalIdx = idx + 1;
                 return (
@@ -257,7 +257,7 @@ export function HeroCoverGallery({
                       failed={failed[globalIdx]}
                       unoptimized={Boolean(unoptimizedMap[globalIdx])}
                       onError={() => handleImgError(globalIdx)}
-                      sizes="33vw"
+                      sizes="(max-width: 1160px) 33vw, 385px"
                     />
                   </div>
                 );
@@ -268,8 +268,8 @@ export function HeroCoverGallery({
 
         {/* 4 Photos Layout */}
         {total === 4 && (
-          <div className="grid grid-cols-4 gap-2 aspect-[21/9] w-full overflow-hidden rounded-2xl bg-zinc-100">
-            <div className="col-span-2 relative h-full w-full overflow-hidden">
+          <div className="grid h-[320px] w-full grid-cols-4 gap-1.5 overflow-hidden rounded-xl bg-zinc-100 lg:h-[420px]">
+            <div className="relative col-span-2 h-full w-full overflow-hidden">
               <HeroImageCard
                 url={photos[0]}
                 index={0}
@@ -280,10 +280,10 @@ export function HeroCoverGallery({
                 failed={failed[0]}
                 unoptimized={Boolean(unoptimizedMap[0])}
                 onError={() => handleImgError(0)}
-                sizes="50vw"
+                sizes="(max-width: 1160px) 50vw, 580px"
               />
             </div>
-            <div className="col-span-2 grid grid-cols-2 gap-2 h-full">
+            <div className="col-span-2 grid h-full grid-cols-2 gap-1.5">
               {photos.slice(1, 4).map((url, idx) => {
                 const globalIdx = idx + 1;
                 const isSpanTwo = idx === 0;
@@ -303,7 +303,7 @@ export function HeroCoverGallery({
                       failed={failed[globalIdx]}
                       unoptimized={Boolean(unoptimizedMap[globalIdx])}
                       onError={() => handleImgError(globalIdx)}
-                      sizes="25vw"
+                      sizes="(max-width: 1160px) 25vw, 290px"
                     />
                   </div>
                 );
@@ -314,9 +314,9 @@ export function HeroCoverGallery({
 
         {/* 5+ Photos Airbnb Layout (1 Left, 4 Right in 2x2 grid) */}
         {total >= 5 && (
-          <div className="grid grid-cols-4 gap-2 aspect-[21/9] min-h-[420px] max-h-[560px] w-full overflow-hidden rounded-2xl bg-zinc-100">
+          <div className="grid h-[320px] w-full grid-cols-4 gap-1.5 overflow-hidden rounded-xl bg-zinc-100 lg:h-[420px]">
             {/* Primary Cover Image: Left col-span-2 */}
-            <div className="col-span-2 relative h-full w-full overflow-hidden">
+            <div className="relative col-span-2 h-full w-full overflow-hidden">
               <HeroImageCard
                 url={photos[0]}
                 index={0}
@@ -327,12 +327,12 @@ export function HeroCoverGallery({
                 failed={failed[0]}
                 unoptimized={Boolean(unoptimizedMap[0])}
                 onError={() => handleImgError(0)}
-                sizes="(max-width: 1200px) 50vw, 600px"
+                sizes="(max-width: 1160px) 50vw, 580px"
               />
             </div>
 
             {/* 4 Supporting Images: Right 2x2 grid */}
-            <div className="col-span-2 grid grid-cols-2 grid-rows-2 gap-2 h-full">
+            <div className="col-span-2 grid h-full grid-cols-2 grid-rows-2 gap-1.5">
               {photos.slice(1, 5).map((url, i) => {
                 const index = i + 1;
                 return (
@@ -346,7 +346,7 @@ export function HeroCoverGallery({
                       failed={failed[index]}
                       unoptimized={Boolean(unoptimizedMap[index])}
                       onError={() => handleImgError(index)}
-                      sizes="(max-width: 1200px) 25vw, 300px"
+                      sizes="(max-width: 1160px) 25vw, 290px"
                     />
                   </div>
                 );
@@ -361,7 +361,7 @@ export function HeroCoverGallery({
             type="button"
             onClick={onOpenPhotoTour}
             aria-label={`Show all ${total} photos`}
-            className="absolute bottom-5 right-5 z-10 inline-flex items-center gap-2 rounded-xl border border-zinc-900/20 bg-white/95 px-4 py-2 text-sm font-medium text-[#1f1f1f] shadow-sm backdrop-blur-xs transition hover:bg-white hover:scale-[1.02] cursor-pointer"
+            className="absolute bottom-4 right-4 z-10 inline-flex items-center gap-2 rounded-lg border border-zinc-900/20 bg-white/95 px-3.5 py-1.5 text-xs font-medium text-[#1f1f1f] shadow-sm backdrop-blur-xs transition hover:bg-white sm:text-sm cursor-pointer"
           >
             <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="size-4">
               <rect x="3" y="3" width="7" height="7" rx="1.5" />
