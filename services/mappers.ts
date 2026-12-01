@@ -3,6 +3,7 @@ import type { Booking, Listing, Prisma, User, Review } from "@/generated/prisma/
 import { getMissingProfileFields } from "@/lib/auth/profile-completion";
 import { resolveBookingMode } from "@/lib/booking/booking-mode";
 import { bookingDateKey } from "@/lib/booking/booking-date";
+import { resolvePropertyTimeZone } from "@/lib/booking/property-timezone";
 import { resolvePropertyCurrency } from "@/lib/currency";
 import {
   toPropertyCardPricingViewModel,
@@ -275,6 +276,7 @@ export function toPublicListingDTO(l: Listing | ListingDTO) {
     country: l.country,
     latitude: publicCoordinates.latitude,
     longitude: publicCoordinates.longitude,
+    propertyTimeZone: resolvePropertyTimeZone(l),
     showExactLocation: showExact,
     guests: l.guests,
     bedrooms: l.bedrooms,

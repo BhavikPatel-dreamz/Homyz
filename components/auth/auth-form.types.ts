@@ -6,4 +6,5 @@ export interface AuthProviders {
   google?: boolean;
   apple?: boolean;
   facebook?: boolean;
+  demoSocialEnabled?: boolean;
 }

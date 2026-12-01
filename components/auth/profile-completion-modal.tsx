@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition, type FormEvent } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
 
 import { completeRegistrationProfileAction } from "@/actions/auth/completeProfile";
@@ -17,10 +17,16 @@ const inputClass =
   "h-12 w-full rounded-xl border border-zinc-300 bg-white px-4 text-sm text-[#1F1F1F] outline-none transition focus:border-[#1F1F1F] focus:ring-2 focus:ring-zinc-200 disabled:bg-zinc-100";
 
 export function ProfileCompletionModal() {
+  const pathname = usePathname();
   const { data: session, status } = useSession();
   const user = session?.user;
   const missingFields = user?.missingProfileFields ?? [];
-  const shouldOpen = status === "authenticated" && user?.profileComplete === false;
+  const isOnAuthRoute = Boolean(
+    pathname?.startsWith("/finish-signing-up") ||
+      pathname?.startsWith("/login") ||
+      pathname?.startsWith("/register"),
+  );
+  const shouldOpen = !isOnAuthRoute && status === "authenticated" && user?.profileComplete === false;
 
   if (!shouldOpen || !user) return null;
 
@@ -162,7 +168,7 @@ function ProfileCompletionDialog({
       >
         <div className="border-b border-zinc-200 px-6 py-5 text-center sm:px-8">
           <h2 id="profile-completion-title" className="text-xl font-medium tracking-tight">
-            {t("profile_completion_title", "Let's complete your profile")}
+            {t("profile_completion_title", "Finish signing up")}
           </h2>
           <p id="profile-completion-description" className="mt-1 text-sm text-[#727272]">
             {t("profile_completion_desc", "This information is required to use your Homyz account.")}

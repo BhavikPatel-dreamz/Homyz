@@ -1,7 +1,6 @@
 import { redirect } from "next/navigation";
 import { getSessionUser } from "@/lib/auth/session";
 import { RegisterFormClient } from "./register-form-client";
-
 import { getSafeCallbackUrl } from "@/lib/auth/redirect";
 
 export default async function RegisterPage({
@@ -22,6 +21,11 @@ export default async function RegisterPage({
     if (user.role === "ADMIN" || user.adminRoleSlug) {
       redirect("/admin");
     }
+    if (user.profileComplete === false) {
+      const qs = new URLSearchParams();
+      if (safeCallbackUrl && safeCallbackUrl !== "/") qs.set("callbackUrl", safeCallbackUrl);
+      redirect(`/finish-signing-up${qs.toString() ? `?${qs.toString()}` : ""}`);
+    }
     if (user.role === "HOST" && (safeCallbackUrl === "/" || safeCallbackUrl === "/dashboard")) {
       redirect("/host/today");
     }
@@ -31,10 +35,12 @@ export default async function RegisterPage({
     redirect(safeCallbackUrl);
   }
 
+  const demoSocialEnabled = process.env.ALLOW_DEMO_SOCIAL === "true";
   const providers = {
-    google: true,
-    facebook: true,
-    apple: true,
+    google: Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET) || demoSocialEnabled,
+    facebook: Boolean(process.env.FACEBOOK_CLIENT_ID && process.env.FACEBOOK_CLIENT_SECRET) || demoSocialEnabled,
+    apple: Boolean(process.env.APPLE_CLIENT_ID && process.env.APPLE_CLIENT_SECRET) || demoSocialEnabled,
+    demoSocialEnabled,
   };
 
   const initialInputMethod = method === "email" ? "email" : method === "phone" ? "phone" : undefined;

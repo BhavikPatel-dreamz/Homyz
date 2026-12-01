@@ -22,6 +22,11 @@ export default async function LoginPage({
     if (user.role === "ADMIN" || user.adminRoleSlug) {
       redirect("/admin");
     }
+    if (user.profileComplete === false) {
+      const qs = new URLSearchParams();
+      if (safeCallbackUrl && safeCallbackUrl !== "/") qs.set("callbackUrl", safeCallbackUrl);
+      redirect(`/finish-signing-up${qs.toString() ? `?${qs.toString()}` : ""}`);
+    }
     if (user.role === "HOST" && (safeCallbackUrl === "/" || safeCallbackUrl === "/dashboard")) {
       redirect("/host/today");
     }
@@ -36,12 +41,18 @@ export default async function LoginPage({
       ? "This account has been suspended by an administrator. Access has been disabled."
       : error === "session_revoked"
         ? "Your session was revoked by an administrator. Please sign in again to continue."
-        : undefined;
+        : error === "session_expired"
+          ? "Your verification session expired. Please verify your identity again."
+          : error === "AccessDenied"
+            ? "Sign-in could not be completed. Please try again."
+            : undefined;
 
+  const demoSocialEnabled = process.env.ALLOW_DEMO_SOCIAL === "true";
   const providers = {
-    google: true,
-    facebook: true,
-    apple: true,
+    google: Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET) || demoSocialEnabled,
+    facebook: Boolean(process.env.FACEBOOK_CLIENT_ID && process.env.FACEBOOK_CLIENT_SECRET) || demoSocialEnabled,
+    apple: Boolean(process.env.APPLE_CLIENT_ID && process.env.APPLE_CLIENT_SECRET) || demoSocialEnabled,
+    demoSocialEnabled,
   };
 
   const initialInputMethod = method === "email" ? "email" : method === "phone" ? "phone" : undefined;

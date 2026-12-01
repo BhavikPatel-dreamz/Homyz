@@ -70,6 +70,7 @@ import {
   parseBookingDate,
 } from "@/lib/booking/booking-date";
 import { reservationSchedule, resolvePropertyTimeZone } from "@/lib/booking/property-timezone";
+import { buildCancellationPolicySchedule, type CancellationPolicySchedule } from "@/lib/refund/cancellation-schedule";
 import {
   parseCutoffHour,
   parseRequiredAdvanceDays,
@@ -143,6 +144,7 @@ export type BookingQuote = {
   pets: number;
   cancellationPolicy: string;
   cancellationPolicyType: "SHORT_TERM" | "LONG_TERM";
+  cancellationSchedule?: CancellationPolicySchedule;
   nonRefundableAvailable: boolean;
   isNonRefundable: boolean;
   rateType?: "STANDARD" | "NON_REFUNDABLE" | string;
@@ -464,6 +466,14 @@ export async function getBookingQuote(opts: {
         };
       });
 
+  const cancellationSchedule = buildCancellationPolicySchedule({
+    listing,
+    checkIn: bookingDateKey(cIn),
+    checkOut: bookingDateKey(cOut),
+    isNonRefundable: Boolean(opts.nonRefundable),
+    referenceNow: new Date(),
+  });
+
   return {
     listingId: listing.id,
     bookingMode: resolveBookingMode(listing),
@@ -514,6 +524,7 @@ export async function getBookingQuote(opts: {
     pets: requestedPets,
     cancellationPolicy,
     cancellationPolicyType,
+    cancellationSchedule,
     nonRefundableAvailable,
     rateType: opts.nonRefundable ? ("NON_REFUNDABLE" as const) : ("STANDARD" as const),
     nonRefundable: pricing.nonRefundable ?? {

@@ -111,6 +111,46 @@ export const REFUND_POLICY_REGISTRY: Record<string, PolicyDefinition> = {
     ],
   },
 
+  "LIMITED:v1": {
+    policyId: "LIMITED",
+    policyName: "Limited Policy",
+    version: "v1",
+    category: "SHORT_TERM",
+    isApproved: true,
+    description: "Full refund up to 14 days before check-in; 50% refund between 7 and 14 days before check-in.",
+    milestones: [
+      {
+        name: "Full Refund Window (>= 336 hours / 14 days before check-in)",
+        minHoursBeforeCheckIn: 336,
+        accommodationRefundPercent: 100,
+        cleaningFeeRefund: "FULL",
+        serviceFeeRefund: "FULL",
+        taxesRefund: "PROPORTIONAL",
+        description: "100% refund of accommodation, cleaning fee, and guest fees.",
+      },
+      {
+        name: "Partial 50% Refund Window (168 to 336 hours before check-in)",
+        minHoursBeforeCheckIn: 168,
+        maxHoursBeforeCheckIn: 336,
+        accommodationRefundPercent: 50,
+        cleaningFeeRefund: "FULL",
+        serviceFeeRefund: "NONE",
+        taxesRefund: "PROPORTIONAL",
+        description: "50% refund of accommodation, 100% refund of cleaning fee.",
+      },
+      {
+        name: "Late Cancellation Window (< 168 hours / 7 days before check-in)",
+        minHoursBeforeCheckIn: 0,
+        maxHoursBeforeCheckIn: 168,
+        accommodationRefundPercent: 0,
+        cleaningFeeRefund: "FULL",
+        serviceFeeRefund: "NONE",
+        taxesRefund: "PROPORTIONAL",
+        description: "Cleaning fee refunded. Accommodation retained.",
+      },
+    ],
+  },
+
   "FIRM:v1": {
     policyId: "FIRM",
     policyName: "Firm Policy",

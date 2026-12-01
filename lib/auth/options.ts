@@ -11,7 +11,7 @@ import { loginSchema } from "@/lib/validation/auth";
 import { authService } from "@/services/auth.service";
 import { auditService } from "@/services/audit.service";
 import type { Role } from "@/generated/prisma/enums";
-import { normalizeEmail, normalizePhone } from "@/lib/auth/normalization";
+import { normalizePhone } from "@/lib/auth/normalization";
 import { getMissingProfileFields } from "@/lib/auth/profile-completion";
 
 // Build the provider list from whatever credentials are present in the
@@ -26,6 +26,7 @@ function buildProviders(): NextAuthOptions["providers"] {
         password: { label: "Password", type: "password" },
         phone: { label: "Phone", type: "text" },
         otpCode: { label: "OTP Code", type: "text" },
+        verifiedAuthToken: { label: "Verified Auth Token", type: "text" },
         referralCode: { label: "Referral Code", type: "text" },
         provider: { label: "Provider", type: "text" },
         authMode: { label: "Auth Mode", type: "text" },
@@ -36,6 +37,24 @@ function buildProviders(): NextAuthOptions["providers"] {
         const ip = Array.isArray(rawIp) ? rawIp[0] : rawIp;
         const rawUa = headers?.["user-agent"] || null;
         const userAgent = Array.isArray(rawUa) ? rawUa[0] : rawUa;
+
+        // 0. Server-Verified Unified Auth / Finish-Signup Proof Token
+        if (credentials?.verifiedAuthToken) {
+          const user = await authService.consumeVerifiedSignInToken(credentials.verifiedAuthToken);
+          if (!user) return null;
+          const { getEffectivePermissionsForUser } = await import("@/lib/permissions/admin-permission-service");
+          const effectivePermissions = await getEffectivePermissionsForUser(user.id, user.role, user.adminRole?.slug);
+          return {
+            id: user.id,
+            email: user.email,
+            name: user.name,
+            image: user.image,
+            role: user.role,
+            status: user.status,
+            adminRoleSlug: user.adminRole?.slug ?? null,
+            permissions: effectivePermissions,
+          };
+        }
 
         // 1. Phone OTP Verification Sign-In
         if (credentials?.phone && credentials?.otpCode) {
@@ -64,16 +83,18 @@ function buildProviders(): NextAuthOptions["providers"] {
                 code: credentials.otpCode,
                 purpose: primaryPurpose,
               });
-            } catch (primaryErr: any) {
-              console.warn(`[auth/phone] primary verifyOtp (${primaryPurpose}) failed: ${primaryErr?.message}. Trying fallback (${fallbackPurpose}).`);
+            } catch (primaryErr: unknown) {
+              const primaryMsg = primaryErr instanceof Error ? primaryErr.message : String(primaryErr);
+              console.warn(`[auth/phone] primary verifyOtp (${primaryPurpose}) failed: ${primaryMsg}. Trying fallback (${fallbackPurpose}).`);
               try {
                 verified = await authService.verifyOtp({
                   identifier: normalizedPhone,
                   code: credentials.otpCode,
                   purpose: fallbackPurpose,
                 });
-              } catch (fallbackErr: any) {
-                console.warn(`[auth/phone] fallback verifyOtp (${fallbackPurpose}) also failed: ${fallbackErr?.message}`);
+              } catch (fallbackErr: unknown) {
+                const fallbackMsg = fallbackErr instanceof Error ? fallbackErr.message : String(fallbackErr);
+                console.warn(`[auth/phone] fallback verifyOtp (${fallbackPurpose}) also failed: ${fallbackMsg}`);
                 throw primaryErr;
               }
             }
@@ -108,16 +129,17 @@ function buildProviders(): NextAuthOptions["providers"] {
               adminRoleSlug: user.adminRole?.slug ?? null,
               permissions: effectivePermissions,
             };
-          } catch (err: any) {
-            console.error("[auth/phone] authorize error:", err?.message ?? err);
+          } catch (err: unknown) {
+            const errMsg = err instanceof Error ? err.message : String(err);
+            console.error("[auth/phone] authorize error:", errMsg);
             // Re-throw with the actual message so NextAuth passes it back as
             // the error string and the UI can show the real reason.
-            throw new Error(err?.message ?? "Phone OTP sign-in failed. Please try again.");
+            throw new Error(err instanceof Error ? err.message : "Phone OTP sign-in failed. Please try again.");
           }
         }
 
-        // 2. Social Provider Fallback Sign-In (Demo/Development Mode Only)
-        if (credentials?.provider && (process.env.NODE_ENV !== "production" || process.env.ALLOW_DEMO_SOCIAL === "true")) {
+        // 2. Social Provider Fallback Sign-In (Explicitly Opted-in Demo Mode Only)
+        if (credentials?.provider && process.env.ALLOW_DEMO_SOCIAL === "true") {
           const providerName = credentials.provider.toLowerCase();
           const user = await authService.findOrCreateDemoSocialUser(providerName);
 
@@ -195,7 +217,6 @@ function buildProviders(): NextAuthOptions["providers"] {
       GoogleProvider({
         clientId: process.env.GOOGLE_CLIENT_ID,
         clientSecret: process.env.GOOGLE_CLIENT_SECRET,
-        allowDangerousEmailAccountLinking: true,
       }),
     );
   }
@@ -205,7 +226,6 @@ function buildProviders(): NextAuthOptions["providers"] {
       FacebookProvider({
         clientId: process.env.FACEBOOK_CLIENT_ID,
         clientSecret: process.env.FACEBOOK_CLIENT_SECRET,
-        allowDangerousEmailAccountLinking: true,
       }),
     );
   }
@@ -217,7 +237,6 @@ function buildProviders(): NextAuthOptions["providers"] {
       AppleProvider({
         clientId: process.env.APPLE_CLIENT_ID,
         clientSecret: process.env.APPLE_CLIENT_SECRET,
-        allowDangerousEmailAccountLinking: true,
       }),
     );
   }
@@ -261,30 +280,68 @@ export const authOptions: NextAuthOptions = {
       return baseUrl;
     },
     async signIn({ user, account, profile }) {
-      // For OAuth sign-ins, allow linking and ensure user exists in DB
-      if (account && account.provider !== "credentials" && profile?.email) {
-        const normalizedEmail = normalizeEmail(profile.email);
-        try {
-          await authService.linkOAuthAccount({
-            email: normalizedEmail,
-            account,
-            image: (user as { image?: string | null })?.image ?? null,
-          });
-        } catch (err) {
-          console.error("OAuth signIn linking error:", err);
-          // Don't block sign-in on linking errors
+      if (account && account.provider !== "credentials") {
+        const resolution = await authService.resolveOAuthSignIn({
+          account: {
+            provider: account.provider,
+            providerAccountId: account.providerAccountId,
+            type: account.type,
+            access_token: account.access_token,
+            refresh_token: account.refresh_token,
+            expires_at: account.expires_at,
+            token_type: account.token_type,
+            scope: account.scope,
+            id_token: account.id_token,
+          },
+          profile: (profile ?? null) as Record<string, unknown> | null,
+          user: {
+            id: user?.id,
+            name: user?.name,
+            email: user?.email,
+            image: user?.image,
+          },
+        });
+
+        if (resolution.action === "BLOCKED") {
+          return `/login?error=${resolution.reason}`;
         }
+        if (resolution.action === "FINISH_SIGNUP") {
+          return `/finish-signing-up?token=${encodeURIComponent(resolution.pendingToken)}`;
+        }
+        if (resolution.action === "LINK_VERIFICATION_REQUIRED") {
+          return `/finish-signing-up?mode=link&token=${encodeURIComponent(resolution.pendingToken)}`;
+        }
+        // Linked or recognized existing user
+        (user as { id?: string }).id = resolution.userId;
+        return true;
       }
       return true;
     },
-    async jwt({ token, user }) {
+    async jwt({ token, user, account }) {
+      // If OAuth just linked an existing user during signIn(), resolve canonical DB userId
+      if (account && account.provider !== "credentials") {
+        const linkedAccount = await prisma.account.findUnique({
+          where: {
+            provider_providerAccountId: {
+              provider: account.provider,
+              providerAccountId: account.providerAccountId,
+            },
+          },
+          select: { userId: true },
+        });
+        if (linkedAccount?.userId) {
+          token.id = linkedAccount.userId;
+        }
+      }
       // `user` is only present at sign-in. Persist id, role, status, adminRoleSlug, tokenVersion, and permissions.
       if (user) {
         const userImage = (user as { image?: string | null; picture?: string | null })?.image ?? (user as { picture?: string | null })?.picture ?? null;
         if (userImage) {
           (token as { picture?: string | null }).picture = userImage;
         }
-        token.id = user.id;
+        if (!token.id || account?.provider === "credentials") {
+          token.id = user.id;
+        }
         token.role = (user as { role?: Role }).role ?? token.role;
         token.status = (user as { status?: string }).status;
         token.adminRoleSlug = (user as { adminRoleSlug?: string | null }).adminRoleSlug;

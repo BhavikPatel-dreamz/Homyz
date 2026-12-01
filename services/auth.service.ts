@@ -17,15 +17,28 @@ import { assertLoginRateLimit } from "@/lib/services/rate-limit";
 import * as email from "@/lib/services/email";
 import * as sms from "@/lib/services/sms";
 import type {
+  FinishSignupInput,
   RegisterInput,
   SendOtpInput,
+  UnifiedVerifyOtpInput,
+  VerifyAccountLinkInput,
   VerifyOtpInput,
 } from "@/lib/validation/auth";
 import type { User } from "@/generated/prisma/client";
 import { Role, NotificationType } from "@/generated/prisma/enums";
 
 import { toPublicUser, type PublicUser } from "./mappers";
-import { normalizeEmail, normalizePhone } from "@/lib/auth/normalization";
+import { isValidE164Phone, normalizeEmail, normalizePhone } from "@/lib/auth/normalization";
+import { getMissingProfileFields, hasUsableProfileEmail } from "@/lib/auth/profile-completion";
+import { getSafeCallbackUrl } from "@/lib/auth/redirect";
+import {
+  signPendingAccountLinkToken,
+  signPendingSignupToken,
+  signVerifiedSignInToken,
+  splitDisplayName,
+  verifyPendingAuthToken,
+  type PendingOAuthAccountData,
+} from "@/lib/auth/pending-auth";
 import { referralService } from "./referral.service";
 import { notificationService } from "./notification.service";
 
@@ -160,8 +173,8 @@ async function register(input: RegisterInput): Promise<PublicUser> {
     }
 
     return toPublicUser(user);
-  } catch (err: any) {
-    if (err?.code === "P2002") {
+  } catch (err: unknown) {
+    if ((err as { code?: unknown })?.code === "P2002") {
       throw AppError.conflict("An account with this email address or mobile number already exists");
     }
     throw err;
@@ -255,6 +268,225 @@ async function findOrCreateDemoSocialUser(providerName: string): Promise<UserWit
   }
 }
 
+function isOAuthEmailVerified(
+  provider: string,
+  profile: Record<string, unknown> | undefined | null,
+): boolean {
+  if (!profile) return false;
+  const emailVerified = profile.email_verified;
+  if (emailVerified === true || emailVerified === "true") {
+    return true;
+  }
+  // Facebook only omits email when unconfirmed on the user's account; never trust if explicitly false.
+  if (provider.toLowerCase() === "facebook" && typeof profile.email === "string" && emailVerified !== false) {
+    return true;
+  }
+  return false;
+}
+
+function extractOAuthPrefillNames(profile: Record<string, unknown> | undefined | null, fallbackName?: string | null) {
+  const given = typeof profile?.given_name === "string" ? profile.given_name.trim() : "";
+  const family = typeof profile?.family_name === "string" ? profile.family_name.trim() : "";
+  const firstFromMeta = typeof profile?.first_name === "string" ? profile.first_name.trim() : "";
+  const lastFromMeta = typeof profile?.last_name === "string" ? profile.last_name.trim() : "";
+  const rawFull =
+    (typeof profile?.name === "string" && profile.name.trim()) ||
+    (fallbackName?.trim() ?? "");
+
+  if (given || family) {
+    return { firstName: given, lastName: family, name: [given, family].filter(Boolean).join(" ") };
+  }
+  if (firstFromMeta || lastFromMeta) {
+    return {
+      firstName: firstFromMeta,
+      lastName: lastFromMeta,
+      name: [firstFromMeta, lastFromMeta].filter(Boolean).join(" "),
+    };
+  }
+  const split = splitDisplayName(rawFull);
+  return { firstName: split.firstName, lastName: split.lastName, name: rawFull };
+}
+
+function getErrorCode(err: unknown): string | undefined {
+  if (typeof err === "object" && err !== null && "code" in err) {
+    const code = (err as { code?: unknown }).code;
+    return typeof code === "string" ? code : undefined;
+  }
+  return undefined;
+}
+
+async function assertOneTimeJtiUnused(jti: string): Promise<void> {
+  const existing = await prisma.verificationToken.findUnique({
+    where: { token: hashToken(`jti:${jti}`) },
+    select: { token: true },
+  });
+  if (existing) {
+    throw AppError.unauthorized("This verification session has already been used. Please try again.");
+  }
+}
+
+async function consumeOneTimeJti(jti: string): Promise<void> {
+  try {
+    await prisma.verificationToken.create({
+      data: {
+        identifier: "consumed_auth_jti",
+        token: hashToken(`jti:${jti}`),
+        expires: new Date(Date.now() + 60 * 60 * 1000),
+      },
+    });
+  } catch (err: unknown) {
+    if (getErrorCode(err) === "P2002") {
+      throw AppError.unauthorized("This verification session has already been used. Please try again.");
+    }
+    throw err;
+  }
+}
+
+export type OAuthResolutionResult =
+  | { action: "ALLOW"; userId: string; profileComplete: boolean }
+  | { action: "BLOCKED"; reason: "account_suspended" }
+  | { action: "FINISH_SIGNUP"; pendingToken: string }
+  | { action: "LINK_VERIFICATION_REQUIRED"; pendingToken: string };
+
+async function resolveOAuthSignIn(input: {
+  account: PendingOAuthAccountData;
+  profile?: Record<string, unknown> | null;
+  user?: { id?: string; name?: string | null; email?: string | null; image?: string | null };
+  callbackUrl?: string;
+}): Promise<OAuthResolutionResult> {
+  const safeCallbackUrl = getSafeCallbackUrl(input.callbackUrl, "/");
+  const provider = input.account.provider.toLowerCase();
+
+  // 1. Check existing linked OAuth account first (authoritative primary identity)
+  const existingAccount = await prisma.account.findUnique({
+    where: {
+      provider_providerAccountId: {
+        provider: input.account.provider,
+        providerAccountId: input.account.providerAccountId,
+      },
+    },
+    include: {
+      user: {
+        include: authUserWithAdminRole,
+      },
+    },
+  });
+
+  if (existingAccount?.user) {
+    const existingUser = existingAccount.user;
+    if (existingUser.status === "SUSPENDED") {
+      return { action: "BLOCKED", reason: "account_suspended" };
+    }
+    prisma.user.update({
+      where: { id: existingUser.id },
+      data: { lastLoginAt: new Date() },
+    }).catch(() => {});
+
+    const missingFields =
+      existingUser.role === "ADMIN" || existingUser.adminRole
+        ? []
+        : getMissingProfileFields(existingUser);
+
+    return {
+      action: "ALLOW",
+      userId: existingUser.id,
+      profileComplete: missingFields.length === 0,
+    };
+  }
+
+  const rawEmail =
+    (typeof input.profile?.email === "string" && input.profile.email) ||
+    input.user?.email ||
+    null;
+  const normalizedEmail = rawEmail ? normalizeEmail(rawEmail) : "";
+  const providerEmailVerified = Boolean(normalizedEmail) && isOAuthEmailVerified(provider, input.profile);
+  const prefillNames = extractOAuthPrefillNames(input.profile, input.user?.name);
+  const avatarImage =
+    input.user?.image ??
+    (typeof input.profile?.picture === "string" ? input.profile.picture : null);
+
+  // 2. Check existing user by normalized email (ONLY auto-link when BOTH sides verified email!)
+  if (normalizedEmail) {
+    const existingUser = await prisma.user.findUnique({
+      where: { email: normalizedEmail },
+      include: authUserWithAdminRole,
+    });
+
+    if (existingUser) {
+      if (existingUser.status === "SUSPENDED") {
+        return { action: "BLOCKED", reason: "account_suspended" };
+      }
+
+      if (providerEmailVerified && existingUser.emailVerified !== null) {
+        try {
+          await prisma.account.create({
+            data: {
+              userId: existingUser.id,
+              type: input.account.type,
+              provider: input.account.provider,
+              providerAccountId: input.account.providerAccountId,
+              access_token: input.account.access_token ?? null,
+              refresh_token: input.account.refresh_token ?? null,
+              expires_at: input.account.expires_at ?? null,
+              token_type: input.account.token_type ?? null,
+              scope: input.account.scope ?? null,
+              id_token: input.account.id_token ?? null,
+            },
+          });
+        } catch (err: unknown) {
+          if (getErrorCode(err) !== "P2002") throw err;
+        }
+
+        await prisma.user.update({
+          where: { id: existingUser.id },
+          data: {
+            lastLoginAt: new Date(),
+            ...(!existingUser.image && avatarImage ? { image: avatarImage } : {}),
+          },
+        }).catch(() => {});
+
+        const missingFields =
+          existingUser.role === "ADMIN" || existingUser.adminRole
+            ? []
+            : getMissingProfileFields(existingUser);
+
+        return {
+          action: "ALLOW",
+          userId: existingUser.id,
+          profileComplete: missingFields.length === 0,
+        };
+      }
+
+      // SECURITY: Never auto-merge when either side lacks email verification.
+      const { token: pendingToken } = await signPendingAccountLinkToken({
+        existingUserId: existingUser.id,
+        existingEmail: normalizedEmail,
+        hasPassword: Boolean(existingUser.passwordHash),
+        oauthAccount: input.account,
+        callbackUrl: safeCallbackUrl,
+      });
+      return { action: "LINK_VERIFICATION_REQUIRED", pendingToken };
+    }
+  }
+
+  // 3. Brand-new OAuth user -> do NOT create DB user yet; route to Finish signing up
+  const { token: pendingToken } = await signPendingSignupToken({
+    method: "oauth",
+    ...(providerEmailVerified && normalizedEmail ? { verifiedEmail: normalizedEmail } : {}),
+    oauthAccount: input.account,
+    prefill: {
+      firstName: prefillNames.firstName || undefined,
+      lastName: prefillNames.lastName || undefined,
+      name: prefillNames.name || undefined,
+      email: normalizedEmail || undefined,
+      image: avatarImage,
+    },
+    callbackUrl: safeCallbackUrl,
+  });
+
+  return { action: "FINISH_SIGNUP", pendingToken };
+}
+
 async function linkOAuthAccount(input: {
   email: string;
   account: {
@@ -271,7 +503,7 @@ async function linkOAuthAccount(input: {
   image?: string | null;
 }): Promise<void> {
   const existingUser = await prisma.user.findUnique({ where: { email: input.email } });
-  if (!existingUser) return;
+  if (!existingUser || !existingUser.emailVerified) return;
 
   const existingAccount = await prisma.account.findFirst({
     where: {
@@ -299,7 +531,7 @@ async function linkOAuthAccount(input: {
   if (!existingUser.image && input.image) {
     await prisma.user.update({
       where: { id: existingUser.id },
-      data: { image: input.image, emailVerified: existingUser.emailVerified ?? new Date() },
+      data: { image: input.image },
     });
   }
 }
@@ -461,11 +693,26 @@ async function resetPassword(
   return { success: true };
 }
 
-async function sendOtp(input: SendOtpInput): Promise<{ success: true; devCode?: string }> {
-  const isPhone = input.channel === "SMS" || input.purpose === "PHONE_VERIFICATION" || input.identifier.startsWith("+") || /^\d+$/.test(input.identifier.replace(/\D/g, ""));
+async function sendOtp(
+  input: SendOtpInput,
+): Promise<{ success: true; cooldownSeconds: number; devCode?: string }> {
+  const isEmailChannel = input.channel === "EMAIL";
+  const isPhone =
+    !isEmailChannel &&
+    (input.channel === "SMS" ||
+      input.purpose === "PHONE_VERIFICATION" ||
+      input.identifier.startsWith("+") ||
+      /^\d+$/.test(input.identifier.replace(/\D/g, "")));
   const identifier = isPhone ? normalizePhone(input.identifier) : normalizeEmail(input.identifier);
 
-  if (isPhone && (input.purpose === "PHONE_VERIFICATION" || input.purpose === "LOGIN")) {
+  if (input.unified) {
+    if (isPhone && !isValidE164Phone(identifier)) {
+      throw AppError.badRequest("Please enter a valid international phone number.");
+    }
+    if (!isPhone && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(identifier)) {
+      throw AppError.badRequest("Please enter a valid email address.");
+    }
+  } else if (isPhone && (input.purpose === "PHONE_VERIFICATION" || input.purpose === "LOGIN")) {
     const cleanDigits = identifier.replace(/\D/g, "");
     const possiblePhones = Array.from(new Set([
       identifier,
@@ -501,7 +748,6 @@ async function sendOtp(input: SendOtpInput): Promise<{ success: true; devCode?: 
     }
   }
 
-
   assertLoginRateLimit(identifier);
 
   const configuredCooldownSeconds = Number(process.env.OTP_RESEND_COOLDOWN_SECONDS ?? 60);
@@ -512,7 +758,7 @@ async function sendOtp(input: SendOtpInput): Promise<{ success: true; devCode?: 
   const recent = await prisma.otpCode.findFirst({
     where: {
       identifier,
-      purpose: input.purpose,
+      purpose: input.unified ? { in: ["LOGIN", "PHONE_VERIFICATION"] } : input.purpose,
       // Strictly exclude future timestamps — bad system clocks or seeded data
       // can create records dated ahead of now; they must never block a user.
       createdAt: { lte: new Date(now) },
@@ -558,7 +804,8 @@ async function sendOtp(input: SendOtpInput): Promise<{ success: true; devCode?: 
   }
   return {
     success: true,
-    devCode: code,
+    cooldownSeconds,
+    ...(process.env.NODE_ENV !== "production" ? { devCode: code } : {}),
   };
 }
 
@@ -566,13 +813,14 @@ async function verifyOtp(
   input: VerifyOtpInput,
 ): Promise<{ success: true; verified: true }> {
   const isPhone = input.purpose === "PHONE_VERIFICATION" || input.purpose === "LOGIN" || input.identifier.startsWith("+") || /^\d+$/.test(input.identifier.replace(/\D/g, ""));
-  const identifier = isPhone ? normalizePhone(input.identifier) : normalizeEmail(input.identifier);
+  const isEmailAddress = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(input.identifier.trim());
+  const identifier = isEmailAddress ? normalizeEmail(input.identifier) : isPhone ? normalizePhone(input.identifier) : normalizeEmail(input.identifier);
 
   const maxAttempts = Number(process.env.OTP_MAX_ATTEMPTS ?? 5);
   const otp = await prisma.otpCode.findFirst({
     where: {
       identifier,
-      purpose: input.purpose === "LOGIN" ? { in: ["LOGIN", "PHONE_VERIFICATION"] } : input.purpose,
+      purpose: input.purpose === "LOGIN" || input.unified ? { in: ["LOGIN", "PHONE_VERIFICATION"] } : input.purpose,
       consumedAt: null,
     },
     orderBy: { createdAt: "desc" },
@@ -588,7 +836,7 @@ async function verifyOtp(
     throw AppError.rateLimited("Too many attempts. Please wait and try again later.");
   }
 
-  const isDevMasterCode = input.code === "123456";
+  const isDevMasterCode = process.env.NODE_ENV !== "production" && input.code === "123456";
   const valid = isDevMasterCode || (await verifyPassword(input.code, otp.codeHash));
   if (!valid) {
     await prisma.otpCode.update({
@@ -603,8 +851,8 @@ async function verifyOtp(
     data: { consumedAt: new Date() },
   });
 
-  // Side effect: phone verification marks the matching user's phone verified.
-  if (input.purpose === "PHONE_VERIFICATION" || input.purpose === "LOGIN") {
+  // Side effect: mark matching identifier verified on existing records.
+  if (!isEmailAddress && (input.purpose === "PHONE_VERIFICATION" || input.purpose === "LOGIN")) {
     await prisma.user.updateMany({
       where: { phone: identifier },
       data: { phoneVerified: new Date() },
@@ -613,9 +861,499 @@ async function verifyOtp(
       where: { phone: identifier },
       select: { id: true },
     });
-    await deleteCache(...affected.map((u: any) => keys.userProfile(u.id)));
+    await deleteCache(...affected.map((u: { id: string }) => keys.userProfile(u.id)));
+  } else if (isEmailAddress) {
+    await prisma.user.updateMany({
+      where: { email: identifier, emailVerified: null },
+      data: { emailVerified: new Date() },
+    });
+    const affected = await prisma.user.findMany({
+      where: { email: identifier },
+      select: { id: true },
+    });
+    await deleteCache(...affected.map((u: { id: string }) => keys.userProfile(u.id)));
   }
   return { success: true, verified: true };
+}
+
+async function resolveUnifiedOtpVerification(input: UnifiedVerifyOtpInput): Promise<
+  | {
+      outcome: "AUTHENTICATED" | "INCOMPLETE_PROFILE";
+      signInToken: string;
+      profileComplete: boolean;
+      missingFields: string[];
+      redirectTo: string;
+    }
+  | {
+      outcome: "FINISH_SIGNUP";
+      pendingToken: string;
+      redirectTo: string;
+    }
+> {
+  const safeCallbackUrl = getSafeCallbackUrl(input.callbackUrl, "/");
+  const isSms = input.channel === "SMS";
+  const normalizedIdentifier = isSms
+    ? normalizePhone(input.identifier)
+    : normalizeEmail(input.identifier);
+
+  if (isSms && !isValidE164Phone(normalizedIdentifier)) {
+    throw AppError.badRequest("Please enter a valid international phone number.");
+  }
+  if (!isSms && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedIdentifier)) {
+    throw AppError.badRequest("Please enter a valid email address.");
+  }
+
+  await verifyOtp({
+    identifier: normalizedIdentifier,
+    code: input.code,
+    purpose: "LOGIN",
+    unified: true,
+  });
+
+  let existingUser: UserWithAdminDetails | null = null;
+  if (isSms) {
+    const cleanDigits = normalizedIdentifier.replace(/\D/g, "");
+    const possiblePhones = Array.from(new Set([
+      normalizedIdentifier,
+      input.identifier.trim(),
+      cleanDigits,
+      `+${cleanDigits}`,
+      `00${cleanDigits}`,
+    ]));
+    existingUser = await findUserByPhoneForAuthentication(possiblePhones, cleanDigits);
+  } else {
+    existingUser = await prisma.user.findUnique({
+      where: { email: normalizedIdentifier },
+      include: authUserWithAdminRole,
+    });
+  }
+
+  if (existingUser) {
+    if (existingUser.status === "SUSPENDED") {
+      throw AppError.unauthorized("Your account is currently unavailable. Please contact support.");
+    }
+
+    await prisma.user.update({
+      where: { id: existingUser.id },
+      data: {
+        lastLoginAt: new Date(),
+        ...(isSms && !existingUser.phoneVerified ? { phoneVerified: new Date() } : {}),
+        ...(!isSms && !existingUser.emailVerified ? { emailVerified: new Date() } : {}),
+      },
+    }).catch(() => {});
+
+    const missingFields =
+      existingUser.role === "ADMIN" || existingUser.adminRole
+        ? []
+        : getMissingProfileFields(existingUser);
+    const profileComplete = missingFields.length === 0;
+
+    const { token: signInToken } = await signVerifiedSignInToken({
+      userId: existingUser.id,
+      ...(isSms ? { verifiedPhone: normalizedIdentifier } : { verifiedEmail: normalizedIdentifier }),
+    });
+
+    if (profileComplete) {
+      return {
+        outcome: "AUTHENTICATED",
+        signInToken,
+        profileComplete: true,
+        missingFields: [],
+        redirectTo: safeCallbackUrl,
+      };
+    }
+
+    const qs = new URLSearchParams();
+    if (safeCallbackUrl && safeCallbackUrl !== "/") qs.set("callbackUrl", safeCallbackUrl);
+    return {
+      outcome: "INCOMPLETE_PROFILE",
+      signInToken,
+      profileComplete: false,
+      missingFields,
+      redirectTo: `/finish-signing-up${qs.toString() ? `?${qs.toString()}` : ""}`,
+    };
+  }
+
+  // Brand-new user: do NOT insert into User table until Finish signing up submits!
+  const { token: pendingToken } = await signPendingSignupToken({
+    method: isSms ? "phone" : "email",
+    ...(isSms ? { verifiedPhone: normalizedIdentifier } : { verifiedEmail: normalizedIdentifier }),
+    prefill: isSms ? { phone: normalizedIdentifier } : { email: normalizedIdentifier },
+    referralCode: input.referralCode,
+    callbackUrl: safeCallbackUrl,
+  });
+
+  const qs = new URLSearchParams();
+  if (safeCallbackUrl && safeCallbackUrl !== "/") qs.set("callbackUrl", safeCallbackUrl);
+  return {
+    outcome: "FINISH_SIGNUP",
+    pendingToken,
+    redirectTo: `/finish-signing-up${qs.toString() ? `?${qs.toString()}` : ""}`,
+  };
+}
+
+async function finishUnifiedSignup(input: {
+  data: FinishSignupInput;
+  pendingToken?: string | null;
+  authenticatedUserId?: string | null;
+}): Promise<{ user: PublicUser; signInToken?: string; callbackUrl: string }> {
+  const fullName = `${input.data.firstName.trim()} ${input.data.lastName.trim()}`.replace(/\s+/g, " ").trim();
+  const birthDate = new Date(`${input.data.birthDate}T00:00:00.000Z`);
+
+  // Case 1: Incomplete existing user completing missing mandatory fields
+  if (input.authenticatedUserId && !input.pendingToken) {
+    const current = await prisma.user.findUnique({ where: { id: input.authenticatedUserId } });
+    if (!current) throw AppError.notFound("User not found");
+    if (current.status === "SUSPENDED") {
+      throw AppError.unauthorized("Your account is currently unavailable. Please contact support.");
+    }
+
+    const currentEmail = hasUsableProfileEmail(current.email) ? normalizeEmail(current.email!) : "";
+    const currentPhone = current.phone ? normalizePhone(current.phone) : "";
+    const nextEmail = current.emailVerified && currentEmail
+      ? currentEmail
+      : input.data.email
+        ? normalizeEmail(input.data.email)
+        : currentEmail;
+    const nextPhone = current.phoneVerified && currentPhone
+      ? currentPhone
+      : input.data.phone
+        ? normalizePhone(input.data.phone)
+        : currentPhone;
+
+    const missing = getMissingProfileFields({
+      name: fullName,
+      birthDate,
+      email: nextEmail,
+      phone: nextPhone,
+    });
+    if (missing.length > 0) {
+      throw AppError.validation(
+        "Complete all required registration fields",
+        missing.map((field) => ({ path: field, message: `${field} is required` })),
+      );
+    }
+
+    const phoneDigits = nextPhone.replace(/\D/g, "");
+    const duplicate = await prisma.user.findFirst({
+      where: {
+        id: { not: current.id },
+        OR: [
+          { email: { equals: nextEmail, mode: "insensitive" } },
+          { phone: { in: Array.from(new Set([nextPhone, phoneDigits, `+${phoneDigits}`, `00${phoneDigits}`])) } },
+          ...(phoneDigits.length >= 7 ? [{ phone: { endsWith: phoneDigits.slice(-10) } }] : []),
+        ],
+      },
+      select: { email: true, phone: true },
+    });
+    if (duplicate?.email && normalizeEmail(duplicate.email) === nextEmail) {
+      throw AppError.conflict("An account with this email address already exists.");
+    }
+    if (duplicate?.phone && normalizePhone(duplicate.phone) === nextPhone) {
+      throw AppError.conflict("An account with this mobile number already exists.");
+    }
+
+    const existingPersonalInfo =
+      current.personalInfo && typeof current.personalInfo === "object" && !Array.isArray(current.personalInfo)
+        ? (current.personalInfo as Record<string, unknown>)
+        : {};
+
+    try {
+      const updated = await prisma.user.update({
+        where: { id: current.id },
+        data: {
+          name: fullName,
+          birthDate,
+          email: nextEmail,
+          phone: nextPhone,
+          ...(nextPhone !== currentPhone ? { phoneVerified: null } : {}),
+          ...(nextEmail !== currentEmail ? { emailVerified: null } : {}),
+          personalInfo: {
+            ...existingPersonalInfo,
+            firstName: input.data.firstName.trim(),
+            lastName: input.data.lastName.trim(),
+            consentAcceptedAt: new Date().toISOString(),
+            marketingOptIn: Boolean(input.data.marketingOptIn),
+          },
+        },
+      });
+      await deleteCache(keys.userProfile(current.id));
+      return { user: toPublicUser(updated), callbackUrl: "/" };
+    } catch (err: unknown) {
+      if (getErrorCode(err) === "P2002") {
+        throw AppError.conflict("An account with this email address or mobile number already exists.");
+      }
+      throw err;
+    }
+  }
+
+  // Case 2: Brand-new verified user completing Finish signing up
+  if (!input.pendingToken) {
+    throw AppError.unauthorized("Please verify your phone, email, or social account first.");
+  }
+
+  const pending = await verifyPendingAuthToken(input.pendingToken, "PENDING_SIGNUP");
+  if (!pending) {
+    throw AppError.unauthorized("Your verification session expired. Please verify again to continue.");
+  }
+  await assertOneTimeJtiUnused(pending.jti);
+
+  const finalEmail = pending.verifiedEmail
+    ? normalizeEmail(pending.verifiedEmail)
+    : input.data.email
+      ? normalizeEmail(input.data.email)
+      : "";
+  const finalPhone = pending.verifiedPhone
+    ? normalizePhone(pending.verifiedPhone)
+    : input.data.phone
+      ? normalizePhone(input.data.phone)
+      : "";
+
+  const missing = getMissingProfileFields({
+    name: fullName,
+    birthDate,
+    email: finalEmail,
+    phone: finalPhone,
+  });
+  if (missing.length > 0) {
+    throw AppError.validation(
+      "Complete all required registration fields",
+      missing.map((field) => ({ path: field, message: `${field} is required` })),
+    );
+  }
+
+  // Enforce atomic duplicate check BEFORE consuming JTI cleanly or inside transaction
+  const cleanDigits = finalPhone.replace(/\D/g, "");
+  const possiblePhones = Array.from(new Set([finalPhone, cleanDigits, `+${cleanDigits}`, `00${cleanDigits}`]));
+  const duplicate = await prisma.user.findFirst({
+    where: {
+      OR: [
+        { email: { equals: finalEmail, mode: "insensitive" } },
+        { phone: { in: possiblePhones } },
+        ...(cleanDigits.length >= 7 ? [{ phone: { endsWith: cleanDigits.slice(-10) } }] : []),
+      ],
+    },
+    select: { id: true, email: true, phone: true },
+  });
+  if (duplicate?.email && normalizeEmail(duplicate.email) === finalEmail) {
+    throw AppError.conflict("An account with this email address already exists. Please log in instead.");
+  }
+  if (duplicate?.phone && normalizePhone(duplicate.phone) === finalPhone) {
+    throw AppError.conflict("An account with this mobile number already exists. Please log in instead.");
+  }
+
+  await consumeOneTimeJti(pending.jti);
+
+  const role = input.data.role === "HOST" ? Role.HOST : Role.USER;
+  const passwordHash = input.data.password ? await hashPassword(input.data.password) : null;
+  const referredById = await referralService.resolveReferrerId(pending.referralCode);
+
+  try {
+    const createdUser = await prisma.$transaction(async (tx) => {
+      const user = await tx.user.create({
+        data: {
+          name: fullName,
+          email: finalEmail,
+          phone: finalPhone,
+          birthDate,
+          role,
+          ...(passwordHash ? { passwordHash } : {}),
+          ...(pending.verifiedEmail ? { emailVerified: new Date() } : {}),
+          ...(pending.verifiedPhone ? { phoneVerified: new Date() } : {}),
+          ...(pending.prefill?.image ? { image: pending.prefill.image } : {}),
+          ...(referredById ? { referredById } : {}),
+          lastLoginAt: new Date(),
+          personalInfo: {
+            firstName: input.data.firstName.trim(),
+            lastName: input.data.lastName.trim(),
+            consentAcceptedAt: new Date().toISOString(),
+            marketingOptIn: Boolean(input.data.marketingOptIn),
+          },
+        },
+      });
+
+      if (pending.oauthAccount) {
+        await tx.account.create({
+          data: {
+            userId: user.id,
+            type: pending.oauthAccount.type,
+            provider: pending.oauthAccount.provider,
+            providerAccountId: pending.oauthAccount.providerAccountId,
+            access_token: pending.oauthAccount.access_token ?? null,
+            refresh_token: pending.oauthAccount.refresh_token ?? null,
+            expires_at: pending.oauthAccount.expires_at ?? null,
+            token_type: pending.oauthAccount.token_type ?? null,
+            scope: pending.oauthAccount.scope ?? null,
+            id_token: pending.oauthAccount.id_token ?? null,
+          },
+        });
+      }
+
+      return user;
+    });
+
+    if (!pending.verifiedEmail && finalEmail) {
+      await sendEmailVerification(finalEmail).catch(() => {});
+    }
+
+    if (referredById) {
+      try {
+        const referrer = await prisma.user.findUnique({
+          where: { id: referredById },
+          select: { role: true },
+        });
+        const referralLink = referrer?.role === Role.HOST ? "/host/refer" : "/profile/tab/invite";
+        await notificationService.create({
+          userId: referredById,
+          type: NotificationType.PROMOTION,
+          title: "Friend Joined Homyz!",
+          message: `${fullName} just joined Homyz using your referral link. You'll receive points after their first stay!`,
+          link: referralLink,
+          entityType: "referral_signup",
+          metadata: { referredUserId: createdUser.id },
+        });
+      } catch (err) {
+        console.warn("[auth.service] Failed to send referral signup notification:", err);
+      }
+    }
+
+    const { token: signInToken } = await signVerifiedSignInToken({
+      userId: createdUser.id,
+      ...(pending.verifiedEmail ? { verifiedEmail: finalEmail } : {}),
+      ...(pending.verifiedPhone ? { verifiedPhone: finalPhone } : {}),
+    });
+
+    return {
+      user: toPublicUser(createdUser),
+      signInToken,
+      callbackUrl: getSafeCallbackUrl(pending.callbackUrl, "/"),
+    };
+  } catch (err: unknown) {
+    if (getErrorCode(err) === "P2002") {
+      throw AppError.conflict("An account with this email address or mobile number already exists.");
+    }
+    throw err;
+  }
+}
+
+async function verifyAndCompleteOAuthLink(input: VerifyAccountLinkInput): Promise<{
+  user: PublicUser;
+  signInToken: string;
+  callbackUrl: string;
+  profileComplete: boolean;
+}> {
+  const pending = await verifyPendingAuthToken(input.token, "PENDING_ACCOUNT_LINK");
+  if (!pending) {
+    throw AppError.unauthorized("Account linking session expired. Please sign in again.");
+  }
+  await assertOneTimeJtiUnused(pending.jti);
+
+  const existingUser = await prisma.user.findUnique({
+    where: { id: pending.existingUserId },
+    include: authUserWithAdminRole,
+  });
+  if (!existingUser) {
+    throw AppError.notFound("Account not found");
+  }
+  if (existingUser.status === "SUSPENDED") {
+    throw AppError.unauthorized("Your account is currently unavailable. Please contact support.");
+  }
+
+  if (input.method === "PASSWORD") {
+    if (!existingUser.passwordHash || !input.password) {
+      throw AppError.unauthorized("Incorrect password.");
+    }
+    const valid = await verifyPassword(input.password, existingUser.passwordHash);
+    if (!valid) {
+      throw AppError.unauthorized("Incorrect password.");
+    }
+  } else {
+    if (!input.code) {
+      throw AppError.badRequest("Verification code is required.");
+    }
+    await verifyOtp({
+      identifier: pending.existingEmail,
+      code: input.code,
+      purpose: "LOGIN",
+      unified: true,
+    });
+  }
+
+  await consumeOneTimeJti(pending.jti);
+
+  await prisma.$transaction(async (tx) => {
+    try {
+      await tx.account.create({
+        data: {
+          userId: existingUser.id,
+          type: pending.oauthAccount.type,
+          provider: pending.oauthAccount.provider,
+          providerAccountId: pending.oauthAccount.providerAccountId,
+          access_token: pending.oauthAccount.access_token ?? null,
+          refresh_token: pending.oauthAccount.refresh_token ?? null,
+          expires_at: pending.oauthAccount.expires_at ?? null,
+          token_type: pending.oauthAccount.token_type ?? null,
+          scope: pending.oauthAccount.scope ?? null,
+          id_token: pending.oauthAccount.id_token ?? null,
+        },
+      });
+    } catch (err: unknown) {
+      if (getErrorCode(err) !== "P2002") throw err;
+    }
+
+    await tx.user.update({
+      where: { id: existingUser.id },
+      data: {
+        emailVerified: existingUser.emailVerified ?? new Date(),
+        lastLoginAt: new Date(),
+      },
+    });
+  });
+
+  await deleteCache(keys.userProfile(existingUser.id));
+
+  const missingFields =
+    existingUser.role === "ADMIN" || existingUser.adminRole
+      ? []
+      : getMissingProfileFields(existingUser);
+  const profileComplete = missingFields.length === 0;
+
+  const { token: signInToken } = await signVerifiedSignInToken({
+    userId: existingUser.id,
+    verifiedEmail: pending.existingEmail,
+  });
+
+  return {
+    user: toPublicUser(existingUser),
+    signInToken,
+    callbackUrl: profileComplete
+      ? getSafeCallbackUrl(pending.callbackUrl, "/")
+      : "/finish-signing-up",
+    profileComplete,
+  };
+}
+
+async function consumeVerifiedSignInToken(token: string): Promise<UserWithAdminDetails | null> {
+  const payload = await verifyPendingAuthToken(token, "VERIFIED_SIGNIN");
+  if (!payload) return null;
+
+  await consumeOneTimeJti(payload.jti);
+
+  const user = await prisma.user.findUnique({
+    where: { id: payload.userId },
+    include: authUserWithAdminRole,
+  });
+  if (!user) return null;
+  if (user.status === "SUSPENDED") {
+    throw AppError.unauthorized("Your account is currently unavailable. Please contact support.");
+  }
+
+  prisma.user.update({
+    where: { id: user.id },
+    data: { lastLoginAt: new Date() },
+  }).catch(() => {});
+
+  return user;
 }
 
 
@@ -682,6 +1420,61 @@ async function logout(rawRefreshToken: string): Promise<{ success: true }> {
   return { success: true };
 }
 
+async function getIncompleteProfileState(userId: string) {
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: {
+      id: true,
+      name: true,
+      email: true,
+      phone: true,
+      birthDate: true,
+      emailVerified: true,
+      phoneVerified: true,
+      status: true,
+      role: true,
+      personalInfo: true,
+      adminRole: { select: { slug: true } },
+    },
+  });
+  if (!user) return null;
+
+  const missingFields =
+    user.role === "ADMIN" || user.adminRole ? [] : getMissingProfileFields(user);
+  const personal =
+    user.personalInfo && typeof user.personalInfo === "object" && !Array.isArray(user.personalInfo)
+      ? (user.personalInfo as Record<string, unknown>)
+      : {};
+  const usableName = !missingFields.includes("name") ? user.name : "";
+  const split = splitDisplayName(usableName);
+  const firstName =
+    typeof personal.firstName === "string" && personal.firstName.trim()
+      ? personal.firstName.trim()
+      : split.firstName;
+  const lastName =
+    typeof personal.lastName === "string" && personal.lastName.trim()
+      ? personal.lastName.trim()
+      : split.lastName;
+
+  return {
+    id: user.id,
+    status: user.status,
+    role: user.role,
+    isAdmin: user.role === "ADMIN" || Boolean(user.adminRole),
+    profileComplete: missingFields.length === 0,
+    missingFields,
+    prefill: {
+      firstName,
+      lastName,
+      email: hasUsableProfileEmail(user.email) ? normalizeEmail(user.email!) : "",
+      phone: user.phone ? normalizePhone(user.phone) : "",
+      birthDate: user.birthDate ? user.birthDate.toISOString().slice(0, 10) : "",
+      emailVerified: Boolean(user.emailVerified) && hasUsableProfileEmail(user.email),
+      phoneVerified: Boolean(user.phoneVerified) && Boolean(user.phone),
+    },
+  };
+}
+
 export const authService = {
   register,
   verifyCredentials,
@@ -697,6 +1490,12 @@ export const authService = {
   findOrCreatePhoneOtpUser,
   findOrCreateDemoSocialUser,
   linkOAuthAccount,
+  resolveOAuthSignIn,
+  resolveUnifiedOtpVerification,
+  finishUnifiedSignup,
+  verifyAndCompleteOAuthLink,
+  consumeVerifiedSignInToken,
+  getIncompleteProfileState,
   getSessionClaims,
   getLiveSessionUser,
   getDevelopmentAdmin,

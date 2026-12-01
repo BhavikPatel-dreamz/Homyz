@@ -21,6 +21,10 @@ import {
   ThingsToKnowSection,
   type ThingsToKnowCardKey,
 } from "@/components/listings/detail/things-to-know-section";
+import { ThingsToKnowModal } from "@/components/listings/detail/things-to-know-modals";
+import { buildHouseRulesSummary } from "@/lib/listings/house-rules";
+import { buildGuestSafetySummary } from "@/lib/listings/safety-details";
+import { buildCancellationPolicySchedule } from "@/lib/refund/cancellation-schedule";
 import { AmenityIcon } from "@/components/ui/amenity-icon";
 import { CANONICAL_AMENITIES, searchAmenitiesCatalog, getAmenityTranslationKey } from "@/lib/constants/amenities";
 import type { BookingQuote } from "@/services/booking.service";
@@ -250,33 +254,6 @@ interface PublicListingDetailClientProps {
 
 type BookedDateRange = { start: string; end: string };
 type TrustHighlightIconName = OverviewHighlightItem["icon"];
-
-type RuleIconName = "pets" | "smoking" | "events" | "photo" | "quiet" | "rule";
-
-function RuleIcon({ name }: { name: RuleIconName }) {
-  const sources: Record<RuleIconName, string> = {
-    pets: "/images/icons/house-rule-pets.svg",
-    smoking: "/images/icons/house-rule-smoking.svg",
-    events: "/images/icons/house-rule-events.svg",
-    photo: "/images/icons/house-rule-photo.svg",
-    quiet: "/images/icons/house-rule-quiet.svg",
-    rule: "/images/icons/house-rule-default.svg",
-  };
-
-  return (
-    <span aria-hidden="true" className="flex size-10 shrink-0 items-center justify-center rounded-full border border-[#1f1f1f]">
-      <Image src={sources[name]} alt="" width={24} height={24} className="size-6" />
-    </span>
-  );
-}
-
-function RuleCheckIcon() {
-  return (
-    <span aria-hidden="true" className="flex size-10 shrink-0 items-center justify-center rounded-full border border-[#1f1f1f]">
-      <Image src="/images/icons/right-mark.svg" alt="" width={18} height={18} className="size-[18px]" />
-    </span>
-  );
-}
 
 function overlapsBookedRange(checkIn: string, checkOut: string, ranges: BookedDateRange[]): boolean {
   return ranges.some((range) => checkIn < range.end && checkOut > range.start);
@@ -617,6 +594,13 @@ export function PublicListingDetailClient({
   const [isAllAmenitiesOpen, setIsAllAmenitiesOpen] = useState(false);
   const [isDescriptionModalOpen, setIsDescriptionModalOpen] = useState(false);
   const [openThingsCard, setOpenThingsCard] = useState<ThingsToKnowCardKey | null>(null);
+  const [referenceNow, setReferenceNow] = useState<Date | null>(null);
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setReferenceNow(new Date());
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, []);
   const [isGuestSelectorOpen, setIsGuestSelectorOpen] = useState(false);
   const [amenitySearchQuery, setAmenitySearchQuery] = useState("");
   const [contactHostModalOpen, setContactHostModalOpen] = useState(false);
@@ -1156,12 +1140,6 @@ export function PublicListingDetailClient({
     : null;
   const hostTenure = hostYears === null ? null : hostYears > 0 ? `${hostYears} ${hostYears === 1 ? "year" : "years"}` : "Less than a year";
   const hostProfileHref = listing.host?.id ? `/users/profile/${listing.host.id}` : null;
-  const formatTime = (time: string | null | undefined) => {
-    if (!time || !/^\d{2}:\d{2}$/.test(time)) return null;
-    const [hour, minute] = time.split(":").map(Number);
-    const suffix = hour >= 12 ? "PM" : "AM";
-    return `${hour % 12 || 12}:${minute.toString().padStart(2, "0")} ${suffix}`;
-  };
   const humanize = (value: string) => value.toLowerCase().replace(/_/g, " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
   const aboutLocationDetails = [
     ...(listing.neighborhoodDescription ? [{ heading: t("listing_detail_neighborhood", "Neighborhood"), content: listing.neighborhoodDescription }] : []),
@@ -1173,129 +1151,32 @@ export function PublicListingDetailClient({
       ? [{ heading: t("listing_detail_views", "Views"), content: listing.views.map(humanize).join(" · ") }]
       : []),
   ];
-  const formatSafetyDisclosure = (entry: string): string | null => {
-    const [key, status, ...detailParts] = entry.split(":");
-    if (status === "NO") return null;
-    const labels: Record<string, string> = {
-      MUST_CLIMB_STAIRS: t("host_safety_must_climb_stairs", "Guests must climb stairs"),
-      POTENTIAL_FOR_NOISE: t("host_safety_potential_noise_short", "Construction or other potential noise during stays"),
-      NEARBY_WATER: t("host_safety_nearby_water_title", "Nearby water, like a lake or river"),
-      DANGEROUS_ANIMALS: t("host_safety_dangerous_animals_title", "Potentially dangerous animal(s) on the property"),
-      SPECIAL_CONSIDERATIONS: t("host_safety_special_considerations_title", "Other safety or regulatory notes"),
-    };
-    const label = labels[key] ?? humanize(key);
-    const details = detailParts.join(":").trim();
-    return status === "YES" ? `${label}${details ? `: ${details}` : ""}` : humanize(entry);
-  };
-  const translateSafetyEquipment = (item: string) => {
-    const normalized = item.toUpperCase().replace(/\s+/g, "_");
-    switch (normalized) {
-      case "SMOKE_ALARM":
-        return t("host_safety_smoke_alarm_title", "Smoke alarm");
-      case "CARBON_MONOXIDE_ALARM":
-      case "CO_ALARM":
-        return t("host_safety_carbon_monoxide_title", "Carbon monoxide alarm");
-      case "FIRST_AID_KIT":
-        return t("host_first_aid_kit", "First aid kit");
-      case "FIRE_EXTINGUISHER":
-        return t("host_fire_extinguisher", "Fire extinguisher");
-      case "SECURITY_CAMERA":
-        return t("host_safety_security_camera_title", "Exterior security camera present");
-      case "NOISE_MONITOR":
-        return t("host_safety_noise_monitor_title", "Noise decibel monitor present");
-      default:
-        return humanize(item);
-    }
-  };
-  const publicSafetyEquipment = Array.isArray(listing.safetyEquipment) ? listing.safetyEquipment : [];
-  const publicSafetyHazards = Array.isArray(listing.safetyHazards)
-    ? listing.safetyHazards.map(formatSafetyDisclosure).filter((item): item is string => Boolean(item))
-    : [];
-  const publicSafetyDisclosures = Array.isArray(listing.safetyDisclosures)
-    ? listing.safetyDisclosures.map(formatSafetyDisclosure).filter((item): item is string => Boolean(item))
-    : [];
   const cancellationLabel = listing.cancellationPolicy ? cancellationPolicyLabel(listing.cancellationPolicy, t) : null;
-  const longTermCancellationLabel = listing.longTermCancellationPolicy ? cancellationPolicyLabel(listing.longTermCancellationPolicy, t) : null;
-  const configuredHouseRules = Array.isArray(listing.houseRules)
-    ? listing.houseRules.filter((rule): rule is string => typeof rule === "string" && rule.trim().length > 0)
-    : [];
-  const safetyItems = [
-    ...publicSafetyEquipment.map(translateSafetyEquipment),
-    ...publicSafetyHazards,
-    ...publicSafetyDisclosures,
-  ];
-  const houseRuleItems = [
-    ...(formatTime(listing.checkInStart)
-      ? [{
-        id: "check-in",
-        icon: <span aria-hidden="true" className="flex size-10 shrink-0 items-center justify-center rounded-full border border-[#1f1f1f]"><Image src="/images/icons/check-in-icon.svg" alt="" width={15} height={15} className="size-6" /></span>,
-        text: formatTime(listing.checkInEnd)
-          ? t("listing_detail_check_in_after_before", { start: formatTime(listing.checkInStart) || "", end: formatTime(listing.checkInEnd) || "" }, `Check-in after ${formatTime(listing.checkInStart)}, before ${formatTime(listing.checkInEnd)}`)
-          : t("listing_detail_check_in_after", { start: formatTime(listing.checkInStart) || "" }, `Check-in after ${formatTime(listing.checkInStart)}`),
-      }]
-      : []),
-    ...(formatTime(listing.checkOutTime)
-      ? [{
-        id: "check-out",
-        icon: <span aria-hidden="true" className="flex size-10 shrink-0 items-center justify-center rounded-full border border-[#1f1f1f]"><Image src="/images/icons/check-in-icon.svg" alt="" width={15} height={15} className="size-6" /></span>,
-        text: t("listing_detail_check_out_before", { time: formatTime(listing.checkOutTime) || "" }, `Check-out before ${formatTime(listing.checkOutTime)}`),
-      }]
-      : []),
-    {
-      id: "maximum-guests",
-      icon: <span aria-hidden="true" className="flex size-10 shrink-0 items-center justify-center rounded-full border border-[#1f1f1f]"><Image src="/images/icons/max-guest-icon.svg" alt="" width={15} height={15} className="size-6" /></span>,
-      text: t("listing_detail_guests_max", { count: listing.guests || 1 }, `${listing.guests || 1} guest maximum`),
-    },
-    ...(listing.petsAllowed !== null
-      ? [{
-        id: "pets",
-        icon: <RuleIcon name="pets" />,
-        text: listing.petsAllowed
-          ? (listing.maxPets
-            ? t("listing_detail_pets_allowed_max", { max: listing.maxPets }, `Pets allowed · up to ${listing.maxPets}`)
-            : t("listing_detail_pets_allowed", "Pets allowed"))
-          : t("listing_detail_no_pets", "No pets"),
-      }]
-      : []),
-    ...(listing.smokingAllowed !== null
-      ? [{
-        id: "smoking",
-        icon: <RuleIcon name="smoking" />,
-        text: listing.smokingAllowed
-          ? (listing.smokingLocation
-            ? t("listing_detail_smoking_location", { location: humanize(listing.smokingLocation) }, `Smoking: ${humanize(listing.smokingLocation)}`)
-            : t("listing_detail_smoking_allowed", "Smoking allowed"))
-          : t("listing_detail_no_smoking", "No smoking"),
-      }]
-      : []),
-    ...(listing.eventsAllowed !== null
-      ? [{
-        id: "events",
-        icon: <RuleIcon name="events" />,
-        text: listing.eventsAllowed ? t("listing_detail_events_allowed", "Events allowed") : t("listing_detail_no_events", "No parties or events"),
-      }]
-      : []),
-    ...(listing.photographyAllowed !== null
-      ? [{
-        id: "photography",
-        icon: <RuleIcon name="photo" />,
-        text: listing.photographyAllowed ? t("listing_detail_photography_allowed", "Commercial photography allowed") : t("listing_detail_no_photography", "No commercial photography"),
-      }]
-      : []),
-    ...(listing.quietHours && formatTime(listing.quietHoursStart) && formatTime(listing.quietHoursEnd)
-      ? [{
-        id: "quiet-hours",
-        icon: <RuleIcon name="quiet" />,
-        text: t("listing_detail_quiet_hours", { start: formatTime(listing.quietHoursStart) || "", end: formatTime(listing.quietHoursEnd) || "" }, `Quiet hours: ${formatTime(listing.quietHoursStart)}–${formatTime(listing.quietHoursEnd)}`),
-      }]
-      : []),
-    ...configuredHouseRules.map((text, index) => ({ id: `configured-${index}`, icon: <RuleCheckIcon />, text })),
-    ...(listing.additionalRules ? [{ id: "additional", icon: <RuleIcon name="rule" />, text: listing.additionalRules }] : []),
-  ];
-  const cancellationItems = [
-    ...(cancellationLabel ? [t("listing_detail_cancellation_short_term", { policy: cancellationLabel }, `${cancellationLabel}. Applies to stays under 28 nights.`)] : []),
-    ...(longTermCancellationLabel ? [t("listing_detail_cancellation_long_term", { policy: longTermCancellationLabel }, `${longTermCancellationLabel}. Applies to stays of 28 nights or more.`)] : []),
-  ];
+  const houseRulesSummary = useMemo(
+    () => buildHouseRulesSummary(listing),
+    [listing],
+  );
+  const safetySummary = useMemo(
+    () => buildGuestSafetySummary(listing),
+    [listing],
+  );
+  const cancellationSchedule = useMemo(() => {
+    if (
+      quote?.cancellationSchedule &&
+      quote.checkIn === checkIn &&
+      quote.checkOut === checkOut &&
+      Boolean(quote.isNonRefundable) === isNonRefundable
+    ) {
+      return quote.cancellationSchedule;
+    }
+    return buildCancellationPolicySchedule({
+      listing,
+      checkIn,
+      checkOut,
+      isNonRefundable,
+      referenceNow,
+    });
+  }, [quote, listing, checkIn, checkOut, isNonRefundable, referenceNow]);
   const translateHighlightTitle = (rawTitle: string): string => {
     const lower = rawTitle.toLowerCase().trim();
     if (lower === "dedicated workspace" || lower === "workspace") {
@@ -1331,7 +1212,13 @@ export function PublicListingDetailClient({
       description: t("listing_detail_host_highlight_desc", "A highlight shared by this host."),
     }))),
     ...(cancellationLabel
-      ? [{ icon: "calendar" as const, title: t("listing_detail_cancellation_policy", "Cancellation policy"), description: cancellationLabel }]
+      ? [{
+        icon: "calendar" as const,
+        title: t("listing_detail_cancellation_policy", "Cancellation policy"),
+        description: cancellationSchedule.hasDates
+          ? cancellationSchedule.headline
+          : cancellationLabel,
+      }]
       : []),
     ...(displayPrice
       ? [{ icon: "pricing" as const, title: t("listing_detail_clear_pricing", "Clear pricing"), description: t("listing_detail_clear_pricing_desc", "Your full price is shown before you reserve.") }]
@@ -2656,10 +2543,10 @@ export function PublicListingDetailClient({
 
               {/* 4. Things to Know */}
               <ThingsToKnowSection
-                houseRuleItems={houseRuleItems}
-                safetyItems={safetyItems}
-                cancellationItems={cancellationItems}
-                hasCancellationSection={Boolean(cancellationLabel || longTermCancellationLabel)}
+                houseRules={houseRulesSummary}
+                safety={safetySummary}
+                cancellation={cancellationSchedule}
+                isCancellationUpdating={isQuoteLoading}
                 onOpenModal={setOpenThingsCard}
               />
             </div>
@@ -2669,56 +2556,14 @@ export function PublicListingDetailClient({
 
       {/* ListingGallery provides an integrated lightbox/modal */}
 
-      {openThingsCard && (
-        <ModalOverlay
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="things-to-know-modal-title"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4 backdrop-blur-xs"
-          onMouseDown={(event) => { if (event.target === event.currentTarget) setOpenThingsCard(null); }}
-        >
-          <div className="flex max-h-[85vh] w-full max-w-2xl flex-col overflow-hidden rounded-[20px] bg-white shadow-2xl">
-            <div className="flex items-center justify-between px-6 pb-4 pt-6 sm:px-8">
-              <h3 id="things-to-know-modal-title" className="md:text-2xl text-xl font-medium text-[#1f1f1f]">
-                {openThingsCard === "rules" ? t("listing_detail_house_rules", "House rules") : openThingsCard === "safety" ? t("listing_detail_safety_property", "Safety & property") : t("listing_detail_cancellation_policy", "Cancellation policy")}
-              </h3>
-              <button type="button" onClick={() => setOpenThingsCard(null)} aria-label={t("listing_detail_close_details", "Close details")} className="-mr-1 -mt-1 rounded-full w-7.5 h-7.5 flex justify-center items-center text-2xl leading-none text-[#1f1f1f] hover:bg-zinc-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1f1f1f] shrink-0">×</button>
-            </div>
-            <div className="visible-scrollbar overflow-y-auto px-6 pb-7 sm:px-8 sm:pb-8">
-              {openThingsCard === "rules" && (
-                <>
-                  <p className="text-base leading-6 text-[#1f1f1f]">{t("listing_detail_house_rules_modal_desc", "You’ll be staying in someone’s home, so please treat it with care and respect.")}</p>
-                  <div className="mt-7 divide-y divide-zinc-200 border-t border-zinc-200">
-                    {houseRuleItems.map((item) => (
-                      <div key={item.id} className="flex items-center gap-4 py-5 text-base text-[#1f1f1f]">
-                        {item.icon}
-                        <span className="whitespace-pre-line break-words">{item.text}</span>
-                      </div>
-                    ))}
-                  </div>
-                </>
-              )}
-              {openThingsCard === "safety" && (
-                <>
-                  <p className="text-base leading-6 text-[#1f1f1f]">{t("listing_detail_safety_modal_desc", "Avoid surprises by looking over these important details about your host’s property.")}</p>
-                  <div className="mt-7 divide-y divide-zinc-200 border-t border-zinc-200">
-                    {safetyItems.map((item, index) => <p key={`${item}-${index}`} className="py-5 text-base leading-6 text-[#1f1f1f]">{item}</p>)}
-                    {safetyItems.length === 0 && <p className="py-5 text-base leading-6 text-[#1f1f1f]">{t("listing_detail_no_safety_reported", "No safety equipment or property hazards have been reported.")}</p>}
-                  </div>
-                </>
-              )}
-              {openThingsCard === "cancellation" && (
-                <>
-                  <p className="text-base leading-6 text-[#1f1f1f]">{t("listing_detail_cancellation_modal_desc", "Review the cancellation terms for this listing before you reserve.")}</p>
-                  <div className="mt-7 divide-y divide-zinc-200 border-t border-zinc-200">
-                    {cancellationItems.map((item, index) => <p key={`${item}-${index}`} className="py-5 text-base leading-6 text-[#1f1f1f]">{item}</p>)}
-                  </div>
-                </>
-              )}
-            </div>
-          </div>
-        </ModalOverlay>
-      )}
+      <ThingsToKnowModal
+        openCard={openThingsCard}
+        onClose={() => setOpenThingsCard(null)}
+        houseRules={houseRulesSummary}
+        safety={safetySummary}
+        cancellation={cancellationSchedule}
+        isCancellationUpdating={isQuoteLoading}
+      />
 
 
       {isDescriptionModalOpen && (
