@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/db/prisma";
+import { expandPropertyTypeFilterTerms } from "@/lib/constants/property-classification";
 import { getCounter, getOrSetCache } from "@/lib/redis/cache";
 import type { CampaignAppearance } from "@/lib/cms/campaign-registry";
 import { CACHE_KEYS } from "@/lib/redis/keys";
@@ -1044,10 +1045,15 @@ async function getAutomaticCmsEligibleListings(
       : { country: { equals: country, mode: "insensitive" } });
   }
   if (category) {
+    const { categoryCodes, propertyTypeValues } = expandPropertyTypeFilterTerms(category);
     andFilters.push({
       OR: [
-        { propertyType: { equals: category, mode: "insensitive" } },
-        { placeCategory: { equals: category, mode: "insensitive" } },
+        ...(propertyTypeValues.length
+          ? [{ propertyType: { in: propertyTypeValues, mode: "insensitive" as const } }]
+          : [{ propertyType: { equals: category, mode: "insensitive" as const } }]),
+        ...(categoryCodes.length
+          ? [{ placeCategory: { in: categoryCodes, mode: "insensitive" as const } }]
+          : [{ placeCategory: { equals: category, mode: "insensitive" as const } }]),
       ],
     });
   }

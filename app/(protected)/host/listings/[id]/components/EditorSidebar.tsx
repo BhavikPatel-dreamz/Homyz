@@ -13,10 +13,9 @@ import { formatTimeDisplay } from "../section-helpers";
 import { EditorSidebarSkeleton } from "./YourSpaceSkeletons";
 import {
   cancellationPolicyLabel,
-  listingTypeLabel,
+  formatListingClassificationLabel,
   normalizeAccessibilityFeatureDetails,
   normalizeAccessibilityFeatureIds,
-  propertyTypeLabel,
   type AccessibilityFeatureDetail,
 } from "@/lib/constants/listing-enums";
 import {
@@ -995,7 +994,11 @@ export function EditorSidebar({
                     {t("host_property_type_heading")}
                   </span>
                   <span className="text-base font-normal text-[#727272] dark:text-[#727272] block">
-                    {listingTypeLabel(editListingType, t)} · {propertyTypeLabel(editPropertyType, t)}
+                    {formatListingClassificationLabel({
+                      listingType: editListingType,
+                      propertyType: editPropertyType,
+                      t,
+                    })}
                   </span>
                 </div>
 

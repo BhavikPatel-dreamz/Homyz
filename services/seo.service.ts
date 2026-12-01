@@ -37,6 +37,10 @@ import {
 import { auditService } from "@/services/audit.service";
 import { cmsSettingsService } from "@/services/cms-settings.service";
 import { getPublishedFeaturedDestinationConfig } from "@/services/featured-destinations.service";
+import {
+  formatListingClassificationLabel,
+  getPropertyTypeLabel,
+} from "@/lib/constants/property-classification";
 
 const SEO_BUNDLE_CACHE_TTL_SECONDS = 300;
 const LISTING_SEO_PREFIX = "LISTING_SEO:";
@@ -108,11 +112,7 @@ function summarizeDescription(text: string | null | undefined, max = 160): strin
 
 function formatCategoryLabel(raw: string | null | undefined): string {
   if (!raw) return "";
-  return raw
-    .trim()
-    .toLowerCase()
-    .replace(/_/g, " ")
-    .replace(/\b\w/g, (ch) => ch.toUpperCase());
+  return getPropertyTypeLabel(raw);
 }
 
 async function assertValidMediaReference(assetId?: string | null): Promise<string | null> {
@@ -856,7 +856,12 @@ class SeoService {
 
     const locationParts = [listing.city, listing.country].filter((v): v is string => Boolean(v?.trim()));
     const locationStr = locationParts.join(", ");
-    const categoryStr = formatCategoryLabel(listing.propertyType || listing.listingType || listing.hostingType);
+    const categoryStr = listing.propertyType || listing.listingType
+      ? formatListingClassificationLabel({
+          propertyType: listing.propertyType,
+          listingType: listing.listingType,
+        })
+      : formatCategoryLabel(listing.hostingType);
 
     const baseGeneratedTitle = locationStr
       ? `${listing.title}${categoryStr ? ` (${categoryStr})` : ""} in ${locationStr}`

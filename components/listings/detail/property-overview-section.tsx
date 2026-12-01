@@ -5,7 +5,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { AmenityIcon } from "@/components/ui/amenity-icon";
 import { getAmenityTranslationKey } from "@/lib/constants/amenities";
-import { listingTypeLabel, propertyTypeLabel } from "@/lib/constants/listing-enums";
+import { formatListingClassificationLabel } from "@/lib/constants/listing-enums";
 import { useLanguage, type TranslationKey } from "@/lib/i18n/language-context";
 import { trackListingEvent } from "@/lib/analytics/listing-analytics";
 import type { RoomItemLike } from "@/lib/listing/photo-tour-view-model";
@@ -118,6 +118,7 @@ function OverviewHighlightIcon({ name }: { name: OverviewHighlightItem["icon"] }
 
 type PropertyOverviewSectionProps = {
   listingId: string;
+  placeCategory?: string | null;
   listingType?: string | null;
   propertyType?: string | null;
   locationString: string;
@@ -150,6 +151,7 @@ type PropertyOverviewSectionProps = {
 
 export const PropertyOverviewSection = React.memo(function PropertyOverviewSection({
   listingId,
+  placeCategory,
   listingType,
   propertyType,
   locationString,
@@ -187,8 +189,12 @@ export const PropertyOverviewSection = React.memo(function PropertyOverviewSecti
       {/* 1. Property Heading + Key Capacity Specs */}
       <section className="pb-6 border-b border-zinc-200/80">
         <h2 className="text-[20px] font-medium leading-7 text-[#1f1f1f] sm:text-[22px]">
-          {listingType ? listingTypeLabel(listingType, t) : "Stay"}
-          {propertyType ? ` in ${propertyTypeLabel(propertyType, t)}` : ""}
+          {formatListingClassificationLabel({
+            listingType,
+            propertyType,
+            placeCategory,
+            t,
+          })}
           {locationString ? ` in ${locationString}` : ""}
         </h2>
         <p className="mt-1 text-sm font-normal text-[#1f1f1f] sm:text-[15px]">

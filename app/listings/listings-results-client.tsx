@@ -27,6 +27,10 @@ import {
 } from "@/lib/listings/price-filter";
 import Image from "next/image";
 import type { PublicCampaignContext } from "@/services/campaign-public.service";
+import {
+  getListingTypeLabel,
+  resolveKnownListingTypeCode,
+} from "@/lib/constants/property-classification";
 
 // Lazy-load the map (Leaflet is heavy & client-only)
 const SearchMap = dynamic(
@@ -113,16 +117,6 @@ const SORT_OPTIONS: { value: SortBy; label: string }[] = [
   { value: "price_high", label: "Price: High to Low" },
   { value: "top_rated", label: "Top Rated" },
   { value: "most_reviewed", label: "Most Reviewed" },
-];
-
-const PROPERTY_TYPES = [
-  "Villa",
-  "Apartment",
-  "Studio",
-  "Chalet",
-  "Townhouse",
-  "Duplex",
-  "Penthouse",
 ];
 
 const QUICK_AMENITIES = [
@@ -1642,9 +1636,7 @@ export function ListingsResultsClient({
                     aria-label="Remove type of place filter"
                   >
                     <span>
-                      {effFilters.listingType === "ROOM"
-                        ? t("listings_room", "Room")
-                        : t("listings_entire_home", "Entire home")}
+                      {getListingTypeLabel(effFilters.listingType, t)}
                     </span>
                     <span className="text-zinc-300 hover:text-white font-normal text-[11px] ml-0.5" aria-hidden="true">✕</span>
                   </button>
@@ -2171,7 +2163,7 @@ export function ListingsResultsClient({
               minPrice: initialPriceRange.minPrice,
               maxPrice: initialPriceRange.maxPrice,
               propertyTypes: effFilters.propertyTypes ?? (effFilters.propertyType ? [effFilters.propertyType] : []),
-              listingType: effFilters.listingType === "ROOM" ? "ROOM" : effFilters.listingType ? "ENTIRE_PLACE" : "",
+              listingType: resolveKnownListingTypeCode(effFilters.listingType) ?? "",
               amenities: effFilters.amenities ?? [],
               accessibility: effFilters.accessibility ?? [],
               languages: effFilters.languages ?? [],

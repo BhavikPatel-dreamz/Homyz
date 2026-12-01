@@ -67,6 +67,8 @@ interface SearchPageProps {
     children?: string;
     infants?: string;
     pets?: string;
+    placeCategory?: string;
+    category?: string;
     propertyType?: string;
     propertyTypes?: string;
     listingType?: string;
@@ -141,6 +143,7 @@ export default async function ListingsSearchPage({ searchParams }: SearchPagePro
   const children = sp.children !== undefined ? numberParam(sp.children) : persistedSearch?.children || undefined;
   const infants = sp.infants !== undefined ? numberParam(sp.infants) : persistedSearch?.infants || undefined;
   const pets = sp.pets !== undefined ? numberParam(sp.pets) : persistedSearch?.pets || undefined;
+  const placeCategory = sp.placeCategory || sp.category || undefined;
   const propertyType = sp.propertyType || undefined;
   const propertyTypes = sp.propertyTypes ? sp.propertyTypes.split(",").filter(Boolean) : undefined;
   const listingType = sp.listingType || undefined;
@@ -211,6 +214,7 @@ export default async function ListingsSearchPage({ searchParams }: SearchPagePro
     children,
     infants,
     pets,
+    placeCategory,
     propertyType,
     propertyTypes,
     listingType,
@@ -328,6 +332,7 @@ export default async function ListingsSearchPage({ searchParams }: SearchPagePro
     children,
     infants,
     pets,
+    placeCategory,
     propertyType,
     propertyTypes,
     listingType,

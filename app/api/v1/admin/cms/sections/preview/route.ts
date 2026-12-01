@@ -7,6 +7,7 @@ import { prisma } from "@/lib/db/prisma";
 import { getExpiryThresholdDate } from "@/lib/booking/booking-expiry";
 import { resolveCmsSectionListings, sortCmsListings, type ListingSelectionPayload, enrichDiscoveryListings, getEligibleDiscoveryListingsByIds } from "@/services/homepage.service";
 import { getVisitorCountryFromRequest } from "@/services/visitor-country.service";
+import { expandPropertyTypeFilterTerms } from "@/lib/constants/property-classification";
 
 export const POST = apiHandler(async (req) => {
   await requireApiPermission(req, PERMISSIONS.CMS_VIEW);
@@ -84,12 +85,19 @@ async function getAutomaticCmsEligibleListings(
     ...(payload.country ? { country: { equals: payload.country, mode: "insensitive" } } : {}),
     ...(payload.featuredOnly ? { isFeatured: true } : {}),
     ...(category
-      ? {
-          OR: [
-            { propertyType: { equals: category, mode: "insensitive" } },
-            { placeCategory: { equals: category, mode: "insensitive" } },
-          ],
-        }
+      ? (() => {
+          const { categoryCodes, propertyTypeValues } = expandPropertyTypeFilterTerms(category);
+          return {
+            OR: [
+              ...(propertyTypeValues.length
+                ? [{ propertyType: { in: propertyTypeValues, mode: "insensitive" } }]
+                : [{ propertyType: { equals: category, mode: "insensitive" } }]),
+              ...(categoryCodes.length
+                ? [{ placeCategory: { in: categoryCodes, mode: "insensitive" } }]
+                : [{ placeCategory: { equals: category, mode: "insensitive" } }]),
+            ],
+          };
+        })()
       : {}),
     // Advanced filters
     ...(payload.amenities && payload.amenities.length > 0

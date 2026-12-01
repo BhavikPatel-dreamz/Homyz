@@ -1,25 +1,35 @@
-export const PROPERTY_TYPES = [
-  { id: "HOUSE", label: "House" },
-  { id: "APARTMENT", label: "Apartment" },
-  { id: "VILLA", label: "Villa" },
-  { id: "CABIN", label: "Cabin" },
-  { id: "COTTAGE", label: "Cottage" },
-  { id: "STUDIO", label: "Studio" },
-  { id: "LOFT", label: "Loft" },
-  { id: "PENTHOUSE", label: "Penthouse" },
-  { id: "TOWNHOUSE", label: "Townhouse" },
-  { id: "GUEST_HOUSE", label: "Guest house" },
-  { id: "SECONDARY_UNIT", label: "Secondary unit" },
-  { id: "BED_AND_BREAKFAST", label: "Bed & breakfast" },
-  { id: "BOUTIQUE_HOTEL", label: "Boutique hotel" },
-  { id: "UNIQUE_SPACE", label: "Unique space" },
-] as const;
+import {
+  LISTING_TYPE_DEFINITIONS,
+  MASTER_PROPERTY_TYPES,
+  PROPERTY_CATEGORIES,
+  canonicalizeListingTypeCode,
+  canonicalizePropertyTypeCode,
+  formatListingClassificationLabel,
+  getListingTypeLabel,
+  getPropertyCategoryLabel,
+  getPropertyTypeDescription,
+  getPropertyTypeLabel,
+  inferCategoryForPropertyType,
+  resolvePropertyCategoryCode,
+  type TranslationFn,
+} from "./property-classification";
 
-export const LISTING_TYPES = [
-  { id: "ENTIRE_PLACE", label: "Entire place" },
-  { id: "ROOM", label: "Private room" },
-  { id: "SHARED_ROOM", label: "Shared room" },
-] as const;
+export * from "./property-classification";
+
+export const PROPERTY_TYPES = MASTER_PROPERTY_TYPES.filter((pt) => pt.active).map((pt) => ({
+  id: pt.code,
+  label: pt.label,
+}));
+
+export const LISTING_TYPES = LISTING_TYPE_DEFINITIONS.map((lt) => ({
+  id: lt.code,
+  label: lt.label,
+}));
+
+export const PRIMARY_PROPERTY_CATEGORIES = PROPERTY_CATEGORIES.filter((cat) => cat.active).map((cat) => ({
+  id: cat.code,
+  label: cat.label,
+}));
 
 export const CANCELLATION_POLICIES = [
   { id: "FLEXIBLE", label: "Flexible" },
@@ -28,45 +38,6 @@ export const CANCELLATION_POLICIES = [
   { id: "FIRM", label: "Firm" },
   { id: "STRICT", label: "Strict" },
 ] as const;
-
-const PROPERTY_TYPE_ALIASES: Record<string, string> = {
-  HOME: "HOUSE",
-  HOUSE: "HOUSE",
-  APARTMENT: "APARTMENT",
-  RENTAL_UNIT: "APARTMENT",
-  CONDO: "APARTMENT",
-  SERVICED_APARTMENT: "APARTMENT",
-  VILLA: "VILLA",
-  CABIN: "CABIN",
-  COTTAGE: "COTTAGE",
-  STUDIO: "STUDIO",
-  LOFT: "LOFT",
-  PENTHOUSE: "PENTHOUSE",
-  TOWNHOUSE: "TOWNHOUSE",
-  GUEST_HOUSE: "GUEST_HOUSE",
-  "GUEST HOUSE": "GUEST_HOUSE",
-  SECONDARY_UNIT: "SECONDARY_UNIT",
-  "SECONDARY UNIT": "SECONDARY_UNIT",
-  BED_AND_BREAKFAST: "BED_AND_BREAKFAST",
-  "BED & BREAKFAST": "BED_AND_BREAKFAST",
-  BOUTIQUE_HOTEL: "BOUTIQUE_HOTEL",
-  "BOUTIQUE HOTEL": "BOUTIQUE_HOTEL",
-  UNIQUE_SPACE: "UNIQUE_SPACE",
-  "UNIQUE SPACE": "UNIQUE_SPACE",
-  "SERVICED APARTMENT": "APARTMENT",
-  "VACATION HOME": "HOUSE",
-};
-
-const LISTING_TYPE_ALIASES: Record<string, string> = {
-  ENTIRE_PLACE: "ENTIRE_PLACE",
-  "ENTIRE PLACE": "ENTIRE_PLACE",
-  ENTIREPLACE: "ENTIRE_PLACE",
-  ROOM: "ROOM",
-  PRIVATE_ROOM: "ROOM",
-  "PRIVATE ROOM": "ROOM",
-  SHARED_ROOM: "SHARED_ROOM",
-  "SHARED ROOM": "SHARED_ROOM",
-};
 
 const CANCELLATION_POLICY_ALIASES: Record<string, string> = {
   FLEXIBLE: "FLEXIBLE",
@@ -104,14 +75,6 @@ export interface AccessibilityFeatureDetail {
   photos: string[];
 }
 
-const PROPERTY_TYPE_LABELS: Record<string, string> = Object.fromEntries(
-  PROPERTY_TYPES.map(({ id, label }) => [id, label])
-);
-
-const LISTING_TYPE_LABELS: Record<string, string> = Object.fromEntries(
-  LISTING_TYPES.map(({ id, label }) => [id, label])
-);
-
 const CANCELLATION_POLICY_LABELS: Record<string, string> = Object.fromEntries(
   CANCELLATION_POLICIES.map(({ id, label }) => [id, label])
 );
@@ -133,72 +96,42 @@ function canonicalizeEnum(value: string | undefined | null, aliasMap: Record<str
 }
 
 export function canonicalPropertyType(value: string | undefined | null): string {
-  return canonicalizeEnum(value, PROPERTY_TYPE_ALIASES, "APARTMENT");
+  return canonicalizePropertyTypeCode(value, "APARTMENT");
 }
 
-export function propertyTypeLabel(value: string | undefined | null, t?: (key: any, ...args: any[]) => string): string {
-  const canonical = canonicalPropertyType(value);
-  if (t) {
-    const keysToTry: string[] = [
-      `listings_${canonical.toLowerCase()}`,
-      `host_property_type_${canonical.toLowerCase()}`,
-      `host_category_${canonical.toLowerCase()}`,
-      `host_type_${canonical.toLowerCase()}`,
-    ];
-    for (const k of keysToTry) {
-      const translated = t(k);
-      if (translated && translated !== k) return translated;
-    }
-  }
-  return PROPERTY_TYPE_LABELS[canonical] ?? canonical.replace(/_/g, " ").replace(/\b\w/g, (m) => m.toUpperCase());
+export function propertyTypeLabel(value: string | undefined | null, t?: TranslationFn): string {
+  return getPropertyTypeLabel(value, t);
 }
+
+export function propertyTypeDescription(value: string | undefined | null, t?: TranslationFn): string {
+  return getPropertyTypeDescription(value, t);
+}
+
+export function propertyCategoryLabel(value: string | undefined | null, t?: TranslationFn): string {
+  return getPropertyCategoryLabel(value, t);
+}
+
+export { formatListingClassificationLabel };
 
 export function normalizeMostLikeSelection(value: string | undefined | null): string {
-  const canonical = canonicalPropertyType(value);
-
-  if (["HOUSE", "VILLA", "CABIN", "COTTAGE", "TOWNHOUSE", "GUEST_HOUSE"].includes(canonical)) {
-    return "HOUSE";
-  }
-
-  if (["APARTMENT", "LOFT", "PENTHOUSE", "STUDIO"].includes(canonical)) {
-    return "APARTMENT";
-  }
-
-  if (["SECONDARY_UNIT", "BED_AND_BREAKFAST", "BOUTIQUE_HOTEL", "UNIQUE_SPACE"].includes(canonical)) {
-    return canonical;
-  }
-
-  return "APARTMENT";
+  const direct = resolvePropertyCategoryCode(value);
+  if (direct) return direct;
+  return inferCategoryForPropertyType(value, null);
 }
 
 export function canonicalListingType(value: string | undefined | null): string {
-  return canonicalizeEnum(value, LISTING_TYPE_ALIASES, "ENTIRE_PLACE");
+  return canonicalizeListingTypeCode(value, "ENTIRE_PLACE");
 }
 
-export function listingTypeLabel(value: string | undefined | null, t?: (key: any, ...args: any[]) => string): string {
-  const canonical = canonicalListingType(value);
-  if (t) {
-    const keysToTry: string[] = [`host_listing_type_${canonical.toLowerCase()}`];
-    if (canonical === "ENTIRE_PLACE") {
-      keysToTry.push("host_place_type_entire_title");
-    } else if (canonical === "ROOM") {
-      keysToTry.push("host_type_private_room", "host_listing_type_private_room");
-    } else if (canonical === "SHARED_ROOM") {
-      keysToTry.push("host_place_type_shared_title");
-    }
-    for (const k of keysToTry) {
-      const translated = t(k);
-      if (translated && translated !== k) return translated;
-    }
-  }
-  return LISTING_TYPE_LABELS[canonical] ?? canonical.replace(/_/g, " ").replace(/\b\w/g, (m) => m.toUpperCase());
+export function listingTypeLabel(value: string | undefined | null, t?: TranslationFn): string {
+  return getListingTypeLabel(value, t);
 }
 
 export function canonicalCancellationPolicy(value: string | undefined | null): string {
   return canonicalizeEnum(value, CANCELLATION_POLICY_ALIASES, "FLEXIBLE");
 }
 
-export function cancellationPolicyLabel(value: string | undefined | null, t?: (key: any, ...args: any[]) => string): string {
+export function cancellationPolicyLabel(value: string | undefined | null, t?: TranslationFn): string {
   const canonical = canonicalCancellationPolicy(value);
   if (t) {
     const key = `host_cancellation_policy_${canonical.toLowerCase()}`;

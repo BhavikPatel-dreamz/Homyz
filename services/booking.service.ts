@@ -25,6 +25,7 @@ import {
 } from "./achievement-event.service";
 
 import { Prisma } from "@/generated/prisma/client";
+import { expandPropertyTypeFilterTerms } from "@/lib/constants/property-classification";
 import { calculateRefundEligibility } from "@/lib/refund/policy-engine";
 import type { CalculatedTaxItem, HostPayoutBreakdown, ListingTaxDTO } from "@/lib/tax/types";
 import { getHostServiceFeePercentage } from "@/services/app-settings.service";
@@ -4733,7 +4734,17 @@ async function getAdminAllPropertiesCalendarData(
     listingWhere.city = { equals: options.city.trim(), mode: "insensitive" };
   }
   if (options.propertyType?.trim()) {
-    listingWhere.propertyType = { equals: options.propertyType.trim(), mode: "insensitive" };
+    const { categoryCodes, propertyTypeValues } = expandPropertyTypeFilterTerms(options.propertyType.trim());
+    addCalendarListingCondition(listingWhere, {
+      OR: [
+        ...(propertyTypeValues.length
+          ? [{ propertyType: { in: propertyTypeValues, mode: "insensitive" as const } }]
+          : [{ propertyType: { equals: options.propertyType.trim(), mode: "insensitive" as const } }]),
+        ...(categoryCodes.length
+          ? [{ placeCategory: { in: categoryCodes, mode: "insensitive" as const } }]
+          : []),
+      ],
+    });
   }
   if (options.status?.trim()) {
     if (!Object.values(ListingStatus).includes(options.status as ListingStatus)) {

@@ -237,6 +237,8 @@ export interface HostListingData {
   placeCategory?: string | null;
   propertyType: string;
   listingType: string;
+  totalPropertyRoomsRange?: string | null;
+  classificationReviewRequired?: boolean;
   latitude?: number | null;
   longitude?: number | null;
   showExactLocation?: boolean;
@@ -447,6 +449,8 @@ export function serializeListingForEditor(
     placeCategory: listing.placeCategory ?? null,
     propertyType: listing.propertyType ?? "APARTMENT",
     listingType: listing.listingType ?? "ENTIRE_PLACE",
+    totalPropertyRoomsRange: listing.totalPropertyRoomsRange ?? null,
+    classificationReviewRequired: Boolean(listing.classificationReviewRequired),
     locationSearch: listing.locationSearch ?? "",
     shortAddress: listing.shortAddress ?? "",
     address: listing.address ?? "",

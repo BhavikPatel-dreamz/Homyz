@@ -1,9 +1,22 @@
 import { z } from "zod";
 import { normalizeSlug, isReservedSlug } from "@/lib/utils/slug";
 import { PHOTO_ROOM_TYPES } from "@/lib/listing/photo-room-assignments";
+import {
+  LISTING_TYPE_CODES,
+  PROPERTY_CATEGORY_CODES,
+  PROPERTY_SIZE_UNIT_CODES,
+  TOTAL_PROPERTY_ROOM_RANGE_CODES,
+  canonicalizePropertyTypeCode,
+  isClassificationCombinationValid,
+  normalizeClassificationToken,
+  normalizeTotalPropertyRoomsRange,
+  resolveKnownListingTypeCode,
+  resolveKnownPropertyTypeCode,
+  resolvePropertyCategoryCode,
+} from "@/lib/constants/property-classification";
 
 export const HOSTING_TYPES = ["HOME", "EXPERIENCE", "SERVICE"] as const;
-export const LISTING_TYPES = ["ENTIRE_PLACE", "ROOM", "SHARED_ROOM"] as const;
+export const LISTING_TYPES = LISTING_TYPE_CODES;
 export const MAX_ONBOARDING_STEP = 22;
 export const LOCATION_FEATURE_IDS = [
   "near_public_transport",
@@ -14,28 +27,52 @@ export const LOCATION_FEATURE_IDS = [
   "quiet_neighborhood",
 ] as const;
 
-const toCanonicalIdentifier = (value: string) =>
-  value
-    .trim()
-    .toUpperCase()
-    .replace(/&/g, "AND")
-    .replace(/[^A-Z0-9]+/g, "_")
-    .replace(/^_+|_+$/g, "");
+const normalizedPlaceCategory = z.preprocess(
+  (value) => {
+    if (value === null || value === undefined || value === "") return null;
+    if (typeof value !== "string") return value;
+    return resolvePropertyCategoryCode(value) ?? value.trim().toUpperCase();
+  },
+  z.enum(PROPERTY_CATEGORY_CODES).nullable().optional(),
+);
 
 const normalizedPropertyType = z.preprocess(
-  (value) => (typeof value === "string" && value.trim() ? toCanonicalIdentifier(value) : value),
+  (value) => {
+    if (value === null || value === undefined || value === "") return null;
+    if (typeof value !== "string") return value;
+    return resolveKnownPropertyTypeCode(value) ?? canonicalizePropertyTypeCode(value, "");
+  },
   z.string().min(1).max(80).nullable().optional(),
 );
 
 const normalizedListingType = z.preprocess(
   (value) => {
+    if (value === null || value === undefined || value === "") return null;
     if (typeof value !== "string") return value;
-    const normalized = toCanonicalIdentifier(value);
-    if (normalized === "PRIVATE_ROOM") return "ROOM";
-    if (normalized === "ENTIRE_PLACE" || normalized === "SHARED_ROOM") return normalized;
-    return value;
+    return resolveKnownListingTypeCode(value) ?? normalizeClassificationToken(value);
   },
   z.enum(LISTING_TYPES).nullable().optional(),
+);
+
+const normalizedRoomRange = z.preprocess(
+  (value) => {
+    if (value === null || value === undefined || value === "") return null;
+    if (typeof value !== "string") return value;
+    return normalizeTotalPropertyRoomsRange(value) ?? value.trim().toUpperCase();
+  },
+  z.enum(TOTAL_PROPERTY_ROOM_RANGE_CODES).nullable().optional(),
+);
+
+const normalizedPropertySizeUnit = z.preprocess(
+  (value) => {
+    if (value === null || value === undefined || value === "") return null;
+    if (typeof value !== "string") return value;
+    const token = normalizeClassificationToken(value);
+    if (token === "SQFT" || token === "FT2" || token === "SQUARE_FEET") return "SQFT";
+    if (token === "SQM" || token === "M2" || token === "SQUARE_METRES" || token === "SQUARE_METERS") return "SQM";
+    return value.trim().toUpperCase();
+  },
+  z.enum(PROPERTY_SIZE_UNIT_CODES).optional().nullable(),
 );
 
 export const DISCOUNT_TYPES = [
@@ -235,9 +272,10 @@ const listingFields = {
   smartPricingMaxPrice: z.number().int().min(0).max(10000000).optional().nullable(),
   published: z.boolean().optional().default(false),
   hostingType: z.enum(HOSTING_TYPES).optional().default("HOME"),
-  placeCategory: z.enum(["APARTMENT", "HOUSE", "SECONDARY_UNIT", "UNIQUE_SPACE", "BED_AND_BREAKFAST", "BOUTIQUE_HOTEL"]).optional().nullable(),
+  placeCategory: normalizedPlaceCategory,
   propertyType: normalizedPropertyType,
   listingType: normalizedListingType,
+  totalPropertyRoomsRange: normalizedRoomRange,
   locationSearch: z.string().trim().max(500).optional().nullable(),
   shortAddress: z.string().trim().max(200).optional().nullable(),
   address: z.string().trim().max(500).optional().nullable(),
@@ -257,12 +295,20 @@ const listingFields = {
   bathrooms: z.number().int().min(0).max(30).optional().default(1),
 
   // Professional Property Details
-  propertySize: z.number().int().min(1).max(100000).optional().nullable(),
-  propertySizeUnit: z.enum(["SQM", "SQFT"]).optional().nullable(),
+  propertySize: z.number().finite().positive("Property size must be greater than zero").max(100000).optional().nullable(),
+  propertySizeUnit: normalizedPropertySizeUnit,
   listingFloor: z.number().int().min(-5).max(200).optional().nullable(),
   totalFloors: z.number().int().min(1).max(200).optional().nullable(),
-  yearBuilt: z.number().int().min(1800).max(2100).optional().nullable(),
-  yearRenovated: z.number().int().min(1800).max(2100).optional().nullable(),
+  yearBuilt: z
+    .number()
+    .int()
+    .min(1600, "Enter a valid construction year")
+    .refine((year) => year <= new Date().getUTCFullYear(), {
+      message: "Year built cannot be in the future",
+    })
+    .optional()
+    .nullable(),
+  yearRenovated: z.number().int().min(1600).max(2100).optional().nullable(),
   privateEntrance: z.boolean().optional().nullable(),
   elevatorAvailable: z.boolean().optional().nullable(),
   stairsRequired: z.boolean().optional().nullable(),
@@ -359,12 +405,52 @@ const listingFields = {
   customSlug: customSlugSchema,
 };
 
+function validateClassificationAndFloorFields(
+  value: {
+    placeCategory?: string | null;
+    propertyType?: string | null;
+    listingType?: string | null;
+    listingFloor?: number | null;
+    totalFloors?: number | null;
+  },
+  ctx: z.RefinementCtx,
+) {
+  if (
+    typeof value.listingFloor === "number" &&
+    typeof value.totalFloors === "number" &&
+    value.listingFloor > value.totalFloors
+  ) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["listingFloor"],
+      message: "Listing floor cannot exceed total building floors.",
+    });
+  }
+
+  // Validate classification pairs whenever supplied together on request payload.
+  if (value.propertyType) {
+    const check = isClassificationCombinationValid({
+      placeCategory: value.placeCategory ?? undefined,
+      propertyType: value.propertyType,
+      listingType: value.listingType ?? undefined,
+    });
+    if (!check.valid) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: [value.listingType && check.resolvedCategory && check.resolvedPropertyType ? "listingType" : "propertyType"],
+        message: check.reason || "Invalid property classification combination.",
+      });
+    }
+  }
+}
+
 export const createListingSchema = z
   .object(listingFields)
   .refine((value) => value.maxNights >= value.minNights, {
     path: ["maxNights"],
     message: "Maximum nights must be at least the minimum nights.",
-  });
+  })
+  .superRefine(validateClassificationAndFloorFields);
 export type CreateListingInput = z.infer<typeof createListingSchema>;
 
 type ListingFieldShape = typeof listingFields;
@@ -395,7 +481,8 @@ export const updateListingSchema = z
       path: ["maxNights"],
       message: "Maximum nights must be at least the minimum nights.",
     },
-  );
+  )
+  .superRefine(validateClassificationAndFloorFields);
 export type UpdateListingInput = z.infer<typeof updateListingSchema>;
 
 export const bulkAvailabilitySchema = z.object({

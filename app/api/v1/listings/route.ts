@@ -105,6 +105,7 @@ export const GET = apiHandler(async (req) => {
   const adults = numberParam("adults");
   const children = numberParam("children");
   const infants = numberParam("infants");
+  const placeCategory = sp.get("placeCategory") || sp.get("category") || undefined;
   const propertyType = sp.get("propertyType") || undefined;
   const propertyTypesParam = sp.get("propertyTypes");
   const propertyTypes = propertyTypesParam
@@ -175,6 +176,7 @@ export const GET = apiHandler(async (req) => {
     children,
     infants,
     pets,
+    placeCategory,
     propertyType,
     propertyTypes,
     listingType,
@@ -202,7 +204,7 @@ export const GET = apiHandler(async (req) => {
 
   const includePriceRange = sp.get("includePriceRange") === "true" && !countOnly;
   const hasFilters = Boolean(
-    countOnly || includePriceRange || validated.city || validated.country || destination || placeName || lat !== undefined || lng !== undefined || guests || adults || children || infants || propertyType || propertyTypes?.length || listingType || minPrice !== undefined || maxPrice !== undefined ||
+    countOnly || includePriceRange || validated.city || validated.country || destination || placeName || lat !== undefined || lng !== undefined || guests || adults || children || infants || placeCategory || propertyType || propertyTypes?.length || listingType || minPrice !== undefined || maxPrice !== undefined ||
     checkIn || checkOut || dateMode || dateFlexibility !== undefined || flexibleDuration || flexibleMonths?.length || amenities || bedrooms || bathrooms || beds ||
     instantBook || featured || pets || accessibilityFeatures || languages ||
     sortBy || mapBounds,

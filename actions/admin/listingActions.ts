@@ -47,8 +47,15 @@ export async function adminUpdateListingDetailsAction(input: {
   listingId: string;
   title?: string;
   description?: string;
+  placeCategory?: string | null;
   propertyType?: string;
   listingType?: string;
+  totalPropertyRoomsRange?: string | null;
+  propertySize?: number | null;
+  propertySizeUnit?: string | null;
+  listingFloor?: number | null;
+  totalFloors?: number | null;
+  yearBuilt?: number | null;
   hostingType?: string;
   address?: string;
   apartment?: string;
@@ -89,8 +96,15 @@ export async function adminUpdateListingDetailsAction(input: {
         ...(input.title !== undefined && { title: input.title.trim() }),
         ...(input.description !== undefined && { description: input.description.trim() }),
         ...(input.hostingType !== undefined && { hostingType: input.hostingType as HostingType }),
+        ...(input.placeCategory !== undefined && { placeCategory: input.placeCategory ? input.placeCategory.trim() : null }),
         ...(input.propertyType !== undefined && { propertyType: input.propertyType.trim() }),
         ...(input.listingType !== undefined && { listingType: input.listingType.trim() }),
+        ...(input.totalPropertyRoomsRange !== undefined && { totalPropertyRoomsRange: input.totalPropertyRoomsRange }),
+        ...(input.propertySize !== undefined && { propertySize: input.propertySize }),
+        ...(input.propertySizeUnit !== undefined && { propertySizeUnit: input.propertySizeUnit }),
+        ...(input.listingFloor !== undefined && { listingFloor: input.listingFloor }),
+        ...(input.totalFloors !== undefined && { totalFloors: input.totalFloors }),
+        ...(input.yearBuilt !== undefined && { yearBuilt: input.yearBuilt }),
         ...(input.address !== undefined && { address: input.address.trim() }),
         ...(input.apartment !== undefined && { apartment: input.apartment.trim() }),
         ...(input.city !== undefined && { city: input.city.trim() }),

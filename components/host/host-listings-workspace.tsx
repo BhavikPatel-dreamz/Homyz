@@ -22,6 +22,17 @@ import {
 } from "@/actions/host/listings";
 import type { HostListingCardDTO, ListingDTO } from "@/services/mappers";
 import { normalizeAmenities } from "@/lib/constants/amenities";
+import {
+  getAllowedListingTypes,
+  inferCategoryForPropertyType,
+  isCategoryPropertyTypeValid,
+  normalizeTotalPropertyRoomsRange,
+  resolveClassificationFieldRules,
+  resolveKnownListingTypeCode,
+  resolveKnownPropertyTypeCode,
+  resolvePropertyCategoryCode,
+} from "@/lib/constants/property-classification";
+import { PropertyClassificationFields } from "@/components/listings/classification/property-classification-fields";
 import { isSaudiArabia } from "@/lib/location/address-countries";
 import { useLanguage } from "@/lib/i18n/language-context";
 import { getCurrencyForCountry } from "@/lib/currency";
@@ -87,8 +98,6 @@ const HOUSE_RULE_OPTIONS = [
   "Turn off AC/lights when leaving",
 ];
 
-const PROPERTY_TYPES = ["Apartment", "House", "Villa", "Cabin", "Cottage", "Studio", "Loft", "Penthouse", "Townhouse"];
-const LISTING_TYPES = ["Entire place", "Private room", "Shared room"];
 const CHECK_IN_METHODS = [
   { id: "SMART_LOCK", label: "Smart Lock (Keypad code provided)" },
   { id: "KEYPAD", label: "Keypad Entry" },
@@ -474,8 +483,10 @@ export function HostListingsWorkspace({
     description: "",
     price: 15000, // SAR 150.00
     hostingType: "HOME",
-    propertyType: "Apartment",
-    listingType: "Entire place",
+    placeCategory: "APARTMENT",
+    propertyType: "RENTAL_UNIT",
+    listingType: "ENTIRE_PLACE",
+    totalPropertyRoomsRange: "",
     address: "",
     city: "",
     district: "",
@@ -516,14 +527,23 @@ export function HostListingsWorkspace({
 
   // Open Edit Modal
   function handleOpenEdit(item: ListingDTO) {
+    const resolvedPropType =
+      resolveKnownPropertyTypeCode(item.propertyType) ?? item.propertyType ?? "RENTAL_UNIT";
+    const resolvedCategory =
+      resolvePropertyCategoryCode(item.placeCategory) ??
+      inferCategoryForPropertyType(resolvedPropType, item.placeCategory);
+    const resolvedListingType =
+      resolveKnownListingTypeCode(item.listingType) ?? "ENTIRE_PLACE";
     setEditingListing(item);
     setFormData({
       title: item.title || "",
       description: item.description || "",
       price: item.price || 10000,
       hostingType: item.hostingType || "HOME",
-      propertyType: item.propertyType || "Apartment",
-      listingType: item.listingType || "Entire place",
+      placeCategory: resolvedCategory,
+      propertyType: resolvedPropType,
+      listingType: resolvedListingType,
+      totalPropertyRoomsRange: normalizeTotalPropertyRoomsRange(item.totalPropertyRoomsRange) ?? "",
       address: item.address || "",
       city: item.city || "",
       district: item.district || "",
@@ -559,13 +579,30 @@ export function HostListingsWorkspace({
     e.preventDefault();
     startTransition(async () => {
       try {
+        const rules = resolveClassificationFieldRules({
+          placeCategory: formData.placeCategory,
+          propertyType: formData.propertyType,
+          listingType: formData.listingType,
+        });
+        if (!rules.isSelectionComplete) {
+          showToast("Complete a valid Category, Property type, and Listing type combination.", "error");
+          return;
+        }
+        if (rules.requiresTotalPropertyRooms && !formData.totalPropertyRoomsRange) {
+          showToast("Select how many rooms the property has in total.", "error");
+          return;
+        }
         const payload = {
           title: formData.title || "Untitled Listing",
           description: formData.description,
           price: Number(formData.price),
           hostingType: formData.hostingType,
-          propertyType: formData.propertyType,
-          listingType: formData.listingType,
+          placeCategory: rules.categoryCode,
+          propertyType: rules.selectedPropertyType!.code,
+          listingType: rules.selectedListingTypeCode!,
+          totalPropertyRoomsRange: rules.showsTotalPropertyRooms
+            ? (formData.totalPropertyRoomsRange || null)
+            : null,
           address: formData.address,
           city: formData.city,
           district: formData.district,
@@ -1127,7 +1164,7 @@ export function HostListingsWorkspace({
                     />
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                  <div className="space-y-4">
                     <div>
                       <label className="block font-medium text-muted-foreground mb-1">{t("host_listings_modal_category", "Hosting Category")}</label>
                       <select
@@ -1141,31 +1178,52 @@ export function HostListingsWorkspace({
                       </select>
                     </div>
 
-                    <div>
-                      <label className="block font-medium text-muted-foreground mb-1">{t("host_listings_modal_prop_type", "Property Type")}</label>
-                      <select
-                        value={formData.propertyType}
-                        onChange={(e) => setFormData({ ...formData, propertyType: e.target.value })}
-                        className="w-full rounded-xl border border-[var(--border)] p-2.5 bg-[var(--surface)] text-muted-foreground outline-none font-medium"
-                      >
-                        {PROPERTY_TYPES.map((pt) => (
-                          <option key={pt} value={pt}>{pt}</option>
-                        ))}
-                      </select>
-                    </div>
-
-                    <div>
-                      <label className="block font-medium text-muted-foreground mb-1">{t("host_listings_modal_listing_type", "Listing Type")}</label>
-                      <select
-                        value={formData.listingType}
-                        onChange={(e) => setFormData({ ...formData, listingType: e.target.value })}
-                        className="w-full rounded-xl border border-[var(--border)] p-2.5 bg-[var(--surface)] text-muted-foreground outline-none font-medium"
-                      >
-                        {LISTING_TYPES.map((lt) => (
-                          <option key={lt} value={lt}>{lt}</option>
-                        ))}
-                      </select>
-                    </div>
+                    <PropertyClassificationFields
+                      compact
+                      placeCategory={formData.placeCategory}
+                      propertyType={formData.propertyType}
+                      listingType={formData.listingType}
+                      totalPropertyRoomsRange={formData.totalPropertyRoomsRange}
+                      onChangePlaceCategory={(nextCat) => {
+                        setFormData((prev) => {
+                          const keepProp = isCategoryPropertyTypeValid(nextCat, prev.propertyType);
+                          const nextProp = keepProp ? prev.propertyType : "";
+                          const allowed = nextProp ? getAllowedListingTypes(nextCat, nextProp) : [];
+                          const nextList = allowed.some((lt) => lt.code === prev.listingType) ? prev.listingType : "";
+                          return {
+                            ...prev,
+                            placeCategory: nextCat,
+                            propertyType: nextProp,
+                            listingType: nextList,
+                            totalPropertyRoomsRange: "",
+                          };
+                        });
+                      }}
+                      onChangePropertyType={(nextProp) => {
+                        setFormData((prev) => {
+                          const allowed = getAllowedListingTypes(prev.placeCategory, nextProp);
+                          const nextList = allowed.some((lt) => lt.code === prev.listingType) ? prev.listingType : "";
+                          const rules = resolveClassificationFieldRules({
+                            placeCategory: prev.placeCategory,
+                            propertyType: nextProp,
+                            listingType: nextList,
+                          });
+                          return {
+                            ...prev,
+                            propertyType: nextProp,
+                            listingType: nextList,
+                            totalPropertyRoomsRange: rules.showsTotalPropertyRooms ? prev.totalPropertyRoomsRange : "",
+                          };
+                        });
+                      }}
+                      onChangeListingType={(nextList) =>
+                        setFormData((prev) => ({ ...prev, listingType: nextList }))
+                      }
+                      onChangeTotalPropertyRoomsRange={(nextRange) =>
+                        setFormData((prev) => ({ ...prev, totalPropertyRoomsRange: nextRange }))
+                      }
+                      t={t}
+                    />
                   </div>
                 </div>
               )}

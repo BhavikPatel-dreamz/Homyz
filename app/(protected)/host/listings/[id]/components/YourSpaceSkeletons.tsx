@@ -190,57 +190,56 @@ export function PropertyTypeSkeleton() {
         <SkeletonText className="h-3 w-80" />
       </div>
 
-      {/* Stories / levels */}
+      {/* Floors / Total rooms conditional controls */}
       <div className="flex items-center justify-between py-1">
-        <div className="space-y-3">
-          <SkeletonText className="h-3.5 w-28" />
-          <SkeletonText className="h-3 w-56" />
+        <div className="space-y-2">
+          <SkeletonText className="h-4 w-56" />
         </div>
         <div className="flex items-center gap-3">
-          <SkeletonCircle className="w-7 h-7" />
-          <SkeletonText className="w-4 h-3.5" />
-          <SkeletonCircle className="w-7 h-7" />
+          <SkeletonCircle className="w-8 h-8" />
+          <SkeletonText className="w-5 h-4" />
+          <SkeletonCircle className="w-8 h-8" />
         </div>
       </div>
 
-      {/* Private entrance */}
-      <div className="flex items-center justify-between py-2 border-t border-zinc-100">
-        <div className="space-y-3">
-          <SkeletonText className="h-3.5 w-28" />
-          <SkeletonText className="h-3 w-64" />
+      {/* Conditional floor or exterior door control */}
+      <div className="flex items-center justify-between py-1">
+        <div className="space-y-2">
+          <SkeletonText className="h-4 w-52" />
         </div>
-        <div className="flex items-center gap-2">
-          <SkeletonCircle className="w-6 h-6" />
-          <SkeletonCircle className="w-6 h-6" />
+        <div className="flex items-center gap-3">
+          <SkeletonCircle className="w-8 h-8" />
+          <SkeletonText className="w-5 h-4" />
+          <SkeletonCircle className="w-8 h-8" />
         </div>
       </div>
 
       {/* Year built */}
       <div className="space-y-3">
-        <SkeletonText className="h-3.5 w-20" />
-        <div className="w-full rounded-2xl border border-zinc-300 bg-white px-4 py-3.5 flex items-center justify-between shadow-2xs">
-          <SkeletonText className="h-3.5 w-36" />
+        <SkeletonText className="h-3.5 w-24" />
+        <div className="w-full min-h-[56px] rounded-lg border border-zinc-300 bg-white px-4 py-3.5 flex items-center justify-between shadow-2xs">
+          <SkeletonText className="h-3.5 w-40" />
           <SkeletonBox className="w-4 h-4 rounded-xs" />
         </div>
       </div>
 
       {/* Property size & Unit */}
-      <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
-        <div className="sm:col-span-8 space-y-1.5">
+      <div className="grid max-w-md grid-cols-1 gap-5 sm:grid-cols-2 sm:gap-4">
+        <div className="space-y-2">
           <SkeletonText className="h-3.5 w-24" />
-          <div className="w-full rounded-2xl border border-zinc-300 bg-white p-3.5 shadow-2xs">
-            <SkeletonText className="h-3.5 w-16" />
+          <div className="w-full min-h-[56px] sm:min-h-[44px] rounded-lg border border-zinc-300 bg-white p-3.5 shadow-2xs">
+            <SkeletonText className="h-3.5 w-20" />
           </div>
         </div>
-        <div className="sm:col-span-4 space-y-1.5">
+        <div className="space-y-2">
           <SkeletonText className="h-3.5 w-12" />
-          <div className="w-full rounded-2xl border border-zinc-300 bg-white px-4 py-3.5 flex items-center justify-between shadow-2xs">
-            <SkeletonText className="h-3.5 w-16" />
+          <div className="w-full min-h-[56px] sm:min-h-[44px] rounded-lg border border-zinc-300 bg-white px-4 py-3 flex items-center justify-between shadow-2xs">
+            <SkeletonText className="h-3.5 w-28" />
             <SkeletonBox className="w-4 h-4 rounded-xs" />
           </div>
         </div>
       </div>
-      <SkeletonText className="h-3 w-64 text-[#727272]" />
+      <SkeletonText className="h-3 w-72 text-[#727272]" />
 
       {/* Property categorization card */}
       <div className="pt-2 border-t border-zinc-200">

@@ -34,9 +34,19 @@ import {
   canonicalCancellationPolicy,
   canonicalListingType,
   canonicalPropertyType,
+  getAllowedListingTypes,
+  inferCategoryForPropertyType,
+  isCategoryPropertyTypeValid,
+  isClassificationCombinationValid,
   normalizeAccessibilityFeatureDetails,
   normalizeAccessibilityFeatureIds,
   normalizeMostLikeSelection,
+  normalizePropertySizeUnit,
+  normalizeTotalPropertyRoomsRange,
+  resolveClassificationFieldRules,
+  resolveKnownListingTypeCode,
+  resolveKnownPropertyTypeCode,
+  resolvePropertyCategoryCode,
   type AccessibilityFeatureDetail,
 } from "@/lib/constants/listing-enums";
 import { normalizeSlug } from "@/lib/utils/slug";
@@ -302,16 +312,177 @@ export function HostListingEditorClient({
     };
   });
   const [editHostingType, setEditHostingType] = useState(listing.hostingType || "HOME");
-  const [whichIsMostLike, setWhichIsMostLike] = useState(() => normalizeMostLikeSelection(listing.placeCategory || listing.propertyType || "APARTMENT"));
-  const [editPropertyType, setEditPropertyType] = useState(() => canonicalPropertyType(listing.propertyType));
-  const [editListingType, setEditListingType] = useState(() => canonicalListingType(listing.listingType));
+  const [whichIsMostLike, setWhichIsMostLike] = useState<string>(() =>
+    resolvePropertyCategoryCode(listing.placeCategory) ??
+    inferCategoryForPropertyType(listing.propertyType, listing.placeCategory),
+  );
+  const [editPropertyType, setEditPropertyType] = useState<string>(() =>
+    resolveKnownPropertyTypeCode(listing.propertyType) ?? canonicalPropertyType(listing.propertyType),
+  );
+  const [editListingType, setEditListingType] = useState<string>(() =>
+    resolveKnownListingTypeCode(listing.listingType) ?? canonicalListingType(listing.listingType),
+  );
+  const [totalPropertyRoomsRange, setTotalPropertyRoomsRange] = useState<string>(
+    () => normalizeTotalPropertyRoomsRange(listing.totalPropertyRoomsRange) ?? "",
+  );
   const [buildingFloors, setBuildingFloors] = useState(listing.totalFloors ?? 1);
   const [listingFloor, setListingFloor] = useState(listing.listingFloor ?? 1);
   const [yearBuilt, setYearBuilt] = useState(listing.yearBuilt ? String(listing.yearBuilt) : "");
   const [propertySize, setPropertySize] = useState(listing.propertySize ? String(listing.propertySize) : "");
-  const [propertySizeUnit, setPropertySizeUnit] = useState(listing.propertySizeUnit || "SQM");
+  const [propertySizeUnit, setPropertySizeUnit] = useState<string>(() =>
+    normalizePropertySizeUnit(listing.propertySizeUnit, "SQM"),
+  );
   const [privateEntrance, setPrivateEntrance] = useState(listing.privateEntrance ?? false);
   const [elevatorAvailable, setElevatorAvailable] = useState(listing.elevatorAvailable ?? false);
+
+  const handleChangePlaceCategory = useCallback(
+    (nextCategory: string) => {
+      const normalizedCat = resolvePropertyCategoryCode(nextCategory) ?? nextCategory;
+      setWhichIsMostLike(normalizedCat);
+      if (isCategoryPropertyTypeValid(normalizedCat, editPropertyType)) {
+        const nextAllowed = getAllowedListingTypes(normalizedCat, editPropertyType);
+        if (!nextAllowed.some((lt) => lt.code === editListingType)) {
+          setEditListingType("");
+        }
+        const rules = resolveClassificationFieldRules({
+          placeCategory: normalizedCat,
+          propertyType: editPropertyType,
+          listingType: editListingType,
+        });
+        if (!rules.showsTotalPropertyRooms) {
+          setTotalPropertyRoomsRange("");
+        }
+        return;
+      }
+      setEditPropertyType("");
+      setEditListingType("");
+      setTotalPropertyRoomsRange("");
+    },
+    [editListingType, editPropertyType],
+  );
+
+  const handleChangePropertyType = useCallback(
+    (nextType: string) => {
+      const normalizedType = resolveKnownPropertyTypeCode(nextType) ?? nextType;
+      setEditPropertyType(normalizedType);
+      const allowed = getAllowedListingTypes(whichIsMostLike, normalizedType);
+      if (!allowed.some((lt) => lt.code === editListingType)) {
+        setEditListingType("");
+      }
+      const rules = resolveClassificationFieldRules({
+        placeCategory: whichIsMostLike,
+        propertyType: normalizedType,
+        listingType: editListingType,
+      });
+      if (!rules.showsTotalPropertyRooms) {
+        setTotalPropertyRoomsRange("");
+      }
+      if (!rules.showFloorFields && rules.showBuildingFloors === false) {
+        setListingFloor(1);
+      }
+    },
+    [editListingType, whichIsMostLike],
+  );
+
+  const propertyTypeValidationError = React.useMemo(() => {
+    const combo = isClassificationCombinationValid({
+      placeCategory: whichIsMostLike,
+      propertyType: editPropertyType,
+      listingType: editListingType,
+    });
+    if (!combo.valid || !editListingType) {
+      return combo.reason || "Complete Category, Property type, and Listing type.";
+    }
+    const rules = resolveClassificationFieldRules({
+      placeCategory: whichIsMostLike,
+      propertyType: editPropertyType,
+      listingType: editListingType,
+    });
+    if (rules.requiresTotalPropertyRooms && !totalPropertyRoomsRange) {
+      return "Select how many rooms the property has in total.";
+    }
+    if (rules.showFloorFields && rules.showBuildingFloors && Number(listingFloor) > Number(buildingFloors || 1)) {
+      return "Listing floor cannot exceed total building floors.";
+    }
+    if (yearBuilt.trim()) {
+      const yr = Number(yearBuilt);
+      const currentYr = new Date().getFullYear();
+      if (!Number.isInteger(yr) || yr < 1600 || yr > currentYr) {
+        return `Year built must be between 1600 and ${currentYr}.`;
+      }
+    }
+    if (propertySize.trim()) {
+      const sz = Number(propertySize);
+      if (!Number.isFinite(sz) || sz <= 0 || sz > 100000) {
+        return "Property size must be a positive number.";
+      }
+    }
+    return null;
+  }, [
+    whichIsMostLike,
+    editPropertyType,
+    editListingType,
+    totalPropertyRoomsRange,
+    listingFloor,
+    buildingFloors,
+    yearBuilt,
+    propertySize,
+  ]);
+
+  const hasPropertyTypeChanges = React.useMemo(() => {
+    const savedCategory =
+      resolvePropertyCategoryCode(listing.placeCategory) ??
+      inferCategoryForPropertyType(listing.propertyType, listing.placeCategory);
+    const savedProp =
+      resolveKnownPropertyTypeCode(listing.propertyType) ?? canonicalPropertyType(listing.propertyType);
+    const savedList =
+      resolveKnownListingTypeCode(listing.listingType) ?? canonicalListingType(listing.listingType);
+    const savedRoomsRange = normalizeTotalPropertyRoomsRange(listing.totalPropertyRoomsRange) ?? "";
+    const savedFloors = listing.totalFloors ?? 1;
+    const savedFloor = listing.listingFloor ?? 1;
+    const savedYear = listing.yearBuilt ? String(listing.yearBuilt) : "";
+    const savedSize = listing.propertySize ? String(listing.propertySize) : "";
+    const savedUnit = normalizePropertySizeUnit(listing.propertySizeUnit, "SQM");
+    const savedEntrance = listing.privateEntrance ?? false;
+    const savedElevator = listing.elevatorAvailable ?? false;
+
+    return (
+      whichIsMostLike !== savedCategory ||
+      editPropertyType !== savedProp ||
+      editListingType !== savedList ||
+      totalPropertyRoomsRange !== savedRoomsRange ||
+      buildingFloors !== savedFloors ||
+      listingFloor !== savedFloor ||
+      yearBuilt !== savedYear ||
+      propertySize !== savedSize ||
+      propertySizeUnit !== savedUnit ||
+      privateEntrance !== savedEntrance ||
+      elevatorAvailable !== savedElevator
+    );
+  }, [
+    listing.placeCategory,
+    listing.propertyType,
+    listing.listingType,
+    listing.totalPropertyRoomsRange,
+    listing.totalFloors,
+    listing.listingFloor,
+    listing.yearBuilt,
+    listing.propertySize,
+    listing.propertySizeUnit,
+    listing.privateEntrance,
+    listing.elevatorAvailable,
+    whichIsMostLike,
+    editPropertyType,
+    editListingType,
+    totalPropertyRoomsRange,
+    buildingFloors,
+    listingFloor,
+    yearBuilt,
+    propertySize,
+    propertySizeUnit,
+    privateEntrance,
+    elevatorAvailable,
+  ]);
 
   const [editAddress, setEditAddress] = useState(listing.address || "");
   const [editApartment, setEditApartment] = useState(listing.apartment || "");
@@ -903,35 +1074,38 @@ export function HostListingEditorClient({
         payload = { description: editDescription };
       }
     } else if (sectionToSave === "propertyType") {
+      if (propertyTypeValidationError) {
+        setIsSaving(false);
+        setFeedbackMsg({ type: "error", text: propertyTypeValidationError });
+        return;
+      }
+      const categoryValue = normalizeMostLikeSelection(whichIsMostLike);
       const propertyTypeValue = canonicalPropertyType(editPropertyType);
       const listingTypeValue = canonicalListingType(editListingType);
-      const isApartment = [
-        "APARTMENT",
-        "CONDO",
-        "LOFT",
-        "RENTAL_UNIT",
-        "SERVICED_APARTMENT",
-      ].includes(propertyTypeValue) || [
-        "APARTMENT",
-        "CONDO",
-        "LOFT",
-        "RENTAL_UNIT",
-        "SERVICED_APARTMENT",
-      ].includes(canonicalPropertyType(whichIsMostLike));
+      const rules = resolveClassificationFieldRules({
+        placeCategory: categoryValue,
+        propertyType: propertyTypeValue,
+        listingType: listingTypeValue,
+      });
+
+      const parsedSize = propertySize.trim() ? Number(propertySize) : null;
+      const parsedYear = yearBuilt.trim() ? parseInt(yearBuilt, 10) : null;
 
       payload = {
         hostingType: editHostingType,
-        placeCategory: normalizeMostLikeSelection(whichIsMostLike),
+        placeCategory: categoryValue,
         propertyType: propertyTypeValue,
         listingType: listingTypeValue,
-        propertySize: propertySize ? parseInt(propertySize, 10) : null,
-        propertySizeUnit,
-        listingFloor: isApartment ? Number(listingFloor) : null,
-        // Total floors applies to any multi-storey building, including houses and villas.
-        totalFloors: Number(buildingFloors) || null,
-        yearBuilt: yearBuilt ? parseInt(yearBuilt, 10) : null,
-        elevatorAvailable: isApartment ? elevatorAvailable : null,
-        privateEntrance: !isApartment ? privateEntrance : null,
+        totalPropertyRoomsRange: rules.showsTotalPropertyRooms
+          ? (totalPropertyRoomsRange || null)
+          : null,
+        propertySize: parsedSize,
+        propertySizeUnit: normalizePropertySizeUnit(propertySizeUnit, "SQM"),
+        listingFloor: rules.showFloorFields ? Number(listingFloor) : null,
+        totalFloors: rules.showBuildingFloors ? (Number(buildingFloors) || null) : null,
+        yearBuilt: parsedYear,
+        elevatorAvailable: rules.showFloorFields ? elevatorAvailable : null,
+        privateEntrance: rules.supportsPrivateEntrance ? privateEntrance : null,
       };
     } else if (sectionToSave === "guests" || sectionToSave === "sleeping-arrangements") {
       payload = {
@@ -1735,6 +1909,12 @@ export function HostListingEditorClient({
               setEditPropertyType={setEditPropertyType}
               editListingType={editListingType}
               setEditListingType={setEditListingType}
+              totalPropertyRoomsRange={totalPropertyRoomsRange}
+              setTotalPropertyRoomsRange={setTotalPropertyRoomsRange}
+              onChangePlaceCategory={handleChangePlaceCategory}
+              onChangePropertyType={handleChangePropertyType}
+              propertyTypeValidationError={propertyTypeValidationError}
+              hasPropertyTypeChanges={hasPropertyTypeChanges}
               buildingFloors={buildingFloors}
               setBuildingFloors={setBuildingFloors}
               listingFloor={listingFloor}

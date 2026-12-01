@@ -1948,6 +1948,7 @@ export function PublicListingDetailClient({
               <div className="min-w-0">
                 <PropertyOverviewSection
                   listingId={listing.id}
+                  placeCategory={listing.placeCategory}
                   listingType={listing.listingType}
                   propertyType={listing.propertyType}
                   locationString={locationString}

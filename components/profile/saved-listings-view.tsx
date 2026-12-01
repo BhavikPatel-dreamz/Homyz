@@ -4,6 +4,11 @@ import React, { useState, useEffect, useCallback, useMemo } from "react";
 import Link from "next/link";
 import { ListingCard } from "@/components/listings/listing-card";
 import { useLanguage } from "@/lib/i18n/language-context";
+import {
+  getPropertyCategoryLabel,
+  inferCategoryForPropertyType,
+  resolvePropertyCategoryCode,
+} from "@/lib/constants/property-classification";
 
 type ListingSummary = React.ComponentProps<typeof ListingCard>["listing"];
 
@@ -122,13 +127,15 @@ export function SavedListingsView({ initialFavorites, initialTotal = 0 }: SavedL
     }
   };
 
-  // Extract unique categories from saved listings
+  // Extract unique canonical categories from saved listings
   const availableCategories = useMemo(() => {
     const set = new Set<string>();
     items.forEach((item) => {
-      const category = (item.listing as any)?.placeCategory || item.listing?.propertyType;
-      if (category && typeof category === "string") {
-        set.add(category);
+      const listingObj = item.listing as { placeCategory?: string | null; propertyType?: string | null } | null;
+      const rawCat = listingObj?.placeCategory || listingObj?.propertyType;
+      if (rawCat && typeof rawCat === "string") {
+        const canonical = resolvePropertyCategoryCode(rawCat) ?? inferCategoryForPropertyType(rawCat);
+        set.add(canonical);
       }
     });
     return Array.from(set);
@@ -142,8 +149,11 @@ export function SavedListingsView({ initialFavorites, initialTotal = 0 }: SavedL
   const filteredItems = useMemo(() => {
     if (categoryFilter === "ALL") return validItems;
     return validItems.filter((item) => {
-      const category = (item.listing as any)?.placeCategory || item.listing?.propertyType;
-      return category?.toLowerCase() === categoryFilter.toLowerCase();
+      const listingObj = item.listing as { placeCategory?: string | null; propertyType?: string | null } | null;
+      const rawCat = listingObj?.placeCategory || listingObj?.propertyType;
+      if (!rawCat) return false;
+      const canonical = resolvePropertyCategoryCode(rawCat) ?? inferCategoryForPropertyType(rawCat);
+      return canonical === categoryFilter;
     });
   }, [validItems, categoryFilter]);
 
@@ -184,12 +194,12 @@ export function SavedListingsView({ initialFavorites, initialTotal = 0 }: SavedL
                 key={cat}
                 type="button"
                 onClick={() => setCategoryFilter(cat)}
-                className={`shrink-0 whitespace-nowrap rounded-full px-3.5 py-1.5 text-xs font-medium transition-all capitalize ${categoryFilter === cat
+                className={`shrink-0 whitespace-nowrap rounded-full px-3.5 py-1.5 text-xs font-medium transition-all ${categoryFilter === cat
                   ? "bg-[#1F1F1F] text-[#fff] shadow-2xs"
                     : "text-[#727272] hover:text-[#1F1F1F]"
                   }`}
               >
-                {cat}
+                {getPropertyCategoryLabel(cat, t)}
               </button>
             ))}
           </div>

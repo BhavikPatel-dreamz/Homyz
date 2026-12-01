@@ -10,10 +10,15 @@ import React from "react";
 import { useLanguage } from "@/lib/i18n/language-context";
 import { CANONICAL_AMENITIES, getAmenityMeta, normalizeAmenities, normalizeAmenityId, getAmenityTranslationKey } from "@/lib/constants/amenities";
 import {
+  PROPERTY_SIZE_UNITS,
+  formatListingClassificationLabel,
+  getPropertyCategoryLabel,
+  getTotalPropertyRoomsRangeLabel,
   normalizeAccessibilityFeature,
-  normalizeMostLikeSelection,
+  resolveClassificationFieldRules,
   type AccessibilityFeatureDetail,
 } from "@/lib/constants/listing-enums";
+import { PropertyClassificationFields } from "@/components/listings/classification/property-classification-fields";
 import {
   TitleSkeleton,
   PropertyTypeSkeleton,
@@ -83,6 +88,12 @@ interface PropertyDetailsViewsProps {
   setEditPropertyType: (val: string) => void;
   editListingType: string;
   setEditListingType: (val: string) => void;
+  totalPropertyRoomsRange?: string;
+  setTotalPropertyRoomsRange?: (val: string) => void;
+  onChangePlaceCategory?: (val: string) => void;
+  onChangePropertyType?: (val: string) => void;
+  propertyTypeValidationError?: string | null;
+  hasPropertyTypeChanges?: boolean;
 
   // Guests & Rooms
   editGuests: number;
@@ -166,6 +177,12 @@ export function PropertyDetailsViews({
   setEditPropertyType,
   editListingType,
   setEditListingType,
+  totalPropertyRoomsRange = "",
+  setTotalPropertyRoomsRange,
+  onChangePlaceCategory,
+  onChangePropertyType,
+  propertyTypeValidationError = null,
+  hasPropertyTypeChanges = true,
   buildingFloors = 1,
   setBuildingFloors,
   listingFloor = 1,
@@ -404,29 +421,26 @@ export function PropertyDetailsViews({
     }
   };
 
-  const isApartmentLike = [
-    "APARTMENT",
-    "CONDO",
-    "LOFT",
-    "RENTAL_UNIT",
-    "SERVICED_APARTMENT",
-    "Apartment",
-    "Condo",
-    "Loft",
-    "Serviced apartment",
-    "Rental unit*",
-  ].includes(whichIsMostLike) || [
-    "APARTMENT",
-    "CONDO",
-    "LOFT",
-    "RENTAL_UNIT",
-    "SERVICED_APARTMENT",
-    "Apartment",
-    "Condo",
-    "Loft",
-    "Serviced apartment",
-    "Rental unit*",
-  ].includes(editPropertyType);
+  const classificationRules = React.useMemo(
+    () =>
+      resolveClassificationFieldRules({
+        placeCategory: whichIsMostLike,
+        propertyType: editPropertyType,
+        listingType: editListingType,
+      }),
+    [whichIsMostLike, editPropertyType, editListingType],
+  );
+  const currentCalendarYear = new Date().getFullYear();
+  const yearBuiltOptions = React.useMemo(
+    () => Array.from({ length: currentCalendarYear - 1899 }, (_, i) => String(currentCalendarYear - i)),
+    [currentCalendarYear],
+  );
+  const hasSelectedYearOutsideDropdown = Boolean(
+    yearBuilt && !yearBuiltOptions.includes(yearBuilt),
+  );
+  const normalizedFloorCap = Math.max(1, buildingFloors || 1);
+  const isPropertyTypeSaveDisabled =
+    isSaving || !hasPropertyTypeChanges || Boolean(propertyTypeValidationError);
 
 
 
@@ -731,129 +745,95 @@ export function PropertyDetailsViews({
           ) : (
             <div className="space-y-5 pt-1">
               <div className="max-w-none space-y-5 lg:max-w-[491px]">
-                {/* 1. Which is most like your place? */}
-                <div className="space-y-3">
-                  <label className="block text-base font-normal text-[#1F1F1F] dark:text-zinc-100">{t("host_which_is_most_like")}</label>
-                  <div className="relative">
-                    <select
-                      value={whichIsMostLike}
-                      onChange={(e) => setWhichIsMostLike(e.target.value)}
-                      className="w-full appearance-none rounded-lg border border-[#727272] dark:border-zinc-700 bg-white dark:bg-zinc-800 px-4 py-3.5 pr-10 text-base text-[#727272] dark:text-zinc-100 font-normal outline-none focus:border-[#1F1F1F] dark:focus:border-zinc-500 transition-colors cursor-pointer min-h-[56px]"
-                    >
-                      <option value="APARTMENT">{t("host_category_apartment")}</option>
-                      <option value="HOUSE">{t("host_category_house")}</option>
-                      <option value="SECONDARY_UNIT">{t("host_type_secondary_unit")}</option>
-                      <option value="UNIQUE_SPACE">{t("host_type_unique_space")}</option>
-                      <option value="BED_AND_BREAKFAST">{t("host_type_bed_and_breakfast")}</option>
-                      <option value="BOUTIQUE_HOTEL">{t("host_type_boutique_hotel")}</option>
-                    </select>
-                    <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-4 text-[#727272] dark:text-zinc-300">
-                      <svg width="16" height="9" viewBox="0 0 16 9" fill="none" xmlns="http://www.w3.org/2000/svg">
-                        <path d="M15 1L8 8L1 1" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                      </svg>
-                    </div>
-                  </div>
-                </div>
-
-                {/* 2. Property type */}
-                <div className="space-y-3">
-                  <label className="block text-base font-normal text-[#1F1F1F] dark:text-zinc-100">{t("host_property_type_heading")}</label>
-                  <div className="relative">
-                    <select
-                      value={editPropertyType}
-                      onChange={(e) => {
-                        setEditPropertyType(e.target.value);
-                        setWhichIsMostLike(normalizeMostLikeSelection(e.target.value));
-                      }}
-                      className="w-full appearance-none rounded-lg border border-[#727272] dark:border-zinc-700 bg-white dark:bg-zinc-800 px-4 py-3.5 pr-10 text-base text-[#727272] dark:text-zinc-100 font-normal outline-none focus:border-[#1F1F1F] dark:focus:border-zinc-500 transition-colors cursor-pointer min-h-[56px]"
-                    >
-                      <option value="APARTMENT">{t("host_category_apartment")}</option>
-                      <option value="HOUSE">{t("host_category_house")}</option>
-                      <option value="VILLA">{t("host_category_villa")}</option>
-                      <option value="CABIN">{t("host_type_cabin")}</option>
-                      <option value="COTTAGE">{t("host_type_cottage")}</option>
-                      <option value="STUDIO">{t("host_type_studio")}</option>
-                      <option value="LOFT">{t("host_type_loft")}</option>
-                      <option value="PENTHOUSE">{t("host_type_penthouse")}</option>
-                      <option value="TOWNHOUSE">{t("host_type_townhouse")}</option>
-                      <option value="GUEST_HOUSE">{t("host_category_guest_house")}</option>
-                    </select>
-                    <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-4 text-[#727272] dark:text-zinc-300">
-                      <svg width="16" height="9" viewBox="0 0 16 9" fill="none" xmlns="http://www.w3.org/2000/svg">
-                        <path d="M15 1L8 8L1 1" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                      </svg>
-                    </div>
-                  </div>
-                  <p className="text-sm text-[#727272] dark:text-[#727272] font-normal pt-0.5">
-                    {t("host_apartment_desc")}
-                  </p>
-                </div>
-
-                {/* 3. Listing type */}
-                <div className="space-y-3">
-                  <label className="block text-base font-normal text-[#1F1F1F] dark:text-zinc-100">{t("host_place_type_entire_title")}</label>
-                  <div className="relative">
-                    <select
-                      value={editListingType}
-                      onChange={(e) => setEditListingType(e.target.value)}
-                      className="w-full appearance-none rounded-lg border border-[#727272] dark:border-zinc-700 bg-white dark:bg-zinc-800 px-4 py-3.5 pr-10 text-base text-[#727272] dark:text-zinc-100 font-normal outline-none focus:border-[#1F1F1F] dark:focus:border-zinc-500 transition-colors cursor-pointer min-h-[56px]"
-                    >
-                      <option value="ENTIRE_PLACE">{t("host_place_type_entire_title")}</option>
-                      <option value="ROOM">{t("host_type_private_room")}</option>
-                      <option value="SHARED_ROOM">{t("host_place_type_shared_title")}</option>
-                    </select>
-                    <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-4 text-[#727272] dark:text-zinc-300">
-                      <svg width="16" height="9" viewBox="0 0 16 9" fill="none" xmlns="http://www.w3.org/2000/svg">
-                        <path d="M15 1L8 8L1 1" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                      </svg>
-                    </div>
-                  </div>
-                  <p className="text-sm text-[#727272] dark:text-[#727272] font-normal pt-0.5 leading-relaxed">
-                    {t("host_entire_place_desc")}
-                  </p>
-                </div>
+                {/* 1–4. Dependent Category -> Property type -> Listing type -> Conditional Total Rooms */}
+                <PropertyClassificationFields
+                  placeCategory={whichIsMostLike}
+                  propertyType={editPropertyType}
+                  listingType={editListingType}
+                  totalPropertyRoomsRange={totalPropertyRoomsRange}
+                  onChangePlaceCategory={(nextCat) => {
+                    if (onChangePlaceCategory) {
+                      onChangePlaceCategory(nextCat);
+                    } else {
+                      setWhichIsMostLike(nextCat);
+                    }
+                  }}
+                  onChangePropertyType={(nextType) => {
+                    if (onChangePropertyType) {
+                      onChangePropertyType(nextType);
+                    } else {
+                      setEditPropertyType(nextType);
+                    }
+                  }}
+                  onChangeListingType={(nextListingType) => setEditListingType(nextListingType)}
+                  onChangeTotalPropertyRoomsRange={(nextRange) => setTotalPropertyRoomsRange?.(nextRange)}
+                  t={t}
+                />
 
                 {/* Conditional Building / Floor Details */}
-                {isApartmentLike ? (
+                {classificationRules.showFloorFields ? (
                   <>
-                    {/* 4. How many floors are in the building */}
-                    <div className="flex sm:flex-row flex-col sm:items-center items-start justify-between gap-5">
-                      <label className="text-base font-normal text-[#1f1f1f] dark:text-zinc-200">{t("host_how_many_floors")}</label>
-                      <div className="flex items-center sm:gap-3 gap-1 min-w-[86px]">
-                        <button
-                          type="button"
-                          onClick={() => setBuildingFloors?.(Math.max(1, (buildingFloors || 1) - 1))}
-                          className="group w-8 h-8 rounded-full border border-[#1F1F1F] dark:border-zinc-700 bg-white dark:bg-zinc-800 flex items-center justify-center text-xl font-normal text-[#1F1F1F] dark:text-zinc-100 hover:bg-[#1F1F1F] hover:text-white dark:hover:bg-zinc-700 dark:hover:border-zinc-600 cursor-pointer transition-all duration-300"
-                        >
-                          <Image src="/images/icons/minus-icon.svg" alt="Decrease floors" width={14} height={14} className="size-4 object-contain dark:invert group-hover:invert" />
-                        </button>
-                        <span className="w-5 text-center text-base font-normal text-[#1F1F1F] dark:text-zinc-100">{buildingFloors || 1}</span>
-                        <button
-                          type="button"
-                          onClick={() => setBuildingFloors?.((buildingFloors || 1) + 1)}
-                          className="group w-8 h-8 rounded-full border border-[#1F1F1F] dark:border-zinc-700 bg-white dark:bg-zinc-800 flex items-center justify-center text-xl font-normal text-[#1F1F1F] dark:text-zinc-100 hover:bg-[#1F1F1F] hover:text-white dark:hover:bg-zinc-700 dark:hover:border-zinc-600 cursor-pointer transition-all duration-300"
-                        >
-                          <Image src="/images/icons/Plus.svg" alt="Increase floors" width={14} height={14} className="size-4 object-contain dark:invert group-hover:invert" />
-                        </button>
+                    {/* 4. How many floors in the building? */}
+                    {classificationRules.showBuildingFloors && (
+                      <div className="flex sm:flex-row flex-col sm:items-center items-start justify-between gap-5">
+                        <label className="text-base font-normal text-[#1f1f1f] dark:text-zinc-200">
+                          {t("host_how_many_floors_question", "How many floors in the building?")}
+                        </label>
+                        <div className="flex items-center sm:gap-3 gap-1 min-w-[86px]">
+                          <button
+                            type="button"
+                            disabled={(buildingFloors || 1) <= 1}
+                            onClick={() => {
+                              const next = Math.max(1, (buildingFloors || 1) - 1);
+                              setBuildingFloors?.(next);
+                              if ((listingFloor ?? 0) > next) {
+                                setListingFloor?.(next);
+                              }
+                            }}
+                            aria-label="Decrease floors"
+                            className="group w-8 h-8 rounded-full border border-[#1F1F1F] dark:border-zinc-700 bg-white dark:bg-zinc-800 flex items-center justify-center text-xl font-normal text-[#1F1F1F] dark:text-zinc-100 hover:bg-[#1F1F1F] hover:text-white dark:hover:bg-zinc-700 dark:hover:border-zinc-600 cursor-pointer transition-all duration-300 disabled:opacity-40 disabled:cursor-not-allowed"
+                          >
+                            <Image src="/images/icons/minus-icon.svg" alt="Decrease floors" width={14} height={14} className="size-4 object-contain dark:invert group-hover:invert" />
+                          </button>
+                          <span className="w-6 text-center text-base font-normal text-[#1F1F1F] dark:text-zinc-100 tabular-nums">{buildingFloors || 1}</span>
+                          <button
+                            type="button"
+                            disabled={(buildingFloors || 1) >= 200}
+                            onClick={() => setBuildingFloors?.(Math.min(200, (buildingFloors || 1) + 1))}
+                            aria-label="Increase floors"
+                            className="group w-8 h-8 rounded-full border border-[#1F1F1F] dark:border-zinc-700 bg-white dark:bg-zinc-800 flex items-center justify-center text-xl font-normal text-[#1F1F1F] dark:text-zinc-100 hover:bg-[#1F1F1F] hover:text-white dark:hover:bg-zinc-700 dark:hover:border-zinc-600 cursor-pointer transition-all duration-300 disabled:opacity-40 disabled:cursor-not-allowed"
+                          >
+                            <Image src="/images/icons/Plus.svg" alt="Increase floors" width={14} height={14} className="size-4 object-contain dark:invert group-hover:invert" />
+                          </button>
+                        </div>
                       </div>
-                    </div>
+                    )}
 
                     {/* 5. Which floor is the listing on? */}
                     <div className="flex sm:flex-row flex-col sm:items-center items-start justify-between gap-5">
-                      <label className="text-base font-normal text-[#1f1f1f] dark:text-zinc-200">{t("host_which_floor")}</label>
+                      <div>
+                        <label className="text-base font-normal text-[#1f1f1f] dark:text-zinc-200">{t("host_which_floor", "Which floor is the listing on?")}</label>
+                        {(listingFloor ?? 1) === 0 && (
+                          <p className="text-xs text-[#727272] dark:text-zinc-400 font-normal">Ground floor (0)</p>
+                        )}
+                      </div>
                       <div className="flex items-center sm:gap-3 gap-1 min-w-[86px]">
                         <button
                           type="button"
-                          onClick={() => setListingFloor?.(Math.max(0, (listingFloor || 1) - 1))}
-                          className="group w-8 h-8 rounded-full border border-[#1F1F1F] dark:border-zinc-700 bg-white dark:bg-zinc-800 flex items-center justify-center text-xl font-normal text-[#1F1F1F] dark:text-zinc-100 hover:bg-[#1F1F1F] hover:text-white dark:hover:bg-zinc-700 dark:hover:border-zinc-600 cursor-pointer transition-all duration-300"
+                          disabled={(listingFloor ?? 0) <= 0}
+                          onClick={() => setListingFloor?.(Math.max(0, (listingFloor ?? 1) - 1))}
+                          aria-label="Decrease floor"
+                          className="group w-8 h-8 rounded-full border border-[#1F1F1F] dark:border-zinc-700 bg-white dark:bg-zinc-800 flex items-center justify-center text-xl font-normal text-[#1F1F1F] dark:text-zinc-100 hover:bg-[#1F1F1F] hover:text-white dark:hover:bg-zinc-700 dark:hover:border-zinc-600 cursor-pointer transition-all duration-300 disabled:opacity-40 disabled:cursor-not-allowed"
                         >
                           <Image src="/images/icons/minus-icon.svg" alt="Decrease floor" width={14} height={14} className="size-4 object-contain dark:invert group-hover:invert" />
                         </button>
-                          <span className="w-5 text-center text-base font-normal text-[#1F1F1F] dark:text-zinc-100">{listingFloor ?? 1}</span>
+                        <span className="w-6 text-center text-base font-normal text-[#1F1F1F] dark:text-zinc-100 tabular-nums">{listingFloor ?? 1}</span>
                         <button
                           type="button"
-                          onClick={() => setListingFloor?.((listingFloor || 0) + 1)}
-                          className="group w-8 h-8 rounded-full border border-[#1F1F1F] dark:border-zinc-700 bg-white dark:bg-zinc-800 flex items-center justify-center text-xl font-normal text-[#1F1F1F] dark:text-zinc-100 hover:bg-[#1F1F1F] hover:text-white dark:hover:bg-zinc-700 dark:hover:border-zinc-600 cursor-pointer transition-all duration-300"
+                          disabled={(listingFloor ?? 0) >= normalizedFloorCap}
+                          onClick={() => setListingFloor?.(Math.min(normalizedFloorCap, (listingFloor ?? 0) + 1))}
+                          aria-label="Increase floor"
+                          className="group w-8 h-8 rounded-full border border-[#1F1F1F] dark:border-zinc-700 bg-white dark:bg-zinc-800 flex items-center justify-center text-xl font-normal text-[#1F1F1F] dark:text-zinc-100 hover:bg-[#1F1F1F] hover:text-white dark:hover:bg-zinc-700 dark:hover:border-zinc-600 cursor-pointer transition-all duration-300 disabled:opacity-40 disabled:cursor-not-allowed"
                         >
                           <Image src="/images/icons/Plus.svg" alt="Increase floor" width={14} height={14} className="size-4 object-contain dark:invert group-hover:invert" />
                         </button>
@@ -908,77 +888,87 @@ export function PropertyDetailsViews({
                   </>
                 ) : (
                   <>
-                    {/* Standalone House / Villa fields */}
-                    <div className="flex sm:flex-row flex-col sm:items-center items-start justify-between gap-5">
-                      <div className="space-y-0.5">
-                        <p className="text-base text-[#1F1F1F] dark:text-zinc-100 font-normal">{t("host_how_many_floors")}</p>
+                    {/* Standalone House / Villa / Unique Space fields */}
+                    {classificationRules.showBuildingFloors && (
+                      <div className="flex sm:flex-row flex-col sm:items-center items-start justify-between gap-5">
+                        <div className="space-y-0.5">
+                          <p className="text-base text-[#1F1F1F] dark:text-zinc-100 font-normal">
+                            {t("host_how_many_floors_question", "How many floors in the building?")}
+                          </p>
+                        </div>
+                        <div className="flex items-center sm:gap-3 gap-1 min-w-[86px]">
+                          <button
+                            type="button"
+                            disabled={(buildingFloors || 1) <= 1}
+                            onClick={() => setBuildingFloors?.(Math.max(1, (buildingFloors || 1) - 1))}
+                            aria-label="Decrease floors"
+                            className="group w-8 h-8 rounded-full border border-[#1F1F1F] dark:border-zinc-700 bg-white dark:bg-zinc-800 flex items-center justify-center text-xl font-normal text-[#1F1F1F] dark:text-zinc-100 hover:bg-[#1F1F1F] hover:text-white dark:hover:bg-zinc-700 dark:hover:border-zinc-600 cursor-pointer transition-all duration-300 disabled:opacity-40 disabled:cursor-not-allowed"
+                          >
+                            <Image src="/images/icons/minus-icon.svg" alt="Decrease floors" width={14} height={14} className="size-4 object-contain dark:invert group-hover:invert" />
+                          </button>
+                          <span className="w-6 text-center text-base font-normal text-[#1F1F1F] dark:text-zinc-100 tabular-nums">{buildingFloors || 1}</span>
+                          <button
+                            type="button"
+                            disabled={(buildingFloors || 1) >= 200}
+                            onClick={() => setBuildingFloors?.(Math.min(200, (buildingFloors || 1) + 1))}
+                            aria-label="Increase floors"
+                            className="group w-8 h-8 rounded-full border border-[#1F1F1F] dark:border-zinc-700 bg-white dark:bg-zinc-800 flex items-center justify-center text-xl font-normal text-[#1F1F1F] dark:text-zinc-100 hover:bg-[#1F1F1F] hover:text-white dark:hover:bg-zinc-700 dark:hover:border-zinc-600 cursor-pointer transition-all duration-300 disabled:opacity-40 disabled:cursor-not-allowed"
+                          >
+                            <Image src="/images/icons/Plus.svg" alt="Increase floors" width={14} height={14} className="size-4 object-contain dark:invert group-hover:invert" />
+                          </button>
+                        </div>
                       </div>
-                      <div className="flex items-center sm:gap-3 gap-1 min-w-[86px]">
-                        <button
-                          type="button"
-                          onClick={() => setBuildingFloors?.(Math.max(1, (buildingFloors || 1) - 1))}
-                          className="group w-8 h-8 rounded-full border border-[#1F1F1F] dark:border-zinc-700 bg-white dark:bg-zinc-800 flex items-center justify-center text-xl font-normal text-[#1F1F1F] dark:text-zinc-100 hover:bg-[#1F1F1F] hover:text-white dark:hover:bg-zinc-700 dark:hover:border-zinc-600 cursor-pointer transition-all duration-300"
-                        >
-                          <Image src="/images/icons/minus-icon.svg" alt="Decrease floors" width={14} height={14} className="size-4 object-contain dark:invert group-hover:invert" />
-                        </button>
-                            <span className="w-5 text-center text-base font-normal text-[#1F1F1F] dark:text-zinc-100">{buildingFloors || 1}</span>
-                        <button
-                          type="button"
-                          onClick={() => setBuildingFloors?.((buildingFloors || 1) + 1)}
-                          className="group w-8 h-8 rounded-full border border-[#1F1F1F] dark:border-zinc-700 bg-white dark:bg-zinc-800 flex items-center justify-center text-xl font-normal text-[#1F1F1F] dark:text-zinc-100 hover:bg-[#1F1F1F] hover:text-white dark:hover:bg-zinc-700 dark:hover:border-zinc-600 cursor-pointer transition-all duration-300"
-                        >
-                          <Image src="/images/icons/Plus.svg" alt="Increase floors" width={14} height={14} className="size-4 object-contain dark:invert group-hover:invert" />
-                        </button>
-                      </div>
-                    </div>
+                    )}
 
-                    <div className="flex sm:flex-row flex-col sm:items-center items-start justify-between gap-5">
-                      <div className="space-y-0.5">
-                        <p className="text-base text-[#1F1F1F] dark:text-zinc-100 font-normal">{t("host_private_exterior_door")}</p>
-                      </div>
-                      <div className="flex items-center gap-3 min-w-[86px]">
-                        <button
-                          type="button"
-                          onClick={() => setPrivateEntrance?.(false)}
-                          aria-label="No"
-                          className={`group w-8 h-8 rounded-full border flex items-center justify-center cursor-pointer transition-all duration-300 ${privateEntrance === false
-                            ? "bg-[#FCDF9C] dark:bg-amber-400 border-[#FCDF9C] dark:border-amber-400 hover:bg-[#1f1f1f] hover:border-[#1f1f1f] dark:hover:bg-[#1f1f1f] dark:hover:border-[#1f1f1f]"
-                            : "bg-white dark:bg-zinc-800 border-[#1F1F1F] dark:border-zinc-700 hover:bg-[#1f1f1f] hover:border-[#1f1f1f] dark:hover:bg-[#1f1f1f] dark:hover:border-[#1f1f1f]"
-                            }`}
-                        >
-                          <Image
-                            src="/images/icons/close-icon.svg"
-                            alt="No"
-                            width={12}
-                            height={12}
-                            className={`size-3 object-contain transition-all duration-300 group-hover:brightness-0 group-hover:invert ${privateEntrance === false ? "" : "dark:invert"
+                    {classificationRules.supportsPrivateEntrance && (
+                      <div className="flex sm:flex-row flex-col sm:items-center items-start justify-between gap-5">
+                        <div className="space-y-0.5">
+                          <p className="text-base text-[#1F1F1F] dark:text-zinc-100 font-normal">{t("host_private_exterior_door")}</p>
+                        </div>
+                        <div className="flex items-center gap-3 min-w-[86px]">
+                          <button
+                            type="button"
+                            onClick={() => setPrivateEntrance?.(false)}
+                            aria-label="No"
+                            className={`group w-8 h-8 rounded-full border flex items-center justify-center cursor-pointer transition-all duration-300 ${privateEntrance === false
+                              ? "bg-[#FCDF9C] dark:bg-amber-400 border-[#FCDF9C] dark:border-amber-400 hover:bg-[#1f1f1f] hover:border-[#1f1f1f] dark:hover:bg-[#1f1f1f] dark:hover:border-[#1f1f1f]"
+                              : "bg-white dark:bg-zinc-800 border-[#1F1F1F] dark:border-zinc-700 hover:bg-[#1f1f1f] hover:border-[#1f1f1f] dark:hover:bg-[#1f1f1f] dark:hover:border-[#1f1f1f]"
                               }`}
-                          />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setPrivateEntrance?.(true)}
-                          aria-label="Yes"
-                          className={`group w-8 h-8 rounded-full border flex items-center justify-center cursor-pointer transition-all duration-300 ${privateEntrance === true
-                            ? "bg-[#FCDF9C] dark:bg-amber-400 border-[#FCDF9C] dark:border-amber-400 hover:bg-[#1f1f1f] hover:border-[#1f1f1f] dark:hover:bg-[#1f1f1f] dark:hover:border-[#1f1f1f]"
-                            : "bg-white dark:bg-zinc-800 border-[#1F1F1F] dark:border-zinc-700 hover:bg-[#1f1f1f] hover:border-[#1f1f1f] dark:hover:bg-[#1f1f1f] dark:hover:border-[#1f1f1f]"
-                            }`}
-                        >
-                          <Image
-                            src="/images/icons/right-mark.svg"
-                            alt="Yes"
-                            width={12}
-                            height={12}
-                            className={`size-3 object-contain transition-all duration-300 group-hover:brightness-0 group-hover:invert ${privateEntrance === true ? "" : "dark:invert"
+                          >
+                            <Image
+                              src="/images/icons/close-icon.svg"
+                              alt="No"
+                              width={12}
+                              height={12}
+                              className={`size-3 object-contain transition-all duration-300 group-hover:brightness-0 group-hover:invert ${privateEntrance === false ? "" : "dark:invert"
+                                }`}
+                            />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setPrivateEntrance?.(true)}
+                            aria-label="Yes"
+                            className={`group w-8 h-8 rounded-full border flex items-center justify-center cursor-pointer transition-all duration-300 ${privateEntrance === true
+                              ? "bg-[#FCDF9C] dark:bg-amber-400 border-[#FCDF9C] dark:border-amber-400 hover:bg-[#1f1f1f] hover:border-[#1f1f1f] dark:hover:bg-[#1f1f1f] dark:hover:border-[#1f1f1f]"
+                              : "bg-white dark:bg-zinc-800 border-[#1F1F1F] dark:border-zinc-700 hover:bg-[#1f1f1f] hover:border-[#1f1f1f] dark:hover:bg-[#1f1f1f] dark:hover:border-[#1f1f1f]"
                               }`}
-                          />
-                        </button>
+                          >
+                            <Image
+                              src="/images/icons/right-mark.svg"
+                              alt="Yes"
+                              width={12}
+                              height={12}
+                              className={`size-3 object-contain transition-all duration-300 group-hover:brightness-0 group-hover:invert ${privateEntrance === true ? "" : "dark:invert"
+                                }`}
+                            />
+                          </button>
+                        </div>
                       </div>
-                    </div>
+                    )}
                   </>
                 )}
 
-                {/* 6. Year built */}
+                {/* 6. Year built (optional, no unsupported future years) */}
                 <div className="w-full space-y-2">
                   <label className="block text-base font-normal text-[#1F1F1F] dark:text-zinc-100">
                     {t("host_year_built")}
@@ -995,7 +985,12 @@ export function PropertyDetailsViews({
                       <option value="" className="text-[#727272] dark:text-zinc-400 bg-white dark:bg-zinc-800">
                         {t("host_select_year_optional")}
                       </option>
-                      {["2026", "2025", "2024", "2023", "2022", "2021", "2020", "2018", "2015", "2010", "2005", "2000", "1995", "1990", "1980"].map((yr) => (
+                      {hasSelectedYearOutsideDropdown && (
+                        <option value={yearBuilt} className="text-[#1F1F1F] dark:text-zinc-100 bg-white dark:bg-zinc-800">
+                          {yearBuilt}
+                        </option>
+                      )}
+                      {yearBuiltOptions.map((yr) => (
                         <option key={yr} value={yr} className="text-[#1F1F1F] dark:text-zinc-100 bg-white dark:bg-zinc-800">
                           {yr}
                         </option>
@@ -1018,19 +1013,20 @@ export function PropertyDetailsViews({
                   </div>
                 </div>
 
-                {/* 7. Property size & Unit */}
+                {/* 7. Property size & Unit (supports decimal values, preserves existing unit) */}
                 <div className="space-y-2">
                   <div className="grid max-w-md grid-cols-1 gap-5 sm:grid-cols-2 sm:gap-4">
                     <div className="space-y-2">
                       <label className="block text-base font-normal text-[#1F1F1F] dark:text-zinc-100">{t("host_property_size")}</label>
                       <input
                         type="number"
+                        step="any"
                         value={propertySize}
                         onChange={(e) => setPropertySize?.(e.target.value)}
-                        placeholder="e.g. 120"
-                        min={1}
-                        max={50000}
-                        className="min-h-[56px] w-full rounded-lg border border-[#727272] dark:border-zinc-700 bg-white dark:bg-zinc-800 px-4 text-base font-normal text-[#727272] dark:text-zinc-100 placeholder:text-[#727272] dark:placeholder:text-[#727272] outline-none transition-colors shadow-2xs focus:border-[#1F1F1F] dark:focus:border-zinc-500 sm:h-11 sm:px-3"
+                        placeholder="e.g. 120.5"
+                        min={0.1}
+                        max={100000}
+                        className="min-h-[56px] w-full rounded-lg border border-[#727272] dark:border-zinc-700 bg-white dark:bg-zinc-800 px-4 text-base font-normal text-[#1F1F1F] dark:text-zinc-100 placeholder:text-[#727272] dark:placeholder:text-zinc-400 outline-none transition-colors shadow-2xs focus:border-[#1F1F1F] dark:focus:border-zinc-500 sm:h-11 sm:px-3"
                       />
                     </div>
                     <div className="space-y-2">
@@ -1039,10 +1035,13 @@ export function PropertyDetailsViews({
                         <select
                           value={propertySizeUnit}
                           onChange={(e) => setPropertySizeUnit?.(e.target.value)}
-                          className="min-h-[56px] w-full appearance-none rounded-lg border border-[#727272] dark:border-zinc-700 bg-white dark:bg-zinc-800 px-4 pr-10 text-base font-normal text-[#727272] dark:text-zinc-100 outline-none transition-colors shadow-2xs focus:border-[#1F1F1F] dark:focus:border-zinc-500 sm:h-11 sm:px-3 sm:pr-8"
+                          className="min-h-[56px] w-full appearance-none rounded-lg border border-[#727272] dark:border-zinc-700 bg-white dark:bg-zinc-800 px-4 pr-10 text-base font-normal text-[#1F1F1F] dark:text-zinc-100 outline-none transition-colors shadow-2xs focus:border-[#1F1F1F] dark:focus:border-zinc-500 sm:h-11 sm:px-3 sm:pr-8"
                         >
-                          <option value="SQM">SQM (m²)</option>
-                          <option value="SQFT">SQFT (sq ft)</option>
+                          {PROPERTY_SIZE_UNITS.map((unit) => (
+                            <option key={unit.code} value={unit.code}>
+                              {unit.label}
+                            </option>
+                          ))}
                         </select>
                         <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-3 text-[#727272] dark:text-zinc-300">
                           <svg width="14" height="8" viewBox="0 0 16 9" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -1052,33 +1051,57 @@ export function PropertyDetailsViews({
                       </div>
                     </div>
                   </div>
-                  <p className="pt-0.5 text-xs font-normal text-[#727272] dark:text-[#727272]">
-                    {t("host_property_size_desc")}
+                  <p className="pt-0.5 text-xs font-normal text-[#727272] dark:text-zinc-400">
+                    {t("host_property_size_desc", "The amount of indoor space that's available to guests.")}
                   </p>
                 </div>
               </div>
 
-              {/* 8. Category Information */}
+              {/* 8. Category Summary Card */}
               <div className="grid grid-cols-1 gap-6 pt-8 sm:grid-cols-[minmax(0,1fr)_20.25rem] sm:items-end">
                 <div className="space-y-3">
                   <h3 className="text-2xl font-medium text-[#1F1F1F] dark:text-zinc-100">{t("host_your_category")}</h3>
-                  <p className="text-base font-normal leading-relaxed text-[#727272] dark:text-[#727272] mb-0">
+                  <p className="text-base font-normal leading-relaxed text-[#727272] dark:text-zinc-400 mb-0">
                     {t("host_your_category_desc")}
                   </p>
-                  <button type="button" className="text-base font-normal text-[#1F1F1F] dark:text-zinc-100 underline underline-offset-2 hover:text-[#727272] dark:hover:text-amber-400 transition-all duration-300">{t("host_learn_more", "Learn more")}</button>
                 </div>
-                <div className="flex min-h-12 items-center rounded-lg bg-zinc-100 dark:bg-zinc-800/80 px-5 text-base font-normal text-[#1F1F1F] dark:text-zinc-200 sm:min-h-[140px] sm:rounded-[24px]">
-                  {t("host_not_part_of_part")}
+                <div className="flex min-h-12 flex-col justify-center gap-1 rounded-lg bg-zinc-100 dark:bg-zinc-800/80 px-5 py-4 text-base font-normal text-[#1F1F1F] dark:text-zinc-200 sm:min-h-[140px] sm:rounded-[24px]">
+                  <span className="text-xs uppercase tracking-wider text-[#727272] dark:text-zinc-400 font-medium">
+                    {classificationRules.categoryCode
+                      ? getPropertyCategoryLabel(classificationRules.categoryCode, t)
+                      : "Category"}
+                  </span>
+                  <span className="text-base font-medium text-[#1F1F1F] dark:text-zinc-100">
+                    {classificationRules.selectedPropertyType && classificationRules.selectedListingTypeCode
+                      ? formatListingClassificationLabel({
+                          listingType: classificationRules.selectedListingTypeCode,
+                          propertyType: classificationRules.selectedPropertyType.code,
+                          placeCategory: classificationRules.categoryCode,
+                          t,
+                        })
+                      : "Complete your selections"}
+                  </span>
+                  {classificationRules.showsTotalPropertyRooms && totalPropertyRoomsRange && (
+                    <span className="text-xs text-[#727272] dark:text-zinc-400 font-normal">
+                      {getTotalPropertyRoomsRangeLabel(totalPropertyRoomsRange)} total property rooms
+                    </span>
+                  )}
                 </div>
               </div>
+
+              {propertyTypeValidationError && (
+                <p className="text-sm text-rose-600 dark:text-rose-400 font-normal">
+                  {propertyTypeValidationError}
+                </p>
+              )}
 
               {/* Save Button */}
               <div className="pt-4">
                 <button
                   type="button"
-                  disabled={isSaving}
+                  disabled={isPropertyTypeSaveDisabled}
                   onClick={() => handleSaveSection("propertyType")}
-                  className="inline-flex h-11 min-h-11 items-center justify-center rounded-full border border-transparent bg-[#FCDF9C] dark:bg-amber-400 dark:text-zinc-950 px-6 text-sm font-medium text-[#1F1F1F] transition-all duration-300 cursor-pointer hover:border-[#1F1F1F] hover:bg-[#1F1F1F] hover:text-white dark:hover:bg-zinc-700 dark:hover:text-white dark:hover:border-zinc-600 min-w-[136px] disabled:opacity-50"
+                  className="inline-flex h-11 min-h-11 items-center justify-center rounded-full border border-transparent bg-[#FCDF9C] dark:bg-amber-400 dark:text-zinc-950 px-6 text-sm font-medium text-[#1F1F1F] transition-all duration-300 cursor-pointer hover:border-[#1F1F1F] hover:bg-[#1F1F1F] hover:text-white dark:hover:bg-zinc-700 dark:hover:text-white dark:hover:border-zinc-600 min-w-[136px] disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   {isSaving ? t("host_saving_btn") : t("host_save_btn")}
                 </button>

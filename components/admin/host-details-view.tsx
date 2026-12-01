@@ -10,6 +10,7 @@ import { DashboardPlusAccessPanel } from "@/components/admin/dashboard-plus-acce
 import { HostPermissionsTab } from "@/components/admin/host-permissions-tab";
 import type { HostDetailsData } from "@/services/admin.service";
 import { useCurrency } from "@/lib/currency-context";
+import { formatListingClassificationLabel } from "@/lib/constants/property-classification";
 
 export type HostDetailsDTO = HostDetailsData;
 type HostTab = "overview" | "listings" | "bookings" | "earnings" | "permissions" | "activity";
@@ -268,7 +269,10 @@ export function HostDetailsView({
                     {/* Type & Location */}
                     <td className="px-4 py-3.5">
                       <p className="font-medium text-muted-foreground">
-                        {listing.propertyType || "Home"} · {listing.listingType || "Entire place"}
+                        {formatListingClassificationLabel({
+                          propertyType: listing.propertyType,
+                          listingType: listing.listingType,
+                        })}
                       </p>
                       <p className="text-[11px] text-[var(--muted-foreground)] mt-0.5">
                         {[listing.city, listing.country].filter(Boolean).join(", ") || "Location unlisted"}

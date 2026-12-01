@@ -10,6 +10,7 @@ import {
   type PropertyCardPricingViewModel,
 } from "@/lib/booking/property-card-pricing";
 import { SuperhostBadge } from "@/components/badges/superhost-badge";
+import { getPropertyTypeLabel } from "@/lib/constants/listing-enums";
 
 export interface PropertyCardData {
   id: string;
@@ -237,7 +238,7 @@ function PropertyCardComponent({
             </span>
           ) : (
             <span className="mt-1 block truncate text-[11px] font-normal text-[#727272] sm:text-xs">
-              {guests ? t("home_up_to_guests", { count: guests }) : propertyType || "Stay"}
+              {guests ? t("home_up_to_guests", { count: guests }) : propertyType ? getPropertyTypeLabel(propertyType, t) : "Stay"}
             </span>
           )}
         </div>

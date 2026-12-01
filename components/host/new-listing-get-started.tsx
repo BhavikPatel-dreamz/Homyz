@@ -40,6 +40,17 @@ import { WIZARD_STEPS } from "./onboarding/wizard-steps";
 import type { BookingMode } from "@/lib/booking/booking-mode";
 import type { ListingDTO } from "@/services/mappers";
 import type { LicenseResult } from "./onboarding/step-license-approval";
+import {
+  MASTER_PROPERTY_TYPES,
+  getAllowedListingTypes,
+  getPropertyTypeLabel,
+  inferCategoryForPropertyType,
+  normalizeTotalPropertyRoomsRange,
+  resolveClassificationFieldRules,
+  resolveKnownListingTypeCode,
+  resolveKnownPropertyTypeCode,
+  resolvePropertyCategoryCode,
+} from "@/lib/constants/property-classification";
 
 type HostingType = "HOME" | "EXPERIENCE" | "SERVICE";
 
@@ -61,25 +72,6 @@ function isDiscountEnabled(value: unknown): boolean {
   if (!value || typeof value !== "object" || Array.isArray(value)) return false;
   return (value as { enabled?: unknown }).enabled !== false;
 }
-
-const RESTORED_PROPERTY_TYPE_LABELS: Record<string, string> = {
-  HOUSE: "House",
-  APARTMENT: "Apartment",
-  BARN: "Barn",
-  BED_AND_BREAKFAST: "Bed & breakfast",
-  BOAT: "Boat",
-  CABIN: "Cabin",
-  CAMPER_RV: "Camper / RV",
-  CASTLE: "Castle",
-  CONTAINER: "Container",
-  CYCLADIC_HOME: "Cycladic home",
-  DOME: "Dome",
-  EARTH_HOME: "Earth home",
-  FARM: "Farm",
-  GUEST_HOUSE: "Guest house",
-  HOTEL: "Hotel",
-  HOUSEBOAT: "Houseboat",
-};
 
 // Step Slugs for URL query parameter mapping derived from centralized config
 const STEP_SLUGS = WIZARD_STEPS.map((s) => s.slug);
@@ -171,8 +163,10 @@ export function NewListingGetStarted({
   const isFinalizingRef = useRef(false);
 
   // Selections & States
+  const [selectedPrimaryCategory, setSelectedPrimaryCategory] = useState<string>("");
   const [selectedCategory, setSelectedCategory] = useState<string>("");
   const [selectedPlaceType, setSelectedPlaceType] = useState<string>("");
+  const [totalPropertyRoomsRange, setTotalPropertyRoomsRange] = useState<string>("");
   const [selectedAmenities, setSelectedAmenities] = useState<string[]>([]);
   const [photos, setPhotos] = useState<string[]>([]);
   const [title, setTitle] = useState<string>("");
@@ -296,6 +290,24 @@ export function NewListingGetStarted({
     updateUrlForStep(targetStep, undefined, view);
   };
 
+  const resolvedPrimaryCategory = React.useMemo(
+    () =>
+      selectedCategory
+        ? inferCategoryForPropertyType(selectedCategory, selectedPrimaryCategory || null)
+        : resolvePropertyCategoryCode(selectedPrimaryCategory) ?? "HOUSE",
+    [selectedCategory, selectedPrimaryCategory],
+  );
+
+  const onboardingFieldRules = React.useMemo(
+    () =>
+      resolveClassificationFieldRules({
+        placeCategory: resolvedPrimaryCategory,
+        propertyType: selectedCategory || null,
+        listingType: selectedPlaceType || null,
+      }),
+    [resolvedPrimaryCategory, selectedCategory, selectedPlaceType],
+  );
+
   const buildDraftPayload = useCallback((currentStep: number, overrides?: { photos?: string[] }) => ({
     title: title.trim() || "Draft Listing",
     description: description.trim(),
@@ -305,8 +317,12 @@ export function NewListingGetStarted({
     bookingApprovalMode: bookingMode === "INSTANT_BOOK" ? "INSTANT" : "MANUAL",
     instantBook: bookingMode === "INSTANT_BOOK",
     hostingType,
+    placeCategory: selectedCategory ? resolvedPrimaryCategory : null,
     propertyType: selectedCategory || null,
     listingType: selectedPlaceType || null,
+    totalPropertyRoomsRange: onboardingFieldRules.showsTotalPropertyRooms
+      ? (totalPropertyRoomsRange || null)
+      : null,
     locationSearch: searchQuery.trim() || null,
     shortAddress: shortAddress.trim() || null,
     address: streetAddress.trim() || null,
@@ -364,11 +380,14 @@ export function NewListingGetStarted({
     photos,
     postalCode,
     price,
+    resolvedPrimaryCategory,
     selectedAmenities,
     selectedCategory,
     selectedDiscounts,
     selectedHighlights,
     selectedPlaceType,
+    totalPropertyRoomsRange,
+    onboardingFieldRules.showsTotalPropertyRooms,
     selectedSafety,
     searchQuery,
     showSpecificLocation,
@@ -382,8 +401,16 @@ export function NewListingGetStarted({
     switch (step) {
       case 2:
         return selectedCategory ? null : [t("wizard_req_property_type", "Choose the type of place you are hosting.")];
-      case 3:
-        return selectedPlaceType ? null : [t("wizard_req_listing_type", "Choose what guests will have.")];
+      case 3: {
+        const missing: string[] = [];
+        if (!selectedPlaceType) {
+          missing.push(t("wizard_req_listing_type", "Choose what guests will have."));
+        }
+        if (onboardingFieldRules.requiresTotalPropertyRooms && !totalPropertyRoomsRange) {
+          missing.push("Select how many rooms your property has in total.");
+        }
+        return missing.length > 0 ? missing : null;
+      }
       case 4:
         return null;
       case 5: {
@@ -524,7 +551,22 @@ export function NewListingGetStarted({
   // Keep category selection local. The explicit Next action creates the one
   // persisted draft only after this required step is confirmed.
   const handleSelectCategory = (catId: string) => {
-    setSelectedCategory(catId);
+    const resolvedProp = resolveKnownPropertyTypeCode(catId) ?? catId;
+    const nextPrimaryCat = inferCategoryForPropertyType(resolvedProp, selectedPrimaryCategory || null);
+    setSelectedCategory(resolvedProp);
+    setSelectedPrimaryCategory(nextPrimaryCat);
+    const allowed = getAllowedListingTypes(nextPrimaryCat, resolvedProp);
+    if (selectedPlaceType && !allowed.some((lt) => lt.code === selectedPlaceType)) {
+      setSelectedPlaceType("");
+    }
+    const nextRules = resolveClassificationFieldRules({
+      placeCategory: nextPrimaryCat,
+      propertyType: resolvedProp,
+      listingType: selectedPlaceType,
+    });
+    if (!nextRules.showsTotalPropertyRooms) {
+      setTotalPropertyRoomsRange("");
+    }
     setWizardError(null);
   };
 
@@ -695,11 +737,15 @@ export function NewListingGetStarted({
           throw new Error("This draft belongs to a different hosting flow.");
         }
 
-        const listingTypeLabels: Record<string, string> = {
-          ENTIRE_PLACE: "Entire place",
-          ROOM: "Private room",
-          SHARED_ROOM: "Shared room",
-        };
+        const resolvedProp = listing.propertyType
+          ? resolveKnownPropertyTypeCode(listing.propertyType) ?? listing.propertyType
+          : "";
+        const resolvedCat = resolvedProp
+          ? inferCategoryForPropertyType(resolvedProp, listing.placeCategory)
+          : resolvePropertyCategoryCode(listing.placeCategory) ?? "";
+        const resolvedList = listing.listingType
+          ? resolveKnownListingTypeCode(listing.listingType) ?? ""
+          : "";
         const discountValues = listing.discounts;
         const restoredDiscounts =
           discountValues && typeof discountValues === "object" && !Array.isArray(discountValues)
@@ -714,8 +760,12 @@ export function NewListingGetStarted({
 
         setDraftId(listing.id);
         if (listing.status) setListingStatus(listing.status);
-        setSelectedCategory(listing.propertyType ? RESTORED_PROPERTY_TYPE_LABELS[listing.propertyType] ?? "" : "");
-        setSelectedPlaceType(listing.listingType ? listingTypeLabels[listing.listingType] ?? "" : "");
+        setSelectedPrimaryCategory(resolvedCat);
+        setSelectedCategory(resolvedProp);
+        setSelectedPlaceType(resolvedList);
+        setTotalPropertyRoomsRange(
+          normalizeTotalPropertyRoomsRange(listing.totalPropertyRoomsRange) ?? "",
+        );
         setSelectedAmenities(listing.amenities ?? []);
         setPhotos(listing.photos ?? []);
         setTitle(listing.title === "Draft Listing" ? "" : listing.title);
@@ -824,109 +874,43 @@ export function NewListingGetStarted({
     return () => window.clearTimeout(timer);
   }, [buildDraftPayload, draftId, isSavingStep, queueDraftPatch, selectedCategory, step, t]);
 
-  const categories: PropertyCategory[] = [
-    {
-      id: "House",
-      label: "House",
-      icon: <Image src="/images/icons/house.svg" alt="" width={20} height={20} />,
-    },
-    {
-      id: "Apartment",
-      label: "Apartment",
-      icon: <Image src="/images/icons/apartment.svg" alt="" width={20} height={20} />,
-    },
-    {
-      id: "Barn",
-      label: "Barn",
-      icon: <Image src="/images/icons/barn.svg" alt="" width={20} height={20} />,
-    },
-    {
-      id: "Bed & breakfast",
-      label: "Bed & breakfast",
-      icon: <Image src="/images/icons/bed-breakfast.svg" alt="" width={20} height={20} />,
-    },
-    {
-      id: "Boat",
-      label: "Boat",
-      icon: <Image src="/images/icons/boat.svg" alt="" width={20} height={20} />,
-    },
-    {
-      id: "Cabin",
-      label: "Cabin",
-      icon: <Image src="/images/icons/cabin.svg" alt="" width={20} height={20} />,
-    },
-    {
-      id: "Camper / RV",
-      label: "Camper / RV",
-      icon: <Image src="/images/icons/camper-rv.svg" alt="" width={20} height={20} />,
-    },
-    {
-      id: "Castle",
-      label: "Castle",
-      icon: <Image src="/images/icons/castle.svg" alt="" width={20} height={20} />,
-    },
-    {
-      id: "Container",
-      label: "Container",
-      icon: <Image src="/images/icons/container.svg" alt="" width={20} height={20} />,
-    },
-    {
-      id: "Cycladic home",
-      label: "Cycladic home",
-      icon: <Image src="/images/icons/cycladic-home.svg" alt="" width={20} height={20} />,
-    },
-    {
-      id: "Dome",
-      label: "Dome",
-      icon: <Image src="/images/icons/dome.svg" alt="" width={20} height={20} />,
-    },
-    {
-      id: "Earth home",
-      label: "Earth home",
-      icon: <Image src="/images/icons/earth-home.svg" alt="" width={20} height={20} />,
-    },
-    {
-      id: "Farm",
-      label: "Farm",
-      icon: <Image src="/images/icons/farm.svg" alt="" width={20} height={20} />,
-    },
-    {
-      id: "Guest house",
-      label: "Guest house",
-      icon: <Image src="/images/icons/guest-house.svg" alt="" width={20} height={20} />,
-    },
-    {
-      id: "Hotel",
-      label: "Hotel",
-      icon: <Image src="/images/icons/hotel.svg" alt="" width={20} height={20} />,
-    },
-    {
-      id: "Houseboat",
-      label: "Houseboat",
-      icon: <Image src="/images/icons/houseboat.svg" alt="" width={20} height={20} />,
-    },
-  ];
+  const categories: PropertyCategory[] = React.useMemo(
+    () =>
+      MASTER_PROPERTY_TYPES.filter((pt) => pt.active && !pt.isLegacyPreserved).map((pt) => ({
+        id: pt.code,
+        label: getPropertyTypeLabel(pt.code, t),
+        icon: (
+          <Image
+            src={pt.onboardingIcon || "/images/icons/house.svg"}
+            alt=""
+            width={20}
+            height={20}
+          />
+        ),
+      })),
+    [t],
+  );
 
-  const placeTypes: PlaceTypeOption[] = [
-    {
-      id: "Entire place",
-      title: "An entire place",
-      description: "Guests have the whole place to themselves. This usually includes a bedroom, a bathroom, and a kitchen.",
-      icon: <Image src="/images/icons/house.svg" alt="" width={20} height={20} />,
-    },
-    {
-      id: "Private room",
-      title: "A room",
-      description: "Guests have their own private room for sleeping. Other areas could be shared.",
-      icon: <Image src="/images/icons/room.svg" alt="" width={24} height={24} />,
-    },
-    {
-      id: "Shared room",
-      title: "A shared room",
-      description: "Guests sleep in a bedroom or common area that may be shared with others.",
-      icon: <Image src="/images/icons/shared-room.svg" alt="" width={24} height={24} />,
-    },
-  ];
+  const placeTypes: PlaceTypeOption[] = React.useMemo(() => {
+    const allowed = selectedCategory
+      ? getAllowedListingTypes(resolvedPrimaryCategory, selectedCategory)
+      : getAllowedListingTypes("HOUSE", "HOME");
+    return allowed.map((lt) => {
+      const iconSrc =
+        lt.code === "ENTIRE_PLACE"
+          ? "/images/icons/house.svg"
+          : lt.code === "ROOM"
+            ? "/images/icons/room.svg"
+            : "/images/icons/shared-room.svg";
+      const iconSize = lt.code === "ENTIRE_PLACE" ? 20 : 24;
+      return {
+        id: lt.code,
+        title: lt.onboardingTitle,
+        description: lt.description,
+        icon: <Image src={iconSrc} alt="" width={iconSize} height={iconSize} />,
+      };
+    });
+  }, [resolvedPrimaryCategory, selectedCategory]);
 
   // Map position change handler
   const handleLocationChange = useCallback((lat: number, lng: number, details?: LocationDetails) => {
@@ -1060,6 +1044,10 @@ export function NewListingGetStarted({
           placeTypes={placeTypes}
           selectedPlaceType={selectedPlaceType}
           onSelectPlaceType={setSelectedPlaceType}
+          showTotalRooms={onboardingFieldRules.showsTotalPropertyRooms}
+          requireTotalRooms={onboardingFieldRules.requiresTotalPropertyRooms}
+          totalPropertyRoomsRange={totalPropertyRoomsRange}
+          onChangeTotalPropertyRoomsRange={setTotalPropertyRoomsRange}
           onBack={() => goToStep(2)}
           onNext={() => saveDraftAndGoToStep(4)}
           isLoading={isSavingStep}

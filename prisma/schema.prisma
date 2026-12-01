@@ -493,10 +493,11 @@ model Listing {
   locationSearch               String?
   shortAddress                 String?
   apartment                    String?
-  propertySize                 Int?
+  propertySize                 Float?
   propertySizeUnit             String?
   listingFloor                 Int?
   totalFloors                  Int?
+  totalPropertyRoomsRange      String?
   yearBuilt                    Int?
   yearRenovated                Int?
   privateEntrance              Boolean?
@@ -551,6 +552,8 @@ model Listing {
   removalReason                Json?
   languages                    String[]                          @default([])
   placeCategory                String?
+  legacyPropertyType           String?
+  classificationReviewRequired Boolean                           @default(false)
   smartPricing                 Boolean                           @default(false)
   smartPricingMinPrice         Int?
   smartPricingMaxPrice         Int?
@@ -612,6 +615,10 @@ model Listing {
   @@index([city])
   @@index([isGuestFavorite])
   @@index([licenseEligibilityStatus])
+  @@index([placeCategory])
+  @@index([propertyType])
+  @@index([listingType])
+  @@index([placeCategory, propertyType, listingType])
 }
 
 model ListingSearchRankingObservation {

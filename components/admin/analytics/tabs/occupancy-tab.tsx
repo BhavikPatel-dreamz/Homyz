@@ -6,6 +6,7 @@ import { AdminSectionHeader } from "@/components/admin/ui/admin-section-header";
 import { AnalyticsAreaChart } from "../charts/analytics-area-chart";
 import { AnalyticsDonutChart, type DonutSegment } from "../charts/analytics-donut-chart";
 import type { OccupancyAnalyticsData } from "@/services/admin-analytics/occupancy.service";
+import { getPropertyTypeLabel } from "@/lib/constants/property-classification";
 
 interface OccupancyTabProps {
   occupancyData: OccupancyAnalyticsData;
@@ -240,7 +241,7 @@ export function OccupancyTab({
               <tbody className="divide-y divide-zinc-100 font-normal text-zinc-700">
                 {byPropertyType.map((pt) => (
                   <tr key={pt.propertyType} className="hover:bg-zinc-50/40">
-                    <td className="p-3.5 font-medium text-zinc-900">{pt.propertyType}</td>
+                    <td className="p-3.5 font-medium text-zinc-900">{getPropertyTypeLabel(pt.propertyType)}</td>
                     <td className="p-3.5">{pt.listingsCount}</td>
                     <td className="p-3.5">{pt.bookedNights.toLocaleString()}</td>
                     <td className="p-3.5">{pt.bookableNights.toLocaleString()}</td>

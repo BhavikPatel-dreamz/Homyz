@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useLanguage } from "@/lib/i18n/language-context";
 import { formatBookingDate } from "@/lib/booking/booking-date";
 import { formatTime12h } from "@/lib/booking/booking-time";
+import { getPropertyTypeLabel } from "@/lib/constants/listing-enums";
 
 interface BookingStayInfoProps {
   bookingId: string;
@@ -79,7 +80,7 @@ export function BookingStayInfo({
         <div className="rounded-xl border border-white bg-white shadow-[0_2px_4px_0px_#00000040] p-4">
           <dt className="min-w-0 text-sm font-medium text-[#727272]">{t("booking_details_property", "Property")}</dt>
           <dd className="mt-1 font-medium text-[#1F1F1F]">{propertyName}</dd>
-          {propertyType && <p className="text-sm text-[#727272] font-normal mt-0.5 ">{propertyType}</p>}
+          {propertyType && <p className="text-sm text-[#727272] font-normal mt-0.5 ">{getPropertyTypeLabel(propertyType, t)}</p>}
         </div>
 
         <div className="rounded-xl border border-white bg-white shadow-[0_2px_4px_0px_#00000040] p-4">

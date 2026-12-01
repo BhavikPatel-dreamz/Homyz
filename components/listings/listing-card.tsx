@@ -18,7 +18,7 @@ import {
 } from "@/lib/booking/property-card-pricing";
 import { SuperhostBadge } from "@/components/badges/superhost-badge";
 
-import { propertyTypeLabel } from "@/lib/constants/listing-enums";
+import { formatListingClassificationLabel, getPropertyTypeLabel } from "@/lib/constants/listing-enums";
 
 // ─── Discount Helpers ──────────────────────────────────────────────────────────
 type DiscountEntry =
@@ -295,11 +295,17 @@ export function ListingCard({
     ? `${listing.city}${listing.country ? `, ${listing.country}` : ""}`
     : listing.country || "";
 
-  const formattedPropertyType = propertyTypeLabel(listing.propertyType, t);
+  const formattedClassification = listing.listingType
+    ? formatListingClassificationLabel({
+        listingType: listing.listingType,
+        propertyType: listing.propertyType,
+        t,
+      })
+    : getPropertyTypeLabel(listing.propertyType, t);
 
-  // Primary heading: "Flat in Dubai", "Apartment in Riyadh", etc.
+  // Primary heading: "Entire rental unit in Dubai", "Room in a villa in Bali", etc.
   const primaryHeading = listing.city
-    ? t("listings_stay_in", { propertyType: formattedPropertyType || t("home_search_where", undefined, "Stay"), city: listing.city }, `${formattedPropertyType || "Stay"} in ${listing.city}`)
+    ? t("listings_stay_in", { propertyType: formattedClassification || t("home_search_where", undefined, "Stay"), city: listing.city }, `${formattedClassification || "Stay"} in ${listing.city}`)
     : listing.title || t("host_untitled_listing", "Untitled property");
 
   // Secondary subtitle: full descriptive title or location
@@ -328,7 +334,7 @@ export function ListingCard({
   if (roomSpecs.length === 0) {
     const guestVal = listing.guests ?? 1;
     roomSpecs.push(
-      `${formattedPropertyType || "Home"} | ${guestVal} ${guestVal === 1 ? t("home_guest_one", { count: guestVal }, "1 guest") : t("home_guest_many", { count: guestVal }, `${guestVal} guests`)}`
+      `${formattedClassification || "Home"} | ${guestVal} ${guestVal === 1 ? t("home_guest_one", { count: guestVal }, "1 guest") : t("home_guest_many", { count: guestVal }, `${guestVal} guests`)}`
     );
   }
   const specsText = roomSpecs.join(" | ");

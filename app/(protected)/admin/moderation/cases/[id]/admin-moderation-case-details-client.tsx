@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FormEvent, useEffect, useState } from "react";
 import { ModalOverlay } from "@/components/ui/modal-overlay";
+import { formatListingClassificationLabel } from "@/lib/constants/property-classification";
 
 type Details = any;
 const dateTime = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeStyle: "short" });
@@ -1535,7 +1536,10 @@ function TargetPreview({ targetType, data }: { targetType: string; data: any }) 
             </p>
             <p className="text-slate-700">
               <span className="font-medium text-slate-500">Type: </span>
-              {data.propertyType || "Property"} · {data.listingType || "Entire place"}
+              {formatListingClassificationLabel({
+                propertyType: data.propertyType,
+                listingType: data.listingType,
+              })}
             </p>
             <p className="text-slate-700">
               <span className="font-medium text-slate-500">Location: </span>

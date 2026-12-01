@@ -36,6 +36,16 @@ import {
 } from "@/lib/search/flexible-stays";
 import { isSaudiArabia } from "@/lib/location/address-countries";
 import { normalizeCountry } from "@/lib/location/country-normalization";
+import {
+  expandPropertyTypeFilterTerms,
+  inferCategoryForPropertyType,
+  isClassificationCombinationValid,
+  normalizeTotalPropertyRoomsRange,
+  resolveClassificationFieldRules,
+  resolveKnownListingTypeCode,
+  resolveKnownPropertyTypeCode,
+  resolvePropertyCategoryCode,
+} from "@/lib/constants/property-classification";
 
 import { auditService } from "./audit.service";
 import { qualificationService } from "./qualification.service";
@@ -95,7 +105,7 @@ const REQUIRED_SAFETY_RESPONSES = [
 const REAPPROVAL_FIELDS = new Set<keyof UpdateListingInput>([
   "title", "description", "descriptionSections", "price", "smartPricing",
   "smartPricingMinPrice", "smartPricingMaxPrice", "hostingType", "placeCategory",
-  "propertyType", "listingType", "locationSearch", "shortAddress", "address",
+  "propertyType", "listingType", "totalPropertyRoomsRange", "locationSearch", "shortAddress", "address",
   "neighborhoodDescription", "gettingAround", "apartment", "city", "district",
   "postalCode", "country", "latitude", "longitude", "showExactLocation", "guests",
   "bedrooms", "beds", "bathrooms", "propertySize", "propertySizeUnit",
@@ -245,8 +255,10 @@ async function getPublicCardsByIds(listingIds: string[], maxItems = 12): Promise
 }
 
 function getPublishReadiness(listing: {
+  placeCategory?: string | null;
   propertyType: string | null;
   listingType: string | null;
+  totalPropertyRoomsRange?: string | null;
   address: string | null;
   city: string | null;
   country: string | null;
@@ -268,6 +280,22 @@ function getPublishReadiness(listing: {
   const missing: string[] = [];
   if (!listing.propertyType) missing.push("propertyType");
   if (!listing.listingType) missing.push("listingType");
+  if (listing.propertyType) {
+    const check = isClassificationCombinationValid({
+      placeCategory: listing.placeCategory,
+      propertyType: listing.propertyType,
+      listingType: listing.listingType,
+    });
+    if (!check.valid) missing.push("propertyType");
+    const rules = resolveClassificationFieldRules({
+      placeCategory: check.resolvedCategory ?? listing.placeCategory,
+      propertyType: check.resolvedPropertyType ?? listing.propertyType,
+      listingType: check.resolvedListingType ?? listing.listingType,
+    });
+    if (rules.requiresTotalPropertyRooms && !listing.totalPropertyRoomsRange) {
+      missing.push("totalPropertyRoomsRange");
+    }
+  }
   if (!listing.address || !listing.city || !listing.country) missing.push("address");
   if (listing.latitude === null || listing.longitude === null) missing.push("coordinates");
   if (listing.guests < 1 || listing.bedrooms < 0 || listing.beds < 1 || listing.bathrooms < 0) {
@@ -373,6 +401,7 @@ export type PublicSearchFilters = {
   children?: number;
   infants?: number;
   pets?: number;
+  placeCategory?: string;
   propertyType?: string;
   propertyTypes?: string[];
   listingType?: string;
@@ -632,25 +661,65 @@ async function searchPublicListings(
     });
   }
 
-  if (filters.propertyTypes && filters.propertyTypes.length > 0) {
+  if (filters.placeCategory && filters.placeCategory.trim()) {
+    const { categoryCodes, propertyTypeValues } = expandPropertyTypeFilterTerms(filters.placeCategory);
     modalFilterClauses.push({
-      propertyType: { in: filters.propertyTypes, mode: "insensitive" },
-    });
-  } else if (filters.propertyType && filters.propertyType.trim()) {
-    modalFilterClauses.push({
-      propertyType: { equals: filters.propertyType.trim(), mode: "insensitive" },
+      OR: [
+        ...(categoryCodes.length ? [{ placeCategory: { in: categoryCodes, mode: "insensitive" as const } }] : []),
+        ...(propertyTypeValues.length ? [{ propertyType: { in: propertyTypeValues, mode: "insensitive" as const } }] : []),
+      ],
     });
   }
 
+  if (filters.propertyTypes && filters.propertyTypes.length > 0) {
+    const categoryCodes = new Set<string>();
+    const propertyTypeValues = new Set<string>();
+    for (const rawTerm of filters.propertyTypes) {
+      const expanded = expandPropertyTypeFilterTerms(rawTerm);
+      expanded.categoryCodes.forEach((code) => categoryCodes.add(code));
+      expanded.propertyTypeValues.forEach((val) => propertyTypeValues.add(val));
+    }
+    const orClauses: Prisma.ListingWhereInput[] = [];
+    if (propertyTypeValues.size > 0) {
+      orClauses.push({ propertyType: { in: [...propertyTypeValues], mode: "insensitive" } });
+    }
+    if (categoryCodes.size > 0) {
+      orClauses.push({ placeCategory: { in: [...categoryCodes], mode: "insensitive" } });
+    }
+    if (orClauses.length > 0) {
+      modalFilterClauses.push(orClauses.length === 1 ? orClauses[0] : { OR: orClauses });
+    }
+  } else if (filters.propertyType && filters.propertyType.trim()) {
+    const trimmed = filters.propertyType.trim();
+    const isDirectCategoryOnly = Boolean(resolvePropertyCategoryCode(trimmed)) && !resolveKnownPropertyTypeCode(trimmed);
+    const { categoryCodes, propertyTypeValues } = expandPropertyTypeFilterTerms(trimmed);
+    const orClauses: Prisma.ListingWhereInput[] = [];
+    if (propertyTypeValues.length > 0) {
+      orClauses.push({ propertyType: { in: propertyTypeValues, mode: "insensitive" } });
+    }
+    if (isDirectCategoryOnly && categoryCodes.length > 0) {
+      orClauses.push({ placeCategory: { in: categoryCodes, mode: "insensitive" } });
+    }
+    if (orClauses.length > 0) {
+      modalFilterClauses.push(orClauses.length === 1 ? orClauses[0] : { OR: orClauses });
+    } else {
+      modalFilterClauses.push({ propertyType: { equals: trimmed, mode: "insensitive" } });
+    }
+  }
+
   if (filters.listingType && filters.listingType.trim()) {
-    const rawType = filters.listingType.trim().toUpperCase();
-    if (rawType === "ROOM") {
+    const canonicalLt = resolveKnownListingTypeCode(filters.listingType);
+    if (canonicalLt === "ROOM") {
       modalFilterClauses.push({
-        listingType: { in: ["ROOM", "Private room", "Room", "Shared room"], mode: "insensitive" },
+        listingType: { in: ["ROOM", "PRIVATE_ROOM", "Private room", "Room", "A room"], mode: "insensitive" },
       });
-    } else if (rawType === "ENTIRE_HOME" || rawType === "ENTIRE_PLACE") {
+    } else if (canonicalLt === "SHARED_ROOM") {
       modalFilterClauses.push({
-        listingType: { in: ["ENTIRE_HOME", "ENTIRE_PLACE", "Entire place", "Entire home"], mode: "insensitive" },
+        listingType: { in: ["SHARED_ROOM", "Shared room", "A shared room"], mode: "insensitive" },
+      });
+    } else if (canonicalLt === "ENTIRE_PLACE") {
+      modalFilterClauses.push({
+        listingType: { in: ["ENTIRE_PLACE", "ENTIRE_HOME", "Entire place", "Entire home", "An entire place"], mode: "insensitive" },
       });
     } else {
       modalFilterClauses.push({
@@ -1050,6 +1119,7 @@ async function searchPublicListings(
     flexibleMonths: (filters.flexibleMonths ?? []).slice().sort().join(","),
     guests: totalGuests,
     pets: filters.pets ?? 0,
+    placeCategory: filters.placeCategory ?? "",
     propertyType: filters.propertyType ?? "",
     propertyTypes: (filters.propertyTypes ?? []).slice().sort().join(","),
     listingType: filters.listingType ?? "",
@@ -1284,8 +1354,209 @@ async function getAdminListingForUpdate(id: string) {
   return prisma.listing.findUnique({ where: { id } });
 }
 
-async function updateForAdmin(id: string, data: Prisma.ListingUpdateInput) {
-  return prisma.listing.update({ where: { id }, data });
+function prepareValidatedClassificationPatch(
+  input: {
+    placeCategory?: string | null;
+    propertyType?: string | null;
+    listingType?: string | null;
+    totalPropertyRoomsRange?: string | null;
+    listingFloor?: number | null;
+    totalFloors?: number | null;
+    yearBuilt?: number | null;
+  },
+  existing?: {
+    placeCategory?: string | null;
+    propertyType?: string | null;
+    listingType?: string | null;
+    totalPropertyRoomsRange?: string | null;
+    listingFloor?: number | null;
+    totalFloors?: number | null;
+    status?: ListingStatus;
+  },
+) {
+  const touchesClassification =
+    input.placeCategory !== undefined ||
+    input.propertyType !== undefined ||
+    input.listingType !== undefined ||
+    input.totalPropertyRoomsRange !== undefined;
+  const touchesStructure =
+    input.listingFloor !== undefined ||
+    input.totalFloors !== undefined ||
+    input.yearBuilt !== undefined;
+
+  if (!touchesClassification && !touchesStructure) {
+    return {} as Partial<{
+      placeCategory: string | null;
+      propertyType: string | null;
+      listingType: string | null;
+      totalPropertyRoomsRange: string | null;
+      classificationReviewRequired: boolean;
+    }>;
+  }
+
+  const nextTotalFloors =
+    input.totalFloors !== undefined ? input.totalFloors : existing?.totalFloors ?? null;
+  const nextListingFloor =
+    input.listingFloor !== undefined ? input.listingFloor : existing?.listingFloor ?? null;
+
+  if (
+    typeof nextListingFloor === "number" &&
+    typeof nextTotalFloors === "number" &&
+    nextListingFloor > nextTotalFloors
+  ) {
+    throw AppError.validation("Listing floor cannot exceed total building floors.", [
+      { path: "listingFloor", message: "Listing floor cannot exceed total building floors." },
+    ]);
+  }
+
+  if (typeof input.yearBuilt === "number" && input.yearBuilt > new Date().getUTCFullYear()) {
+    throw AppError.validation("Year built cannot be in the future.", [
+      { path: "yearBuilt", message: "Year built cannot be in the future." },
+    ]);
+  }
+
+  if (!touchesClassification) {
+    return {};
+  }
+
+  const rawPropertyType =
+    input.propertyType !== undefined ? input.propertyType : existing?.propertyType ?? null;
+  const rawCategory =
+    input.placeCategory !== undefined
+      ? input.placeCategory
+      : input.propertyType !== undefined
+        ? (resolvePropertyCategoryCode(existing?.placeCategory) &&
+          isClassificationCombinationValid({
+            placeCategory: existing?.placeCategory,
+            propertyType: rawPropertyType,
+          }).valid
+            ? existing?.placeCategory
+            : inferCategoryForPropertyType(rawPropertyType, existing?.placeCategory))
+        : existing?.placeCategory ?? null;
+  const rawListingType =
+    input.listingType !== undefined ? input.listingType : existing?.listingType ?? null;
+
+  const resolvedPropertyType = rawPropertyType
+    ? resolveKnownPropertyTypeCode(rawPropertyType)
+    : null;
+  if (rawPropertyType && !resolvedPropertyType) {
+    throw AppError.validation("Invalid property type", [
+      { path: "propertyType", message: `"${rawPropertyType}" is not a supported Homyz property type.` },
+    ]);
+  }
+
+  const resolvedCategory = rawCategory
+    ? resolvePropertyCategoryCode(rawCategory)
+    : resolvedPropertyType
+      ? inferCategoryForPropertyType(resolvedPropertyType, null)
+      : null;
+
+  const resolvedListingType = rawListingType
+    ? resolveKnownListingTypeCode(rawListingType)
+    : null;
+  if (rawListingType && !resolvedListingType) {
+    throw AppError.validation("Invalid listing type", [
+      { path: "listingType", message: `"${rawListingType}" is not a supported listing type.` },
+    ]);
+  }
+
+  if (resolvedPropertyType) {
+    const check = isClassificationCombinationValid({
+      placeCategory: resolvedCategory,
+      propertyType: resolvedPropertyType,
+      listingType: resolvedListingType,
+    });
+    if (!check.valid) {
+      throw AppError.validation(check.reason || "Invalid property classification combination.", [
+        {
+          path: check.resolvedCategory && check.resolvedPropertyType && resolvedListingType
+            ? "listingType"
+            : "propertyType",
+          message: check.reason || "Invalid property classification combination.",
+        },
+      ]);
+    }
+  }
+
+  const fieldRules = resolveClassificationFieldRules({
+    placeCategory: resolvedCategory,
+    propertyType: resolvedPropertyType,
+    listingType: resolvedListingType,
+  });
+
+  const normalizedRoomRange =
+    input.totalPropertyRoomsRange !== undefined
+      ? input.totalPropertyRoomsRange
+        ? normalizeTotalPropertyRoomsRange(input.totalPropertyRoomsRange)
+        : null
+      : existing?.totalPropertyRoomsRange
+        ? normalizeTotalPropertyRoomsRange(existing.totalPropertyRoomsRange)
+        : null;
+
+  if (input.totalPropertyRoomsRange && !normalizedRoomRange) {
+    throw AppError.validation("Invalid total property rooms range", [
+      { path: "totalPropertyRoomsRange", message: "Select a supported total property rooms range." },
+    ]);
+  }
+
+  const effectiveListingTypeReady = Boolean(resolvedListingType);
+  if (
+    fieldRules.requiresTotalPropertyRooms &&
+    effectiveListingTypeReady &&
+    !normalizedRoomRange &&
+    (input.totalPropertyRoomsRange !== undefined || existing !== undefined)
+  ) {
+    throw AppError.validation("Select how many rooms the property has in total.", [
+      { path: "totalPropertyRoomsRange", message: "How many rooms does your property have in total is required." },
+    ]);
+  }
+
+  return {
+    ...(resolvedCategory !== null || input.placeCategory !== undefined
+      ? { placeCategory: resolvedCategory }
+      : {}),
+    ...(input.propertyType !== undefined ? { propertyType: resolvedPropertyType } : {}),
+    ...(input.listingType !== undefined ? { listingType: resolvedListingType } : {}),
+    ...(fieldRules.showsTotalPropertyRooms
+      ? (normalizedRoomRange !== null || input.totalPropertyRoomsRange !== undefined
+          ? { totalPropertyRoomsRange: normalizedRoomRange }
+          : {})
+      : { totalPropertyRoomsRange: null }),
+    ...(resolvedCategory && resolvedPropertyType
+      ? { classificationReviewRequired: false }
+      : {}),
+  };
+}
+
+async function updateForAdmin(
+  id: string,
+  data: Prisma.ListingUpdateInput,
+  options?: { existing?: Listing },
+) {
+  const existing = options?.existing ?? (await prisma.listing.findUnique({ where: { id } }));
+  if (!existing) throw AppError.notFound("Listing not found.");
+
+  const rawInput = data as Record<string, unknown>;
+  const validatedClassification = prepareValidatedClassificationPatch(
+    {
+      placeCategory: rawInput.placeCategory as string | null | undefined,
+      propertyType: rawInput.propertyType as string | null | undefined,
+      listingType: rawInput.listingType as string | null | undefined,
+      totalPropertyRoomsRange: rawInput.totalPropertyRoomsRange as string | null | undefined,
+      listingFloor: rawInput.listingFloor as number | null | undefined,
+      totalFloors: rawInput.totalFloors as number | null | undefined,
+      yearBuilt: rawInput.yearBuilt as number | null | undefined,
+    },
+    existing,
+  );
+
+  return prisma.listing.update({
+    where: { id },
+    data: {
+      ...data,
+      ...validatedClassification,
+    },
+  });
 }
 
 async function listForAdminDashboard(options?: { take?: number; skip?: number }) {
@@ -1727,6 +1998,7 @@ async function create(
   }
 
   const bookingSettings = bookingModePersistence(resolveBookingMode(input));
+  const validatedClassification = prepareValidatedClassificationPatch(input);
 
   // Ensure published is strictly false on creation unless Admin approves
   const listing = await prisma.listing.create({
@@ -1742,9 +2014,13 @@ async function create(
       smartPricingMaxPrice: input.smartPricingMaxPrice ?? null,
       published: false, // Strictly enforced: Host submission requires Admin approval before activation
       hostingType: input.hostingType || "HOME",
-      placeCategory: input.placeCategory ?? null,
-      propertyType: input.propertyType || null,
-      listingType: input.listingType || null,
+      placeCategory: validatedClassification.placeCategory ?? input.placeCategory ?? null,
+      propertyType: validatedClassification.propertyType ?? input.propertyType ?? null,
+      listingType: validatedClassification.listingType ?? input.listingType ?? null,
+      totalPropertyRoomsRange:
+        validatedClassification.totalPropertyRoomsRange !== undefined
+          ? validatedClassification.totalPropertyRoomsRange
+          : (input.totalPropertyRoomsRange ?? null),
       locationSearch: input.locationSearch || null,
       shortAddress: input.shortAddress || null,
       address: input.address || null,
@@ -1905,6 +2181,8 @@ async function update(
 
   // Hosts cannot directly change status to ACTIVE or published to true
   const dataToUpdate = { ...input };
+  const validatedClassification = prepareValidatedClassificationPatch(dataToUpdate, existing);
+  Object.assign(dataToUpdate, validatedClassification);
   if (dataToUpdate.bookingApprovalMode !== undefined || dataToUpdate.instantBook !== undefined) {
     const nextMode = dataToUpdate.bookingApprovalMode !== undefined && dataToUpdate.instantBook !== undefined
       ? resolveBookingMode(dataToUpdate)
@@ -2759,6 +3037,7 @@ async function duplicate(
         placeCategory: existing.placeCategory,
         propertyType: existing.propertyType,
         listingType: existing.listingType,
+        totalPropertyRoomsRange: existing.totalPropertyRoomsRange,
         locationSearch: existing.locationSearch,
         shortAddress: existing.shortAddress,
         address: existing.address,

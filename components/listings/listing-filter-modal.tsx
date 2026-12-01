@@ -12,12 +12,21 @@ import {
   getDisplayPriceBounds,
   toPriceQueryParams,
 } from "@/lib/listings/price-filter";
+import {
+  LISTING_TYPE_DEFINITIONS,
+  PROPERTY_CATEGORIES,
+  getListingTypeLabel,
+  getPropertyCategoryLabel,
+  getPropertyTypeLabel,
+  resolvePropertyCategoryCode,
+  type PropertyCategoryCode,
+} from "@/lib/constants/property-classification";
 
 export type ListingFilterValues = {
   minPrice?: number;
   maxPrice?: number;
   propertyTypes: string[];
-  listingType: "" | "ROOM" | "ENTIRE_PLACE";
+  listingType: "" | "ROOM" | "ENTIRE_PLACE" | "SHARED_ROOM";
   amenities: string[];
   accessibility: string[];
   languages: string[];
@@ -53,12 +62,20 @@ const amenityGroups = [
   { title: "Features", ids: ["hot_tub", "free_parking", "ev_charger", "gym", "bbq_grill", "indoor_fireplace"] },
 ];
 
-const PRIMARY_PROPERTY_TYPES = [
-  { id: "HOUSE", label: "House", icon: "house" },
-  { id: "APARTMENT", label: "Flat", icon: "flat" },
-  { id: "GUEST_HOUSE", label: "Guest house", icon: "guestHouse" },
-  { id: "BOUTIQUE_HOTEL", label: "Hotel", icon: "hotel" },
-] as const;
+const CATEGORY_ICON_BY_CODE: Record<PropertyCategoryCode, string> = {
+  APARTMENT: "flat",
+  HOUSE: "house",
+  SECONDARY_UNIT: "guestHouse",
+  UNIQUE_SPACE: "unique",
+  BED_AND_BREAKFAST: "bnb",
+  BOUTIQUE_HOTEL: "hotel",
+};
+
+const PRIMARY_PROPERTY_TYPES = PROPERTY_CATEGORIES.filter((cat) => cat.active).map((cat) => ({
+  id: cat.code,
+  label: cat.label,
+  icon: CATEGORY_ICON_BY_CODE[cat.code],
+}));
 
 const FILTER_LANGUAGE_OPTIONS = LANGUAGE_OPTIONS;
 
@@ -106,11 +123,13 @@ function CounterRow({ label, value, onChange, anyLabel = "Any" }: { label: strin
   );
 }
 
-function PropertyTypeIcon({ type }: { type: (typeof PRIMARY_PROPERTY_TYPES)[number]["icon"] }) {
+function PropertyTypeIcon({ type }: { type: string }) {
   const shared = { viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.7, className: "size-5" };
   if (type === "flat") return <svg {...shared}><path d="M4 21V5h11v16M15 10h5v11M7 8h2m-2 4h2m-2 4h2m4-8h1m-1 4h1m-7 9v-3h4v3" /></svg>;
   if (type === "guestHouse") return <svg {...shared}><path d="M3 21h18M5 21V6h14v15M3 6h18M8 3v6m8-6v6M8 12h3m2 0h3m-8 4h3m2 0h3" /></svg>;
   if (type === "hotel") return <svg {...shared}><path d="M4 21V5h16v16M7 8h2m3 0h2m3 0h0M7 12h2m3 0h2m3 0h0M10 21v-4h4v4" /></svg>;
+  if (type === "unique") return <svg {...shared}><path d="m12 3 2.5 5 5.5.8-4 3.9.9 5.5-4.9-2.6-4.9 2.6.9-5.5-4-3.9 5.5-.8L12 3Z" /></svg>;
+  if (type === "bnb") return <svg {...shared}><path d="M4 11h14a3 3 0 0 1 0 6H4v-6Zm0 0V7h14v4M6 21h12M8 3v2m4-2v2" /></svg>;
   return <svg {...shared}><path d="m3 11 9-8 9 8v10H3zM9 21v-6h6v6M8 10h.01M16 10h.01" /></svg>;
 }
 
@@ -470,12 +489,11 @@ export function ListingFilterModal({ open, onClose, onApply, initialFilters, ava
     });
   };
 
-  const propertyTypeLabels = new Map<string, string>([
-    ["HOUSE", t("listings_house", "House")],
-    ["APARTMENT", t("listings_flat", "Flat")],
-    ["GUEST_HOUSE", t("listings_guest_house", "Guest house")],
-    ["BOUTIQUE_HOTEL", t("listings_hotel", "Hotel")],
-  ]);
+  const getFilterTypeDisplayLabel = (rawType: string) => {
+    const catCode = resolvePropertyCategoryCode(rawType);
+    if (catCode) return getPropertyCategoryLabel(catCode, t);
+    return getPropertyTypeLabel(rawType, t);
+  };
   const languageLabels = new Map(FILTER_LANGUAGE_OPTIONS.map((language) => [language.id, language.name]));
   const selectedFilters: Array<{ id: string; label: string; clear: () => void }> = [];
   const priceChanged = hasPriceRange
@@ -493,8 +511,8 @@ export function ListingFilterModal({ open, onClose, onApply, initialFilters, ava
         : t("listings_up_to_price", { price: formatDisplayFilterPrice(draftMax, currencyCode) }, `Up to ${formatDisplayFilterPrice(draftMax, currencyCode)}`);
     selectedFilters.push({ id: "price", label, clear: resetPriceToDefault });
   }
-  if (normalisedDraft.listingType) selectedFilters.push({ id: "listingType", label: normalisedDraft.listingType === "ROOM" ? t("listings_room", "Room") : t("listings_entire_home", "Entire home"), clear: () => setDraft((previous) => ({ ...previous, listingType: "" })) });
-  normalisedDraft.propertyTypes.forEach((type) => selectedFilters.push({ id: `type-${type}`, label: propertyTypeLabels.get(type) ?? type, clear: () => setDraft((previous) => ({ ...previous, propertyTypes: previous.propertyTypes.filter((item) => item !== type) })) }));
+  if (normalisedDraft.listingType) selectedFilters.push({ id: "listingType", label: getListingTypeLabel(normalisedDraft.listingType, t), clear: () => setDraft((previous) => ({ ...previous, listingType: "" })) });
+  normalisedDraft.propertyTypes.forEach((type) => selectedFilters.push({ id: `type-${type}`, label: getFilterTypeDisplayLabel(type), clear: () => setDraft((previous) => ({ ...previous, propertyTypes: previous.propertyTypes.filter((item) => item !== type) })) }));
   (["bedrooms", "beds", "bathrooms"] as const).forEach((key) => {
     const value = normalisedDraft[key];
     if (value > 0) selectedFilters.push({ id: key, label: `${value >= 8 ? "8+" : value}+ ${key}`, clear: () => setDraft((previous) => ({ ...previous, [key]: 0 })) });
@@ -551,8 +569,11 @@ export function ListingFilterModal({ open, onClose, onApply, initialFilters, ava
         <div ref={scrollAreaRef} className="min-h-0 flex-1 overflow-y-auto scroll-smooth px-5 pb-8 sm:px-6">
           <div className="border-b border-zinc-200 py-7">
             <h3 className="mb-4 text-lg font-medium text-[#1F1F1F]">{t("listings_type_of_place", "Type of place")}</h3>
-            <div className="grid grid-cols-3 rounded-xl border border-zinc-300 p-1" role="radiogroup" aria-label="Type of place">
-              {([["", t("listings_any_type", "Any type")], ["ROOM", t("listings_room", "Room")], ["ENTIRE_PLACE", t("listings_entire_home", "Entire home")]] as const).map(([value, label]) => <button key={value || "any"} type="button" role="radio" aria-checked={draft.listingType === value} onClick={() => setDraft((previous) => ({ ...previous, listingType: value }))} className={`min-h-10 rounded-lg px-2 text-sm font-medium transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-950 ${draft.listingType === value ? "border border-zinc-950 bg-white shadow-sm" : "border border-transparent hover:bg-zinc-50"}`}>{label}</button>)}
+            <div className="grid grid-cols-2 sm:grid-cols-4 rounded-xl border border-zinc-300 p-1 gap-1" role="radiogroup" aria-label="Type of place">
+              {([
+                ["", t("listings_any_type", "Any type")],
+                ...LISTING_TYPE_DEFINITIONS.map((lt) => [lt.code, getListingTypeLabel(lt.code, t)] as const),
+              ] as const).map(([value, label]) => <button key={value || "any"} type="button" role="radio" aria-checked={draft.listingType === value} onClick={() => setDraft((previous) => ({ ...previous, listingType: value }))} className={`min-h-10 rounded-lg px-2 text-sm font-medium transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-950 ${draft.listingType === value ? "border border-zinc-950 bg-white shadow-sm" : "border border-transparent hover:bg-zinc-50"}`}>{label}</button>)}
             </div>
           </div>
 
@@ -642,7 +663,7 @@ export function ListingFilterModal({ open, onClose, onApply, initialFilters, ava
             <h2 className="mb-4 text-lg font-medium text-[#1f1f1f]">{t("listings_property_type", "Property type")}</h2>
             <div className="flex flex-wrap gap-2">
               {PRIMARY_PROPERTY_TYPES.map((propertyType) => {
-                const label = propertyTypeLabels.get(propertyType.id) ?? propertyType.label;
+                const label = getPropertyCategoryLabel(propertyType.id, t);
                 return (
                   <button key={propertyType.id} type="button" aria-pressed={draft.propertyTypes.includes(propertyType.id)} onClick={() => setDraft((previous) => ({ ...previous, propertyTypes: toggle(previous.propertyTypes, propertyType.id) }))} className={`inline-flex min-h-10 items-center gap-2 rounded-full border px-3 text-sm font-medium transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-950 ${draft.propertyTypes.includes(propertyType.id) ? "border-zinc-950 bg-zinc-950 text-white [&_svg]:brightness-0 [&_svg]:invert" : "border-zinc-300 bg-white text-zinc-800 hover:border-zinc-700"}`}><PropertyTypeIcon type={propertyType.icon} />{label}</button>
                 );

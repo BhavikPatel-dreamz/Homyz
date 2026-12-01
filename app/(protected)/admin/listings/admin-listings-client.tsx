@@ -18,6 +18,19 @@ import {
   adminDeleteListingAction,
   adminBulkDeleteListingsAction,
 } from "@/actions/admin/listingActions";
+import {
+  formatListingClassificationLabel,
+  getAllowedListingTypes,
+  getPropertyCategoryLabel,
+  inferCategoryForPropertyType,
+  isCategoryPropertyTypeValid,
+  normalizeTotalPropertyRoomsRange,
+  resolveClassificationFieldRules,
+  resolveKnownListingTypeCode,
+  resolveKnownPropertyTypeCode,
+  resolvePropertyCategoryCode,
+} from "@/lib/constants/property-classification";
+import { PropertyClassificationFields } from "@/components/listings/classification/property-classification-fields";
 
 export interface FullListingItem {
   id: string;
@@ -27,8 +40,10 @@ export interface FullListingItem {
   published: boolean;
   status: string;
   hostingType: string;
+  placeCategory?: string | null;
   propertyType: string;
   listingType: string;
+  totalPropertyRoomsRange?: string | null;
   address: string;
   apartment?: string;
   shortAddress?: string;
@@ -233,8 +248,10 @@ export function AdminListingsClient({
   const [editTitle, setEditTitle] = useState("");
   const [editDescription, setEditDescription] = useState("");
   const [editHostingType, setEditHostingType] = useState("HOME");
+  const [editPlaceCategory, setEditPlaceCategory] = useState("APARTMENT");
   const [editPropertyType, setEditPropertyType] = useState("");
   const [editListingType, setEditListingType] = useState("");
+  const [editTotalPropertyRoomsRange, setEditTotalPropertyRoomsRange] = useState("");
   const [editAddress, setEditAddress] = useState("");
   const [editApartment, setEditApartment] = useState("");
   const [editCity, setEditCity] = useState("");
@@ -311,8 +328,19 @@ export function AdminListingsClient({
     setEditTitle(item.title);
     setEditDescription(item.description);
     setEditHostingType(item.hostingType || "HOME");
-    setEditPropertyType(item.propertyType);
-    setEditListingType(item.listingType);
+    const resolvedProp =
+      resolveKnownPropertyTypeCode(item.propertyType) ?? item.propertyType ?? "";
+    const resolvedCat =
+      resolvePropertyCategoryCode(item.placeCategory) ??
+      inferCategoryForPropertyType(resolvedProp, item.placeCategory);
+    const resolvedList =
+      resolveKnownListingTypeCode(item.listingType) ?? item.listingType ?? "";
+    setEditPlaceCategory(resolvedCat);
+    setEditPropertyType(resolvedProp);
+    setEditListingType(resolvedList);
+    setEditTotalPropertyRoomsRange(
+      normalizeTotalPropertyRoomsRange(item.totalPropertyRoomsRange) ?? "",
+    );
     setEditAddress(item.address);
     setEditApartment(item.apartment || "");
     setEditCity(item.city);
@@ -506,14 +534,40 @@ export function AdminListingsClient({
 
   async function handleSaveDetails() {
     if (!selectedListing) return;
+    const rules = resolveClassificationFieldRules({
+      placeCategory: editPlaceCategory,
+      propertyType: editPropertyType,
+      listingType: editListingType,
+    });
+    if (!rules.isSelectionComplete) {
+      const msg = "Select a valid Property category, Property type, and Listing type.";
+      setFeedbackMsg({ type: "error", text: msg });
+      toast.error(msg);
+      return;
+    }
+    if (rules.requiresTotalPropertyRooms && !editTotalPropertyRoomsRange) {
+      const msg = "Select how many rooms the property has in total.";
+      setFeedbackMsg({ type: "error", text: msg });
+      toast.error(msg);
+      return;
+    }
     setIsSaving(true);
+    const normalizedProp = rules.selectedPropertyType!.code;
+    const normalizedCat = rules.categoryCode!;
+    const normalizedList = rules.selectedListingTypeCode!;
+    const normalizedRooms = rules.showsTotalPropertyRooms
+      ? (editTotalPropertyRoomsRange || null)
+      : null;
+
     const res = await adminUpdateListingDetailsAction({
       listingId: selectedListing.id,
       title: editTitle,
       description: editDescription,
       hostingType: editHostingType,
-      propertyType: editPropertyType,
-      listingType: editListingType,
+      placeCategory: normalizedCat,
+      propertyType: normalizedProp,
+      listingType: normalizedList,
+      totalPropertyRoomsRange: normalizedRooms,
       address: editAddress,
       apartment: editApartment,
       city: editCity,
@@ -533,8 +587,10 @@ export function AdminListingsClient({
         title: editTitle,
         description: editDescription,
         hostingType: editHostingType,
-        propertyType: editPropertyType,
-        listingType: editListingType,
+        placeCategory: normalizedCat,
+        propertyType: normalizedProp,
+        listingType: normalizedList,
+        totalPropertyRoomsRange: normalizedRooms,
         address: editAddress,
         apartment: editApartment,
         city: editCity,
@@ -1208,7 +1264,14 @@ export function AdminListingsClient({
                   <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface-secondary)]/50 p-5 space-y-2 text-xs">
                     <h3 className="text-xs font-black uppercase tracking-wider text-muted-foreground">Property Summary Overview</h3>
                     <p><strong className="text-muted-foreground">Location:</strong> {selectedListing.address ? `${selectedListing.address}${selectedListing.apartment ? `, ${selectedListing.apartment}` : ""}` : "Address pending"}, {selectedListing.city}, {selectedListing.country}</p>
-                    <p><strong className="text-muted-foreground">Property Type:</strong> {selectedListing.propertyType} ({selectedListing.listingType})</p>
+                    <p><span className="font-medium text-muted-foreground">Classification:</span>{" "}
+                      {formatListingClassificationLabel({
+                        placeCategory: selectedListing.placeCategory,
+                        propertyType: selectedListing.propertyType,
+                        listingType: selectedListing.listingType,
+                      })}
+                      {selectedListing.placeCategory ? ` (${getPropertyCategoryLabel(selectedListing.placeCategory)})` : ""}
+                    </p>
                     <p><strong className="text-muted-foreground">Capacity:</strong> {selectedListing.guests} Guests • {selectedListing.bedrooms} Bed • {selectedListing.bathrooms} Bath</p>
                     <p><strong className="text-muted-foreground">Photos Uploaded:</strong> {selectedListing.photos.length} photos ({selectedListing.photos.length >= 5 ? "✓ Meets minimum" : "⚠️ Needs 5 photos"})</p>
                     <p><strong className="text-muted-foreground">Pricing:</strong> {formatPrice(selectedListing.price, getCurrencyForCountry(selectedListing.country))} / night</p>
@@ -1241,23 +1304,43 @@ export function AdminListingsClient({
                     />
                   </div>
 
-                  <div>
-                    <label className="block font-medium text-muted-foreground">Property Type</label>
-                    <input
-                      type="text"
-                      value={editPropertyType}
-                      onChange={(e) => setEditPropertyType(e.target.value)}
-                      className="mt-1 w-full rounded-2xl border border-[var(--border)] bg-[var(--surface-secondary)] p-2.5 text-xs text-muted-foreground focus:border-amber-500 focus:outline-none"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block font-medium text-muted-foreground">Listing Type</label>
-                    <input
-                      type="text"
-                      value={editListingType}
-                      onChange={(e) => setEditListingType(e.target.value)}
-                      className="mt-1 w-full rounded-2xl border border-[var(--border)] bg-[var(--surface-secondary)] p-2.5 text-xs text-muted-foreground focus:border-amber-500 focus:outline-none"
+                  <div className="sm:col-span-2">
+                    <PropertyClassificationFields
+                      compact
+                      placeCategory={editPlaceCategory}
+                      propertyType={editPropertyType}
+                      listingType={editListingType}
+                      totalPropertyRoomsRange={editTotalPropertyRoomsRange}
+                      onChangePlaceCategory={(nextCat) => {
+                        setEditPlaceCategory(nextCat);
+                        if (!isCategoryPropertyTypeValid(nextCat, editPropertyType)) {
+                          setEditPropertyType("");
+                          setEditListingType("");
+                          setEditTotalPropertyRoomsRange("");
+                        } else {
+                          const allowed = getAllowedListingTypes(nextCat, editPropertyType);
+                          if (!allowed.some((lt) => lt.code === editListingType)) {
+                            setEditListingType("");
+                          }
+                        }
+                      }}
+                      onChangePropertyType={(nextProp) => {
+                        setEditPropertyType(nextProp);
+                        const allowed = getAllowedListingTypes(editPlaceCategory, nextProp);
+                        if (!allowed.some((lt) => lt.code === editListingType)) {
+                          setEditListingType("");
+                        }
+                        const rules = resolveClassificationFieldRules({
+                          placeCategory: editPlaceCategory,
+                          propertyType: nextProp,
+                          listingType: editListingType,
+                        });
+                        if (!rules.showsTotalPropertyRooms) {
+                          setEditTotalPropertyRoomsRange("");
+                        }
+                      }}
+                      onChangeListingType={(nextList) => setEditListingType(nextList)}
+                      onChangeTotalPropertyRoomsRange={(nextRange) => setEditTotalPropertyRoomsRange(nextRange)}
                     />
                   </div>
 
