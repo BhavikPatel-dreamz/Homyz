@@ -2,6 +2,7 @@
 
 import React, { useState, useRef, useEffect, useMemo } from "react";
 import Image from "next/image";
+import { useLanguage } from "@/lib/i18n/language-context";
 import { ModalOverlay } from "@/components/ui/modal-overlay";
 
 export interface PropertyListingOption {
@@ -81,6 +82,7 @@ export function PropertySelector({
   className = "",
   align = "left",
 }: PropertySelectorProps) {
+  const { t } = useLanguage();
   const [isOpen, setIsOpen] = useState(false);
   const [search, setSearch] = useState("");
   const containerRef = useRef<HTMLDivElement>(null);
@@ -176,12 +178,15 @@ export function PropertySelector({
 
           <div className="min-w-0 flex-1 truncate">
             <p className="truncate text-sm font-normal text-[#1F1F1F] lg:max-w-[170px]">
-              {selectedListing ? selectedListing.title : "All listings"}
+              {selectedListing ? selectedListing.title : t("host_reporting_all_listings", "All listings")}
             </p>
             <p className="truncate text-xs font-normal text-[#727272] lg:max-w-[170px]">
               {selectedListing
-                ? [selectedListing.city, selectedListing.country].filter(Boolean).join(", ") || "Selected property"
-                : `${listings.length} ${listings.length === 1 ? "property" : "properties"} total`}
+                ? [selectedListing.city, selectedListing.country].filter(Boolean).join(", ") ||
+                  t("host_reporting_selected_property", "Selected property")
+                : listings.length === 1
+                ? t("host_reporting_prop_total_singular", { count: 1 }, "1 property total")
+                : t("host_reporting_prop_total_plural", { count: listings.length }, "{count} properties total")}
             </p>
           </div>
         </div>
@@ -222,14 +227,14 @@ export function PropertySelector({
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search property by title, city or country…"
+              placeholder={t("host_reporting_search_placeholder", "Search property by title, city or country…")}
               className="w-full rounded-lg border border-[#ddd] bg-[#F7F7F8] py-2.5 pl-10 pr-9 text-xs sm:text-sm text-[#1F1F1F] placeholder:text-[#8E8E93] transition-colors focus:border-[#1F1F1F] focus:bg-white focus:outline-hidden"
             />
             {search && (
               <button
                 type="button"
                 onClick={() => setSearch("")}
-                aria-label="Clear search"
+                aria-label={t("dashboard_search_clear", "Clear search")}
                 className="absolute right-3 top-1/2 -translate-y-1/2 flex h-5 w-5 items-center justify-center rounded-full bg-[#E5E5E5] text-[#1F1F1F] hover:bg-[#D7D7D7] transition-colors text-xs cursor-pointer"
               >
                 ✕
@@ -274,7 +279,7 @@ export function PropertySelector({
                       className={`text-sm font-medium truncate ${selectedListingId === null ? "text-[#1F1F1F]" : "text-[#1F1F1F]"
                         }`}
                     >
-                      All listings
+                      {t("host_reporting_all_listings", "All listings")}
                     </p>
                     <span
                       className={`inline-flex items-center justify-center rounded-full min-w-6 min-h-6 text-[10px] font-medium ${selectedListingId === null
@@ -289,7 +294,7 @@ export function PropertySelector({
                     className={`text-xs truncate ${selectedListingId === null ? "text-[#727272]" : "text-[#727272]"
                       }`}
                   >
-                    Consolidated entire portfolio
+                    {t("host_reporting_consolidated", "Consolidated entire portfolio")}
                   </p>
                 </div>
               </div>
@@ -315,7 +320,7 @@ export function PropertySelector({
           {/* Section Divider & Header */}
           <div className="mb-2 flex items-center justify-between border-t border-[#EDEDED] px-3 pt-3">
             <span className="text-xs font-medium text-[#727272]">
-              Properties ({filteredListings.length})
+              {t("host_reporting_properties_count", { count: filteredListings.length }, "Properties ({count})")}
             </span>
             {selectedListingId !== null && (
               <button
@@ -323,7 +328,7 @@ export function PropertySelector({
                 onClick={() => handleSelect(null)}
                 className="text-xs font-normal text-[#727272] hover:text-[#1F1F1F] underline cursor-pointer"
               >
-                Reset to all
+                {t("host_reporting_reset_all", "Reset to all")}
               </button>
             )}
           </div>
@@ -352,7 +357,8 @@ export function PropertySelector({
                         {listing.title}
                       </p>
                       <p className="text-xs text-[#727272] truncate">
-                        {[listing.city, listing.country].filter(Boolean).join(", ") || "Active property"}
+                        {[listing.city, listing.country].filter(Boolean).join(", ") ||
+                          t("host_reporting_active_property", "Active property")}
                       </p>
                     </div>
                   </div>
@@ -384,8 +390,12 @@ export function PropertySelector({
                     <path d="m21 21-4.3-4.3" />
                   </svg>
                 </div>
-                <p className="mt-2 text-xs font-medium text-[#1F1F1F]">No properties found</p>
-                <p className="text-xs text-[#727272]">Try searching by another title or city</p>
+                <p className="mt-2 text-xs font-medium text-[#1F1F1F]">
+                  {t("host_reporting_no_props_found", "No properties found")}
+                </p>
+                <p className="text-xs text-[#727272]">
+                  {t("host_reporting_no_props_hint", "Try searching by another title or city")}
+                </p>
               </div>
             )}
           </div>
@@ -404,13 +414,17 @@ export function PropertySelector({
           >
             <div className="flex items-center justify-between pb-3">
               <div>
-                <h3 className="text-base font-medium text-[#1F1F1F]">Select property</h3>
-                <p className="text-xs text-[#727272]">{listings.length} properties available</p>
+                <h3 className="text-base font-medium text-[#1F1F1F]">
+                  {t("host_reporting_select_property", "Select property")}
+                </h3>
+                <p className="text-xs text-[#727272]">
+                  {t("host_reporting_props_available", { count: listings.length }, "{count} properties available")}
+                </p>
               </div>
               <button
                 type="button"
                 onClick={() => setIsOpen(false)}
-                aria-label="Close"
+                aria-label={t("host_earnings_btn_close", "Close")}
                 className="flex h-8 w-8 items-center justify-center rounded-full text-[#727272] hover:bg-[#F3F4F5] hover:text-[#1F1F1F] transition-colors cursor-pointer"
               >
                 <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -432,13 +446,14 @@ export function PropertySelector({
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search property by title, city or country…"
+                placeholder={t("host_reporting_search_placeholder", "Search property by title, city or country…")}
                 className="w-full rounded-2xl border border-[#D7D7D7] bg-[#F7F7F8] py-2.5 pl-10 pr-9 text-sm text-[#1F1F1F] focus:border-[#1F1F1F] focus:bg-white focus:outline-hidden"
               />
               {search && (
                 <button
                   type="button"
                   onClick={() => setSearch("")}
+                  aria-label={t("dashboard_search_clear", "Clear search")}
                   className="absolute right-3 top-1/2 -translate-y-1/2 flex h-5 w-5 items-center justify-center rounded-full bg-[#E5E5E5] text-xs cursor-pointer"
                 >
                   ✕
@@ -467,10 +482,12 @@ export function PropertySelector({
                   </div>
                   <div>
                     <p className={`text-sm font-medium ${selectedListingId === null ? "text-white" : "text-[#1F1F1F]"}`}>
-                      All listings
+                      {t("host_reporting_all_listings", "All listings")}
                     </p>
                     <p className={`text-xs ${selectedListingId === null ? "text-zinc-300" : "text-[#727272]"}`}>
-                      {listings.length} properties total
+                      {listings.length === 1
+                        ? t("host_reporting_prop_total_singular", { count: 1 }, "1 property total")
+                        : t("host_reporting_prop_total_plural", { count: listings.length }, "{count} properties total")}
                     </p>
                   </div>
                 </div>
@@ -498,7 +515,8 @@ export function PropertySelector({
                       <div className="min-w-0 flex-1 truncate">
                         <p className="truncate text-sm font-medium text-[#1F1F1F]">{listing.title}</p>
                         <p className="truncate text-xs text-[#727272]">
-                          {[listing.city, listing.country].filter(Boolean).join(", ") || "Active property"}
+                          {[listing.city, listing.country].filter(Boolean).join(", ") ||
+                            t("host_reporting_active_property", "Active property")}
                         </p>
                       </div>
                     </div>

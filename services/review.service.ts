@@ -1,5 +1,5 @@
 import { Prisma } from "@/generated/prisma/client";
-import { ReviewDirection, ReviewStatus } from "@/generated/prisma/enums";
+import { NotificationType, ReviewDirection, ReviewStatus } from "@/generated/prisma/enums";
 import { AppError } from "@/lib/api/errors";
 import { prisma } from "@/lib/db/prisma";
 import { getCounter, getOrSetCache } from "@/lib/redis/cache";
@@ -16,6 +16,7 @@ import {
   enqueueAchievementEventProcessing,
   recordReviewPublishedEvent,
 } from "./achievement-event.service";
+import { notificationService } from "./notification.service";
 
 const REVIEWS_PAGE_SIZE = 6;
 const PUBLIC_REVIEW_PAGE_CACHE_TTL_SECONDS = 120;
@@ -680,6 +681,41 @@ export const reviewService = {
       await triggerGuestFavoriteReevaluation(effectiveListingId);
     }
 
+    if (shouldPublishImmediately) {
+      try {
+        await notificationService.create({
+          userId: targetUserId,
+          type: NotificationType.SYSTEM,
+          title: "You received a new review",
+          message: "A review from your completed stay is now available to view.",
+          entityId: review.id,
+          entityType: "review_received",
+          link: direction === ReviewDirection.GUEST_TO_PROPERTY
+            ? `/host/insights/reviews/${review.id}`
+            : `/bookings/${input.bookingId}/review`,
+          metadata: { event: "REVIEW_PUBLISHED", bookingId: input.bookingId, reviewId: review.id },
+          deduplicationKey: `review-received:${review.id}:${targetUserId}`,
+        });
+        if (reciprocalReview?.targetUserId) {
+          await notificationService.create({
+            userId: reciprocalReview.targetUserId,
+            type: NotificationType.SYSTEM,
+            title: "You received a new review",
+            message: "A review from your completed stay is now available to view.",
+            entityId: reciprocalReview.id,
+            entityType: "review_received",
+            link: reciprocalReview.direction === ReviewDirection.GUEST_TO_PROPERTY
+              ? `/host/insights/reviews/${reciprocalReview.id}`
+              : `/bookings/${input.bookingId}/review`,
+            metadata: { event: "REVIEW_PUBLISHED", bookingId: input.bookingId, reviewId: reciprocalReview.id },
+            deduplicationKey: `review-received:${reciprocalReview.id}:${reciprocalReview.targetUserId}`,
+          });
+        }
+      } catch (error) {
+        console.warn("[review.service] Review notification was not queued:", error);
+      }
+    }
+
     return toPublicReviewDTO(review);
   },
 
@@ -805,6 +841,25 @@ export const reviewService = {
       await invalidateListingCache(review.listingId);
     }
 
+    try {
+      const recipientId = review.authorId;
+      if (recipientId !== input.authorId) {
+        await notificationService.create({
+          userId: recipientId,
+          type: NotificationType.SYSTEM,
+          title: "A response was added to a review",
+          message: "A review from your completed stay has received a public response.",
+          entityId: review.id,
+          entityType: "review_response",
+          link: `/listings/${review.listingId}/reviews`,
+          metadata: { event: "REVIEW_RESPONSE_CREATED", reviewId: review.id },
+          deduplicationKey: `review-response:${response.id}:${recipientId}`,
+        });
+      }
+    } catch (error) {
+      console.warn("[review.service] Review-response notification was not queued:", error);
+    }
+
     return response;
   },
 
@@ -867,6 +922,22 @@ export const reviewService = {
       await invalidateListingCache(listingId);
       await triggerGuestFavoriteReevaluation(listingId);
     }
+
+    await Promise.all(expiredReviews.map((review) =>
+      notificationService.create({
+        userId: review.targetUserId,
+        type: NotificationType.SYSTEM,
+        title: "You received a new review",
+        message: "A review from your completed stay is now available to view.",
+        entityId: review.id,
+        entityType: "review_received",
+        link: review.direction === ReviewDirection.GUEST_TO_PROPERTY
+          ? `/host/insights/reviews/${review.id}`
+          : `/bookings/${review.bookingId}/review`,
+        metadata: { event: "REVIEW_PUBLISHED", bookingId: review.bookingId, reviewId: review.id },
+        deduplicationKey: `review-received:${review.id}:${review.targetUserId}`,
+      }).catch((error) => console.warn("[review.service] Expired-review notification was not queued:", error)),
+    ));
 
     return expiredReviews.length;
   },

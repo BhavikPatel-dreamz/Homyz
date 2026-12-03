@@ -108,7 +108,7 @@ export function PropertyClassificationFields({
             className={selectClassName}
           >
             <option value="" disabled>
-              Select a category
+              {t ? t("host_classification_select_category", "Select a category") : "Select a category"}
             </option>
             {PROPERTY_CATEGORIES.filter((cat) => cat.active).map((cat) => (
               <option key={cat.code} value={cat.code}>
@@ -134,7 +134,7 @@ export function PropertyClassificationFields({
             className={`${selectClassName} disabled:opacity-60 disabled:cursor-not-allowed`}
           >
             <option value="" disabled>
-              Select a property type
+              {t ? t("host_classification_select_property_type", "Select a property type") : "Select a property type"}
             </option>
             {rules.availablePropertyTypes.map((pt) => (
               <option key={pt.code} value={pt.code}>
@@ -151,7 +151,17 @@ export function PropertyClassificationFields({
           </p>
         ) : showValidationMessages ? (
           <p className="text-xs text-rose-600 dark:text-rose-400 font-normal pt-0.5">
-            Select a property type under {rules.categoryCode ? getPropertyCategoryLabel(rules.categoryCode, t) : "this category"} to continue.
+            {t
+              ? t(
+                  "host_classification_select_property_type_hint",
+                  {
+                    category: rules.categoryCode
+                      ? getPropertyCategoryLabel(rules.categoryCode, t)
+                      : t("host_classification_this_category", "this category"),
+                  },
+                  "Select a property type under {category} to continue.",
+                )
+              : `Select a property type under ${rules.categoryCode ? getPropertyCategoryLabel(rules.categoryCode, t) : "this category"} to continue.`}
           </p>
         ) : null}
       </div>
@@ -170,7 +180,7 @@ export function PropertyClassificationFields({
             className={`${selectClassName} disabled:opacity-60 disabled:cursor-not-allowed`}
           >
             <option value="" disabled>
-              Select a listing type
+              {t ? t("host_classification_select_listing_type", "Select a listing type") : "Select a listing type"}
             </option>
             {rules.allowedListingTypes.map((lt) => (
               <option key={lt.code} value={lt.code}>
@@ -187,7 +197,13 @@ export function PropertyClassificationFields({
           </p>
         ) : showValidationMessages && selectedTypeCode ? (
           <p className="text-xs text-rose-600 dark:text-rose-400 font-normal pt-0.5">
-            Select a supported listing type for {getPropertyTypeLabel(selectedTypeCode, t)}.
+            {t
+              ? t(
+                  "host_classification_select_listing_type_hint",
+                  { propertyType: getPropertyTypeLabel(selectedTypeCode, t) },
+                  "Select a supported listing type for {propertyType}.",
+                )
+              : `Select a supported listing type for ${getPropertyTypeLabel(selectedTypeCode, t)}.`}
           </p>
         ) : null}
       </div>
@@ -208,7 +224,7 @@ export function PropertyClassificationFields({
               className={selectClassName}
             >
               <option value="" disabled>
-                Select room count range
+                {t ? t("host_classification_select_room_range", "Select room count range") : "Select room count range"}
               </option>
               {TOTAL_PROPERTY_ROOM_RANGES.map((range) => (
                 <option key={range.code} value={range.code}>
@@ -220,11 +236,21 @@ export function PropertyClassificationFields({
           </div>
           {rules.requiresTotalPropertyRooms && !totalPropertyRoomsRange && showValidationMessages ? (
             <p className="text-xs text-rose-600 dark:text-rose-400 font-normal pt-0.5">
-              Select the total number of rooms at this property. This does not change individual listing bedrooms, beds, or bookable inventory.
+              {t
+                ? t(
+                    "host_classification_total_rooms_required",
+                    "Select the total number of rooms at this property. This does not change individual listing bedrooms, beds, or bookable inventory.",
+                  )
+                : "Select the total number of rooms at this property. This does not change individual listing bedrooms, beds, or bookable inventory."}
             </p>
           ) : (
             <p className="text-xs text-[#727272] dark:text-zinc-400 font-normal pt-0.5 leading-relaxed">
-              Total guest rooms across the entire property (for example, 41–50 covers up to 50 rooms and 50+ covers 51 or more rooms). Does not alter listing capacity or availability.
+              {t
+                ? t(
+                    "host_classification_total_rooms_hint",
+                    "Total guest rooms across the entire property (for example, 41–50 covers up to 50 rooms and 50+ covers 51 or more rooms). Does not alter listing capacity or availability.",
+                  )
+                : "Total guest rooms across the entire property (for example, 41–50 covers up to 50 rooms and 50+ covers 51 or more rooms). Does not alter listing capacity or availability."}
             </p>
           )}
         </div>

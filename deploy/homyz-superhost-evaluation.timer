@@ -1,13 +1,13 @@
 [Unit]
-Description=Run Homyz Superhost evaluation quarterly
+Description=Run Homyz Superhost evaluation during each quarterly assessment window
 
 [Timer]
-# Runs at 03:30 UTC on the 1st of January, April, July, and October
-OnCalendar=*-01,04,07,10-01 03:30:00 UTC
+# The evaluator is idempotent per checkpoint. Retrying daily through day seven
+# covers a host or app outage that outlasts the runner's request-level retries.
+OnCalendar=*-01,04,07,10-01..07 03:30:00 UTC
 Persistent=true
 RandomizedDelaySec=15m
 Unit=homyz-superhost-evaluation.service
 
 [Install]
 WantedBy=timers.target
-

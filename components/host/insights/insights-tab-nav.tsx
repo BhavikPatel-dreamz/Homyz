@@ -2,6 +2,7 @@
 
 import React from "react";
 import type { InsightsTab } from "@/services/host-insights.service";
+import { useLanguage } from "@/lib/i18n/language-context";
 
 interface InsightsTabNavProps {
   activeTab: InsightsTab;
@@ -10,11 +11,11 @@ interface InsightsTabNavProps {
   opportunitiesCount?: number;
 }
 
-const TABS: Array<{ id: InsightsTab; label: string }> = [
-  { id: "reviews", label: "Reviews" },
-  { id: "stats", label: "Stats" },
-  { id: "opportunities", label: "Opportunities" },
-  { id: "superhost", label: "Superhost" },
+const TABS: Array<{ id: InsightsTab; key: string; fallback: string }> = [
+  { id: "reviews", key: "host_insights_tab_reviews", fallback: "Reviews" },
+  { id: "stats", key: "host_insights_tab_stats", fallback: "Stats" },
+  { id: "opportunities", key: "host_insights_tab_opportunities", fallback: "Opportunities" },
+  { id: "superhost", key: "host_dash_superhost_title", fallback: "Superhost" },
 ];
 
 export function InsightsTabNav({
@@ -23,9 +24,11 @@ export function InsightsTabNav({
   reviewCount,
   opportunitiesCount,
 }: InsightsTabNavProps) {
+  const { t } = useLanguage();
+
   return (
     <nav
-      aria-label="Insights tabs"
+      aria-label={t("host_insights_tabs_aria", "Insights tabs")}
       className="scrollbar-none flex border-b border-[#E5E5E5] overflow-x-auto whitespace-nowrap"
     >
       <div className="flex min-w-max gap-6 sm:gap-8" role="tablist">
@@ -42,7 +45,7 @@ export function InsightsTabNav({
                 isActive ? "text-[#1F1F1F]" : "text-[#727272] hover:text-[#1F1F1F]"
               }`}
             >
-              <span>{tab.label}</span>
+              <span>{t(tab.key, tab.fallback)}</span>
               {tab.id === "reviews" && reviewCount !== undefined && reviewCount > 0 && (
                 <span className="rounded-full bg-[#e1e1e1] px-2 py-0.5 text-xs text-[#1F1F1F] font-medium">
                   {reviewCount}

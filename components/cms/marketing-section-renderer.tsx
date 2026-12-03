@@ -3,6 +3,7 @@
 /* eslint-disable @next/next/no-img-element -- Admin media picker assets may come from uploaded media paths or external CDNs */
 
 import Link from "next/link";
+import { useLanguage } from "@/lib/i18n/language-context";
 import {
   createDefaultMarketingConfig,
   getDefaultMarketingAppearance,
@@ -115,6 +116,7 @@ function MarketingCtaButton({
   interactiveLinks: boolean;
   resolvedHref?: string | null;
 }) {
+  const { t } = useLanguage();
   if (!cta.enabled || !cta.label.trim()) return null;
   const href = interactiveLinks
     ? (resolvedHref ?? null)
@@ -132,7 +134,11 @@ function MarketingCtaButton({
       <span
         className={className}
         style={style}
-        title={href ? `CTA destination: ${href}` : "Select a valid CTA destination"}
+        title={
+          href
+            ? t("cms_marketing_cta_dest", { href }, `CTA destination: ${href}`)
+            : t("cms_marketing_cta_select_dest", "Select a valid CTA destination")
+        }
       >
         {cta.label}
       </span>
@@ -181,10 +187,11 @@ export function MarketingSectionRenderer({
   viewport?: "desktop" | "mobile";
   interactiveLinks?: boolean;
 }) {
+  const { t } = useLanguage();
   const config = section.marketingConfig ?? createDefaultMarketingConfig(section.templateId);
   const defaults = getDefaultMarketingAppearance(section.templateId);
   const appearance = { ...defaults, ...(config.appearance || {}) };
-  const heading = section.title?.trim() || (interactiveLinks ? "" : "Untitled Marketing Section");
+  const heading = section.title?.trim() || (interactiveLinks ? "" : t("cms_marketing_untitled_section", "Untitled Marketing Section"));
   const subtitle = section.subtitle?.trim() || "";
   const description = section.description?.trim() || "";
   const badgeLabel = config.promotionalLabel?.trim() || "";
@@ -276,7 +283,7 @@ export function MarketingSectionRenderer({
       </div>
     ) : !interactiveLinks ? (
       <div className="w-full overflow-hidden rounded-2xl bg-zinc-100 aspect-[16/10] max-h-[340px] flex items-center justify-center text-xs text-zinc-400">
-        Select an image from the Media Library
+        {t("cms_marketing_select_image", "Select an image from the Media Library")}
       </div>
     ) : null;
     const contentBlock = (
@@ -384,7 +391,7 @@ export function MarketingSectionRenderer({
         {validFeatures.length === 0 ? (
           !interactiveLinks ? (
             <div className="mt-6 rounded-xl border border-dashed border-zinc-300 p-6 text-center text-xs text-zinc-500">
-              Add up to 6 feature or benefit cards in Content &amp; Media.
+              {t("cms_marketing_add_features_hint", "Add up to 6 feature or benefit cards in Content & Media.")}
             </div>
           ) : null
         ) : (
@@ -404,7 +411,9 @@ export function MarketingSectionRenderer({
                       <FeatureIconSvg icon={feat.icon} />
                     )}
                   </div>
-                  <h3 className="text-sm font-medium text-zinc-900">{feat.title || "Untitled Feature"}</h3>
+                  <h3 className="text-sm font-medium text-zinc-900">
+                    {feat.title || t("cms_marketing_untitled_feature", "Untitled Feature")}
+                  </h3>
                   {feat.description && (
                     <p className="mt-1.5 flex-1 text-xs font-normal leading-relaxed text-zinc-600">{feat.description}</p>
                   )}
@@ -449,7 +458,7 @@ export function MarketingSectionRenderer({
       </div>
     ) : !interactiveLinks ? (
       <div className="w-full overflow-hidden rounded-2xl bg-zinc-100 aspect-[4/3] max-h-[320px] flex items-center justify-center text-xs text-zinc-400">
-        Select app promotional image from Media Library
+        {t("cms_marketing_select_app_image", "Select app promotional image from Media Library")}
       </div>
     ) : null;
 
@@ -512,7 +521,7 @@ export function MarketingSectionRenderer({
             )}
             {!interactiveLinks && !hasApple && !hasGoogle && (
               <span className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs text-amber-800">
-                No verified store links configured yet — keep unpublished/hidden until mobile app URLs are ready.
+                {t("cms_marketing_no_store_links", "No verified store links configured yet — keep unpublished/hidden until mobile app URLs are ready.")}
               </span>
             )}
           </div>
@@ -522,11 +531,11 @@ export function MarketingSectionRenderer({
           <div className="mt-5 flex items-center gap-3">
             <img
               src={qrImageUrl}
-              alt={config.qrImage.altText || "App download QR code"}
+              alt={config.qrImage.altText || t("cms_marketing_qr_alt", "App download QR code")}
               className="size-20 rounded-xl border border-zinc-200 bg-white object-contain p-1"
               loading="lazy"
             />
-            <span className="text-xs text-zinc-500">Scan to download</span>
+            <span className="text-xs text-zinc-500">{t("cms_marketing_scan_to_download", "Scan to download")}</span>
           </div>
         )}
       </div>
@@ -622,7 +631,7 @@ export function MarketingSectionRenderer({
       </div>
     ) : !interactiveLinks ? (
       <div className="w-full overflow-hidden rounded-2xl bg-zinc-100 aspect-[16/10] max-h-[320px] flex items-center justify-center text-xs text-zinc-400">
-        Select promotional image from Media Library
+        {t("cms_marketing_select_promo_image", "Select promotional image from Media Library")}
       </div>
     ) : null;
     const body = (
@@ -721,7 +730,7 @@ export function MarketingSectionRenderer({
 
       {reviewsToShow.length === 0 ? (
         <div className="mt-6 rounded-xl border border-dashed border-zinc-300 p-6 text-center text-xs text-zinc-500">
-          Select approved guest reviews from the Reviews module in Content &amp; Media.
+          {t("cms_marketing_select_reviews_hint", "Select approved guest reviews from the Reviews module in Content & Media.")}
         </div>
       ) : (
         <div
@@ -746,7 +755,7 @@ export function MarketingSectionRenderer({
                   <span className="ml-1 font-medium text-zinc-700">{review.rating.toFixed(1)}</span>
                 </div>
                 <p className="mt-2.5 line-clamp-4 text-xs font-normal leading-relaxed text-zinc-700">
-                  &ldquo;{review.comment || "Verified guest stay review."}&rdquo;
+                  &ldquo;{review.comment || t("cms_marketing_verified_review_fallback", "Verified guest stay review.")}&rdquo;
                 </p>
               </div>
               <div className="mt-4 flex items-center gap-2.5 border-t border-zinc-100 pt-3">

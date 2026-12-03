@@ -216,12 +216,16 @@ function CancellationTimelineRow({
   badgeText: string;
   tone: "full" | "partial" | "none";
 }) {
+  const { t } = useLanguage();
   const toneClass =
     tone === "full"
       ? "bg-emerald-50 text-emerald-800 border-emerald-200"
       : tone === "partial"
         ? "bg-[#FEF3D7] text-[#1f1f1f] border-[#FCDF9C]"
         : "bg-zinc-100 text-[#1f1f1f] border-zinc-200";
+
+  const refundableLabel = t("listing_detail_full_refundable", "100% refundable");
+  const nonRefundableLabel = t("listing_detail_non_refundable", "Non-refundable");
 
   return (
     <div className="py-4 space-y-1.5">
@@ -236,7 +240,7 @@ function CancellationTimelineRow({
           </p>
           {windowItem.isPassed && (
             <p className="text-xs font-medium text-amber-800">
-              Deadline has already passed for this booking window
+              {t("listing_detail_deadline_passed", "Deadline has already passed for this booking window")}
             </p>
           )}
         </div>
@@ -248,9 +252,15 @@ function CancellationTimelineRow({
         {windowItem.summary}
       </p>
       <p className="text-xs font-normal text-[#727272]">
-        Accommodation: {windowItem.accommodationRefundPercent}% refundable · Cleaning fee:{" "}
-        {windowItem.cleaningFeeRefund === "FULL" ? "100% refundable" : "Non-refundable"} · Service fee:{" "}
-        {windowItem.serviceFeeRefund === "FULL" ? "100% refundable" : "Non-refundable"}
+        {t(
+          "listing_detail_refund_breakdown_line",
+          {
+            accommodationPct: windowItem.accommodationRefundPercent,
+            cleaningStatus: windowItem.cleaningFeeRefund === "FULL" ? refundableLabel : nonRefundableLabel,
+            serviceStatus: windowItem.serviceFeeRefund === "FULL" ? refundableLabel : nonRefundableLabel,
+          },
+          "Accommodation: {accommodationPct}% refundable · Cleaning fee: {cleaningStatus} · Service fee: {serviceStatus}",
+        )}
       </p>
     </div>
   );
@@ -431,13 +441,25 @@ export function ThingsToKnowModal({
                   <p className="text-[15px] font-medium text-[#1f1f1f]">
                     {cancellation.activePolicyLabel}
                     {cancellation.hasDates && cancellation.nights
-                      ? ` · ${cancellation.nights} ${cancellation.nights === 1 ? "night" : "nights"}`
+                      ? ` · ${cancellation.nights} ${cancellation.nights === 1 ? t("listing_detail_night_singular", "night") : t("listing_detail_night_plural", "nights")}`
                       : ""}
                   </p>
                   <p className="text-xs font-normal text-[#727272]">
                     {cancellation.hasDates && cancellation.checkInKey && cancellation.checkOutKey
-                      ? `Dates: ${cancellation.checkInKey} to ${cancellation.checkOutKey} · Check-in ${cancellation.checkInTimeLabel}`
-                      : `General host policy · Standard check-in ${cancellation.checkInTimeLabel}`}
+                      ? t(
+                          "listing_detail_policy_dates_line",
+                          {
+                            checkIn: cancellation.checkInKey,
+                            checkOut: cancellation.checkOutKey,
+                            checkInTime: cancellation.checkInTimeLabel,
+                          },
+                          "Dates: {checkIn} to {checkOut} · Check-in {checkInTime}",
+                        )
+                      : t(
+                          "listing_detail_policy_general_line",
+                          { checkInTime: cancellation.checkInTimeLabel },
+                          "General host policy · Standard check-in {checkInTime}",
+                        )}
                   </p>
                 </div>
                 <span className="rounded-full border border-zinc-200 bg-white px-3 py-1 text-xs font-medium text-[#1f1f1f]">
@@ -447,7 +469,7 @@ export function ThingsToKnowModal({
 
               {isCancellationUpdating && (
                 <p className="text-xs font-medium text-[#727272]">
-                  Refreshing policy schedule for your selected dates…
+                  {t("listing_detail_refreshing_policy", "Refreshing policy schedule for your selected dates…")}
                 </p>
               )}
 
@@ -460,27 +482,31 @@ export function ThingsToKnowModal({
                     {cancellation.fullRefundDeadline && (
                       <CancellationTimelineRow
                         windowItem={cancellation.fullRefundDeadline}
-                        badgeText="Full refund (100%)"
+                        badgeText={t("listing_detail_full_refund_badge", "Full refund (100%)")}
                         tone="full"
                       />
                     )}
                     {cancellation.partialRefundWindow && (
                       <CancellationTimelineRow
                         windowItem={cancellation.partialRefundWindow}
-                        badgeText={`Partial refund (${cancellation.partialRefundWindow.accommodationRefundPercent}%)`}
+                        badgeText={t(
+                          "listing_detail_partial_refund_badge",
+                          { percent: cancellation.partialRefundWindow.accommodationRefundPercent },
+                          "Partial refund ({percent}%)",
+                        )}
                         tone="partial"
                       />
                     )}
                     {cancellation.nonRefundablePeriod && (
                       <CancellationTimelineRow
                         windowItem={cancellation.nonRefundablePeriod}
-                        badgeText="No accommodation refund"
+                        badgeText={t("listing_detail_no_accommodation_refund_badge", "No accommodation refund")}
                         tone="none"
                       />
                     )}
                     <div className="py-4 space-y-1">
                       <p className="text-[15px] font-medium text-[#1f1f1f]">
-                        After check-in ({cancellation.checkInKey})
+                        {t("listing_detail_after_checkin_heading", { date: cancellation.checkInKey ?? "" }, "After check-in ({date})")}
                       </p>
                       <p className="text-[14px] font-normal leading-5 text-[#727272]">
                         {cancellation.afterCheckInSummary}
@@ -492,7 +518,11 @@ export function ThingsToKnowModal({
                 <section className="space-y-3 border-y border-zinc-200 py-5">
                   <div className="space-y-1">
                     <h4 className="text-[15px] font-medium text-[#1f1f1f]">
-                      Short-term stays (under 28 nights): {cancellation.shortTermPolicyLabel}
+                      {t(
+                        "listing_detail_short_term_stays_label",
+                        { policy: cancellation.shortTermPolicyLabel },
+                        "Short-term stays (under 28 nights): {policy}",
+                      )}
                     </h4>
                     {cancellation.fullRefundDeadline && (
                       <p className="text-[14px] font-normal leading-5 text-[#727272]">
@@ -507,7 +537,11 @@ export function ThingsToKnowModal({
                   </div>
                   <div className="space-y-1 pt-2">
                     <h4 className="text-[15px] font-medium text-[#1f1f1f]">
-                      Long-term stays (28 nights or more): {cancellation.longTermPolicyLabel}
+                      {t(
+                        "listing_detail_long_term_stays_label",
+                        { policy: cancellation.longTermPolicyLabel },
+                        "Long-term stays (28 nights or more): {policy}",
+                      )}
                     </h4>
                     <p className="text-[14px] font-normal leading-5 text-[#727272]">
                       {cancellation.longTermNote}
@@ -515,11 +549,18 @@ export function ThingsToKnowModal({
                   </div>
                   {cancellation.nonRefundableOptionEnabled && (
                     <p className="rounded-lg bg-zinc-50 px-3.5 py-2.5 text-[13px] font-normal text-[#727272]">
-                      This host also offers a non-refundable discounted option at checkout where eligible.
+                      {t(
+                        "listing_detail_non_refundable_checkout_note",
+                        "This host also offers a non-refundable discounted option at checkout where eligible.",
+                      )}
                     </p>
                   )}
                   <p className="text-xs font-medium text-[#1f1f1f]">
-                    Select check-in and check-out dates to view exact refund cutoff dates and times in {cancellation.timeZoneDisplay}.
+                    {t(
+                      "listing_detail_select_dates_policy_note",
+                      { timezone: cancellation.timeZoneDisplay },
+                      "Select check-in and check-out dates to view exact refund cutoff dates and times in {timezone}.",
+                    )}
                   </p>
                 </section>
               )}
@@ -531,19 +572,19 @@ export function ThingsToKnowModal({
                 </h4>
                 <div className="space-y-3 text-[14px] font-normal leading-5 text-[#727272]">
                   <div>
-                    <p className="font-medium text-[#1f1f1f]">Nightly & first-night rules</p>
+                    <p className="font-medium text-[#1f1f1f]">{t("listing_detail_nightly_first_night_rules", "Nightly & first-night rules")}</p>
                     <p>{cancellation.firstNightRestriction}</p>
                   </div>
                   <div>
-                    <p className="font-medium text-[#1f1f1f]">Cleaning fee</p>
+                    <p className="font-medium text-[#1f1f1f]">{t("host_cleaning_fee_title", "Cleaning fee")}</p>
                     <p>{cancellation.cleaningFeeRefundRule}</p>
                   </div>
                   <div>
-                    <p className="font-medium text-[#1f1f1f]">Service fee refund eligibility</p>
+                    <p className="font-medium text-[#1f1f1f]">{t("listing_detail_service_fee_refund_eligibility", "Service fee refund eligibility")}</p>
                     <p>{cancellation.serviceFeeRefundRule}</p>
                   </div>
                   <div>
-                    <p className="font-medium text-[#1f1f1f]">Scheduled payments</p>
+                    <p className="font-medium text-[#1f1f1f]">{t("listing_detail_scheduled_payments", "Scheduled payments")}</p>
                     <p>{cancellation.scheduledPaymentRule}</p>
                   </div>
                 </div>

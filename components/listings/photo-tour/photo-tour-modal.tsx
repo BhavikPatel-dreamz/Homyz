@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import { useLanguage } from "@/lib/i18n/language-context";
 import type { PhotoTourViewModel } from "@/lib/listing/photo-tour-view-model";
 import { PhotoTourView } from "./photo-tour-view";
 
@@ -26,6 +27,7 @@ export function PhotoTourModal({
   viewModel, isOpen, onClose, listingTitle, onShare, onSave, isSaved = false,
   saveDisabled = false, onReserve, reserveLabel,
 }: PhotoTourModalProps) {
+  const { t } = useLanguage();
   const [entered, setEntered] = useState(false);
   const [leaving, setLeaving] = useState(false);
 
@@ -65,8 +67,8 @@ export function PhotoTourModal({
   const transition = "transition-[transform,opacity] duration-[360ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none";
 
   return (
-    <div role="dialog" aria-modal="true" aria-label={`${listingTitle || "Property"} photo tour`} className="fixed inset-0 z-[90] isolate">
-      <button type="button" aria-label="Close photo tour" onClick={close} className={`absolute inset-0 bg-black/25 ${transition} ${isVisible ? "opacity-100" : "opacity-0"}`} />
+    <div role="dialog" aria-modal="true" aria-label={t("photo_tour_modal_aria", { title: listingTitle || t("photo_tour_property_fallback", "Property") }, "{title} photo tour")} className="fixed inset-0 z-[90] isolate">
+      <button type="button" aria-label={t("photo_tour_close_tour_aria", "Close photo tour")} onClick={close} className={`absolute inset-0 bg-black/25 ${transition} ${isVisible ? "opacity-100" : "opacity-0"}`} />
       <div className={`absolute inset-0 overflow-y-auto overscroll-contain bg-white shadow-2xl ${transition} ${isVisible ? "translate-y-0" : "translate-y-full"}`}>
         <PhotoTourView viewModel={viewModel} listingTitle={listingTitle} onBack={close} onShare={onShare} onSave={onSave} isSaved={isSaved} saveDisabled={saveDisabled} onReserve={onReserve} reserveLabel={reserveLabel} />
       </div>

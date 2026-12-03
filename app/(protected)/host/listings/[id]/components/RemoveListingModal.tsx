@@ -262,7 +262,7 @@ export function RemoveListingModal({
               </h2>
               <p className="mt-2 max-w-[491px] text-sm leading-6 text-[#727272] dark:text-[#727272]">
                 {t("host_remove_confirm_subtext_prefix") || "You are removing "}
-                <strong className="text-[#1f1f1f] dark:text-zinc-100 font-medium">{listingTitle}</strong>
+                <span className="text-[#1f1f1f] dark:text-zinc-100 font-medium">{listingTitle}</span>
                 {t("host_remove_confirm_subtext_suffix") || " from Homyz."}
               </p>
             </div>
@@ -293,7 +293,11 @@ export function RemoveListingModal({
                   {t("host_remove_summary_title", { count: String(totalSelectedCount) }) || `Your Feedback Summary (${totalSelectedCount} reasons)`}
                 </div>
                 <ul className="list-disc space-y-1 pl-4 text-sm text-zinc-700 dark:text-zinc-300">
-                  {selectedReasonLabels.map((label) => <li key={label}>{label}</li>)}
+                  {selectedReasonIds.map((id, idx) => (
+                    <li key={id}>
+                      {t(`host_remove_survey_opt_${id}` as TranslationKey) || selectedReasonLabels[idx] || id}
+                    </li>
+                  ))}
                 </ul>
                 {customFeedback && (
                   <div className="border-t border-zinc-200 pt-2 text-sm italic text-zinc-600 dark:border-zinc-800 dark:text-[#727272]">

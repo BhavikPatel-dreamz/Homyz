@@ -6,6 +6,7 @@ import { ModalOverlay } from "@/components/ui/modal-overlay";
 import { toast } from "@/components/ui/toast";
 import type { TravelTripDTO, TravelPhotoDTO } from "@/types/travel";
 import { ADDRESS_COUNTRIES } from "@/lib/location/address-countries";
+import { useLanguage } from "@/lib/i18n/language-context";
 
 interface TravelTripManageModalProps {
   trip?: TravelTripDTO | null; // null if creating a new trip
@@ -26,6 +27,7 @@ export function TravelTripManageModal({
   onAddPhotosClick,
   startWithDeleteConfirmation = false,
 }: TravelTripManageModalProps) {
+  const { t } = useLanguage();
   const isEditing = Boolean(trip);
   const [title, setTitle] = useState(trip?.title || "");
   const [countryCode, setCountryCode] = useState(trip?.destination?.countryCode || "");
@@ -46,15 +48,15 @@ export function TravelTripManageModal({
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim()) {
-      toast.error("Trip title is required");
+      toast.error(t("travel_trip_title_required_err", "Trip title is required"));
       return;
     }
     if (!countryCode) {
-      toast.error("Choose a destination country");
+      toast.error(t("travel_trip_country_required_err", "Choose a destination country"));
       return;
     }
     if (startDate && endDate && endDate < startDate) {
-      toast.error("End date cannot be before start date");
+      toast.error(t("travel_trip_date_order_err", "End date cannot be before start date"));
       return;
     }
 
@@ -73,9 +75,9 @@ export function TravelTripManageModal({
           }),
         });
         const data = await res.json();
-        if (!res.ok) throw new Error(data.error || "Failed to update trip");
+        if (!res.ok) throw new Error(data.error || t("travel_trip_update_failed", "Failed to update trip"));
 
-        toast.success("Trip album updated!");
+        toast.success(t("travel_trip_updated_toast", "Trip album updated!"));
         onTripUpdated?.(data.trip);
         onClose();
       } else {
@@ -90,14 +92,14 @@ export function TravelTripManageModal({
           }),
         });
         const data = await res.json();
-        if (!res.ok) throw new Error(data.error || "Failed to create trip");
+        if (!res.ok) throw new Error(data.error || t("travel_trip_create_failed", "Failed to create trip"));
 
-        toast.success("Trip album created!");
+        toast.success(t("travel_trip_created_toast", "Trip album created!"));
         onTripCreated?.(data.trip);
         onClose();
       }
     } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : "Error saving trip");
+      toast.error(err instanceof Error ? err.message : t("travel_trip_save_error", "Error saving trip"));
     } finally {
       setSaving(false);
     }
@@ -111,13 +113,13 @@ export function TravelTripManageModal({
         body: JSON.stringify({ tripId: null }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Failed to unlink photo");
+      if (!res.ok) throw new Error(data.error || t("travel_trip_unlink_failed", "Failed to unlink photo"));
 
       setPhotos((prev) => prev.filter((p) => p.id !== photoId));
       if (coverPhotoId === photoId) setCoverPhotoId(null);
-      toast.success("Photo removed from album.");
+      toast.success(t("travel_trip_photo_removed_toast", "Photo removed from album."));
     } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : "Error unlinking photo");
+      toast.error(err instanceof Error ? err.message : t("travel_trip_unlink_error", "Error unlinking photo"));
     }
   };
 
@@ -129,13 +131,13 @@ export function TravelTripManageModal({
         method: "DELETE",
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Failed to delete trip");
+      if (!res.ok) throw new Error(data.error || t("travel_trip_delete_failed", "Failed to delete trip"));
 
-      toast.success("Trip deleted successfully.");
+      toast.success(t("travel_trip_deleted_toast", "Trip deleted successfully."));
       onTripDeleted?.(trip.id);
       onClose();
     } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : "Error deleting trip");
+      toast.error(err instanceof Error ? err.message : t("travel_trip_delete_error", "Error deleting trip"));
     } finally {
       setDeleting(false);
     }
@@ -148,25 +150,27 @@ export function TravelTripManageModal({
         <button
           type="button"
           onClick={onClose}
-          aria-label="Close modal"
+          aria-label={t("travel_close_modal_aria", "Close modal")}
           className="absolute top-5 right-5 w-8 h-8 rounded-full bg-zinc-100 hover:bg-zinc-200 text-zinc-600 flex items-center justify-center transition-colors cursor-pointer"
         >
           ✕
         </button>
 
         <h3 className="text-xl font-medium text-zinc-900 tracking-tight mb-1">
-          {isEditing ? "Manage Trip Album" : "Create New Trip Album"}
+          {isEditing ? t("travel_trip_manage_title", "Manage Trip Album") : t("travel_trip_create_title", "Create New Trip Album")}
         </h3>
         <p className="text-xs text-zinc-500 mb-6">
-          Each trip holds up to 5 photos with dates, destination, and cover image.
+          {t("travel_trip_modal_subtitle", "Each trip holds up to 5 photos with dates, destination, and cover image.")}
         </p>
 
         {showDeleteConfirm ? (
           <div className="space-y-4 py-4 animate-in fade-in">
             <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-900">
-              <h4 className="text-sm font-medium mb-1">Delete &quot;{trip?.title}&quot;?</h4>
+              <h4 className="text-sm font-medium mb-1">
+                {t("travel_trip_delete_confirm_title", { title: trip?.title || "" }, `Delete "${trip?.title}"?`)}
+              </h4>
               <p className="text-xs text-rose-700 leading-relaxed mb-3">
-                Choose how you want to handle the photos currently inside this trip:
+                {t("travel_trip_delete_confirm_desc", "Choose how you want to handle the photos currently inside this trip:")}
               </p>
 
               <div className="space-y-2 text-xs">
@@ -178,7 +182,7 @@ export function TravelTripManageModal({
                     onChange={() => setDeletePolicy("UNLINK_PHOTOS")}
                     className="accent-rose-600"
                   />
-                  <span>Keep photos in my travel diary (unlink from trip)</span>
+                  <span>{t("travel_trip_delete_unlink_opt", "Keep photos in my travel diary (unlink from trip)")}</span>
                 </label>
                 <label className="flex items-center gap-2 cursor-pointer font-medium text-rose-800">
                   <input
@@ -188,7 +192,7 @@ export function TravelTripManageModal({
                     onChange={() => setDeletePolicy("DELETE_PHOTOS")}
                     className="accent-rose-600"
                   />
-                  <span>Delete photos permanently</span>
+                  <span>{t("travel_trip_delete_perm_opt", "Delete photos permanently")}</span>
                 </label>
               </div>
             </div>
@@ -199,7 +203,7 @@ export function TravelTripManageModal({
                 onClick={() => setShowDeleteConfirm(false)}
                 className="px-5 py-2 rounded-full border border-zinc-300 text-xs font-medium text-zinc-700 hover:bg-zinc-100"
               >
-                Cancel
+                {t("host_cancel", "Cancel")}
               </button>
               <button
                 type="button"
@@ -207,7 +211,7 @@ export function TravelTripManageModal({
                 disabled={deleting}
                 className="px-6 py-2 rounded-full bg-rose-600 hover:bg-rose-700 text-white text-xs font-medium disabled:opacity-50"
               >
-                {deleting ? "Deleting..." : "Confirm Delete"}
+                {deleting ? t("trip_photos_deleting", "Deleting...") : t("trip_photos_confirm_delete", "Confirm Delete")}
               </button>
             </div>
           </div>
@@ -215,11 +219,11 @@ export function TravelTripManageModal({
           <form onSubmit={handleSave} className="space-y-4">
             <div>
               <label className="block text-xs font-medium text-zinc-700 mb-1">
-                Trip Title *
+                {t("travel_trip_title_label", "Trip Title *")}
               </label>
               <input
                 type="text"
-                placeholder="e.g. Summer in Santorini"
+                placeholder={t("travel_trip_title_ph", "e.g. Summer in Santorini")}
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 maxLength={60}
@@ -230,7 +234,7 @@ export function TravelTripManageModal({
 
             <div>
               <label className="block text-xs font-medium text-zinc-700 mb-1">
-                Destination country *
+                {t("travel_trip_country_label", "Destination country *")}
               </label>
               <select
                 value={countryCode}
@@ -238,18 +242,18 @@ export function TravelTripManageModal({
                 required
                 className="w-full text-xs sm:text-sm rounded-xl border border-zinc-300 px-3 py-2 text-zinc-800 focus:outline-none focus:ring-2 focus:ring-amber-400"
               >
-                <option value="">Choose a country</option>
+                <option value="">{t("travel_trip_choose_country", "Choose a country")}</option>
                 {ADDRESS_COUNTRIES.map((country) => (
                   <option key={country.iso2} value={country.iso2}>{country.name}</option>
                 ))}
               </select>
-              <p className="mt-1 text-[11px] text-zinc-400">Trips use a country-level destination; no city is required.</p>
+              <p className="mt-1 text-[11px] text-zinc-400">{t("travel_trip_country_hint", "Trips use a country-level destination; no city is required.")}</p>
             </div>
 
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className="block text-xs font-medium text-zinc-700 mb-1">
-                  Start Date
+                  {t("travel_trip_start_date", "Start Date")}
                 </label>
                 <input
                   type="date"
@@ -260,7 +264,7 @@ export function TravelTripManageModal({
               </div>
               <div>
                 <label className="block text-xs font-medium text-zinc-700 mb-1">
-                  End Date
+                  {t("travel_trip_end_date", "End Date")}
                 </label>
                 <input
                   type="date"
@@ -276,7 +280,7 @@ export function TravelTripManageModal({
               <div className="pt-2">
                 <div className="flex items-center justify-between mb-2">
                   <span className="text-xs font-medium text-zinc-700">
-                    Photos in this trip ({photos.length}/5)
+                    {t("travel_trip_photos_count_ratio", { count: photos.length }, `Photos in this trip (${photos.length}/5)`)}
                   </span>
                   {photos.length < 5 && (
                     <button
@@ -287,7 +291,7 @@ export function TravelTripManageModal({
                       }}
                       className="text-xs font-medium text-amber-700 hover:text-amber-800 cursor-pointer"
                     >
-                      + Add photos ({5 - photos.length} left)
+                      {t("travel_trip_add_photos_left", { count: 5 - photos.length }, `+ Add photos (${5 - photos.length} left)`)}
                     </button>
                   )}
                 </div>
@@ -303,12 +307,12 @@ export function TravelTripManageModal({
                             isCover ? "border-amber-500 ring-2 ring-amber-300" : "border-zinc-200"
                           }`}
                           onClick={() => setCoverPhotoId(p.id)}
-                          title="Click to set as cover photo"
+                          title={t("travel_trip_set_cover_title", "Click to set as cover photo")}
                         >
-                          <Image src={p.mediumUrl || p.url} alt="Trip photo" fill className="object-cover" />
+                          <Image src={p.mediumUrl || p.url} alt={t("travel_trip_photo_alt", "Trip photo")} fill className="object-cover" />
                           {isCover && (
                             <span className="absolute bottom-0 inset-x-0 bg-amber-500 text-white text-[9px] font-medium text-center py-0.5">
-                              Cover
+                              {t("travel_cover_badge", "Cover")}
                             </span>
                           )}
                           <button
@@ -317,7 +321,7 @@ export function TravelTripManageModal({
                               e.stopPropagation();
                               handleRemovePhotoFromTrip(p.id);
                             }}
-                            title="Remove from trip"
+                            title={t("travel_trip_remove_photo_title", "Remove from trip")}
                             className="absolute top-1 right-1 size-4 rounded-full bg-black/60 hover:bg-black/90 text-white text-[9px] flex items-center justify-center opacity-0 group-hover:opacity-100 transition cursor-pointer"
                           >
                             ✕
@@ -327,7 +331,7 @@ export function TravelTripManageModal({
                     })}
                   </div>
                 ) : (
-                  <p className="text-xs text-zinc-400 italic">No photos added to this trip yet.</p>
+                  <p className="text-xs text-zinc-400 italic">{t("travel_trip_empty_photos", "No photos added to this trip yet.")}</p>
                 )}
               </div>
             )}
@@ -339,7 +343,7 @@ export function TravelTripManageModal({
                   onClick={() => setShowDeleteConfirm(true)}
                   className="text-xs text-rose-600 hover:text-rose-700 font-medium cursor-pointer"
                 >
-                  Delete Trip
+                  {t("travel_trip_delete_btn", "Delete Trip")}
                 </button>
               ) : (
                 <div />
@@ -351,14 +355,14 @@ export function TravelTripManageModal({
                   onClick={onClose}
                   className="px-5 py-2 rounded-full border border-zinc-300 text-xs font-medium text-zinc-700 hover:bg-zinc-100 transition cursor-pointer"
                 >
-                  Cancel
+                  {t("host_cancel", "Cancel")}
                 </button>
                 <button
                   type="submit"
                   disabled={saving}
                   className="px-6 py-2 rounded-full bg-zinc-900 hover:bg-black text-white text-xs font-medium transition cursor-pointer disabled:opacity-50 shadow-md"
                 >
-                  {saving ? "Saving..." : isEditing ? "Save Changes" : "Create Trip"}
+                  {saving ? t("host_saving", "Saving...") : isEditing ? t("travel_save_changes_title", "Save Changes") : t("travel_trip_create_btn", "Create Trip")}
                 </button>
               </div>
             </div>

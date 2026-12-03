@@ -3,6 +3,7 @@
 import React, { useMemo } from "react";
 import Link from "next/link";
 import Image from "next/image";
+import { useLanguage } from "@/lib/i18n/language-context";
 import type { HostEarningsAnalyticsData } from "@/services/host-earnings-analytics.service";
 import {
   FinancialKPICard,
@@ -24,6 +25,7 @@ export function RevpanAnalyticsClient({
   data,
   backHref,
 }: RevpanAnalyticsClientProps) {
+  const { t } = useLanguage();
   const currency = data.currency || "SAR";
 
   const revpanDelta = useMemo(() => {
@@ -61,20 +63,18 @@ export function RevpanAnalyticsClient({
           className="inline-flex items-center gap-1.5 text-xs font-medium text-zinc-600 hover:text-zinc-950 underline underline-offset-4 transition"
         >
           <span aria-hidden="true">←</span>
-          <span>Back to Advanced Earnings Analytics</span>
+          <span>{t("host_analytics_revpan_back", "Back to Advanced Earnings Analytics")}</span>
         </Link>
 
         <div className="mt-4 border-b border-zinc-200/80 pb-5">
           <span className="text-[11px] font-medium uppercase tracking-[0.18em] text-amber-800">
-            DASHBOARD PLUS · PROPERTY EFFICIENCY
+            {t("host_analytics_revpan_eyebrow", "DASHBOARD PLUS · PROPERTY EFFICIENCY")}
           </span>
           <h1 className="mt-1 text-2xl sm:text-3xl font-medium tracking-tight text-zinc-950">
-            Revenue per available night (RevPAN)
+            {t("host_analytics_revpan_title", "Revenue per available night (RevPAN)")}
           </h1>
           <p className="mt-1 text-xs sm:text-sm text-zinc-500 font-normal leading-relaxed max-w-3xl">
-            Eligible accommodation revenue divided by bookable inventory nights.
-            Owner-blocked nights and paused dates are excluded under the shared
-            Host Dashboard inventory policy.
+            {t("host_analytics_revpan_subtitle", "Eligible accommodation revenue divided by bookable inventory nights. Owner-blocked nights and paused dates are excluded under the shared Host Dashboard inventory policy.")}
           </p>
         </div>
       </div>
@@ -88,10 +88,14 @@ export function RevpanAnalyticsClient({
               <path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" />
             </svg>
           }
-          label="Current RevPAN"
+          label={t("host_analytics_revpan_kpi_current", "Current RevPAN")}
           value={fmt(data.revpan.valueCents, currency)}
           percentageChange={revpanDelta}
-          subtitle={`Previous: ${fmt(data.revpan.previousValueCents, currency)}`}
+          subtitle={t(
+            "host_analytics_revpan_kpi_prev",
+            { value: fmt(data.revpan.previousValueCents, currency) },
+            "Previous: {value}",
+          )}
         />
 
         {/* KPI 2: Occupancy Rate */}
@@ -102,10 +106,14 @@ export function RevpanAnalyticsClient({
               <polyline points="12 6 12 12 14 14" />
             </svg>
           }
-          label="Occupancy Rate"
+          label={t("host_analytics_revpan_kpi_occ", "Occupancy Rate")}
           value={`${data.revpan.occupancyRatePercentage}%`}
           percentageChange={occupancyDelta}
-          subtitle={`${data.revpan.bookedNights} booked of ${data.revpan.bookableNights} bookable`}
+          subtitle={t(
+            "host_analytics_revpan_kpi_occ_sub",
+            { booked: data.revpan.bookedNights, bookable: data.revpan.bookableNights },
+            "{booked} booked of {bookable} bookable",
+          )}
         />
 
         {/* KPI 3: Average Daily Rate (ADR) */}
@@ -116,9 +124,9 @@ export function RevpanAnalyticsClient({
               <line x1="2" y1="10" x2="22" y2="10" />
             </svg>
           }
-          label="Average Realized Nightly Rate"
+          label={t("host_analytics_revpan_kpi_adr", "Average Realized Nightly Rate")}
           value={fmt(data.revenue.averageRealizedNightlyRateCents, currency)}
-          subtitle="Realized rate per booked night"
+          subtitle={t("host_analytics_revpan_kpi_adr_sub", "Realized rate per booked night")}
         />
 
         {/* KPI 4: Bookable Inventory */}
@@ -131,9 +139,13 @@ export function RevpanAnalyticsClient({
               <line x1="3" y1="10" x2="21" y2="10" />
             </svg>
           }
-          label="Bookable Inventory Nights"
+          label={t("host_analytics_revpan_kpi_inv", "Bookable Inventory Nights")}
           value={data.revpan.bookableNights}
-          subtitle={`${data.revpan.availableNights} unbooked available nights`}
+          subtitle={t(
+            "host_analytics_revpan_kpi_inv_sub",
+            { count: data.revpan.availableNights },
+            "{count} unbooked available nights",
+          )}
         />
       </div>
 
@@ -145,7 +157,7 @@ export function RevpanAnalyticsClient({
             <div className="flex items-center gap-2 text-amber-400 text-xs font-medium uppercase tracking-wider">
               <span>{data.reportingPeriod.label}</span>
               <span>·</span>
-              <span>EFFICIENCY BENCHMARK</span>
+              <span>{t("host_analytics_revpan_benchmark", "EFFICIENCY BENCHMARK")}</span>
             </div>
 
             <div className="mt-6 flex items-baseline gap-4">
@@ -153,20 +165,18 @@ export function RevpanAnalyticsClient({
                 {fmt(data.revpan.valueCents, currency)}
               </span>
               <span className="text-xs text-zinc-400 font-normal">
-                per bookable night
+                {t("host_analytics_revpan_per_night", "per bookable night")}
               </span>
             </div>
 
             <p className="mt-3 text-xs sm:text-sm text-zinc-300 font-normal leading-relaxed max-w-lg">
-              RevPAN combines your pricing power with listing utilization. It reveals
-              how effectively each bookable calendar night is monetized, regardless
-              of length of stay.
+              {t("host_analytics_revpan_hero_desc", "RevPAN combines your pricing power with listing utilization. It reveals how effectively each bookable calendar night is monetized, regardless of length of stay.")}
             </p>
 
             <div className="mt-6 grid grid-cols-2 sm:grid-cols-3 gap-3 pt-4 border-t border-zinc-800">
               <div>
                 <span className="text-[10px] text-zinc-400 font-normal block">
-                  Accommodation
+                  {t("host_dash_fee_accommodation", "Accommodation")}
                 </span>
                 <span className="text-sm font-medium text-white block mt-0.5">
                   {fmt(data.revenue.eligibleAccommodationRevenueCents, currency)}
@@ -174,18 +184,18 @@ export function RevpanAnalyticsClient({
               </div>
               <div>
                 <span className="text-[10px] text-zinc-400 font-normal block">
-                  Booked Nights
+                  {t("host_analytics_revpan_booked_nights", "Booked Nights")}
                 </span>
                 <span className="text-sm font-medium text-white block mt-0.5">
-                  {data.revpan.bookedNights} nights
+                  {t("host_analytics_nights_val", { count: data.revpan.bookedNights }, "{count} nights")}
                 </span>
               </div>
               <div>
                 <span className="text-[10px] text-zinc-400 font-normal block">
-                  Unbooked Nights
+                  {t("host_analytics_revpan_unbooked_nights", "Unbooked Nights")}
                 </span>
                 <span className="text-sm font-medium text-white block mt-0.5">
-                  {data.revpan.availableNights} nights
+                  {t("host_analytics_nights_val", { count: data.revpan.availableNights }, "{count} nights")}
                 </span>
               </div>
             </div>
@@ -193,7 +203,7 @@ export function RevpanAnalyticsClient({
 
           <div className="mt-6 pt-4 border-t border-zinc-800 flex items-center justify-between text-xs text-zinc-400 font-normal">
             <span>{data.reportingPeriod.comparisonLabel}</span>
-            <span>Policy: bookable eligible inventory</span>
+            <span>{t("host_analytics_revpan_policy", "Policy: bookable eligible inventory")}</span>
           </div>
         </div>
 
@@ -208,31 +218,31 @@ export function RevpanAnalyticsClient({
                 </svg>
               </div>
               <h3 className="text-sm font-medium text-zinc-950">
-                Inventory relationship
+                {t("host_analytics_revpan_inv_title", "Inventory relationship")}
               </h3>
             </div>
             <p className="mt-1 text-xs text-zinc-500 font-normal">
-              Booked vs available capacity breakdown
+              {t("host_analytics_revpan_inv_desc", "Booked vs available capacity breakdown")}
             </p>
 
             <div className="mt-5 flex items-center justify-center">
               <DonutBreakdownChart
                 segments={[
                   {
-                    label: "Booked",
+                    label: t("host_analytics_revpan_seg_booked", "Booked"),
                     amount: data.revpan.bookedNights,
                     percentage: data.revpan.occupancyRatePercentage,
                     color: "#F5D061",
                   },
                   {
-                    label: "Unbooked Available",
+                    label: t("host_analytics_revpan_seg_unbooked", "Unbooked Available"),
                     amount: data.revpan.availableNights,
                     percentage: Math.max(0, 100 - data.revpan.occupancyRatePercentage),
                     color: "#F4F4F5",
                   },
                 ]}
                 centerLabel={`${data.revpan.occupancyRatePercentage}%`}
-                centerSubtitle="Occupied"
+                centerSubtitle={t("host_analytics_revpan_occupied", "Occupied")}
                 size={110}
                 strokeWidth={9}
               />
@@ -240,28 +250,36 @@ export function RevpanAnalyticsClient({
 
             <div className="mt-6 space-y-2 text-xs">
               <div className="flex items-center justify-between py-1 border-b border-zinc-100">
-                <span className="text-zinc-600 font-normal">Eligible accommodation revenue</span>
+                <span className="text-zinc-600 font-normal">
+                  {t("host_analytics_revpan_row_elig_rev", "Eligible accommodation revenue")}
+                </span>
                 <span className="font-medium text-zinc-950">
                   {fmt(data.revenue.eligibleAccommodationRevenueCents, currency)}
                 </span>
               </div>
               <div className="flex items-center justify-between py-1 border-b border-zinc-100">
-                <span className="text-zinc-600 font-normal">Booked nights</span>
+                <span className="text-zinc-600 font-normal">
+                  {t("host_analytics_revpan_row_booked", "Booked nights")}
+                </span>
                 <span className="font-medium text-zinc-950">{data.revpan.bookedNights}</span>
               </div>
               <div className="flex items-center justify-between py-1 border-b border-zinc-100">
-                <span className="text-zinc-600 font-normal">Unbooked available nights</span>
+                <span className="text-zinc-600 font-normal">
+                  {t("host_analytics_revpan_row_unbooked", "Unbooked available nights")}
+                </span>
                 <span className="font-medium text-zinc-950">{data.revpan.availableNights}</span>
               </div>
               <div className="flex items-center justify-between py-1">
-                <span className="text-zinc-600 font-normal">Total bookable inventory</span>
+                <span className="text-zinc-600 font-normal">
+                  {t("host_analytics_revpan_row_total", "Total bookable inventory")}
+                </span>
                 <span className="font-medium text-zinc-950">{data.revpan.bookableNights}</span>
               </div>
             </div>
           </div>
 
           <div className="mt-6 pt-4 border-t border-zinc-100 text-xs text-zinc-400 font-normal">
-            Denominator excludes host-blocked dates
+            {t("host_analytics_revpan_denom_note", "Denominator excludes host-blocked dates")}
           </div>
         </div>
       </div>
@@ -271,17 +289,19 @@ export function RevpanAnalyticsClient({
         <div className="flex items-center justify-between gap-4 border-b border-zinc-100 pb-5">
           <div>
             <span className="text-[11px] font-medium uppercase tracking-wider text-amber-800">
-              Property Performance
+              {t("host_analytics_revpan_table_eyebrow", "Property Performance")}
             </span>
             <h2 className="mt-1 text-base sm:text-lg font-medium text-zinc-950">
-              RevPAN by listing
+              {t("host_analytics_revpan_table_title", "RevPAN by listing")}
             </h2>
             <p className="mt-0.5 text-xs text-zinc-500 font-normal">
-              Compare revenue per available night across your portfolio.
+              {t("host_analytics_revpan_table_desc", "Compare revenue per available night across your portfolio.")}
             </p>
           </div>
           <span className="text-xs text-zinc-500 font-normal">
-            {data.properties.length} listing{data.properties.length === 1 ? "" : "s"}
+            {data.properties.length === 1
+              ? t("host_analytics_listing_count_singular", { count: 1 }, "1 listing")
+              : t("host_analytics_listing_count_plural", { count: data.properties.length }, "{count} listings")}
           </span>
         </div>
 
@@ -289,13 +309,13 @@ export function RevpanAnalyticsClient({
           <table className="w-full min-w-[700px] text-left text-xs">
             <thead className="bg-zinc-50/80 text-[11px] font-medium uppercase tracking-wider text-zinc-500 border-b border-zinc-200">
               <tr>
-                <th className="py-3 px-4 font-medium">Listing</th>
-                <th className="py-3 px-4 font-medium">Accommodation</th>
-                <th className="py-3 px-4 font-medium">Bookable Nights</th>
-                <th className="py-3 px-4 font-medium">Booked Nights</th>
-                <th className="py-3 px-4 font-medium">Occupancy</th>
-                <th className="py-3 px-4 font-medium">ADR</th>
-                <th className="py-3 px-4 font-medium">RevPAN</th>
+                <th className="py-3 px-4 font-medium">{t("host_nav_listing", "Listing")}</th>
+                <th className="py-3 px-4 font-medium">{t("host_dash_fee_accommodation", "Accommodation")}</th>
+                <th className="py-3 px-4 font-medium">{t("host_analytics_revpan_th_bookable", "Bookable Nights")}</th>
+                <th className="py-3 px-4 font-medium">{t("host_analytics_revpan_booked_nights", "Booked Nights")}</th>
+                <th className="py-3 px-4 font-medium">{t("host_dash_kpi_occupancy", "Occupancy")}</th>
+                <th className="py-3 px-4 font-medium">{t("host_analytics_revpan_th_adr", "ADR")}</th>
+                <th className="py-3 px-4 font-medium">{t("host_analytics_col_revpan", "RevPAN")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-zinc-100">

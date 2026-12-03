@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef } from "react";
 import { getCategoryIcon } from "@/lib/validation/guidebook";
+import { useLanguage } from "@/lib/i18n/language-context";
 
 export interface MapPlacePin {
   id: string;
@@ -30,6 +31,11 @@ export function GuidebookMap({
   centerLng = 46.6753,
   className = "w-full h-full min-h-[360px] rounded-3xl overflow-hidden border border-zinc-200 relative shadow-2xs",
 }: GuidebookMapProps) {
+  const { t, language } = useLanguage();
+  const tRef = useRef(t);
+  useEffect(() => {
+    tRef.current = t;
+  }, [t]);
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const mapInstanceRef = useRef<any>(null);
   const markersGroupRef = useRef<any>(null);
@@ -101,13 +107,13 @@ export function GuidebookMap({
     };
   }, []);
 
-  // Update markers when places or active place changes
+  // Update markers when places, active place, or language changes
   useEffect(() => {
     if (!mapInstanceRef.current) return;
     import("leaflet").then((L) => {
       renderMarkers(L);
     });
-  }, [places, activePlaceId]);
+  }, [places, activePlaceId, language]);
 
   const renderMarkers = (L: any) => {
     if (!mapInstanceRef.current || !markersGroupRef.current) return;
@@ -153,7 +159,7 @@ export function GuidebookMap({
         <div class="p-1 font-sans text-xs">
           <p class="font-medium text-[#1F1F1F] leading-tight">${place.title}</p>
           ${place.address ? `<p class="text-[10px] text-[#727272] mt-0.5">${place.address}</p>` : ""}
-          ${place.isFavorite ? `<span class="inline-block mt-1 text-[9px] bg-amber-100 text-amber-900 font-medium px-1.5 py-0.5 rounded">⭐ Host favorite</span>` : ""}
+          ${place.isFavorite ? `<span class="inline-block mt-1 text-[9px] bg-amber-100 text-amber-900 font-medium px-1.5 py-0.5 rounded">${tRef.current("guidebook_map_host_favorite", "⭐ Host favorite")}</span>` : ""}
         </div>
       `);
 
@@ -196,9 +202,9 @@ export function GuidebookMap({
       {validPlaces.length === 0 && (
         <div className="absolute inset-0 bg-zinc-50/80 backdrop-blur-2xs flex flex-col items-center justify-center p-6 text-center pointer-events-none">
           <span className="text-3xl mb-2">🗺️</span>
-          <p className="text-xs font-medium text-zinc-700">Add places with addresses</p>
+          <p className="text-xs font-medium text-zinc-700">{t("guidebook_map_empty_title", "Add places with addresses")}</p>
           <p className="text-[11px] text-[#727272] mt-0.5 max-w-xs">
-            Places you add with locations will appear as interactive pins on this map.
+            {t("guidebook_map_empty_desc", "Places you add with locations will appear as interactive pins on this map.")}
           </p>
         </div>
       )}

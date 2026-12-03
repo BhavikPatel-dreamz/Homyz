@@ -11,6 +11,7 @@ import {
   setStampsSectionVisibilityAction,
 } from "@/actions/travel/travelStampsAndBadges";
 import { toast } from "@/components/ui/toast";
+import { useLanguage } from "@/lib/i18n/language-context";
 
 interface TravelStampsSectionProps {
   stamps: UserTravelStampDTO[];
@@ -29,6 +30,7 @@ export function TravelStampsSection({
   isOwner = true,
   onRefresh,
 }: TravelStampsSectionProps) {
+  const { t } = useLanguage();
   const [localStamps, setLocalStamps] = useState<UserTravelStampDTO[]>(stamps);
   const [isVisible, setIsVisible] = useState(showStamps);
   const [selectedStamp, setSelectedStamp] = useState<UserTravelStampDTO | null>(
@@ -109,7 +111,11 @@ export function TravelStampsSection({
         current?.id === stampPendingRemoval.id ? null : current,
       );
       toast.success(
-        `${stampPendingRemoval.stamp.displayName} removed from your travel profile.`,
+        t(
+          "travel_stamp_removed_toast",
+          { name: stampPendingRemoval.stamp.displayName },
+          `${stampPendingRemoval.stamp.displayName} removed from your travel profile.`,
+        ),
       );
       setStampPendingRemoval(null);
       onRefresh?.();
@@ -117,7 +123,7 @@ export function TravelStampsSection({
       toast.error(
         err instanceof Error
           ? err.message
-          : "Unable to remove this travel stamp.",
+          : t("travel_stamp_remove_error", "Unable to remove this travel stamp."),
       );
     } finally {
       setIsRemoving(false);
@@ -137,7 +143,7 @@ export function TravelStampsSection({
         error?: string;
       };
       if (!response.ok)
-        throw new Error(data.error || "Unable to load more travel stamps.");
+        throw new Error(data.error || t("travel_stamps_load_more_error", "Unable to load more travel stamps."));
       setLocalStamps((current) => {
         const ids = new Set(current.map((stamp) => stamp.id));
         return [
@@ -150,7 +156,7 @@ export function TravelStampsSection({
       toast.error(
         err instanceof Error
           ? err.message
-          : "Unable to load more travel stamps.",
+          : t("travel_stamps_load_more_error", "Unable to load more travel stamps."),
       );
     } finally {
       setIsLoadingMore(false);
@@ -168,10 +174,10 @@ export function TravelStampsSection({
       <div className="flex items-center justify-between gap-4 mb-6">
         <div>
           <h2 className="text-lg sm:text-xl font-medium text-zinc-900 tracking-tight">
-            Where I&apos;ve been
+            {t("travel_stamps_section_title", "Where I've been")}
           </h2>
           <p className="text-xs sm:text-sm text-zinc-500 mt-0.5">
-            Pick the stamps you want other people to see on your profile.
+            {t("travel_stamps_section_subtitle", "Pick the stamps you want other people to see on your profile.")}
           </p>
         </div>
 
@@ -183,7 +189,7 @@ export function TravelStampsSection({
               onClick={() => setIsManagerOpen(true)}
               className="rounded-full bg-zinc-900 px-4 py-2 text-xs font-medium text-white shadow-2xs transition hover:bg-black cursor-pointer"
             >
-              Add travel stamp
+              {t("travel_add_stamp_btn", "Add travel stamp")}
             </button>
             <button
               type="button"
@@ -211,8 +217,7 @@ export function TravelStampsSection({
         <div className="mb-6 p-3 rounded-2xl bg-zinc-50 border border-zinc-200 text-xs text-zinc-500 flex items-center gap-2">
           <span className="size-2 rounded-full bg-amber-400 shrink-0" />
           <span>
-            This section is currently hidden from your public travel profile.
-            Only you can see it.
+            {t("travel_stamps_hidden_notice", "This section is currently hidden from your public travel profile. Only you can see it.")}
           </span>
         </div>
       )}
@@ -255,7 +260,7 @@ export function TravelStampsSection({
 
                         {userStamp.isPinned && (
                           <span
-                            title="Featured Stamp"
+                            title={t("travel_featured_stamp_title", "Featured Stamp")}
                             className="absolute -top-1 -right-1 flex size-5 items-center justify-center rounded-full bg-amber-400 text-[10px] font-medium text-white shadow"
                           >
                             ★
@@ -276,8 +281,8 @@ export function TravelStampsSection({
                               setCustomStampToEdit(userStamp);
                               setIsManagerOpen(true);
                             }}
-                            aria-label={`Edit ${stamp.displayName}`}
-                            title={`Edit ${stamp.displayName}`}
+                            aria-label={t("travel_edit_stamp_aria", { name: stamp.displayName }, `Edit ${stamp.displayName}`)}
+                            title={t("travel_edit_stamp_aria", { name: stamp.displayName }, `Edit ${stamp.displayName}`)}
                             className="flex size-8 items-center justify-center rounded-full border border-white bg-white text-xs text-zinc-800 shadow-sm transition hover:bg-amber-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600"
                           >
                             ✎
@@ -286,8 +291,8 @@ export function TravelStampsSection({
                         <button
                           type="button"
                           onClick={() => setStampPendingRemoval(userStamp)}
-                          aria-label={`Remove ${stamp.displayName} from your travel profile`}
-                          title={`Remove ${stamp.displayName}`}
+                          aria-label={t("travel_remove_stamp_aria", { name: stamp.displayName }, `Remove ${stamp.displayName} from your travel profile`)}
+                          title={t("travel_remove_stamp_title", { name: stamp.displayName }, `Remove ${stamp.displayName}`)}
                           className="flex size-8 items-center justify-center rounded-full border border-white bg-zinc-900 text-base leading-none text-white shadow-sm transition hover:bg-rose-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-600"
                         >
                           ×
@@ -296,17 +301,17 @@ export function TravelStampsSection({
                     )}
                     {stamp.isCustom && (
                       <span className="mt-1 rounded-full bg-amber-100 px-2 py-0.5 text-[9px] font-medium uppercase tracking-wide text-amber-800">
-                        Personal
+                        {t("travel_stamp_personal", "Personal")}
                       </span>
                     )}
                     {userStamp.isSystemAwarded && (
                       <span className="mt-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[9px] font-medium uppercase tracking-wide text-emerald-800">
-                        Verified stay
+                        {t("travel_stamp_verified_stay", "Verified stay")}
                       </span>
                     )}
                     {!userStamp.isSystemAwarded && !stamp.isCustom && (
                       <span className="mt-1 rounded-full bg-zinc-100 px-2 py-0.5 text-[9px] font-medium uppercase tracking-wide text-zinc-600">
-                        Selected
+                        {t("listings_selected", "Selected")}
                       </span>
                     )}
                   </div>
@@ -322,8 +327,8 @@ export function TravelStampsSection({
                 className="rounded-full border border-zinc-200 px-4 py-2 text-xs font-medium text-zinc-700 transition hover:bg-zinc-50"
               >
                 {isExpanded
-                  ? "Show less"
-                  : `View all ${collectionCount} stamps`}
+                  ? t("host_show_less", "Show less")
+                  : t("travel_view_all_stamps", { count: collectionCount }, `View all ${collectionCount} stamps`)}
               </button>
               {isExpanded && nextCursor && (
                 <button
@@ -332,7 +337,7 @@ export function TravelStampsSection({
                   disabled={isLoadingMore}
                   className="rounded-full border border-zinc-200 px-4 py-2 text-xs font-medium text-zinc-700 transition hover:bg-zinc-50 disabled:opacity-50"
                 >
-                  {isLoadingMore ? "Loading…" : "Load more"}
+                  {isLoadingMore ? t("travel_loading_ellipsis", "Loading…") : t("profile_saved_load_more", "Load more")}
                 </button>
               )}
             </div>
@@ -345,10 +350,10 @@ export function TravelStampsSection({
             🛂
           </div>
           <h4 className="text-base font-medium text-zinc-900">
-            Choose or Add Travel Stamps
+            {t("travel_stamps_empty_title", "Choose or Add Travel Stamps")}
           </h4>
           <p className="text-xs text-zinc-500 max-w-sm mx-auto mt-1">
-            Collect travel stamps to showcase your journeys.
+            {t("travel_stamps_empty_desc", "Collect travel stamps to showcase your journeys.")}
           </p>
           {isOwner && (
             <button
@@ -356,7 +361,7 @@ export function TravelStampsSection({
               onClick={() => setIsManagerOpen(true)}
               className="mt-4 rounded-full bg-zinc-900 px-5 py-2.5 text-xs font-medium text-white shadow hover:bg-black transition cursor-pointer"
             >
-              Choose or Add Travel Stamps
+              {t("travel_stamps_empty_title", "Choose or Add Travel Stamps")}
             </button>
           )}
         </div>
@@ -403,11 +408,14 @@ export function TravelStampsSection({
               id="remove-stamp-title"
               className="text-lg font-medium text-zinc-900"
             >
-              Remove Travel Stamp?
+              {t("travel_remove_stamp_modal_title", "Remove Travel Stamp?")}
             </h3>
             <p className="mt-2 text-sm leading-relaxed text-zinc-600">
-              Remove {stampPendingRemoval.stamp.displayName} from your travel
-              profile? You can add it again later.
+              {t(
+                "travel_remove_stamp_modal_desc",
+                { name: stampPendingRemoval.stamp.displayName },
+                `Remove ${stampPendingRemoval.stamp.displayName} from your travel profile? You can add it again later.`,
+              )}
             </p>
             <div className="mt-6 flex justify-end gap-3">
               <button
@@ -416,7 +424,7 @@ export function TravelStampsSection({
                 disabled={isRemoving}
                 className="rounded-full border border-zinc-200 px-4 py-2 text-xs font-medium text-zinc-700 transition hover:bg-zinc-50"
               >
-                Cancel
+                {t("host_cancel", "Cancel")}
               </button>
               <button
                 type="button"
@@ -424,7 +432,7 @@ export function TravelStampsSection({
                 disabled={isRemoving}
                 className="rounded-full bg-rose-600 px-4 py-2 text-xs font-medium text-white transition hover:bg-rose-700 disabled:opacity-50"
               >
-                {isRemoving ? "Removing…" : "Remove"}
+                {isRemoving ? t("travel_removing_ellipsis", "Removing…") : t("host_cohost_remove_button", "Remove")}
               </button>
             </div>
           </div>

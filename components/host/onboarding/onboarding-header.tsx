@@ -34,7 +34,7 @@ export function OnboardingHeader({
     <header className="flex h-[72px] shrink-0 items-center justify-between px-3 sm:h-[80px] sm:px-5 lg:px-16">
       <Link
         href="/host/today"
-        aria-label="Go to Host Today"
+        aria-label={t("host_onboarding_logo_aria", "Go to Host Today")}
         onClick={handleLogoClick}
         className="flex shrink-0 items-center py-1"
       >

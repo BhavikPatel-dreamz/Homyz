@@ -324,7 +324,7 @@ function HomePropertySectionComponent({
         <div className="hidden sm:flex shrink-0 items-center justify-end gap-2">
           <button
             type="button"
-            aria-label="Previous items"
+            aria-label={t("home_prev_items_aria", "Previous items")}
             onClick={handlePrev}
             disabled={atStart}
             className="flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full border border-zinc-200 bg-white text-[#1f1f1f] shadow-sm transition-colors duration-150 hover:bg-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1f1f1f] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-35"
@@ -346,7 +346,7 @@ function HomePropertySectionComponent({
           </button>
           <button
             type="button"
-            aria-label="Next items"
+            aria-label={t("home_next_items_aria", "Next items")}
             onClick={handleNext}
             disabled={atEnd && !hasMore}
             className="flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full border border-zinc-200 bg-white text-[#1f1f1f] shadow-sm transition-colors duration-150 hover:bg-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1f1f1f] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-35"
@@ -409,7 +409,7 @@ function HomePropertySectionComponent({
             <button
               key={idx}
               type="button"
-              aria-label={`Go to page ${idx + 1}`}
+              aria-label={t("home_goto_page_aria", { page: idx + 1 }, "Go to page {page}")}
               aria-current={idx === activeIndex ? "true" : undefined}
               onClick={() => goToPage(idx)}
               className={`cursor-pointer transition-all duration-300 ${idx === activeIndex

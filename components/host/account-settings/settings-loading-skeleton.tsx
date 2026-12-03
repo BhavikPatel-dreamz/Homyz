@@ -1,4 +1,7 @@
+"use client";
+
 import React from "react";
+import { useLanguage } from "@/lib/i18n/language-context";
 
 export function SettingsLoadingSkeleton({
   cardsCount = 6,
@@ -7,10 +10,12 @@ export function SettingsLoadingSkeleton({
   cardsCount?: number;
   showSidebar?: boolean;
 }) {
+  const { t } = useLanguage();
+
   return (
     <div
       aria-busy="true"
-      aria-label="Loading host account settings"
+      aria-label={t("host_settings_loading_aria", "Loading host account settings")}
       className="w-full animate-pulse"
     >
       {/* Header Skeleton */}

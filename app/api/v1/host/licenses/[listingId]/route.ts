@@ -23,8 +23,9 @@ export const POST = apiHandler(async (req, ctx: Ctx) => {
 });
 
 /**
- * Saves a replacement number only. It intentionally never performs provider
- * verification, so the UI can give Save and Verify independent loading states.
+ * The regulations screen has one explicit, user-triggered primary action:
+ * persist the submitted number and immediately obtain its official result.
+ * A plain save must never make a Saudi listing publishable.
  */
 export const PUT = apiHandler(async (req, ctx: Ctx) => {
   const actor = await requireApiAuth(req);
@@ -33,5 +34,5 @@ export const PUT = apiHandler(async (req, ctx: Ctx) => {
     licenseNumber: z.string().trim().min(1).max(120),
     reason: z.string().trim().min(1).max(500).optional(),
   }).parse(await req.json());
-  return ok(await saudiLicenseService.saveLicenseForListing(actor, listingId, input.licenseNumber, input.reason));
+  return ok(await saudiLicenseService.saveAndVerifyLicenseForListing(actor, listingId, input.licenseNumber, input.reason));
 });

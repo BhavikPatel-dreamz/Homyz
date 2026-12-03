@@ -7,6 +7,7 @@ import { updateProfileAction } from "@/actions/user/updateProfile";
 import { toast } from "../ui/toast";
 
 import { buttonClass, inputClass, labelClass } from "../ui";
+import { useLanguage } from "@/lib/i18n/language-context";
 
 export function ProfileForm({
   initial,
@@ -14,6 +15,7 @@ export function ProfileForm({
   initial: { name: string | null; phone: string | null; image: string | null };
 }) {
   const router = useRouter();
+  const { t } = useLanguage();
   const [pending, startTransition] = useTransition();
 
   function onSubmit(e: FormEvent<HTMLFormElement>) {
@@ -29,10 +31,10 @@ export function ProfileForm({
     startTransition(async () => {
       const res = await updateProfileAction(input);
       if (!res.ok) {
-        toast.error(res.error || "Failed to update profile.");
+        toast.error(res.error || t("form_profile_update_err", "Failed to update profile."));
         return;
       }
-      toast.success("Profile updated.");
+      toast.success(t("form_profile_updated", "Profile updated."));
       router.refresh();
     });
   }
@@ -41,7 +43,7 @@ export function ProfileForm({
     <form onSubmit={onSubmit} className="flex flex-col gap-4">
       <div className="flex flex-col gap-1.5">
         <label htmlFor="name" className={labelClass}>
-          Name
+          {t("form_profile_name", "Name")}
         </label>
         <input
           id="name"
@@ -53,7 +55,7 @@ export function ProfileForm({
       </div>
       <div className="flex flex-col gap-1.5">
         <label htmlFor="phone" className={labelClass}>
-          Phone
+          {t("form_profile_phone", "Phone")}
         </label>
         <input
           id="phone"
@@ -65,7 +67,7 @@ export function ProfileForm({
       </div>
       <div className="flex flex-col gap-1.5">
         <label htmlFor="image" className={labelClass}>
-          Avatar URL
+          {t("form_profile_avatar_url", "Avatar URL")}
         </label>
         <input
           id="image"
@@ -76,7 +78,7 @@ export function ProfileForm({
         />
       </div>
       <button type="submit" disabled={pending} className={buttonClass}>
-        {pending ? "Saving…" : "Save profile"}
+        {pending ? t("profile_mgmt_saving", "Saving...") : t("form_profile_save_btn", "Save profile")}
       </button>
     </form>
   );

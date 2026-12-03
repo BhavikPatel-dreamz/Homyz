@@ -5,37 +5,12 @@ import Link from "next/link";
 import Image from "next/image";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCurrency } from "@/lib/currency-context";
-import { BackButton } from "@/components/ui/back-button";
+import { useLanguage, type TranslationKey } from "@/lib/i18n/language-context";
 import { ModalOverlay } from "@/components/ui/modal-overlay";
 import type {
   HostEarningsTransactionKind,
   HostEarningsTransactionResult,
 } from "@/services/payout.service";
-
-const money = (amount: number, currency: string) =>
-  new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency,
-    minimumFractionDigits: 2,
-  }).format(amount / 100);
-
-const dt = (value?: string | null) =>
-  value
-    ? new Intl.DateTimeFormat("en-US", {
-        month: "short",
-        day: "numeric",
-        year: "numeric",
-        timeZone: "UTC",
-      }).format(new Date(value))
-    : "Date pending";
-
-const statusLabel = (status: string) =>
-  ({
-    SCHEDULED: "Scheduled",
-    ELIGIBLE_SETTLEMENT: "Ready",
-    PROCESSING: "Processing",
-    PAID: "Paid",
-  })[status] ?? status.replaceAll("_", " ");
 
 const statusStyle = (status: string) =>
   status === "PAID"
@@ -53,9 +28,67 @@ export function HostTransactionsClient({
   initialData: HostEarningsTransactionResult;
   initialCurrency: string;
 }) {
+  const { t, language } = useLanguage();
   const pathname = usePathname(),
     router = useRouter(),
     searchParams = useSearchParams();
+
+  const money = (amount: number, currency: string) =>
+    new Intl.NumberFormat(language, {
+      style: "currency",
+      currency,
+      minimumFractionDigits: 2,
+    }).format(amount / 100);
+
+  const dt = (value?: string | null) =>
+    value
+      ? new Intl.DateTimeFormat(language, {
+          month: "short",
+          day: "numeric",
+          year: "numeric",
+          timeZone: "UTC",
+        }).format(new Date(value))
+      : t("host_tx_date_pending", "Date pending");
+
+  const statusLabel = (status: string) => {
+    switch (status) {
+      case "SCHEDULED":
+        return t("host_tx_status_scheduled", "Scheduled");
+      case "ELIGIBLE_SETTLEMENT":
+        return t("host_tx_status_ready", "Ready");
+      case "PROCESSING":
+        return t("host_tx_status_processing", "Processing");
+      case "PAID":
+        return t("host_tx_status_paid", "Paid");
+      default:
+        return status.replaceAll("_", " ");
+    }
+  };
+
+  const datePresetLabel = (presetKey: string) => {
+    switch (presetKey) {
+      case "all":
+        return t("host_tx_date_all", "All dates");
+      case "next_30_days":
+        return t("host_tx_date_next_30", "Next 30 days");
+      case "next_60_days":
+        return t("host_tx_date_next_60", "Next 60 days");
+      case "next_90_days":
+        return t("host_tx_date_next_90", "Next 90 days");
+      case "this_month":
+        return t("host_report_period_this_month", "This month");
+      case "last_month":
+        return t("host_report_period_last_month", "Last month");
+      case "last_30_days":
+        return t("host_dash_kpi_last_30_days", "Last 30 days");
+      case "this_year":
+        return t("host_tx_date_this_year", "This year");
+      case "custom":
+        return t("host_report_period_custom", "Custom range");
+      default:
+        return presetKey.replaceAll("_", " ");
+    }
+  };
   const { currency: globalDisplayCurrency } = useCurrency();
   const activeCurrency = (searchParams.get("currency") || initialCurrency).toUpperCase();
   const prevGlobalCurrency = useRef(globalDisplayCurrency);
@@ -84,7 +117,7 @@ export function HostTransactionsClient({
         const payload = await response.json();
         if (!response.ok)
           throw new Error(
-            payload?.error?.message || "Unable to load transactions.",
+            payload?.error?.message || t("host_tx_err_load", "Unable to load transactions."),
           );
         if (id === request.current) setData(payload.data || payload);
       } catch (cause) {
@@ -92,13 +125,13 @@ export function HostTransactionsClient({
           setError(
             cause instanceof Error
               ? cause.message
-              : "Unable to load transactions.",
+              : t("host_tx_err_load", "Unable to load transactions."),
           );
       } finally {
         if (id === request.current) setLoading(false);
       }
     },
-    [activeCurrency, kind, pathname, router],
+    [activeCurrency, kind, pathname, router, t],
   );
 
   const update = useCallback(
@@ -150,7 +183,11 @@ export function HostTransactionsClient({
 
   const isUpcoming = kind === "upcoming";
   const isAllTransactions = kind === "all";
-  const title = isAllTransactions ? "Transactions" : isUpcoming ? "Upcoming" : "Paid";
+  const title = isAllTransactions
+    ? t("host_tx_title_all", "Transactions")
+    : isUpcoming
+      ? t("host_today_tab_upcoming", "Upcoming")
+      : t("host_tx_status_paid", "Paid");
   const totalCurrency = data.totalsByCurrency[0]?.currency || activeCurrency;
   const total = money(data.totalsByCurrency[0]?.amount || 0, totalCurrency);
   const statusTotals = data.statusTotalsByCurrency.find(
@@ -171,11 +208,11 @@ export function HostTransactionsClient({
 
   const applyDateFilter = () => {
     if (draftDatePreset === "custom" && (!draftStartDate || !draftEndDate)) {
-      setDateFilterError("Choose both dates for a custom range.");
+      setDateFilterError(t("host_tx_err_both_dates", "Choose both dates for a custom range."));
       return;
     }
     if (draftDatePreset === "custom" && draftStartDate > draftEndDate) {
-      setDateFilterError("The start date must be before the end date.");
+      setDateFilterError(t("host_tx_err_date_order", "The start date must be before the end date."));
       return;
     }
     setDateFilterOpen(false);
@@ -202,26 +239,26 @@ export function HostTransactionsClient({
           href="/host/earnings"
           className="inline-flex items-center gap-1 text-sm font-medium text-white transition hover:text-[#FCDF9C]"
         >
-          ← Back to earnings
+          {t("host_tx_back_to_earnings", "← Back to earnings")}
         </Link>
         <div className="mt-8 flex flex-wrap items-end justify-between gap-4">
           <div>
             <p className="text-xs font-medium uppercase tracking-[0.18em] text-[#FCDF9C]">
-              Payout activity
+              {t("host_tx_payout_activity", "Payout activity")}
             </p>
             <h1 className="mt-2 text-white text-3xl font-medium tracking-tight sm:text-4xl">
               {title}
             </h1>
             <p className="mt-2 text-sm text-white">
               {isAllTransactions
-                ? "View and manage your hosting financial transaction history."
+                ? t("host_tx_subtitle_all", "View and manage your hosting financial transaction history.")
                 : isUpcoming
-                ? "Scheduled, ready and processing payouts"
-                : "Verified payout executions"}
+                ? t("host_tx_subtitle_upcoming", "Scheduled, ready and processing payouts")
+                : t("host_tx_subtitle_paid", "Verified payout executions")}
             </p>
           </div>
           <span className="rounded-full border border-white/15 bg-white/10 px-3 py-1.5 text-xs font-medium text-zinc-100">
-            {activeCurrency} settlement currency
+            {t("host_tx_settlement_currency", { currency: activeCurrency }, "{currency} settlement currency")}
           </span>
         </div>
       </header>
@@ -239,7 +276,7 @@ export function HostTransactionsClient({
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search reservation, property or guest…"
+            placeholder={t("host_tx_search_placeholder", "Search reservation, property or guest…")}
             className="w-full rounded-full border border-[#D7D7D7] bg-[#F9F9F9] py-2.5 pl-10 pr-10 text-sm text-[#1F1F1F] transition placeholder:text-[#A0A0A0] focus:border-[#1F1F1F] focus:bg-white focus:outline-none"
           />
           {search && (
@@ -248,7 +285,7 @@ export function HostTransactionsClient({
               onClick={() => setSearch("")}
               className="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-medium text-[#727272] hover:text-[#1F1F1F]"
             >
-              Clear
+              {t("host_calendar_clear", "Clear")}
             </button>
           )}
         </div>
@@ -262,9 +299,7 @@ export function HostTransactionsClient({
             className="inline-flex items-center gap-2 shrink-0 rounded-full border border-[#D7D7D7] bg-white pl-3.5 pr-3 py-1.5 text-xs font-medium text-[#1F1F1F] transition hover:border-[#1F1F1F] sm:hidden"
           >
             <span>
-              {datePreset === "all"
-                ? "All dates"
-                : datePreset.replaceAll("_", " ")}
+              {datePresetLabel(datePreset)}
             </span>
             <svg
               className="h-3.5 w-3.5 text-[#727272]"
@@ -283,7 +318,7 @@ export function HostTransactionsClient({
           {/* Desktop: date select */}
           <div className="group relative hidden shrink-0 sm:inline-flex items-center">
             <select
-              aria-label="Date filter"
+              aria-label={t("host_tx_aria_date_filter", "Date filter")}
               value={datePreset}
               onChange={(e) => {
                 const v = e.target.value;
@@ -300,19 +335,19 @@ export function HostTransactionsClient({
               }}
               className="appearance-none cursor-pointer rounded-full border border-[#D7D7D7] bg-white pl-3.5 pr-8.5 py-1.5 text-sm font-normal text-[#1F1F1F] transition hover:border-[#1F1F1F] focus:border-[#1F1F1F] focus:outline-none"
             >
-              <option value="all">All dates</option>
+              <option value="all">{t("host_tx_date_all", "All dates")}</option>
               {isUpcoming && (
                 <>
-                  <option value="next_30_days">Next 30 days</option>
-                  <option value="next_60_days">Next 60 days</option>
-                  <option value="next_90_days">Next 90 days</option>
+                  <option value="next_30_days">{t("host_tx_date_next_30", "Next 30 days")}</option>
+                  <option value="next_60_days">{t("host_tx_date_next_60", "Next 60 days")}</option>
+                  <option value="next_90_days">{t("host_tx_date_next_90", "Next 90 days")}</option>
                 </>
               )}
-              <option value="this_month">This month</option>
-              <option value="last_month">Last month</option>
-              <option value="last_30_days">Last 30 days</option>
-              <option value="this_year">This year</option>
-              <option value="custom">Custom range</option>
+              <option value="this_month">{t("host_report_period_this_month", "This month")}</option>
+              <option value="last_month">{t("host_report_period_last_month", "Last month")}</option>
+              <option value="last_30_days">{t("host_dash_kpi_last_30_days", "Last 30 days")}</option>
+              <option value="this_year">{t("host_tx_date_this_year", "This year")}</option>
+              <option value="custom">{t("host_report_period_custom", "Custom range")}</option>
             </select>
             <div className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[#727272] transition-colors group-hover:text-[#1F1F1F]">
               <svg
@@ -333,12 +368,12 @@ export function HostTransactionsClient({
           {/* Listing filter */}
           <div className="group relative shrink-0 inline-flex items-center">
             <select
-              aria-label="Listing filter"
+              aria-label={t("host_tx_aria_listing_filter", "Listing filter")}
               value={searchParams.get("propertyId") || ""}
               onChange={(e) => update({ propertyId: e.target.value || null })}
               className="max-w-[260px] sm:max-w-[320px] truncate appearance-none cursor-pointer rounded-full border border-[#D7D7D7] bg-white pl-3.5 pr-8.5 py-1.5 text-sm font-normal text-[#1F1F1F] transition hover:border-[#1F1F1F] focus:border-[#1F1F1F] focus:outline-none"
             >
-              <option value="">All listings</option>
+              <option value="">{t("host_calendar_all_listings", "All listings")}</option>
               {data.listings.map((item) => (
                 <option key={item.id} value={item.id}>
                   {item.title}
@@ -364,20 +399,20 @@ export function HostTransactionsClient({
           {/* Payout status filter */}
           <div className="group relative shrink-0 inline-flex items-center">
             <select
-              aria-label="Payout status"
+              aria-label={t("host_report_label_payout_status", "Payout Status")}
               value={searchParams.get("payoutStatus") || ""}
               onChange={(e) => update({ payoutStatus: e.target.value || null })}
               className="appearance-none cursor-pointer rounded-full border border-[#D7D7D7] bg-white pl-3.5 pr-8.5 py-1.5 text-sm font-normal text-[#1F1F1F] transition hover:border-[#1F1F1F] focus:border-[#1F1F1F] focus:outline-none"
             >
-              <option value="">All statuses</option>
+              <option value="">{t("host_tx_all_statuses", "All statuses")}</option>
               {isUpcoming ? (
                 <>
-                  <option value="SCHEDULED">Scheduled</option>
-                  <option value="ELIGIBLE_SETTLEMENT">Ready for settlement</option>
-                  <option value="PROCESSING">Processing</option>
+                  <option value="SCHEDULED">{t("host_tx_status_scheduled", "Scheduled")}</option>
+                  <option value="ELIGIBLE_SETTLEMENT">{t("host_tx_status_ready_settlement", "Ready for settlement")}</option>
+                  <option value="PROCESSING">{t("host_tx_status_processing", "Processing")}</option>
                 </>
               ) : (
-                <option value="PAID">Paid</option>
+                <option value="PAID">{t("host_tx_status_paid", "Paid")}</option>
               )}
             </select>
             <div className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[#727272] transition-colors group-hover:text-[#1F1F1F]">
@@ -399,17 +434,17 @@ export function HostTransactionsClient({
           {/* Sort filter */}
           <div className="group relative shrink-0 inline-flex items-center">
             <select
-              aria-label="Sort"
+              aria-label={t("host_tx_aria_sort", "Sort")}
               value={searchParams.get("sort") || "date_desc"}
               onChange={(e) =>
                 update({ sort: e.target.value === "date_desc" ? null : e.target.value })
               }
               className="appearance-none cursor-pointer rounded-full border border-[#D7D7D7] bg-white pl-3.5 pr-8.5 py-1.5 text-sm font-normal text-[#1F1F1F] transition hover:border-[#1F1F1F] focus:border-[#1F1F1F] focus:outline-none"
             >
-              <option value="date_desc">Most recent</option>
-              <option value="date_asc">Oldest first</option>
-              <option value="amount_desc">Highest amount</option>
-              <option value="amount_asc">Lowest amount</option>
+              <option value="date_desc">{t("host_tx_sort_recent", "Most recent")}</option>
+              <option value="date_asc">{t("host_tx_sort_oldest", "Oldest first")}</option>
+              <option value="amount_desc">{t("host_tx_sort_highest", "Highest amount")}</option>
+              <option value="amount_asc">{t("host_tx_sort_lowest", "Lowest amount")}</option>
             </select>
             <div className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[#727272] transition-colors group-hover:text-[#1F1F1F]">
               <svg
@@ -430,15 +465,15 @@ export function HostTransactionsClient({
           {/* Transactions per page */}
           <div className="group relative shrink-0 inline-flex items-center">
             <select
-              aria-label="Transactions per page"
+              aria-label={t("host_tx_aria_per_page", "Transactions per page")}
               value={searchParams.get("limit") || String(data.pagination.limit)}
               onChange={(e) => update({ limit: e.target.value === "20" ? null : e.target.value })}
               className="appearance-none cursor-pointer rounded-full border border-[#D7D7D7] bg-white pl-3.5 pr-8.5 py-1.5 text-sm font-normal text-[#1F1F1F] transition hover:border-[#1F1F1F] focus:border-[#1F1F1F] focus:outline-none"
             >
-              <option value="10">10 per page</option>
-              <option value="20">20 per page</option>
-              <option value="25">25 per page</option>
-              <option value="50">50 per page</option>
+              <option value="10">{t("host_tx_per_page", { count: 10 }, "{count} per page")}</option>
+              <option value="20">{t("host_tx_per_page", { count: 20 }, "{count} per page")}</option>
+              <option value="25">{t("host_tx_per_page", { count: 25 }, "{count} per page")}</option>
+              <option value="50">{t("host_tx_per_page", { count: 50 }, "{count} per page")}</option>
             </select>
             <div className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[#727272] transition-colors group-hover:text-[#1F1F1F]">
               <svg
@@ -475,7 +510,7 @@ export function HostTransactionsClient({
               }}
               className="ml-auto shrink-0 rounded-full px-3 py-1.5 text-sm font-medium hover:text-[#1f1f1f] underline text-[#727272] underline-offset-3"
             >
-              Clear all
+              {t("home_clear_all", "Clear all")}
             </button>
           )}
         </div>
@@ -484,7 +519,7 @@ export function HostTransactionsClient({
         {datePreset === "custom" && (
           <div className="grid grid-cols-2 gap-3 pt-1 border-t border-[#EDEDED]">
             <label className="text-xs font-medium text-[#727272]">
-              From
+              {t("host_tx_from", "From")}
               <input
                 type="date"
                 value={searchParams.get("startDate") || ""}
@@ -493,7 +528,7 @@ export function HostTransactionsClient({
               />
             </label>
             <label className="text-xs font-medium text-[#727272]">
-              To
+              {t("host_tx_to", "To")}
               <input
                 type="date"
                 value={searchParams.get("endDate") || ""}
@@ -519,7 +554,7 @@ export function HostTransactionsClient({
             }
             className="font-medium underline hover:text-rose-950"
           >
-            Retry
+            {t("host_dash_retry", "Retry")}
           </button>
         </div>
       )}
@@ -532,20 +567,32 @@ export function HostTransactionsClient({
         <div>
           <p className="text-sm font-medium text-[#727272]">
             {isAllTransactions
-              ? "Total recorded host earnings"
-              : `Total ${isUpcoming ? "upcoming" : "paid"} payouts`}
+              ? t("host_tx_total_recorded_earnings", "Total recorded host earnings")
+              : isUpcoming
+                ? t("host_tx_total_upcoming_payouts", "Total upcoming payouts")
+                : t("host_tx_total_paid_payouts", "Total paid payouts")}
           </p>
           <p className="mt-2 text-3xl font-medium tracking-tight text-[#1f1f1f] sm:text-4xl">
             {total}
           </p>
           <p className="mt-2 text-sm text-[#727272]">
-            {data.pagination.total} transaction
-            {data.pagination.total === 1 ? "" : "s"} · based on{" "}
-            {data.dateBasis === "EXECUTED_AT"
-              ? "execution date"
-              : data.dateBasis === "SCHEDULED_PAYOUT_DATE"
-                ? "scheduled payout date"
-                : "executed date when paid; scheduled payout date otherwise"}
+            {data.pagination.total}{" "}
+            {data.pagination.total === 1
+              ? t("host_tx_singular", "transaction")
+              : t("host_tx_plural", "transactions")}{" "}
+            ·{" "}
+            {t(
+              "host_tx_based_on",
+              {
+                basis:
+                  data.dateBasis === "EXECUTED_AT"
+                    ? t("host_tx_basis_executed", "execution date")
+                    : data.dateBasis === "SCHEDULED_PAYOUT_DATE"
+                      ? t("host_tx_basis_scheduled", "scheduled payout date")
+                      : t("host_tx_basis_mixed", "executed date when paid; scheduled payout date otherwise"),
+              },
+              "based on {basis}",
+            )}{" "}
             · {totalCurrency}
           </p>
         </div>
@@ -555,29 +602,36 @@ export function HostTransactionsClient({
           href={`/api/v1/host/earnings/export?status=${kind}&${exportParams.toString()}`}
           className="inline-flex shrink-0 items-center justify-center gap-2 rounded-full border border-zinc-300 bg-white px-4 py-2.5 text-sm font-medium text-[#1f1f1f] transition hover:border-zinc-950 hover:bg-zinc-950 hover:text-white"
         >
-          <span aria-hidden="true">↓</span> Export filtered CSV
+          <span aria-hidden="true">↓</span> {t("host_tx_export_csv", "Export filtered CSV")}
         </a>
       </section>
 
       {isAllTransactions && (
-        <section className="grid gap-3 sm:grid-cols-2" aria-label="Transaction status totals">
+        <section
+          className="grid gap-3 sm:grid-cols-2"
+          aria-label={t("host_tx_aria_status_totals", "Transaction status totals")}
+        >
           <div className="rounded-2xl border border-emerald-100 bg-emerald-50/60 p-4">
             <p className="text-sm font-medium text-emerald-800">
-              Completed payouts
+              {t("host_report_completed_payouts", "Completed payouts")}
             </p>
             <p className="mt-1 text-2xl font-medium tabular-nums text-emerald-950">
               {money(statusTotals?.paidAmount || 0, totalCurrency)}
             </p>
-            <p className="mt-7 text-xs text-emerald-800">Executed host payout transfers only</p>
+            <p className="mt-7 text-xs text-emerald-800">
+              {t("host_tx_completed_transfers_note", "Executed host payout transfers only")}
+            </p>
           </div>
           <div className="rounded-2xl border border-sky-100 bg-sky-50/60 p-4">
             <p className="text-sm font-medium text-sky-800">
-              Pending payouts
+              {t("host_tx_pending_payouts", "Pending payouts")}
             </p>
             <p className="mt-1 text-2xl font-medium tabular-nums text-sky-950">
               {money(statusTotals?.pendingAmount || 0, totalCurrency)}
             </p>
-            <p className="mt-7 text-xs text-sky-800">Scheduled, ready, or processing host earnings</p>
+            <p className="mt-7 text-xs text-sky-800">
+              {t("host_tx_pending_transfers_note", "Scheduled, ready, or processing host earnings")}
+            </p>
           </div>
         </section>
       )}
@@ -590,14 +644,16 @@ export function HostTransactionsClient({
         <div className="flex items-center justify-between border-b border-zinc-100 bg-zinc-50 px-5 py-3.5">
           <div>
             <h2 className="text-xl font-medium text-[#1f1f1f]">
-              {isAllTransactions ? "Financial transaction details" : "Payout details"}
+              {isAllTransactions
+                ? t("host_tx_fin_details_heading", "Financial transaction details")
+                : t("host_tx_payout_details_heading", "Payout details")}
             </h2>
             <p className="mt-0.5 text-sm text-[#727272]">
-              Amounts shown in {totalCurrency}
+              {t("host_tx_amounts_shown_in", { currency: totalCurrency }, "Amounts shown in {currency}")}
             </p>
           </div>
           <span className="text-base font-medium text-[#1f1f1f]">
-            {data.pagination.total} Total
+            {t("host_tx_total_count", { count: data.pagination.total }, "{count} Total")}
           </span>
         </div>
         {data.transactions.length ? (
@@ -639,11 +695,17 @@ export function HostTransactionsClient({
                     {dt(item.startDate)} – {dt(item.endDate)}
                   </p>
                   <p className="mt-1 text-xs text-[#727272]">
-                    Host payout · {item.bookingId.slice(0, 12)} ·{" "}
-                    {dt(
-                      item.status === "PAID"
-                        ? item.executionDetails?.executedAt || item.scheduledPayoutDate
-                        : item.scheduledPayoutDate,
+                    {t(
+                      "host_tx_host_payout_ref",
+                      {
+                        id: item.bookingId.slice(0, 12),
+                        date: dt(
+                          item.status === "PAID"
+                            ? item.executionDetails?.executedAt || item.scheduledPayoutDate
+                            : item.scheduledPayoutDate,
+                        ),
+                      },
+                      "Host payout · {id} · {date}",
                     )}
                   </p>
                 </div>
@@ -672,9 +734,11 @@ export function HostTransactionsClient({
                 <line x1="8" y1="12" x2="16" y2="12" />
               </svg>
             </div>
-            <p className="mt-3 font-medium text-[#1F1F1F]">No transactions found</p>
+            <p className="mt-3 font-medium text-[#1F1F1F]">
+              {t("host_tx_empty_title", "No transactions found")}
+            </p>
             <p className="mt-1 text-xs text-[#727272]">
-              Try adjusting your filters or date range.
+              {t("host_tx_empty_desc", "Try adjusting your filters or date range.")}
             </p>
           </div>
         )}
@@ -689,10 +753,14 @@ export function HostTransactionsClient({
             onClick={() => update({ page: String(data.pagination.page - 1) })}
             className="rounded-full border border-[#D7D7D7] bg-white px-4 py-2 text-xs font-medium text-[#1F1F1F] transition hover:border-[#1F1F1F] disabled:cursor-not-allowed disabled:opacity-40"
           >
-            Previous
+            {t("host_tx_prev_btn", "Previous")}
           </button>
           <span className="text-xs font-medium text-[#727272]">
-            Page {data.pagination.page} of {data.pagination.totalPages}
+            {t(
+              "host_tx_page_of",
+              { page: data.pagination.page, totalPages: data.pagination.totalPages },
+              "Page {page} of {totalPages}",
+            )}
           </span>
           <button
             type="button"
@@ -700,7 +768,7 @@ export function HostTransactionsClient({
             onClick={() => update({ page: String(data.pagination.page + 1) })}
             className="rounded-full border border-[#D7D7D7] bg-white px-4 py-2 text-xs font-medium text-[#1F1F1F] transition hover:border-[#1F1F1F] disabled:cursor-not-allowed disabled:opacity-40"
           >
-            Next
+            {t("host_tx_next_btn", "Next")}
           </button>
         </div>
       )}
@@ -751,35 +819,36 @@ function MobileDateFilterSheet({
   onEndDateChange: (value: string) => void;
   onApply: () => void;
 }) {
-  const options =
+  const { t } = useLanguage();
+  const options: ReadonlyArray<readonly [string, TranslationKey, string]> =
     kind === "all"
       ? [
-          ["all", "All dates"],
-          ["next_30_days", "Next 30 days"],
-          ["next_60_days", "Next 60 days"],
-          ["next_90_days", "Next 90 days"],
-          ["this_month", "This month"],
-          ["last_month", "Last month"],
-          ["last_30_days", "Last 30 days"],
-          ["this_year", "This year"],
-          ["custom", "Custom dates"],
+          ["all", "host_tx_date_all", "All dates"],
+          ["next_30_days", "host_tx_date_next_30", "Next 30 days"],
+          ["next_60_days", "host_tx_date_next_60", "Next 60 days"],
+          ["next_90_days", "host_tx_date_next_90", "Next 90 days"],
+          ["this_month", "host_report_period_this_month", "This month"],
+          ["last_month", "host_report_period_last_month", "Last month"],
+          ["last_30_days", "host_dash_kpi_last_30_days", "Last 30 days"],
+          ["this_year", "host_tx_date_this_year", "This year"],
+          ["custom", "host_tx_date_custom_dates", "Custom dates"],
         ]
       : kind === "upcoming"
       ? [
-          ["all", "All dates"],
-          ["next_30_days", "Next 30 days"],
-          ["next_60_days", "Next 60 days"],
-          ["next_90_days", "Next 90 days"],
-          ["this_month", "This month"],
-          ["custom", "Custom dates"],
+          ["all", "host_tx_date_all", "All dates"],
+          ["next_30_days", "host_tx_date_next_30", "Next 30 days"],
+          ["next_60_days", "host_tx_date_next_60", "Next 60 days"],
+          ["next_90_days", "host_tx_date_next_90", "Next 90 days"],
+          ["this_month", "host_report_period_this_month", "This month"],
+          ["custom", "host_tx_date_custom_dates", "Custom dates"],
         ]
       : [
-          ["all", "All dates"],
-          ["this_month", "This month"],
-          ["last_month", "Last month"],
-          ["last_30_days", "Last 30 days"],
-          ["this_year", "This year"],
-          ["custom", "Custom dates"],
+          ["all", "host_tx_date_all", "All dates"],
+          ["this_month", "host_report_period_this_month", "This month"],
+          ["last_month", "host_report_period_last_month", "Last month"],
+          ["last_30_days", "host_dash_kpi_last_30_days", "Last 30 days"],
+          ["this_year", "host_tx_date_this_year", "This year"],
+          ["custom", "host_tx_date_custom_dates", "Custom dates"],
         ];
 
   return (
@@ -795,12 +864,12 @@ function MobileDateFilterSheet({
             id="date-filter-title"
             className="text-lg font-medium text-[#1F1F1F]"
           >
-            Date filter
+            {t("host_tx_aria_date_filter", "Date filter")}
           </h2>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close date filter"
+            aria-label={t("host_tx_close_date_filter_aria", "Close date filter")}
             className="flex h-8 w-8 items-center justify-center rounded-full text-[#727272] transition hover:bg-[#F3F4F5] hover:text-[#1F1F1F]"
           >
             <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -810,12 +879,12 @@ function MobileDateFilterSheet({
           </button>
         </div>
         <div className="mt-4 space-y-1">
-          {options.map(([value, label]) => (
+          {options.map(([value, key, fallback]) => (
             <label
               key={value}
               className="flex cursor-pointer items-center justify-between rounded-2xl px-3.5 py-3 transition hover:bg-[#F9F9F9]"
             >
-              <span className="text-sm font-medium text-[#1F1F1F]">{label}</span>
+              <span className="text-sm font-medium text-[#1F1F1F]">{t(key, fallback)}</span>
               <input
                 type="radio"
                 name="mobile-date-filter"
@@ -829,7 +898,7 @@ function MobileDateFilterSheet({
         {preset === "custom" && (
           <div className="mt-4 grid grid-cols-2 gap-3 pt-3 border-t border-[#EDEDED]">
             <label className="text-xs font-medium text-[#727272]">
-              From
+              {t("host_tx_from", "From")}
               <input
                 type="date"
                 value={startDate}
@@ -838,7 +907,7 @@ function MobileDateFilterSheet({
               />
             </label>
             <label className="text-xs font-medium text-[#727272]">
-              To
+              {t("host_tx_to", "To")}
               <input
                 type="date"
                 value={endDate}
@@ -858,7 +927,7 @@ function MobileDateFilterSheet({
           onClick={onApply}
           className="mt-6 w-full rounded-full bg-[#1F1F1F] px-4 py-3 text-sm font-medium text-white transition hover:bg-[#FCDF9C] hover:text-[#1F1F1F]"
         >
-          Apply
+          {t("host_calendar_apply", "Apply")}
         </button>
       </div>
     </ModalOverlay>

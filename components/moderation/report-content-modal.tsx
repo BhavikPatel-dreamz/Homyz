@@ -5,6 +5,7 @@ import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
 import { ModalOverlay } from "@/components/ui/modal-overlay";
+import { useLanguage } from "@/lib/i18n/language-context";
 import type { ModerationPolicy } from "@/lib/moderation/policies";
 
 export interface ReportContentModalProps {
@@ -38,6 +39,7 @@ export function ReportContentModal({
   relatedBookingId,
   onReportSubmitted,
 }: ReportContentModalProps) {
+  const { t } = useLanguage();
   const router = useRouter();
   const { status: sessionStatus } = useSession();
   const [policies, setPolicies] = useState<ModerationPolicy[]>(DEFAULT_REVIEW_REASONS);
@@ -72,10 +74,33 @@ export function ReportContentModal({
 
   if (!isOpen) return null;
 
+  const targetNoun =
+    targetType === "LISTING_PHOTO"
+      ? t("moderation_report_target_photo", "photo")
+      : targetType === "LISTING"
+        ? t("moderation_report_target_listing", "listing")
+        : targetType === "MESSAGE"
+          ? t("moderation_report_target_message", "message")
+          : targetType === "PROFILE" || targetType === "USER"
+            ? t("moderation_report_target_user", "user")
+            : t("moderation_report_target_content", "content");
+
+  const defaultPolicyDescriptions: Record<string, string> = {
+    FAKE_OR_INAUTHENTIC_REVIEW: t("moderation_reason_fake_review", "Review may not reflect a genuine stay."),
+    RETALIATORY_REVIEW: t("moderation_reason_retaliatory_review", "Review may be retaliation rather than genuine feedback."),
+    IRRELEVANT_REVIEW: t("moderation_reason_irrelevant_review", "Review is unrelated to the listing or stay."),
+    HARASSMENT_OR_THREATS: t("moderation_reason_harassment", "Harassment, threats, or abusive language."),
+    DISCRIMINATORY_CONTENT: t("moderation_reason_discriminatory", "Discriminatory or hateful content."),
+    SPAM_OR_PROMOTION: t("moderation_reason_spam", "Spam or unauthorized promotional content."),
+    PRIVATE_INFORMATION: t("moderation_reason_private_info", "Personal contact details or private information exposed."),
+    EXTORTION_OR_MANIPULATION: t("moderation_reason_extortion", "Extortion, review manipulation, or coercion."),
+    ILLEGAL_OR_PROHIBITED_CONTENT: t("moderation_reason_illegal", "Illegal or prohibited content."),
+  };
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!reasonCode) {
-      setError("Please select a report reason.");
+      setError(t("moderation_report_err_reason_req", "Please select a report reason."));
       return;
     }
 
@@ -84,7 +109,13 @@ export function ReportContentModal({
       try {
         const fullDescription = [
           description.trim(),
-          evidenceNote.trim() ? `Supporting evidence/context: ${evidenceNote.trim()}` : "",
+          evidenceNote.trim()
+            ? t(
+                "moderation_report_evidence_prefix",
+                { note: evidenceNote.trim() },
+                `Supporting evidence/context: ${evidenceNote.trim()}`
+              )
+            : "",
         ]
           .filter(Boolean)
           .join("\n\n");
@@ -104,16 +135,16 @@ export function ReportContentModal({
 
         const result = await response.json();
         if (!response.ok) {
-          throw new Error(result.error?.message || "Failed to submit report");
+          throw new Error(result.error?.message || t("moderation_report_err_submit", "Failed to submit report"));
         }
 
-        const caseRef = result.data?.caseReference || "Submitted";
+        const caseRef = result.data?.caseReference || t("moderation_report_submitted_ref", "Submitted");
         setSuccessReference(caseRef);
         if (onReportSubmitted) {
           onReportSubmitted(caseRef);
         }
       } catch (err) {
-        setError(err instanceof Error ? err.message : "Failed to submit report. Please try again.");
+        setError(err instanceof Error ? err.message : t("moderation_report_err_submit_retry", "Failed to submit report. Please try again."));
       }
     });
   };
@@ -150,10 +181,10 @@ export function ReportContentModal({
             </div>
             <div>
               <h2 id="report-modal-title" className="text-xl font-medium text-[#1f1f1f]">
-                Sign in to submit a report
+                {t("moderation_report_signin_title", "Sign in to submit a report")}
               </h2>
               <p className="mt-1.5 text-sm text-[#727272]">
-                Please sign in or create an account to report this {targetType === "LISTING_PHOTO" ? "photo" : targetType === "LISTING" ? "listing" : targetType === "MESSAGE" ? "message" : targetType === "PROFILE" || targetType === "USER" ? "user" : "content"}.
+                {t("moderation_report_signin_desc", { target: targetNoun }, `Please sign in or create an account to report this ${targetNoun}.`)}
               </p>
             </div>
             <div className="pt-3 flex flex-col gap-2">
@@ -165,14 +196,14 @@ export function ReportContentModal({
                 }}
                 className="w-full rounded-xl bg-slate-900 py-3 text-sm font-medium text-white hover:bg-slate-800 transition-colors cursor-pointer"
               >
-                Sign in to continue
+                {t("moderation_report_signin_btn", "Sign in to continue")}
               </button>
               <button
                 type="button"
                 onClick={handleClose}
                 className="w-full rounded-xl border border-slate-200 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer"
               >
-                Cancel
+                {t("moderation_report_cancel", "Cancel")}
               </button>
             </div>
           </div>
@@ -184,17 +215,17 @@ export function ReportContentModal({
               </svg>
             </div>
             <h2 id="report-modal-title" className="text-xl font-medium text-slate-900">
-              Report Submitted
+              {t("moderation_report_submitted_title", "Report Submitted")}
             </h2>
             <p className="text-sm text-slate-600">
-              Thank you for helping keep the Homyz community safe and honest. Our trust & safety team has received your report.
+              {t("moderation_report_submitted_desc", "Thank you for helping keep the Homyz community safe and honest. Our trust & safety team has received your report.")}
             </p>
             <div className="rounded-lg bg-slate-50 border border-slate-200 p-3 text-xs text-slate-700">
-              <span className="font-medium">Case Reference: </span>
+              <span className="font-medium">{t("moderation_report_case_ref", "Case Reference:")} </span>
               <code className="font-mono text-indigo-700">{successReference}</code>
             </div>
             <p className="text-xs text-[#727272]">
-              Negative feedback alone does not qualify a review for removal. Genuine stays and honest opinions are protected under our marketplace policy.
+              {t("moderation_report_policy_note", "Negative feedback alone does not qualify a review for removal. Genuine stays and honest opinions are protected under our marketplace policy.")}
             </p>
             <div className="pt-2">
               <button
@@ -202,7 +233,7 @@ export function ReportContentModal({
                 onClick={handleClose}
                 className="w-full rounded-xl bg-slate-900 py-3 text-sm font-medium text-white hover:bg-slate-800 transition-colors"
               >
-                Close
+                {t("moderation_report_close", "Close")}
               </button>
             </div>
           </div>
@@ -212,21 +243,21 @@ export function ReportContentModal({
               <div className="flex items-center justify-between">
                 <h2 id="report-modal-title" className="text-xl font-medium text-slate-900">
                   {targetType === "LISTING_PHOTO"
-                    ? "Report Photo"
+                    ? t("moderation_report_title_photo", "Report Photo")
                     : targetType === "LISTING"
-                      ? "Report Listing"
+                      ? t("moderation_report_title_listing", "Report Listing")
                       : targetType === "PROFILE" || targetType === "USER"
-                        ? "Report User"
+                        ? t("moderation_report_title_user", "Report User")
                         : targetType === "MESSAGE"
-                          ? "Report Message"
-                          : "Report Review"}
+                          ? t("moderation_report_title_message", "Report Message")
+                          : t("moderation_report_title_review", "Report Review")}
                 </h2>
                 <button
                   type="button"
                   onClick={handleClose}
                   disabled={isPending}
                   className="rounded-full p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
-                  aria-label="Close"
+                  aria-label={t("moderation_report_close", "Close")}
                 >
                   <svg className="size-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
@@ -234,7 +265,9 @@ export function ReportContentModal({
                 </button>
               </div>
               <p className="mt-1 text-sm text-[#727272]">
-                {targetTitle ? `Reporting: “${targetTitle}”` : "Submit a formal content violation report."}
+                {targetTitle
+                  ? t("moderation_report_reporting_target", { title: targetTitle }, `Reporting: “${targetTitle}”`)
+                  : t("moderation_report_subtitle", "Submit a formal content violation report.")}
               </p>
             </div>
 
@@ -243,14 +276,14 @@ export function ReportContentModal({
                 <div className="relative size-16 shrink-0 overflow-hidden rounded-lg border border-slate-300">
                   <Image
                     src={targetId}
-                    alt={targetTitle || "Reported photo"}
+                    alt={targetTitle || t("moderation_report_photo_alt", "Reported photo")}
                     fill
                     className="object-cover"
                     unoptimized
                   />
                 </div>
                 <div className="min-w-0 flex-1 text-xs">
-                  <p className="font-medium text-slate-800 truncate">{targetTitle || "Property Photo"}</p>
+                  <p className="font-medium text-slate-800 truncate">{targetTitle || t("moderation_report_property_photo", "Property Photo")}</p>
                   <p className="text-[#727272] truncate mt-0.5">{targetId}</p>
                 </div>
               </div>
@@ -264,7 +297,7 @@ export function ReportContentModal({
 
             <div>
               <label htmlFor="report-reason" className="block text-sm font-normal text-[#1f1f1f]">
-                Why are you reporting this {targetType === "LISTING_PHOTO" ? "photo" : targetType === "LISTING" ? "listing" : targetType === "PROFILE" || targetType === "USER" ? "user" : targetType === "MESSAGE" ? "message" : "content"}? <span className="text-red-500">*</span>
+                {t("moderation_report_reason_label", { target: targetNoun }, `Why are you reporting this ${targetNoun}?`)} <span className="text-red-500">*</span>
               </label>
               <select
                 id="report-reason"
@@ -274,10 +307,10 @@ export function ReportContentModal({
                 className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-800 focus:border-slate-900 focus:outline-none"
                 required
               >
-                <option value="">Select a policy reason</option>
+                <option value="">{t("moderation_report_select_reason", "Select a policy reason")}</option>
                 {policies.map((policy) => (
                   <option key={policy.code} value={policy.code}>
-                    {policy.code.replaceAll("_", " ")} — {policy.description}
+                    {policy.code.replaceAll("_", " ")} — {defaultPolicyDescriptions[policy.code] || policy.description}
                   </option>
                 ))}
               </select>
@@ -285,7 +318,7 @@ export function ReportContentModal({
 
             <div>
               <label htmlFor="report-description" className="block text-sm font-normal text-[#1f1f1f]">
-                Detailed Explanation <span className="text-slate-400 font-normal">(optional)</span>
+                {t("moderation_report_explanation_label", "Detailed Explanation")} <span className="text-slate-400 font-normal">({t("moderation_report_optional", "optional")})</span>
               </label>
               <textarea
                 id="report-description"
@@ -294,14 +327,14 @@ export function ReportContentModal({
                 disabled={isPending}
                 rows={3}
                 maxLength={2000}
-                placeholder="Explain why this review violates Homyz policies..."
+                placeholder={t("moderation_report_explanation_ph", "Explain why this review violates Homyz policies...")}
                 className="mt-1.5 w-full rounded-xl border border-slate-300 p-3 text-sm text-slate-800 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none"
               />
             </div>
 
             <div>
               <label htmlFor="report-evidence" className="block text-sm font-normal text-[#1f1f1f]">
-                Supporting Evidence &amp; Documentation <span className="text-slate-400 font-normal">(optional)</span>
+                {t("moderation_report_evidence_label", "Supporting Evidence & Documentation")} <span className="text-slate-400 font-normal">({t("moderation_report_optional", "optional")})</span>
               </label>
               <textarea
                 id="report-evidence"
@@ -310,20 +343,20 @@ export function ReportContentModal({
                 disabled={isPending}
                 rows={2}
                 maxLength={2000}
-                placeholder="Reference message timestamps, checkout records, or incident numbers..."
+                placeholder={t("moderation_report_evidence_ph", "Reference message timestamps, checkout records, or incident numbers...")}
                 className="mt-1.5 w-full rounded-xl border border-slate-300 p-3 text-sm text-slate-800 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none"
               />
             </div>
 
             {relatedBookingId ? (
               <div className="rounded-lg bg-slate-50 border border-slate-200 px-3 py-2 text-xs text-slate-600">
-                <span className="font-medium text-slate-700">Booking Reference: </span>
+                <span className="font-medium text-slate-700">{t("moderation_report_booking_ref", "Booking Reference:")} </span>
                 <span className="font-mono">{relatedBookingId}</span>
               </div>
             ) : (
               <div>
                 <label htmlFor="report-booking" className="block text-sm font-normal text-[#1f1f1f]">
-                  Related Reservation ID <span className="text-slate-400 font-normal">(if available)</span>
+                  {t("moderation_report_reservation_id_label", "Related Reservation ID")} <span className="text-slate-400 font-normal">({t("moderation_report_if_available", "if available")})</span>
                 </label>
                 <input
                   id="report-booking"
@@ -331,15 +364,15 @@ export function ReportContentModal({
                   value={bookingId}
                   onChange={(e) => setBookingId(e.target.value)}
                   disabled={isPending}
-                  placeholder="e.g. bk_123456"
+                  placeholder={t("moderation_report_reservation_id_ph", "e.g. bk_123456")}
                   className="mt-1.5 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm text-slate-800 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none"
                 />
               </div>
             )}
 
             <div className="rounded-xl bg-amber-50 border border-amber-200 p-3 text-xs text-amber-900">
-              <span className="font-medium">Review Moderation Policy: </span>
-              Submitting a report opens an investigation. Reviews remain published during review unless a severe policy violation is confirmed by our moderators.
+              <span className="font-medium">{t("moderation_report_mod_policy_label", "Review Moderation Policy:")} </span>
+              {t("moderation_report_mod_policy_desc", "Submitting a report opens an investigation. Reviews remain published during review unless a severe policy violation is confirmed by our moderators.")}
             </div>
 
             <div className="flex items-center justify-end gap-3 pt-2">
@@ -349,14 +382,14 @@ export function ReportContentModal({
                 disabled={isPending}
                     className="px-6.75 py-3 rounded-full border border-[#1F1F1F] hover:bg-[#1F1F1F] text-sm font-medium text-[#1F1F1F] hover:text-white  transition-colors delay-300 duration-300 cursor-pointer"
               >
-                Cancel
+                {t("moderation_report_cancel", "Cancel")}
               </button>
               <button
                 type="submit"
                 disabled={isPending || !reasonCode}
                     className="px-4 py-3 rounded-full text-sm hover:bg-[#1F1F1F] text-[#1F1F1F] hover:text-white hover:border-[#1F1F1F] bg-[#FCDF9C] font-medium shadow-xs transition-colors delay-300 duration-300 flex items-center justify-center gap-2 border border-transparent  cursor-pointer"
               >
-                {isPending ? "Submitting..." : "Submit Report"}
+                {isPending ? t("moderation_report_submitting", "Submitting...") : t("moderation_report_submit_btn", "Submit Report")}
               </button>
             </div>
           </form>

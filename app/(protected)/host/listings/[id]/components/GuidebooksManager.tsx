@@ -312,6 +312,7 @@ function GuidebookModal({
   footer?: React.ReactNode;
   width?: string;
 }) {
+  const { t } = useLanguage();
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") onClose();
@@ -330,7 +331,7 @@ function GuidebookModal({
       <section
         role="dialog"
         aria-modal="true"
-        aria-label={title || "Guidebook dialog"}
+        aria-label={title || t("host_guidebook_dialog_aria", "Guidebook dialog")}
         className={`flex max-h-[100dvh] w-full flex-col overflow-hidden bg-white shadow-2xl sm:max-h-[92dvh] rounded-[20px] ${width}`}
       >
         <header className={`flex shrink-0 items-center justify-between px-6 sm:px-8 ${title ? "pt-4 pb-2 sm:pt-5" : "pt-3.5 pb-0 sm:pt-4"}`}>
@@ -342,7 +343,7 @@ function GuidebookModal({
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close dialog"
+            aria-label={t("common_close_dialog", "Close dialog")}
             className="-mr-2 flex size-9 items-center justify-center rounded-full text-[#1f1f1f] hover:bg-zinc-100 focus-visible:outline-2 focus-visible:outline-offset-2 dark:text-zinc-300 dark:hover:bg-zinc-800 cursor-pointer transition-colors"
           >
             <CloseIcon />
@@ -567,7 +568,7 @@ function GuidebookRecommendationForm({
             {photos[0] && (
               <button
                 type="button"
-                aria-label="Remove photo"
+                aria-label={t("host_guidebook_remove_photo_aria", "Remove photo")}
                 onClick={() => setPhotos([])}
                 className="absolute right-1.5 top-1.5 flex size-6 items-center justify-center rounded-full bg-black/60 text-white hover:bg-black"
               >
@@ -822,7 +823,7 @@ export function GuidebooksManager({
     target: "item" | "cover" = "item",
   ) => {
     if (!guidebook) {
-      toast.error("Open a guidebook before uploading photos.");
+      toast.error(t("host_guidebook_err_open_first", "Open a guidebook before uploading photos."));
       return;
     }
     const current = target === "cover" ? coverDraft : formPhotos;
@@ -837,11 +838,11 @@ export function GuidebooksManager({
             file.type,
           )
         ) {
-          toast.error(`${file.name}: unsupported image type.`);
+          toast.error(t("host_guidebook_err_unsupported_image", { name: file.name }, `${file.name}: unsupported image type.`));
           return false;
         }
         if (file.size <= 0 || file.size > 10 * 1024 * 1024) {
-          toast.error(`${file.name}: image must be under 10 MB.`);
+          toast.error(t("host_guidebook_err_image_size", { name: file.name }, `${file.name}: image must be under 10 MB.`));
           return false;
         }
         return true;
@@ -996,8 +997,8 @@ export function GuidebooksManager({
         ),
       });
       setModal(null);
-      toast.success("Listings updated.");
-    } else toast.error(actionError(result, "Could not update listings."));
+      toast.success(t("host_guidebook_toast_listings_updated", "Listings updated."));
+    } else toast.error(actionError(result, t("host_guidebook_err_listings_update", "Could not update listings.")));
     setSaving(false);
   };
 
@@ -1009,8 +1010,8 @@ export function GuidebooksManager({
     if (result.ok) {
       setGuidebook({ ...guidebook, coverImage });
       setModal(null);
-      toast.success("Cover updated.");
-    } else toast.error(actionError(result, "Could not update the cover."));
+      toast.success(t("host_guidebook_toast_cover_updated", "Cover updated."));
+    } else toast.error(actionError(result, t("host_guidebook_err_cover_update", "Could not update the cover.")));
     setSaving(false);
   };
 
@@ -1025,9 +1026,9 @@ export function GuidebooksManager({
       });
       setDeleteItem(null);
       setModal(null);
-      toast.success("Recommendation removed.");
+      toast.success(t("host_guidebook_toast_rec_removed", "Recommendation removed."));
     } else
-      toast.error(actionError(result, "Could not remove this recommendation."));
+      toast.error(actionError(result, t("host_guidebook_err_rec_remove", "Could not remove this recommendation.")));
     setSaving(false);
   };
 

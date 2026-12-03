@@ -2,6 +2,7 @@
 
 import React, { useEffect, useId, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { useLanguage } from "@/lib/i18n/language-context";
 
 export type SearchableFilterOption = {
   value: string;
@@ -31,6 +32,7 @@ const pageCache = new Map<string, { expiresAt: number; page: SearchableFilterPag
 const CACHE_MS = 60_000;
 
 export function SearchableFilterCombobox({ label, placeholder, value, onChange, options: staticOptions, loadOptions, cacheScope = "", portal = false }: Props) {
+  const { t } = useLanguage();
   const id = useId();
   const root = useRef<HTMLDivElement>(null);
   const menu = useRef<HTMLDivElement>(null);
@@ -77,7 +79,7 @@ export function SearchableFilterCombobox({ label, placeholder, value, onChange, 
       setPage(nextPage);
       setActive(0);
     } catch (error) {
-      if (!controller.signal.aborted) setRequestError(error instanceof Error ? error.message : "Could not load options.");
+      if (!controller.signal.aborted) setRequestError(error instanceof Error ? error.message : t("ui_combobox_load_err", "Could not load options."));
     } finally {
       if (!controller.signal.aborted) setLoading(false);
     }
@@ -179,21 +181,21 @@ export function SearchableFilterCombobox({ label, placeholder, value, onChange, 
         ref={input}
         value={query}
         onChange={(event) => setQuery(event.target.value)}
-        placeholder={`Search ${label.toLowerCase()}…`}
+        placeholder={t("ui_combobox_search_placeholder", { label: label.toLowerCase() }, "Search {label}…")}
         className="h-8 w-full rounded-lg border border-[var(--border)] bg-[var(--surface-secondary)] pl-7 pr-7 text-xs text-foreground outline-none focus:ring-2 focus:ring-[var(--accent)]"
       />
       {query && (
-        <button type="button" onClick={() => setQuery("")} className="absolute right-2 top-1/2 -translate-y-1/2 text-xs text-[var(--muted-foreground)] hover:text-foreground cursor-pointer" aria-label="Clear search">✕</button>
+        <button type="button" onClick={() => setQuery("")} className="absolute right-2 top-1/2 -translate-y-1/2 text-xs text-[var(--muted-foreground)] hover:text-foreground cursor-pointer" aria-label={t("home_clear_search", "Clear search")}>✕</button>
       )}
     </div>
     <div role="listbox" className="mt-2 max-h-56 overflow-y-auto">
       <button type="button" role="option" aria-selected={!value} onClick={() => choose("")} className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-foreground hover:bg-[var(--surface-secondary)]"><span className="min-w-0 flex-1 truncate">{placeholder}</span>{!value && <span className="text-[var(--accent)]">✓</span>}</button>
-      {value && <button type="button" onClick={() => choose("")} className="flex w-full items-center rounded-lg px-2.5 py-2 text-left text-xs font-medium text-[var(--muted-foreground)] hover:bg-[var(--surface-secondary)]">Clear selection</button>}
-      {loading && <p className="px-2.5 py-3 text-xs text-[var(--muted-foreground)]">Loading options…</p>}
-      {!loading && requestError && <button type="button" onClick={() => void fetchPage(query, 1)} className="w-full rounded-lg px-2.5 py-3 text-left text-xs text-rose-600 hover:bg-rose-50 dark:text-rose-300">Could not load options. Retry</button>}
-      {!loading && !requestError && visibleItems.length === 0 && <p className="px-2.5 py-3 text-xs text-[var(--muted-foreground)]">No matching options.</p>}
+      {value && <button type="button" onClick={() => choose("")} className="flex w-full items-center rounded-lg px-2.5 py-2 text-left text-xs font-medium text-[var(--muted-foreground)] hover:bg-[var(--surface-secondary)]">{t("host_clear_selection", "Clear selection")}</button>}
+      {loading && <p className="px-2.5 py-3 text-xs text-[var(--muted-foreground)]">{t("ui_combobox_loading", "Loading options…")}</p>}
+      {!loading && requestError && <button type="button" onClick={() => void fetchPage(query, 1)} className="w-full rounded-lg px-2.5 py-3 text-left text-xs text-rose-600 hover:bg-rose-50 dark:text-rose-300">{t("ui_combobox_retry", "Could not load options. Retry")}</button>}
+      {!loading && !requestError && visibleItems.length === 0 && <p className="px-2.5 py-3 text-xs text-[var(--muted-foreground)]">{t("ui_combobox_no_matches", "No matching options.")}</p>}
       {!loading && !requestError && visibleItems.map((item, index) => <button key={item.value} type="button" role="option" aria-selected={item.value === value} onMouseEnter={() => setActive(index)} onClick={() => choose(item.value)} className={`flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs hover:bg-[var(--surface-secondary)] ${index === active ? "bg-[var(--surface-secondary)]" : ""}`}><span className="min-w-0 flex-1"><span className="block truncate font-medium text-foreground">{item.label}</span>{item.description && <span className="block truncate text-[10px] text-[var(--muted-foreground)]">{item.description}</span>}</span>{item.value === value && <span className="text-[var(--accent)]">✓</span>}</button>)}
-      {!loading && loadOptions && hasMore && <button type="button" onClick={() => void fetchPage(query, page + 1, true)} className="mt-1 w-full rounded-lg px-2.5 py-2 text-left text-xs font-medium text-[var(--accent)] hover:bg-[var(--surface-secondary)]">Load more</button>}
+      {!loading && loadOptions && hasMore && <button type="button" onClick={() => void fetchPage(query, page + 1, true)} className="mt-1 w-full rounded-lg px-2.5 py-2 text-left text-xs font-medium text-[var(--accent)] hover:bg-[var(--surface-secondary)]">{t("profile_saved_load_more", "Load more")}</button>}
     </div>
   </div>;
 
@@ -201,8 +203,8 @@ export function SearchableFilterCombobox({ label, placeholder, value, onChange, 
     <div ref={root} className="relative min-w-0" onKeyDown={onKeyDown}>
       <label htmlFor={`${id}-trigger`} className="mb-1.5 block text-[11px] font-medium text-[var(--muted-foreground)]">{label}</label>
       <button id={`${id}-trigger`} type="button" aria-expanded={open} aria-haspopup="listbox" onClick={toggle} className="flex h-10 w-full items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-secondary)] px-3 text-left text-xs text-foreground hover:border-[var(--accent)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)]">
-        <span className="min-w-0 flex-1 truncate">{selected?.label || (value ? "Selected value" : placeholder)}</span>
-        {value && <span role="button" tabIndex={0} onClick={(event) => { event.stopPropagation(); choose(""); }} className="rounded p-0.5 text-[var(--muted-foreground)] hover:bg-[var(--surface)]" aria-label={`Clear ${label}`}>×</span>}
+        <span className="min-w-0 flex-1 truncate">{selected?.label || (value ? t("ui_combobox_selected_value", "Selected value") : placeholder)}</span>
+        {value && <span role="button" tabIndex={0} onClick={(event) => { event.stopPropagation(); choose(""); }} className="rounded p-0.5 text-[var(--muted-foreground)] hover:bg-[var(--surface)]" aria-label={t("ui_combobox_clear_aria", { label }, "Clear {label}")}>×</span>}
         <span className="text-[var(--muted-foreground)]">⌄</span>
       </button>
       {!portal && dropdown}

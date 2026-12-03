@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useMemo } from "react";
+import { useLanguage } from "@/lib/i18n/language-context";
 
 interface FinancialWaterfallChartProps {
   netEarningsCents: number;
@@ -33,25 +34,26 @@ export function FinancialWaterfallChart({
   currency = "SAR",
   className = "",
 }: FinancialWaterfallChartProps) {
+  const { t } = useLanguage();
   const profitVal = estimatedProfitCents ?? netEarningsCents - recordedCostsCents;
 
   const bars = [
     {
-      label: "Net host earnings",
+      label: t("host_analytics_wf_net_earnings", "Net host earnings"),
       amount: netEarningsCents,
       formatted: fmt(netEarningsCents, currency),
       color: "linear-gradient(180deg, #F5D061 0%, #B8860B 100%)",
       isNegative: false,
     },
     {
-      label: "Recorded costs",
+      label: t("host_analytics_recorded_costs_title", "Recorded costs"),
       amount: recordedCostsCents,
       formatted: recordedCostsCents > 0 ? `-${fmt(recordedCostsCents, currency)}` : `${fmt(0, currency)}`,
       color: "linear-gradient(180deg, #F87171 0%, #DC2626 100%)",
       isNegative: true,
     },
     {
-      label: "Estimated profit",
+      label: t("host_analytics_est_profit_title", "Estimated profit"),
       amount: profitVal,
       formatted: fmt(profitVal, currency),
       color: "linear-gradient(180deg, #F5D061 0%, #B8860B 100%)",
@@ -81,37 +83,39 @@ export function FinancialWaterfallChart({
       <div className="grid grid-cols-1 gap-3 border-b border-zinc-100 pb-4 min-[430px]:grid-cols-3 min-[430px]:gap-2">
         <div>
           <span className="text-[11px] font-normal text-zinc-500 block">
-            Net host earnings
+            {t("host_analytics_wf_net_earnings", "Net host earnings")}
           </span>
           <span className="text-sm sm:text-base font-medium text-zinc-950 block mt-0.5">
             {fmt(netEarningsCents, currency)}
           </span>
           <span className="text-[10px] font-normal text-zinc-400 block mt-0.5">
-            Immutable snapshots
+            {t("host_analytics_wf_immutable_snapshots", "Immutable snapshots")}
           </span>
         </div>
 
         <div>
           <span className="text-[11px] font-normal text-zinc-500 block">
-            Recorded costs
+            {t("host_analytics_recorded_costs_title", "Recorded costs")}
           </span>
           <span className="text-sm sm:text-base font-medium text-rose-600 block mt-0.5">
             {recordedCostsCents > 0 ? `– ${fmt(recordedCostsCents, currency)}` : fmt(0, currency)}
           </span>
           <span className="text-[10px] font-normal text-zinc-400 block mt-0.5">
-            Owner recorded expenses
+            {t("host_analytics_wf_owner_expenses", "Owner recorded expenses")}
           </span>
         </div>
 
         <div>
           <span className="text-[11px] font-normal text-zinc-500 block">
-            Estimated profit
+            {t("host_analytics_est_profit_title", "Estimated profit")}
           </span>
           <span className="text-sm sm:text-base font-medium text-zinc-950 block mt-0.5">
             {fmt(profitVal, currency)}
           </span>
           <span className="text-[10px] font-normal text-emerald-700 block mt-0.5">
-            {profitMarginPercentage !== null ? `${profitMarginPercentage}% margin` : "No costs recorded"}
+            {profitMarginPercentage !== null
+              ? t("host_analytics_wf_margin_pct", { pct: profitMarginPercentage }, "{pct}% margin")
+              : t("host_analytics_wf_no_costs", "No costs recorded")}
           </span>
         </div>
       </div>

@@ -60,17 +60,20 @@ export type HostBookingRequestDetails = {
   priceBreakdown: any;
 };
 
-function formatTimeAgo(dateStr: string): string {
+function formatTimeAgo(
+  dateStr: string,
+  t: ReturnType<typeof useLanguage>["t"],
+): string {
   const date = new Date(dateStr);
   const now = new Date();
   const diffSec = Math.max(0, Math.floor((now.getTime() - date.getTime()) / 1000));
-  if (diffSec < 60) return "Just now";
+  if (diffSec < 60) return t("profile_notif_time_just_now", "Just now");
   const diffMin = Math.floor(diffSec / 60);
-  if (diffMin < 60) return `${diffMin}m ago`;
+  if (diffMin < 60) return t("profile_notif_time_mins_ago", { count: diffMin }, `${diffMin}m ago`);
   const diffHours = Math.floor(diffMin / 60);
-  if (diffHours < 24) return `${diffHours}h ago`;
+  if (diffHours < 24) return t("profile_notif_time_hours_ago", { count: diffHours }, `${diffHours}h ago`);
   const diffDays = Math.floor(diffHours / 24);
-  return `${diffDays}d ago`;
+  return t("profile_notif_time_days_ago", { count: diffDays }, `${diffDays}d ago`);
 }
 
 function formatDeadlineCountdown(createdAtStr: string): { text: string; isExpired: boolean; isUrgent: boolean } {
@@ -123,11 +126,11 @@ export function HostBookingApprovals({ bookings: initialBookings }: { bookings: 
       const res = await fetch(`/api/v1/host/bookings/${booking.id}`);
       const data = await res.json().catch(() => null);
       if (!res.ok) {
-        throw new Error(data?.error?.message || "Failed to load booking request details.");
+        throw new Error(data?.error?.message || t("host_booking_approvals_err_load_details", "Failed to load booking request details."));
       }
       setDetails(data.data || data);
     } catch (err) {
-      setDetailsError(err instanceof Error ? err.message : "Failed to load booking request details.");
+      setDetailsError(err instanceof Error ? err.message : t("host_booking_approvals_err_load_details", "Failed to load booking request details."));
     } finally {
       setDetailsLoading(false);
     }
@@ -161,20 +164,20 @@ export function HostBookingApprovals({ bookings: initialBookings }: { bookings: 
         const msg = data?.error?.message;
         if (code === "PAYMENT_AUTHORIZATION_REQUIRED" || msg?.includes("payment")) {
           setAcceptPaymentNotice(
-            "Payment authorization is required before this booking request can be accepted. Payment capture is currently blocked by provider.",
+            t("host_booking_approvals_payment_notice_desc", "Payment authorization is required before this booking request can be accepted. Payment capture is currently blocked by provider."),
           );
         } else {
-          setDetailsError(msg || "Unable to accept this booking request.");
+          setDetailsError(msg || t("host_booking_approvals_err_accept", "Unable to accept this booking request."));
         }
         return;
       }
 
-      setSuccessMessage("Booking request accepted successfully!");
+      setSuccessMessage(t("host_booking_approvals_msg_accepted", "Booking request accepted successfully!"));
       setBookings((prev) => prev.filter((b) => b.id !== selectedBookingId));
       closeDetailsModal();
       router.refresh();
     } catch (err) {
-      setDetailsError(err instanceof Error ? err.message : "An unexpected error occurred while accepting.");
+      setDetailsError(err instanceof Error ? err.message : t("host_booking_approvals_err_accept_unexpected", "An unexpected error occurred while accepting."));
     } finally {
       setIsAccepting(false);
     }
@@ -195,15 +198,15 @@ export function HostBookingApprovals({ bookings: initialBookings }: { bookings: 
       const data = await res.json().catch(() => null);
 
       if (!res.ok) {
-        throw new Error(data?.error?.message || "Failed to decline booking request.");
+        throw new Error(data?.error?.message || t("host_booking_approvals_err_decline", "Failed to decline booking request."));
       }
 
-      setSuccessMessage("Booking request declined. The dates have been released back to your calendar.");
+      setSuccessMessage(t("host_booking_approvals_msg_declined", "Booking request declined. The dates have been released back to your calendar."));
       setBookings((prev) => prev.filter((b) => b.id !== selectedBookingId));
       closeDetailsModal();
       router.refresh();
     } catch (err) {
-      setDetailsError(err instanceof Error ? err.message : "An error occurred while declining the request.");
+      setDetailsError(err instanceof Error ? err.message : t("host_booking_approvals_err_decline_unexpected", "An error occurred while declining the request."));
     } finally {
       setIsRejecting(false);
     }
@@ -216,12 +219,12 @@ export function HostBookingApprovals({ bookings: initialBookings }: { bookings: 
     try {
       const response = await fetch("/api/v1/host/bookings/approve-all", { method: "POST" });
       const payload = await response.json().catch(() => null);
-      if (!response.ok) throw new Error(payload?.error?.message || "Unable to approve bookings right now.");
+      if (!response.ok) throw new Error(payload?.error?.message || t("host_booking_approvals_err_approve_all", "Unable to approve bookings right now."));
       setIsBulkConfirmOpen(false);
-      setSuccessMessage("All pending bookings have been confirmed.");
+      setSuccessMessage(t("host_booking_approvals_msg_all_confirmed", "All pending bookings have been confirmed."));
       router.refresh();
     } catch (approvalError) {
-      setGlobalError(approvalError instanceof Error ? approvalError.message : "Unable to approve bookings right now.");
+      setGlobalError(approvalError instanceof Error ? approvalError.message : t("host_booking_approvals_err_approve_all", "Unable to approve bookings right now."));
     } finally {
       setIsBulkSubmitting(false);
     }
@@ -322,7 +325,7 @@ export function HostBookingApprovals({ bookings: initialBookings }: { bookings: 
 
                   {/* Deadline & Requested Time */}
                   <div className="mt-3 flex items-center justify-between text-xs text-zinc-500 border-t border-zinc-100 pt-3">
-                    <span>{t("host_booking_approvals_requested_ago", `Requested ${formatTimeAgo(booking.createdAt)}`).replace("{time}", formatTimeAgo(booking.createdAt))}</span>
+                    <span>{t("host_booking_approvals_requested_ago", { time: formatTimeAgo(booking.createdAt, t) }, `Requested ${formatTimeAgo(booking.createdAt, t)}`)}</span>
                     <span
                       className={`font-medium ${
                         deadline.isExpired
@@ -418,7 +421,7 @@ export function HostBookingApprovals({ bookings: initialBookings }: { bookings: 
                 type="button"
                 onClick={closeDetailsModal}
                 className="rounded-full p-2 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-600"
-                aria-label="Close dialog"
+                aria-label={t("host_booking_approvals_close_dialog_aria", "Close dialog")}
               >
                 <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
@@ -499,7 +502,7 @@ export function HostBookingApprovals({ bookings: initialBookings }: { bookings: 
                       {details.guest.image ? (
                         <img
                           src={details.guest.image}
-                          alt={details.guest.name || "Guest"}
+                          alt={details.guest.name || t("host_booking_approvals_guest", "Guest")}
                           className="h-12 w-12 rounded-full object-cover"
                         />
                       ) : (
@@ -580,7 +583,7 @@ export function HostBookingApprovals({ bookings: initialBookings }: { bookings: 
                       {details.nightlyPrice != null && (
                         <div className="flex justify-between text-zinc-600 text-xs sm:text-sm">
                           <span>{t("host_booking_approvals_nightly_rate", "Nightly rate")}</span>
-                          <span>{formatMoney(details.nightlyPrice, details.currency)} / night</span>
+                          <span>{formatMoney(details.nightlyPrice, details.currency)} {t("host_calendar_per_night", "/ night")}</span>
                         </div>
                       )}
                       <div className="flex justify-between items-center border-t border-zinc-200 pt-3 font-medium text-zinc-900 text-base">

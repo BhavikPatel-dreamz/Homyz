@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { useRouter, useSearchParams } from "next/navigation";
 import { DirectResolutionCenter } from "@/components/resolution/direct-resolution-center";
 import { AttachmentPicker } from "@/components/support/attachment-picker";
+import { useLanguage } from "@/lib/i18n/language-context";
 
 type Status =
   | "OPEN"
@@ -153,16 +154,16 @@ type LegacyDisputeList = {
   };
 };
 
-const labels: Record<Status, string> = {
-  OPEN: "Open",
-  IN_REVIEW: "In Review",
-  WAITING_FOR_GUEST: "Waiting for Guest",
-  WAITING_FOR_HOST: "Action Needed from You",
-  WAITING_FOR_ADMIN: "Waiting for Support",
-  RESOLVED: "Resolved",
-  CLOSED: "Closed",
-  REOPENED: "Reopened",
-  ESCALATED: "Escalated",
+const STATUS_META: Record<Status, { key: string; fallback: string }> = {
+  OPEN: { key: "host_res_center_status_open", fallback: "Open" },
+  IN_REVIEW: { key: "host_support_status_in_review", fallback: "In Review" },
+  WAITING_FOR_GUEST: { key: "host_support_status_waiting_guest", fallback: "Waiting for Guest" },
+  WAITING_FOR_HOST: { key: "host_support_status_waiting_host", fallback: "Action Needed from You" },
+  WAITING_FOR_ADMIN: { key: "host_support_status_waiting_admin", fallback: "Waiting for Support" },
+  RESOLVED: { key: "host_res_center_status_resolved", fallback: "Resolved" },
+  CLOSED: { key: "host_res_center_status_closed", fallback: "Closed" },
+  REOPENED: { key: "host_support_status_reopened", fallback: "Reopened" },
+  ESCALATED: { key: "host_support_status_escalated", fallback: "Escalated" },
 };
 
 const mutable = new Set<Status>([
@@ -186,12 +187,12 @@ const bytes = (value: number) =>
     ? `${Math.max(1, Math.round(value / 1024))} KB`
     : `${(value / 1048576).toFixed(1)} MB`;
 
-async function api<T>(url: string, init?: RequestInit): Promise<T> {
+async function api<T>(url: string, init?: RequestInit, fallbackError?: string): Promise<T> {
   const response = await fetch(url, { cache: "no-store", ...init });
   const payload = await response.json().catch(() => null);
   if (!response.ok || !payload?.success) {
     throw new Error(
-      payload?.error?.message || "Support service is temporarily unavailable.",
+      payload?.error?.message || fallbackError || "Support service is temporarily unavailable.",
     );
   }
   return payload.data as T;
@@ -213,6 +214,7 @@ export function HostSupportCenter({
   initialCaseId,
   initialView,
 }: { initialCaseId?: string; initialView?: "support" | "direct" } = {}) {
+  const { t } = useLanguage();
   const router = useRouter();
   const searchParams = useSearchParams();
   const [screen, setScreen] = useState<"list" | "detail">("list");
@@ -282,8 +284,8 @@ export function HostSupportCenter({
           api<{
             cases: Case[];
             pagination: { page: number; totalPages: number; total: number };
-          }>(`/api/v1/support/cases?${query}`),
-          api<LegacyDisputeList>(`/api/v1/host/disputes?${legacyQuery}`),
+          }>(`/api/v1/support/cases?${query}`, undefined, t("host_support_err_service_unavail", "Support service is temporarily unavailable.")),
+          api<LegacyDisputeList>(`/api/v1/host/disputes?${legacyQuery}`, undefined, t("host_support_err_service_unavail", "Support service is temporarily unavailable.")),
         ]);
         setItems(result.cases);
         setPages(result.pagination);
@@ -294,13 +296,13 @@ export function HostSupportCenter({
         setMessage(
           error instanceof Error
             ? error.message
-            : "Unable to load host support requests.",
+            : t("host_support_err_load_requests", "Unable to load host support requests."),
         );
       } finally {
         setLoading(false);
       }
     },
-    [filters, page, searchParams],
+    [filters, page, searchParams, t],
   );
 
   const open = useCallback(async (id: string) => {
@@ -308,7 +310,7 @@ export function HostSupportCenter({
     setMessage(null);
     try {
       setActive(
-        await api<Case>(`/api/v1/support/cases/${encodeURIComponent(id)}`),
+        await api<Case>(`/api/v1/support/cases/${encodeURIComponent(id)}`, undefined, t("host_support_err_service_unavail", "Support service is temporarily unavailable.")),
       );
       setEvidenceFiles([]);
       setScreen("detail");
@@ -316,12 +318,12 @@ export function HostSupportCenter({
       setMessage(
         error instanceof Error
           ? error.message
-          : "Unable to open this support request.",
+          : t("host_support_err_open_request", "Unable to open this support request."),
       );
     } finally {
       setDetailLoading(false);
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     const start = window.setTimeout(() => {
@@ -456,7 +458,7 @@ export function HostSupportCenter({
       !form.description.trim()
     ) {
       setMessage(
-        "Please choose a category, issue type, and provide a subject and description.",
+        t("host_support_err_form_required", "Please choose a category, issue type, and provide a subject and description."),
       );
       return;
     }
@@ -475,7 +477,7 @@ export function HostSupportCenter({
           bookingId: form.bookingId || undefined,
           idempotencyKey: createKey.current,
         }),
-      });
+      }, t("host_support_err_service_unavail", "Support service is temporarily unavailable."));
       createKey.current = null;
       setForm({
         category: "",
@@ -491,7 +493,7 @@ export function HostSupportCenter({
       setMessage(
         error instanceof Error
           ? error.message
-          : "Unable to create host support request.",
+          : t("host_support_err_create_request", "Unable to create host support request."),
       );
     } finally {
       setSubmitting(false);
@@ -512,13 +514,13 @@ export function HostSupportCenter({
           content: reply.trim(),
           idempotencyKey: replyKey.current,
         }),
-      });
+      }, t("host_support_err_service_unavail", "Support service is temporarily unavailable."));
       replyKey.current = null;
       setReply("");
       await open(active.id);
     } catch (error) {
       setMessage(
-        error instanceof Error ? error.message : "Unable to send reply.",
+        error instanceof Error ? error.message : t("host_support_err_send_reply", "Unable to send reply."),
       );
     } finally {
       setSubmitting(false);
@@ -537,7 +539,7 @@ export function HostSupportCenter({
         await api(`/api/v1/support/cases/${active.id}/evidence/upload`, {
           method: "POST",
           body: data,
-        });
+        }, t("host_support_err_service_unavail", "Support service is temporarily unavailable."));
         uploaded += 1;
       }
       setEvidenceFiles([]);
@@ -545,12 +547,17 @@ export function HostSupportCenter({
     } catch (error) {
       setEvidenceFiles((current) => current.slice(uploaded));
       setMessage(
-        error instanceof Error ? error.message : "Unable to upload evidence.",
+        error instanceof Error ? error.message : t("host_support_err_upload_evidence", "Unable to upload evidence."),
       );
     } finally {
       setUploading(false);
     }
   }
+
+  const getStatusLabel = (status: Status) => {
+    const meta = STATUS_META[status];
+    return t(meta.key, meta.fallback);
+  };
 
   const isDirectView = initialView === "direct" || requestedTab === "direct";
 
@@ -559,13 +566,12 @@ export function HostSupportCenter({
       <section className="animate-in fade-in duration-300 font-sans text-[#1F1F1F] space-y-6">
         <div className="flex flex-col gap-4 border-b border-zinc-200 pb-5 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <p className="text-xs font-medium text-zinc-500">Host Operations</p>
+            <p className="text-xs font-medium text-zinc-500">{t("host_res_center_breadcrumb_ops", "Host Operations")}</p>
             <h1 className="mt-1.5 text-2xl font-medium tracking-tight text-zinc-950 sm:text-3xl">
-              Help &amp; Resolution Center
+              {t("host_support_center_title", "Help & Resolution Center")}
             </h1>
             <p className="mt-1 max-w-2xl text-sm font-normal text-zinc-500">
-              Manage support requests, booking issues, guest complaints, and
-              resolutions in one place.
+              {t("host_support_center_desc", "Manage support requests, booking issues, guest complaints, and resolutions in one place.")}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-3">
@@ -576,7 +582,7 @@ export function HostSupportCenter({
               }
               className="inline-flex min-h-10 items-center justify-center rounded-full bg-zinc-900 px-5 text-xs font-medium text-white shadow-2xs transition-colors hover:bg-black sm:text-sm"
             >
-              New resolution request
+              {t("host_support_btn_new_resolution", "New resolution request")}
             </button>
           </div>
         </div>
@@ -584,22 +590,22 @@ export function HostSupportCenter({
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {[
             [
-              "All Cases",
+              t("host_support_kpi_all_cases", "All Cases"),
               metrics.all,
               "border-blue-100 bg-blue-50 text-blue-800",
             ],
             [
-              "Action Needed",
+              t("host_support_kpi_action_needed", "Action Needed"),
               metrics.actionNeeded,
               "border-amber-100 bg-amber-50 text-amber-800",
             ],
             [
-              "Under Review",
+              t("host_res_center_kpi_under_review", "Under Review"),
               metrics.underReview,
               "border-indigo-100 bg-indigo-50 text-indigo-800",
             ],
             [
-              "Resolved",
+              t("host_res_center_kpi_resolved", "Resolved"),
               metrics.resolved,
               "border-emerald-100 bg-emerald-50 text-emerald-800",
             ],
@@ -616,14 +622,14 @@ export function HostSupportCenter({
 
         <div className="border-b border-zinc-200">
           <nav
-            aria-label="Host support case views"
+            aria-label={t("host_support_tabs_aria", "Host support case views")}
             className="-mb-px flex min-w-max gap-4 overflow-x-auto text-sm font-medium"
           >
             {[
-              { id: "all", label: `All Cases (${metrics.all})` },
-              { id: "support", label: "Support Requests" },
-              { id: "booking_disputes", label: "Booking Disputes" },
-              { id: "direct", label: "Direct Resolutions" },
+              { id: "all", label: t("host_support_tab_all_count", { count: metrics.all }, "All Cases ({count})") },
+              { id: "support", label: t("host_support_tab_support", "Support Requests") },
+              { id: "booking_disputes", label: t("host_support_tab_disputes", "Booking Disputes") },
+              { id: "direct", label: t("host_support_tab_direct", "Direct Resolutions") },
             ].map((tab) => (
               <button
                 key={tab.id}
@@ -639,7 +645,7 @@ export function HostSupportCenter({
 
         <div className="grid gap-3 sm:grid-cols-3">
           <label className="text-xs font-medium text-zinc-800 sm:text-sm">
-            Category
+            {t("host_category", "Category")}
             <select
               value={filters.category}
               onChange={(event) =>
@@ -650,7 +656,7 @@ export function HostSupportCenter({
               }
               className="mt-1.5 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-xs font-normal text-zinc-900 sm:text-sm"
             >
-              <option value="">All categories</option>
+              <option value="">{t("host_support_all_categories", "All categories")}</option>
               {taxonomy.map((entry) => (
                 <option key={entry.value} value={entry.value}>
                   {entry.label}
@@ -659,7 +665,7 @@ export function HostSupportCenter({
             </select>
           </label>
           <label className="text-xs font-medium text-zinc-800 sm:text-sm">
-            Status
+            {t("host_earnings_th_status", "Status")}
             <select
               value={filters.status}
               onChange={(event) =>
@@ -670,16 +676,16 @@ export function HostSupportCenter({
               }
               className="mt-1.5 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-xs font-normal text-zinc-900 sm:text-sm"
             >
-              <option value="">All statuses</option>
-              {Object.entries(labels).map(([value, label]) => (
+              <option value="">{t("host_support_all_statuses", "All statuses")}</option>
+              {(Object.keys(STATUS_META) as Status[]).map((value) => (
                 <option key={value} value={value}>
-                  {label}
+                  {getStatusLabel(value)}
                 </option>
               ))}
             </select>
           </label>
           <label className="text-xs font-medium text-zinc-800 sm:text-sm">
-            Search
+            {t("header_search_btn", "Search")}
             <input
               value={filters.search}
               onChange={(event) =>
@@ -688,7 +694,7 @@ export function HostSupportCenter({
                   search: event.target.value,
                 }))
               }
-              placeholder="Case number or subject..."
+              placeholder={t("host_support_search_ph", "Case number or subject...")}
               className="mt-1.5 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-xs font-normal text-zinc-900 placeholder:text-zinc-400 sm:text-sm"
             />
           </label>
@@ -745,13 +751,12 @@ export function HostSupportCenter({
       {/* Top Header */}
       <div className="flex flex-col gap-4 border-b border-zinc-200 pb-5 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <p className="text-xs font-medium text-zinc-500">Host Operations</p>
+          <p className="text-xs font-medium text-zinc-500">{t("host_res_center_breadcrumb_ops", "Host Operations")}</p>
           <h1 className="mt-1.5 text-2xl sm:text-3xl font-medium tracking-tight text-zinc-950">
-            Help &amp; Resolution Center
+            {t("host_support_center_title", "Help & Resolution Center")}
           </h1>
           <p className="mt-1 text-sm font-normal text-zinc-500 max-w-2xl">
-            Manage support requests, booking issues, guest complaints, and
-            resolutions in one place.
+            {t("host_support_center_desc", "Manage support requests, booking issues, guest complaints, and resolutions in one place.")}
           </p>
         </div>
 
@@ -765,7 +770,7 @@ export function HostSupportCenter({
               }}
               className="inline-flex min-h-10 items-center justify-center rounded-full bg-zinc-900 px-5 text-xs sm:text-sm font-medium text-white hover:bg-black transition-colors shadow-2xs"
             >
-              New Request
+              {t("host_support_btn_new_request", "New Request")}
             </button>
           ) : (
             <button
@@ -773,7 +778,7 @@ export function HostSupportCenter({
               onClick={back}
               className="text-xs sm:text-sm font-medium text-zinc-900 underline underline-offset-4"
             >
-              ← Back to cases
+              {t("host_support_back_to_cases", "← Back to cases")}
             </button>
           )}
         </div>
@@ -794,22 +799,22 @@ export function HostSupportCenter({
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {[
               [
-                "All Cases",
+                t("host_support_kpi_all_cases", "All Cases"),
                 metrics.all,
                 "border-blue-100 bg-blue-50 text-blue-800",
               ],
               [
-                "Action Needed",
+                t("host_support_kpi_action_needed", "Action Needed"),
                 metrics.actionNeeded,
                 "border-amber-100 bg-amber-50 text-amber-800",
               ],
               [
-                "Under Review",
+                t("host_res_center_kpi_under_review", "Under Review"),
                 metrics.underReview,
                 "border-indigo-100 bg-indigo-50 text-indigo-800",
               ],
               [
-                "Resolved",
+                t("host_res_center_kpi_resolved", "Resolved"),
                 metrics.resolved,
                 "border-emerald-100 bg-emerald-50 text-emerald-800",
               ],
@@ -827,10 +832,10 @@ export function HostSupportCenter({
           <div className="border-b border-zinc-200">
             <nav className="-mb-px flex space-x-4 text-sm font-medium">
               {[
-                { id: "all", label: `All Cases (${metrics.all})` },
-                { id: "support", label: "Support Requests" },
-                { id: "booking_disputes", label: "Booking Disputes" },
-                { id: "direct", label: "Direct Resolutions" },
+                { id: "all", label: t("host_support_tab_all_count", { count: metrics.all }, "All Cases ({count})") },
+                { id: "support", label: t("host_support_tab_support", "Support Requests") },
+                { id: "booking_disputes", label: t("host_support_tab_disputes", "Booking Disputes") },
+                { id: "direct", label: t("host_support_tab_direct", "Direct Resolutions") },
               ].map((tab) => {
                 const active = activeTab === tab.id;
                 return (
@@ -854,7 +859,7 @@ export function HostSupportCenter({
           {/* Search and Filters */}
           <div className="grid gap-3 sm:grid-cols-3">
             <label className="text-xs sm:text-sm font-medium text-zinc-800">
-              Category
+              {t("host_category", "Category")}
               <select
                 value={filters.category}
                 onChange={(e) => {
@@ -863,7 +868,7 @@ export function HostSupportCenter({
                 }}
                 className="mt-1.5 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-xs sm:text-sm font-normal text-zinc-900"
               >
-                <option value="">All categories</option>
+                <option value="">{t("host_support_all_categories", "All categories")}</option>
                 {taxonomy.map((entry) => (
                   <option key={entry.value} value={entry.value}>
                     {entry.label}
@@ -873,7 +878,7 @@ export function HostSupportCenter({
             </label>
 
             <label className="text-xs sm:text-sm font-medium text-zinc-800">
-              Status
+              {t("host_earnings_th_status", "Status")}
               <select
                 value={filters.status}
                 onChange={(e) => {
@@ -882,17 +887,17 @@ export function HostSupportCenter({
                 }}
                 className="mt-1.5 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-xs sm:text-sm font-normal text-zinc-900"
               >
-                <option value="">All statuses</option>
-                {Object.entries(labels).map(([value, label]) => (
+                <option value="">{t("host_support_all_statuses", "All statuses")}</option>
+                {(Object.keys(STATUS_META) as Status[]).map((value) => (
                   <option key={value} value={value}>
-                    {label}
+                    {getStatusLabel(value)}
                   </option>
                 ))}
               </select>
             </label>
 
             <label className="text-xs sm:text-sm font-medium text-zinc-800">
-              Search
+              {t("header_search_btn", "Search")}
               <input
                 value={filters.search}
                 onChange={(e) =>
@@ -904,7 +909,7 @@ export function HostSupportCenter({
                     void load(1);
                   }
                 }}
-                placeholder="Case number or subject..."
+                placeholder={t("host_support_search_ph", "Case number or subject...")}
                 className="mt-1.5 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-xs sm:text-sm font-normal text-zinc-900 placeholder:text-zinc-400"
               />
             </label>
@@ -933,12 +938,10 @@ export function HostSupportCenter({
                 </svg>
               </div>
               <h3 className="mt-4 text-base font-medium text-zinc-900">
-                No support requests found
+                {t("host_support_empty_title", "No support requests found")}
               </h3>
               <p className="mt-1 text-sm font-normal text-zinc-500 max-w-sm mx-auto">
-                Have a question about payouts, reservations, guest conduct, or
-                your listing? Create a request to connect with our operations
-                team.
+                {t("host_support_empty_desc", "Have a question about payouts, reservations, guest conduct, or your listing? Create a request to connect with our operations team.")}
               </p>
               <button
                 type="button"
@@ -948,7 +951,7 @@ export function HostSupportCenter({
                 }}
                 className="mt-4 rounded-full bg-zinc-900 px-5 py-2.5 text-xs sm:text-sm font-medium text-white hover:bg-black transition-colors"
               >
-                Create Support Request
+                {t("host_support_btn_create_request", "Create Support Request")}
               </button>
             </div>
           ) : (
@@ -968,7 +971,7 @@ export function HostSupportCenter({
                         </span>
                         {item.status === "WAITING_FOR_HOST" && (
                           <span className="rounded-md bg-amber-100 border border-amber-200 px-1.5 py-0.2 text-[10px] font-medium text-amber-900">
-                            Reply Needed
+                            {t("host_support_badge_reply_needed", "Reply Needed")}
                           </span>
                         )}
                       </div>
@@ -981,7 +984,7 @@ export function HostSupportCenter({
                           ? ` · ${item.issueType.replaceAll("_", " ")}`
                           : ""}
                         {item.listing?.title
-                          ? ` · Property: ${item.listing.title}`
+                          ? ` · ${t("host_support_property_prefix", { title: item.listing.title }, "Property: {title}")}`
                           : ""}
                       </p>
                     </div>
@@ -990,14 +993,13 @@ export function HostSupportCenter({
                       <span
                         className={`rounded-full px-3 py-1 text-xs font-medium ${badge(item.status)}`}
                       >
-                        {labels[item.status]}
+                        {getStatusLabel(item.status)}
                       </span>
                     </div>
                   </div>
 
                   <p className="mt-3 text-xs font-normal text-zinc-400">
-                    Created {date(item.createdAt)} · Last updated{" "}
-                    {date(item.updatedAt)}
+                    {t("host_support_created_updated", { created: date(item.createdAt), updated: date(item.updatedAt) }, "Created {created} · Last updated {updated}")}
                   </p>
                 </button>
               ))}
@@ -1006,9 +1008,9 @@ export function HostSupportCenter({
                   dispute.status === "RESOLVED" ||
                   dispute.disputeWorkflowStatus === "CLOSED";
                 const statusLabel = resolved
-                  ? "Resolved"
+                  ? t("host_res_center_status_resolved", "Resolved")
                   : dispute.responseRequired
-                    ? "Reply Needed"
+                    ? t("host_support_badge_reply_needed", "Reply Needed")
                     : dispute.disputeWorkflowStatus.replaceAll("_", " ");
                 return (
                   <button
@@ -1028,7 +1030,7 @@ export function HostSupportCenter({
                             {dispute.caseReference}
                           </span>
                           <span className="rounded-md border border-violet-200 bg-violet-50 px-1.5 py-0.5 text-[10px] font-medium text-violet-800">
-                            Booking dispute
+                            {t("host_support_badge_booking_dispute", "Booking dispute")}
                           </span>
                         </div>
                         <h3 className="mt-1 font-medium text-base text-zinc-950">
@@ -1036,8 +1038,8 @@ export function HostSupportCenter({
                         </h3>
                         <p className="mt-0.5 text-xs font-normal text-zinc-500">
                           {dispute.listing?.title
-                            ? `Property: ${dispute.listing.title}`
-                            : "Booking-linked issue"}
+                            ? t("host_support_property_prefix", { title: dispute.listing.title }, "Property: {title}")
+                            : t("host_support_booking_linked_issue", "Booking-linked issue")}
                         </p>
                       </div>
                       <span
@@ -1047,8 +1049,7 @@ export function HostSupportCenter({
                       </span>
                     </div>
                     <p className="mt-3 text-xs font-normal text-zinc-400">
-                      Created {date(dispute.createdAt)} · Last updated{" "}
-                      {date(dispute.updatedAt)}
+                      {t("host_support_created_updated", { created: date(dispute.createdAt), updated: date(dispute.updatedAt) }, "Created {created} · Last updated {updated}")}
                     </p>
                   </button>
                 );
@@ -1064,10 +1065,10 @@ export function HostSupportCenter({
                 onClick={() => setPage(page - 1)}
                 className="rounded-xl border border-zinc-200 bg-white px-3 py-1.5 font-medium text-zinc-700 disabled:opacity-40"
               >
-                Previous
+                {t("host_res_center_btn_prev", "Previous")}
               </button>
               <span className="font-normal text-zinc-500">
-                Page {pages.page} of {pages.totalPages}
+                {t("host_listings_page_info", { page: pages.page, totalPages: pages.totalPages }, "Page {page} of {totalPages}")}
               </span>
               <button
                 type="button"
@@ -1075,7 +1076,7 @@ export function HostSupportCenter({
                 onClick={() => setPage(page + 1)}
                 className="rounded-xl border border-zinc-200 bg-white px-3 py-1.5 font-medium text-zinc-700 disabled:opacity-40"
               >
-                Next
+                {t("host_res_center_btn_next", "Next")}
               </button>
             </nav>
           )}
@@ -1098,19 +1099,17 @@ export function HostSupportCenter({
                     id="new-host-request-title"
                     className="text-xl font-medium text-zinc-900"
                   >
-                    New Host Support Request
+                    {t("host_support_modal_new_title", "New Host Support Request")}
                   </h3>
                   <p className="mt-1 text-sm font-normal text-zinc-500">
-                    Submit an operational or account inquiry to our dedicated
-                    host management team. For guest damage claims or refund
-                    requests, use the Resolution Center.
+                    {t("host_support_modal_new_desc", "Submit an operational or account inquiry to our dedicated host management team. For guest damage claims or refund requests, use the Resolution Center.")}
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={() => setIsCreateModalOpen(false)}
                   disabled={submitting}
-                  aria-label="Close new support request form"
+                  aria-label={t("host_support_modal_close_aria", "Close new support request form")}
                   className="flex size-8 shrink-0 items-center justify-center rounded-full text-zinc-500 transition-colors hover:bg-zinc-100 hover:text-zinc-900 disabled:opacity-50"
                 >
                   ×
@@ -1128,7 +1127,7 @@ export function HostSupportCenter({
 
               <div className="grid gap-4 sm:grid-cols-2">
                 <label className="text-sm font-medium text-zinc-800">
-                  Category
+                  {t("host_category", "Category")}
                   <select
                     required
                     value={form.category}
@@ -1141,7 +1140,7 @@ export function HostSupportCenter({
                     }
                     className="mt-1.5 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-sm font-normal text-zinc-900"
                   >
-                    <option value="">Select a category</option>
+                    <option value="">{t("host_support_select_category", "Select a category")}</option>
                     {taxonomy.map((entry) => (
                       <option key={entry.value} value={entry.value}>
                         {entry.label}
@@ -1151,7 +1150,7 @@ export function HostSupportCenter({
                 </label>
 
                 <label className="text-sm font-medium text-zinc-800">
-                  Issue Type
+                  {t("host_support_issue_type_label", "Issue Type")}
                   <select
                     required
                     disabled={!selected}
@@ -1161,7 +1160,7 @@ export function HostSupportCenter({
                     }
                     className="mt-1.5 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-sm font-normal text-zinc-900 disabled:bg-zinc-50"
                   >
-                    <option value="">Select an issue type</option>
+                    <option value="">{t("host_support_select_issue_type", "Select an issue type")}</option>
                     {selected?.issueTypes.map((entry) => (
                       <option key={entry.value} value={entry.value}>
                         {entry.label}
@@ -1173,8 +1172,8 @@ export function HostSupportCenter({
 
               <div className="grid gap-4 sm:grid-cols-2">
                 <label className="text-sm font-medium text-zinc-800">
-                  Related Property{" "}
-                  <span className="text-zinc-400 font-normal">(optional)</span>
+                  {t("host_support_related_prop_label", "Related Property")}{" "}
+                  <span className="text-zinc-400 font-normal">{t("host_optional_parentheses", "(optional)")}</span>
                   <select
                     value={form.listingId}
                     onChange={(e) =>
@@ -1182,7 +1181,7 @@ export function HostSupportCenter({
                     }
                     className="mt-1.5 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-sm font-normal text-zinc-900"
                   >
-                    <option value="">No specific property</option>
+                    <option value="">{t("host_support_no_specific_prop", "No specific property")}</option>
                     {listings.map((item) => (
                       <option key={item.id} value={item.id}>
                         {item.title}
@@ -1192,8 +1191,8 @@ export function HostSupportCenter({
                 </label>
 
                 <label className="text-sm font-medium text-zinc-800">
-                  Related Reservation{" "}
-                  <span className="text-zinc-400 font-normal">(optional)</span>
+                  {t("host_support_related_res_label", "Related Reservation")}{" "}
+                  <span className="text-zinc-400 font-normal">{t("host_optional_parentheses", "(optional)")}</span>
                   <select
                     value={form.bookingId}
                     onChange={(e) =>
@@ -1201,10 +1200,10 @@ export function HostSupportCenter({
                     }
                     className="mt-1.5 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-sm font-normal text-zinc-900"
                   >
-                    <option value="">No specific reservation</option>
+                    <option value="">{t("host_support_no_specific_res", "No specific reservation")}</option>
                     {bookings.map((booking) => (
                       <option key={booking.id} value={booking.id}>
-                        {booking.listing?.title || "Reservation"} ·{" "}
+                        {booking.listing?.title || t("host_support_reservation_fallback", "Reservation")} ·{" "}
                         {new Date(booking.startDate).toLocaleDateString()}–
                         {new Date(booking.endDate).toLocaleDateString()}
                       </option>
@@ -1214,7 +1213,7 @@ export function HostSupportCenter({
               </div>
 
               <label className="block text-sm font-medium text-zinc-800">
-                Subject
+                {t("host_support_subject_label", "Subject")}
                 <input
                   required
                   maxLength={160}
@@ -1222,13 +1221,13 @@ export function HostSupportCenter({
                   onChange={(e) =>
                     setForm({ ...form, subject: e.target.value })
                   }
-                  placeholder="Brief summary of your inquiry"
+                  placeholder={t("host_support_subject_ph", "Brief summary of your inquiry")}
                   className="mt-1.5 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-sm font-normal text-zinc-900"
                 />
               </label>
 
               <label className="block text-sm font-medium text-zinc-800">
-                Description
+                {t("host_support_desc_label", "Description")}
                 <textarea
                   required
                   maxLength={10000}
@@ -1236,7 +1235,7 @@ export function HostSupportCenter({
                   onChange={(e) =>
                     setForm({ ...form, description: e.target.value })
                   }
-                  placeholder="Please provide details, dates, or context regarding your request..."
+                  placeholder={t("host_support_desc_ph", "Please provide details, dates, or context regarding your request...")}
                   className="mt-1.5 min-h-36 w-full rounded-xl border border-zinc-200 bg-white p-3 text-sm font-normal text-zinc-900 leading-relaxed"
                 />
               </label>
@@ -1247,7 +1246,7 @@ export function HostSupportCenter({
                   type="submit"
                   className="rounded-full bg-zinc-900 px-5 py-2.5 text-sm font-medium text-white disabled:opacity-50 hover:bg-black transition-colors"
                 >
-                  {submitting ? "Submitting…" : "Submit Request"}
+                  {submitting ? t("host_submitting_btn", "Submitting…") : t("host_support_submit_btn", "Submit Request")}
                 </button>
                 <button
                   type="button"
@@ -1255,7 +1254,7 @@ export function HostSupportCenter({
                   disabled={submitting}
                   className="rounded-full border border-zinc-300 px-5 py-2.5 text-sm font-medium text-zinc-700 hover:bg-zinc-50 transition-colors"
                 >
-                  Cancel
+                  {t("host_cancel", "Cancel")}
                 </button>
               </div>
             </form>
@@ -1288,12 +1287,10 @@ export function HostSupportCenter({
                   </span>
                   <div>
                     <h4 className="font-medium text-amber-950 text-sm">
-                      Action Needed: Support requested your input
+                      {t("host_support_action_banner_title", "Action Needed: Support requested your input")}
                     </h4>
                     <p className="mt-0.5 text-xs text-amber-800 font-normal leading-relaxed">
-                      StayElite Support has requested additional details or
-                      verification regarding this case. Please reply below so we
-                      can proceed.
+                      {t("host_support_action_banner_desc", "StayElite Support has requested additional details or verification regarding this case. Please reply below so we can proceed.")}
                     </p>
                   </div>
                 </div>
@@ -1313,33 +1310,33 @@ export function HostSupportCenter({
                   <span
                     className={`h-fit rounded-full px-3 py-1.5 text-xs font-medium ${badge(active.status)}`}
                   >
-                    {labels[active.status]}
+                    {getStatusLabel(active.status)}
                   </span>
                 </div>
 
                 <dl className="mt-5 grid gap-4 text-sm sm:grid-cols-2">
                   <div>
                     <dt className="text-zinc-500 font-normal text-xs">
-                      Category
+                      {t("host_category", "Category")}
                     </dt>
                     <dd className="mt-0.5 font-medium text-zinc-900">
                       {active.category.replaceAll("_", " ")} ·{" "}
-                      {active.issueType?.replaceAll("_", " ") || "General"}
+                      {active.issueType?.replaceAll("_", " ") || t("host_support_issue_general", "General")}
                     </dd>
                   </div>
                   <div>
                     <dt className="text-zinc-500 font-normal text-xs">
-                      Related Property / Booking
+                      {t("host_support_related_prop_booking", "Related Property / Booking")}
                     </dt>
                     <dd className="mt-0.5 font-medium text-zinc-900">
                       {active.listing?.title ||
                         active.booking?.submissionId ||
-                        "Direct Platform Request"}
+                        t("host_support_direct_platform_req", "Direct Platform Request")}
                     </dd>
                   </div>
                   <div>
                     <dt className="text-zinc-500 font-normal text-xs">
-                      Created
+                      {t("host_support_created_label", "Created")}
                     </dt>
                     <dd className="mt-0.5 font-normal text-zinc-700">
                       {date(active.createdAt)}
@@ -1347,7 +1344,7 @@ export function HostSupportCenter({
                   </div>
                   <div>
                     <dt className="text-zinc-500 font-normal text-xs">
-                      Last Updated
+                      {t("host_support_last_updated_label", "Last Updated")}
                     </dt>
                     <dd className="mt-0.5 font-normal text-zinc-700">
                       {date(active.updatedAt)}
@@ -1357,18 +1354,17 @@ export function HostSupportCenter({
 
                 <div className="mt-5 rounded-xl bg-zinc-50 border border-zinc-100 p-4">
                   <span className="text-xs font-medium text-zinc-500 uppercase tracking-wider block mb-1">
-                    Inquiry Details
+                    {t("host_support_inquiry_details", "Inquiry Details")}
                   </span>
                   <p className="whitespace-pre-wrap text-sm leading-6 text-zinc-800 font-normal">
                     {active.description ||
-                      "No additional description was provided."}
+                      t("host_support_no_extra_desc", "No additional description was provided.")}
                   </p>
                 </div>
 
                 {["RESOLVED", "CLOSED"].includes(active.status) && (
                   <p className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm font-normal text-emerald-900">
-                    This request has been {labels[active.status].toLowerCase()}.
-                    Any official resolution appears in the case activity.
+                    {t("host_support_closed_notice", { status: getStatusLabel(active.status).toLowerCase() }, "This request has been {status}. Any official resolution appears in the case activity.")}
                   </p>
                 )}
               </section>
@@ -1376,17 +1372,15 @@ export function HostSupportCenter({
               {/* Messages Thread */}
               <section className="rounded-2xl border border-zinc-200 bg-white p-6 shadow-2xs">
                 <h3 className="text-lg font-medium text-zinc-900">
-                  Support Communication
+                  {t("host_support_comm_title", "Support Communication")}
                 </h3>
                 <p className="text-xs font-normal text-zinc-500 mt-0.5">
-                  Direct messages between you and the StayElite Support
-                  Operations team.
+                  {t("host_support_comm_desc", "Direct messages between you and the StayElite Support Operations team.")}
                 </p>
 
                 {!active.messages?.length ? (
                   <p className="mt-5 text-sm font-normal text-zinc-500 bg-zinc-50 rounded-xl p-4 text-center">
-                    No replies yet. An operations specialist will review your
-                    request shortly.
+                    {t("host_support_no_replies_yet", "No replies yet. An operations specialist will review your request shortly.")}
                   </p>
                 ) : (
                   <div className="mt-5 space-y-4">
@@ -1416,16 +1410,18 @@ export function HostSupportCenter({
                                   >
                                     <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10" />
                                   </svg>
-                                  <span>StayElite Support</span>
+                                  <span>{t("host_support_staff_badge", "StayElite Support")}</span>
                                 </span>
                               ) : (
                                 <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-medium text-amber-900">
-                                  <span>You (Host)</span>
+                                  <span>{t("host_insights_revd_you_host", "You (Host)")}</span>
                                 </span>
                               )}
                               <span className="font-medium text-zinc-800">
                                 {entry.sender?.name ||
-                                  (isStaff ? "Support Operations" : "You")}
+                                  (isStaff
+                                    ? t("host_support_staff_fallback", "Support Operations")
+                                    : t("host_support_you_fallback", "You"))}
                               </span>
                             </div>
                             <time className="text-zinc-400 font-normal">
@@ -1447,12 +1443,12 @@ export function HostSupportCenter({
                     className="mt-6 border-t border-zinc-200 pt-5"
                   >
                     <label className="block text-sm font-medium text-zinc-900">
-                      Reply to StayElite Support
+                      {t("host_support_reply_label", "Reply to StayElite Support")}
                       <textarea
                         value={reply}
                         maxLength={10000}
                         onChange={(e) => setReply(e.target.value)}
-                        placeholder="Type your response or clarification here..."
+                        placeholder={t("host_support_reply_ph", "Type your response or clarification here...")}
                         className="mt-2 min-h-24 w-full rounded-xl border border-zinc-200 p-3 text-sm font-normal text-zinc-900 placeholder:text-zinc-400 leading-relaxed focus:border-zinc-900 focus:outline-hidden"
                       />
                     </label>
@@ -1462,7 +1458,7 @@ export function HostSupportCenter({
                         disabled={submitting || !reply.trim()}
                         className="rounded-full bg-zinc-900 px-5 py-2.5 text-sm font-medium text-white disabled:opacity-50 hover:bg-black transition-colors"
                       >
-                        {submitting ? "Sending…" : "Send Reply"}
+                        {submitting ? t("host_support_sending", "Sending…") : t("host_dispute_send_reply", "Send Reply")}
                       </button>
                     </div>
                   </form>
@@ -1475,11 +1471,10 @@ export function HostSupportCenter({
               {/* Evidence Section */}
               <section className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-2xs">
                 <h3 className="font-medium text-base text-zinc-900">
-                  Evidence &amp; Documents
+                  {t("host_support_evidence_title", "Evidence & Documents")}
                 </h3>
                 <p className="mt-1 text-xs leading-5 text-zinc-500 font-normal">
-                  Upload images, receipts, or PDFs up to 15 MB. Files are stored
-                  securely and only accessible by authorized case participants.
+                  {t("host_support_evidence_desc", "Upload images, receipts, or PDFs up to 15 MB. Files are stored securely and only accessible by authorized case participants.")}
                 </p>
 
                 <div className="mt-4">
@@ -1488,8 +1483,8 @@ export function HostSupportCenter({
                     onChange={setEvidenceFiles}
                     onError={setMessage}
                     disabled={!mutable.has(active.status) || uploading}
-                    label="Select evidence"
-                    description="JPG, PNG, WEBP, or PDF files up to 15 MB each."
+                    label={t("host_support_select_evidence", "Select evidence")}
+                    description={t("host_support_evidence_picker_desc", "JPG, PNG, WEBP, or PDF files up to 15 MB each.")}
                   />
                   <button
                     type="button"
@@ -1502,8 +1497,12 @@ export function HostSupportCenter({
                     className="mt-3 rounded-full bg-zinc-900 px-4 py-2 text-xs font-medium text-white transition-colors hover:bg-black disabled:cursor-not-allowed disabled:opacity-40"
                   >
                     {uploading
-                      ? "Uploading…"
-                      : `Upload ${evidenceFiles.length || ""} evidence${evidenceFiles.length === 1 ? "" : " files"}`}
+                      ? t("host_support_uploading", "Uploading…")
+                      : evidenceFiles.length === 0
+                        ? t("host_support_upload_evidence_none", "Upload evidence files")
+                        : evidenceFiles.length === 1
+                          ? t("host_support_upload_evidence_single", { count: evidenceFiles.length }, "Upload {count} evidence")
+                          : t("host_support_upload_evidence_plural", { count: evidenceFiles.length }, "Upload {count} evidence files")}
                   </button>
                 </div>
 
@@ -1525,7 +1524,7 @@ export function HostSupportCenter({
                   ))}
                   {!active.evidence?.length && (
                     <li className="text-xs font-normal text-zinc-400 py-2">
-                      No evidence uploaded.
+                      {t("host_support_no_evidence", "No evidence uploaded.")}
                     </li>
                   )}
                 </ul>
@@ -1534,7 +1533,7 @@ export function HostSupportCenter({
               {/* Case Activity Timeline */}
               <section className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-2xs">
                 <h3 className="font-medium text-base text-zinc-900">
-                  Activity History
+                  {t("host_support_activity_history", "Activity History")}
                 </h3>
                 <ol className="mt-4 space-y-4 border-l border-zinc-200 pl-4">
                   {active.events?.map((entry) => (

@@ -59,13 +59,13 @@ export function MainHeader() {
         {/* Tagline Left */}
         <div className="w-1/3 flex items-center">
           <span className="tagline-cursive text-gray-800 font-medium tracking-wide select-none">
-            Stay like a homie.
+            {t("header_tagline", "Stay like a homie.")}
           </span>
         </div>
 
         {/* Center Logo */}
         <div className="w-1/3 flex items-center justify-center">
-          <Link className="flex transition-opacity hover:opacity-90" href="/" aria-label="Homyz home">
+          <Link className="flex transition-opacity hover:opacity-90" href="/" aria-label={t("header_homyz_home_aria", "Homyz home")}>
             <BrandLogo src={branding.guestHeaderLogoUrl} width={140} height={52} className="h-9 w-auto object-contain" priority />
           </Link>
         </div>
@@ -210,6 +210,7 @@ export function MainHeader() {
               <h3 className="text-base font-medium text-gray-900">{t("header_languages_currency") || "Language & Region"}</h3>
               <button
                 type="button"
+                aria-label={t("booking_details_close_dialog_aria", "Close dialog")}
                 onClick={() => setLangModalOpen(false)}
                 className="w-8 h-8 rounded-full bg-gray-100 hover:bg-gray-200 text-gray-600 flex items-center justify-center transition cursor-pointer"
               >
@@ -270,6 +271,7 @@ export function MainHeader() {
             <div className="mt-6 border-t border-gray-100 pt-4 flex justify-end">
               <button
                 type="button"
+                aria-label={t("booking_details_close_dialog_aria", "Close dialog")}
                 onClick={() => setLangModalOpen(false)}
                 className="rounded-full bg-gray-900 hover:bg-gray-800 text-white font-medium text-xs px-6 py-2.5 transition cursor-pointer"
               >

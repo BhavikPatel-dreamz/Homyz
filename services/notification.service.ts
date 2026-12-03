@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/db/prisma";
+import { createHash } from "node:crypto";
 import { NotificationType, BookingStatus, Role } from "@/generated/prisma/enums";
 import type { Prisma } from "@/generated/prisma/client";
 import { AppError } from "@/lib/api/errors";
@@ -16,6 +17,7 @@ import {
   resolveAdminNotificationDestination,
   type AdminNotificationCategory,
 } from "@/lib/notifications/admin-destination";
+import { enqueueTransactionalNotification } from "@/services/transactional-notification.service";
 
 export type NotificationDTO = {
   id: string;
@@ -38,6 +40,58 @@ export type AdminNotificationDTO = NotificationDTO & {
   categoryLabel: string;
   targetUrl: string;
 };
+
+type NotificationInput = {
+  userId: string;
+  type: NotificationType;
+  title: string;
+  message: string;
+  entityId?: string | null;
+  entityType?: string | null;
+  link?: string | null;
+  metadata?: Prisma.InputJsonValue;
+  deduplicationKey?: string | null;
+};
+
+function isTransactionalEmailNotification(data: NotificationInput): boolean {
+  // Promotions are optional marketing communications and must not silently
+  // become email campaigns.  The product currently has no email-preference
+  // model beyond signup consent, so only operational notification categories
+  // are eligible here.
+  if (data.type === NotificationType.PROMOTION) return false;
+  // Outbox delivery creates the in-app counterpart through this service. Do
+  // not enqueue another outbox record and create a delivery loop.
+  return !data.entityType?.startsWith("outbox:");
+}
+
+async function enqueueNotificationEmail(
+  tx: Prisma.TransactionClient,
+  notification: { id: string; updatedAt: Date },
+  data: NotificationInput,
+) {
+  if (!isTransactionalEmailNotification(data)) return;
+  const eventName = (data.entityType || data.type)
+    .toUpperCase()
+    .replace(/[^A-Z0-9]+/g, "_")
+    .replace(/^_+|_+$/g, "") || "SYSTEM";
+  const contentHash = createHash("sha256")
+    .update(`${data.type}\u0000${data.title}\u0000${data.message}\u0000${data.link || ""}`)
+    .digest("hex")
+    .slice(0, 20);
+  await enqueueTransactionalNotification(tx, {
+    eventType: `NOTIFICATION_${eventName}`,
+    entityType: data.entityType || "NOTIFICATION",
+    entityId: data.entityId || notification.id,
+    idempotencyKey: `notification-email:${notification.id}:${contentHash}`,
+    recipients: [{
+      userId: data.userId,
+      title: data.title,
+      message: data.message,
+      link: data.link || null,
+      type: data.type,
+    }],
+  });
+}
 
 export type NotificationFilter = {
   type?: NotificationType | "ALL";
@@ -323,17 +377,7 @@ const activeSyncs = new Map<string, Promise<void>>();
 /**
  * Creates a notification record strictly for a specific user with idempotency protection.
  */
-async function create(data: {
-  userId: string;
-  type: NotificationType;
-  title: string;
-  message: string;
-  entityId?: string | null;
-  entityType?: string | null;
-  link?: string | null;
-  metadata?: Prisma.InputJsonValue;
-  deduplicationKey?: string | null;
-}): Promise<NotificationDTO> {
+async function create(data: NotificationInput): Promise<NotificationDTO> {
   if (!data.userId) {
     throw AppError.badRequest("Cannot create notification without target userId");
   }
@@ -344,7 +388,11 @@ async function create(data: {
     const existing = await prisma.notification.findUnique({ where: { deduplicationKey: data.deduplicationKey } });
     if (existing) return toDTO(existing);
     try {
-      const created = await prisma.notification.create({ data: { userId: data.userId, type: data.type, title: data.title, message: data.message, entityId: data.entityId || null, entityType: data.entityType || null, link: data.link || null, metadata: data.metadata ?? undefined, deduplicationKey: data.deduplicationKey } });
+      const created = await prisma.$transaction(async (tx) => {
+        const notification = await tx.notification.create({ data: { userId: data.userId, type: data.type, title: data.title, message: data.message, entityId: data.entityId || null, entityType: data.entityType || null, link: data.link || null, metadata: data.metadata ?? undefined, deduplicationKey: data.deduplicationKey } });
+        await enqueueNotificationEmail(tx, notification, data);
+        return notification;
+      });
       await invalidateUserNotifications(data.userId);
       return toDTO(created);
     } catch (error: unknown) {
@@ -369,16 +417,23 @@ async function create(data: {
 
     if (existing) {
       if (existing.title !== data.title || existing.message !== data.message) {
-        const updated = await prisma.notification.update({
-          where: { id: existing.id },
-          data: {
-            title: data.title,
-            message: data.message,
+        const updated = await prisma.$transaction(async (tx) => {
+          const notification = await tx.notification.update({
+            where: { id: existing.id },
+            data: {
+              title: data.title,
+              message: data.message,
+              link: data.link || existing.link,
+              metadata: data.metadata ?? undefined,
+              isRead: false,
+              readAt: null,
+            },
+          });
+          await enqueueNotificationEmail(tx, notification, {
+            ...data,
             link: data.link || existing.link,
-            metadata: data.metadata ?? undefined,
-            isRead: false,
-            readAt: null,
-          },
+          });
+          return notification;
         });
         await invalidateUserNotifications(data.userId);
         return toDTO(updated);
@@ -399,17 +454,21 @@ async function create(data: {
     }
   }
 
-  const created = await prisma.notification.create({
-    data: {
-      userId: data.userId,
-      type: data.type,
-      title: data.title,
-      message: data.message,
-      entityId: data.entityId || null,
-      entityType: data.entityType || null,
-      link: data.link || null,
-      metadata: data.metadata ?? undefined,
-    },
+  const created = await prisma.$transaction(async (tx) => {
+    const notification = await tx.notification.create({
+      data: {
+        userId: data.userId,
+        type: data.type,
+        title: data.title,
+        message: data.message,
+        entityId: data.entityId || null,
+        entityType: data.entityType || null,
+        link: data.link || null,
+        metadata: data.metadata ?? undefined,
+      },
+    });
+    await enqueueNotificationEmail(tx, notification, data);
+    return notification;
   });
 
   await invalidateUserNotifications(data.userId);

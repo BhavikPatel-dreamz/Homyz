@@ -1,8 +1,8 @@
 "use client";
 
 import React, { useState } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useLanguage } from "@/lib/i18n/language-context";
 import { ModalOverlay } from "@/components/ui/modal-overlay";
 import type { HostPayoutMethod } from "@/services/payout.service";
 import {
@@ -41,6 +41,7 @@ export function PayoutMethodDetailClient({
   initialMethod,
 }: PayoutMethodDetailClientProps) {
   const router = useRouter();
+  const { t, language } = useLanguage();
   const [method, setMethod] = useState<HostPayoutMethod>(initialMethod);
 
   // Edit State
@@ -61,6 +62,21 @@ export function PayoutMethodDetailClient({
   const [copied, setCopied] = useState<boolean>(false);
   const [showDeleteModal, setShowDeleteModal] = useState<boolean>(false);
 
+  const getStatusLabel = (status: HostPayoutMethod["status"]) => {
+    switch (status) {
+      case "VERIFIED":
+        return t("host_earnings_badge_verified", "Verified");
+      case "PENDING_VERIFICATION":
+        return t("host_earnings_badge_pending_verif", "Pending Verification");
+      case "REJECTED":
+        return t("host_earnings_badge_rejected", "Rejected");
+      case "DISABLED":
+        return t("host_settings_payout_status_disabled", "Disabled");
+      default:
+        return status.replace("_", " ");
+    }
+  };
+
   const handleCopyIban = () => {
     navigator.clipboard.writeText(method.ibanMasked);
     setCopied(true);
@@ -70,7 +86,7 @@ export function PayoutMethodDetailClient({
   const handleSaveEdits = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!accountHolderName.trim()) {
-      setFeedback({ type: "error", message: "Beneficiary name cannot be empty." });
+      setFeedback({ type: "error", message: t("host_settings_payout_err_holder_empty", "Beneficiary name cannot be empty.") });
       return;
     }
 
@@ -89,15 +105,15 @@ export function PayoutMethodDetailClient({
 
       const payload = await res.json();
       if (!res.ok) {
-        throw new Error(payload?.error?.message || "Failed to update payout details.");
+        throw new Error(payload?.error?.message || t("host_settings_payout_err_update_details", "Failed to update payout details."));
       }
 
       setMethod(payload.data || payload);
       setIsEditing(false);
-      setFeedback({ type: "success", message: "Account details updated successfully." });
+      setFeedback({ type: "success", message: t("host_settings_payout_msg_details_updated", "Account details updated successfully.") });
       router.refresh();
     } catch (err: any) {
-      setFeedback({ type: "error", message: err.message || "An error occurred." });
+      setFeedback({ type: "error", message: err.message || t("host_settings_err_generic", "An error occurred.") });
     } finally {
       setIsSaving(false);
     }
@@ -113,14 +129,14 @@ export function PayoutMethodDetailClient({
       });
       const payload = await res.json();
       if (!res.ok) {
-        throw new Error(payload?.error?.message || "Failed to set default.");
+        throw new Error(payload?.error?.message || t("host_settings_payout_err_set_default_short", "Failed to set default."));
       }
 
       setMethod((prev) => ({ ...prev, isDefault: true }));
-      setFeedback({ type: "success", message: "Set as default payout method." });
+      setFeedback({ type: "success", message: t("host_settings_payout_msg_set_default", "Set as default payout method.") });
       router.refresh();
     } catch (err: any) {
-      setFeedback({ type: "error", message: err.message || "Failed to update default status." });
+      setFeedback({ type: "error", message: err.message || t("host_settings_payout_err_update_default", "Failed to update default status.") });
     } finally {
       setActionLoading(null);
     }
@@ -136,13 +152,13 @@ export function PayoutMethodDetailClient({
       });
       const payload = await res.json();
       if (!res.ok) {
-        throw new Error(payload?.error?.message || "Failed to remove payout method.");
+        throw new Error(payload?.error?.message || t("host_settings_payout_err_remove", "Failed to remove payout method."));
       }
 
       router.push("/host/account-settings/payouts");
       router.refresh();
     } catch (err: any) {
-      setFeedback({ type: "error", message: err.message || "Failed to remove method." });
+      setFeedback({ type: "error", message: err.message || t("host_settings_payout_err_remove_short", "Failed to remove method.") });
       setActionLoading(null);
       setShowDeleteModal(false);
     }
@@ -184,11 +200,11 @@ export function PayoutMethodDetailClient({
               <h2 className="text-xl font-medium text-zinc-950">{method.bankName}</h2>
               {method.isDefault && (
                 <span className="rounded-full bg-zinc-900 px-2.5 py-0.5 text-xs font-medium text-white">
-                  Default Method
+                  {t("host_settings_payout_default_method_badge", "Default Method")}
                 </span>
               )}
               <SettingsStatusBadge
-                label={method.status.replace("_", " ")}
+                label={getStatusLabel(method.status)}
                 variant={resolveStatusVariant(method.status)}
                 dot
               />
@@ -201,7 +217,8 @@ export function PayoutMethodDetailClient({
               <button
                 type="button"
                 onClick={handleCopyIban}
-                title="Copy masked IBAN"
+                title={t("host_settings_payout_copy_iban_title", "Copy masked IBAN")}
+                aria-label={t("host_settings_payout_copy_iban_title", "Copy masked IBAN")}
                 className="flex size-7 items-center justify-center rounded-lg text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700 transition-colors"
               >
                 {copied ? <CheckIcon size={15} className="text-emerald-600" /> : <CopyIcon size={15} />}
@@ -212,46 +229,64 @@ export function PayoutMethodDetailClient({
             {!isEditing ? (
               <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 border-t border-zinc-100 pt-6">
                 <div>
-                  <span className="text-xs font-medium uppercase tracking-wider text-zinc-400">Account Holder</span>
+                  <span className="text-xs font-medium uppercase tracking-wider text-zinc-400">
+                    {t("host_settings_payout_detail_holder", "Account Holder")}
+                  </span>
                   <p className="mt-1 font-medium text-zinc-900 text-sm">{method.accountHolderName}</p>
                 </div>
                 <div>
-                  <span className="text-xs font-medium uppercase tracking-wider text-zinc-400">Currency & Rail</span>
+                  <span className="text-xs font-medium uppercase tracking-wider text-zinc-400">
+                    {t("host_settings_payout_detail_currency_rail", "Currency & Rail")}
+                  </span>
                   <p className="mt-1 font-medium text-zinc-900 text-sm">
                     {method.type === "PAYPAL"
-                      ? `${method.currency} · PayPal Payouts (SAMA Peg: 3.75 SAR/USD)`
-                      : `${method.currency} · SAMA SARIE`}
+                      ? t("host_settings_payout_rail_paypal", { currency: method.currency }, "{currency} · PayPal Payouts (SAMA Peg: 3.75 SAR/USD)")
+                      : t("host_settings_payout_rail_sarie", { currency: method.currency }, "{currency} · SAMA SARIE")}
                   </p>
                 </div>
                 <div>
                   <span className="text-xs font-medium uppercase tracking-wider text-zinc-400">
-                    {method.type === "PAYPAL" ? "Provider Identifier" : "Bank Code"}
+                    {method.type === "PAYPAL"
+                      ? t("host_settings_payout_detail_provider_id", "Provider Identifier")
+                      : t("host_settings_payout_detail_bank_code", "Bank Code")}
                   </span>
                   <p className="mt-1 font-medium text-zinc-900 text-sm">
-                    {method.type === "PAYPAL" ? "PayPal Global Payouts" : method.bankCode || "Saudi Commercial"}
+                    {method.type === "PAYPAL"
+                      ? t("host_settings_payout_paypal_global", "PayPal Global Payouts")
+                      : method.bankCode || t("host_settings_payout_saudi_commercial", "Saudi Commercial")}
                   </p>
                 </div>
                 <div>
-                  <span className="text-xs font-medium uppercase tracking-wider text-zinc-400">Country</span>
-                  <p className="mt-1 font-medium text-zinc-900 text-sm">{method.country || "Saudi Arabia (SA)"}</p>
+                  <span className="text-xs font-medium uppercase tracking-wider text-zinc-400">
+                    {t("host_settings_payout_detail_country", "Country")}
+                  </span>
+                  <p className="mt-1 font-medium text-zinc-900 text-sm">
+                    {method.country || t("host_settings_country_sa", "Saudi Arabia (SA)")}
+                  </p>
                 </div>
                 {method.routingCode && (
                   <div className="sm:col-span-2">
-                    <span className="text-xs font-medium uppercase tracking-wider text-zinc-400">Nickname / Routing Reference</span>
+                    <span className="text-xs font-medium uppercase tracking-wider text-zinc-400">
+                      {t("host_settings_payout_detail_nickname", "Nickname / Routing Reference")}
+                    </span>
                     <p className="mt-1 font-medium text-zinc-900 text-sm">{method.routingCode}</p>
                   </div>
                 )}
                 <div>
-                  <span className="text-xs font-medium uppercase tracking-wider text-zinc-400">Registered On</span>
+                  <span className="text-xs font-medium uppercase tracking-wider text-zinc-400">
+                    {t("host_settings_payout_detail_registered_on", "Registered On")}
+                  </span>
                   <p className="mt-1 font-medium text-zinc-900 text-sm">
-                    {new Date(method.createdAt).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" })}
+                    {new Date(method.createdAt).toLocaleDateString(language, { year: "numeric", month: "long", day: "numeric" })}
                   </p>
                 </div>
                 {method.verifiedAt && (
                   <div>
-                    <span className="text-xs font-medium uppercase tracking-wider text-zinc-400">Verified On</span>
+                    <span className="text-xs font-medium uppercase tracking-wider text-zinc-400">
+                      {t("host_settings_payout_detail_verified_on", "Verified On")}
+                    </span>
                     <p className="mt-1 font-medium text-zinc-900 text-sm">
-                      {new Date(method.verifiedAt).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" })}
+                      {new Date(method.verifiedAt).toLocaleDateString(language, { year: "numeric", month: "long", day: "numeric" })}
                     </p>
                   </div>
                 )}
@@ -260,7 +295,7 @@ export function PayoutMethodDetailClient({
               <form onSubmit={handleSaveEdits} className="mt-6 border-t border-zinc-100 pt-6 space-y-4">
                 <div>
                   <label className="block text-xs font-medium uppercase tracking-wider text-zinc-600 mb-1">
-                    Beneficiary Name *
+                    {t("host_settings_payout_label_holder_req", "Beneficiary Name *")}
                   </label>
                   <input
                     type="text"
@@ -271,13 +306,13 @@ export function PayoutMethodDetailClient({
                 </div>
                 <div>
                   <label className="block text-xs font-medium uppercase tracking-wider text-zinc-600 mb-1">
-                    Nickname / Reference Note
+                    {t("host_settings_payout_label_note", "Nickname / Reference Note")}
                   </label>
                   <input
                     type="text"
                     value={routingCode}
                     onChange={(e) => setRoutingCode(e.target.value)}
-                    placeholder="e.g. Al Rajhi Primary Account"
+                    placeholder={t("host_settings_payout_placeholder_note", "e.g. Al Rajhi Primary Account")}
                     className="w-full rounded-2xl border border-zinc-300 px-4 py-2 text-sm text-zinc-950 focus:border-zinc-950 focus:outline-hidden"
                   />
                 </div>
@@ -287,7 +322,9 @@ export function PayoutMethodDetailClient({
                     disabled={isSaving}
                     className="rounded-full bg-zinc-950 px-5 py-2 text-xs font-medium text-white hover:bg-zinc-800 transition-colors disabled:opacity-50"
                   >
-                    {isSaving ? "Saving..." : "Save Changes"}
+                    {isSaving
+                      ? t("host_earnings_btn_saving", "Saving...")
+                      : t("host_settings_save_changes", "Save Changes")}
                   </button>
                   <button
                     type="button"
@@ -298,7 +335,7 @@ export function PayoutMethodDetailClient({
                     }}
                     className="rounded-full border border-zinc-200 px-4 py-2 text-xs font-medium text-zinc-700 hover:bg-zinc-50 transition-colors"
                   >
-                    Cancel
+                    {t("host_earnings_btn_cancel", "Cancel")}
                   </button>
                 </div>
               </form>
@@ -317,17 +354,17 @@ export function PayoutMethodDetailClient({
                 <div className="text-xs sm:text-sm text-zinc-700">
                   <p className="font-medium text-zinc-900">
                     {method.status === "VERIFIED"
-                      ? "Verified for SARIE Disbursements"
+                      ? t("host_settings_payout_verif_title_verified", "Verified for SARIE Disbursements")
                       : method.status === "REJECTED"
-                      ? "Verification Rejected by Review"
-                      : "Verification Pending Administrative Review"}
+                      ? t("host_settings_payout_verif_title_rejected", "Verification Rejected by Review")
+                      : t("host_settings_payout_verif_title_pending", "Verification Pending Administrative Review")}
                   </p>
                   <p className="mt-0.5 text-zinc-600">
                     {method.status === "VERIFIED"
-                      ? "This account is active and eligible to receive reservation settlements directly into your Saudi bank account."
+                      ? t("host_settings_payout_verif_desc_verified", "This account is active and eligible to receive reservation settlements directly into your Saudi bank account.")
                       : method.status === "REJECTED"
-                      ? method.rejectionReason || "Details could not be verified against official records. Please remove this account and re-register with exact name."
-                      : "Administrative review verifies beneficiary identity against Saudi Nafath/Absher records prior to your first reservation payout."}
+                      ? method.rejectionReason || t("host_settings_payout_verif_desc_rejected", "Details could not be verified against official records. Please remove this account and re-register with exact name.")
+                      : t("host_settings_payout_verif_desc_pending", "Administrative review verifies beneficiary identity against Saudi Nafath/Absher records prior to your first reservation payout.")}
                   </p>
                 </div>
               </div>
@@ -341,7 +378,7 @@ export function PayoutMethodDetailClient({
                   onClick={() => setIsEditing(true)}
                   className="rounded-full border border-zinc-300 bg-white px-4 py-2 text-xs font-medium text-zinc-800 hover:bg-zinc-50 transition-colors"
                 >
-                  Edit Beneficiary Name / Note
+                  {t("host_settings_payout_btn_edit", "Edit Beneficiary Name / Note")}
                 </button>
               )}
 
@@ -352,7 +389,9 @@ export function PayoutMethodDetailClient({
                   disabled={Boolean(actionLoading)}
                   className="rounded-full bg-zinc-950 px-4 py-2 text-xs font-medium text-white hover:bg-zinc-800 transition-colors disabled:opacity-50"
                 >
-                  {actionLoading === "default" ? "Updating..." : "Set as Default Method"}
+                  {actionLoading === "default"
+                    ? t("host_settings_updating", "Updating...")
+                    : t("host_settings_payout_set_default_method", "Set as Default Method")}
                 </button>
               )}
 
@@ -363,7 +402,7 @@ export function PayoutMethodDetailClient({
                 className="inline-flex items-center gap-1.5 rounded-full border border-rose-200 bg-white px-4 py-2 text-xs font-medium text-rose-700 hover:bg-rose-50 transition-colors disabled:opacity-50 ml-auto"
               >
                 <TrashIcon size={14} />
-                <span>Remove Account</span>
+                <span>{t("host_settings_payout_remove_account", "Remove Account")}</span>
               </button>
             </div>
           </div>
@@ -374,9 +413,9 @@ export function PayoutMethodDetailClient({
       <div className="rounded-2xl border border-zinc-200 bg-zinc-50/60 p-4 text-xs text-zinc-600 flex items-start gap-3">
         <LockIcon size={18} className="text-zinc-500 shrink-0 mt-0.5" />
         <div>
-          <p className="font-medium text-zinc-900">IBAN Immutability Compliance</p>
+          <p className="font-medium text-zinc-900">{t("host_settings_payout_immutability_title", "IBAN Immutability Compliance")}</p>
           <p className="mt-0.5">
-            Under SAMA regulatory policies, IBAN account numbers cannot be directly modified once created. If your bank details change, please add a new payout method and designate it as your primary account.
+            {t("host_settings_payout_immutability_desc", "Under SAMA regulatory policies, IBAN account numbers cannot be directly modified once created. If your bank details change, please add a new payout method and designate it as your primary account.")}
           </p>
         </div>
       </div>
@@ -397,13 +436,14 @@ export function PayoutMethodDetailClient({
               <TrashIcon size={22} />
             </div>
             <h3 className="mt-4 text-lg font-medium text-zinc-950">
-              Remove Payout Method?
+              {t("host_settings_payout_remove_modal_title", "Remove Payout Method?")}
             </h3>
             <p className="mt-2 text-xs sm:text-sm text-zinc-600 leading-relaxed">
-              Are you sure you want to remove <strong>{method.bankName}</strong> ({method.ibanMasked})?
+              {t("host_settings_payout_remove_confirm_prefix", "Are you sure you want to remove")}{" "}
+              <span className="font-medium text-zinc-900">{method.bankName}</span> ({method.ibanMasked})?
               {method.isDefault && (
                 <span className="block mt-2 text-amber-700 font-medium bg-amber-50 p-2.5 rounded-xl border border-amber-200/80">
-                  ⚠️ This is your default payout method. Removing it will automatically designate another registered account as your default.
+                  {t("host_settings_payout_remove_default_warn_detail", "⚠️ This is your default payout method. Removing it will automatically designate another registered account as your default.")}
                 </span>
               )}
             </p>
@@ -414,7 +454,7 @@ export function PayoutMethodDetailClient({
                 onClick={() => setShowDeleteModal(false)}
                 className="rounded-full border border-zinc-200 px-4 py-2 text-xs font-medium text-zinc-700 hover:bg-zinc-50 transition-colors"
               >
-                Cancel
+                {t("host_earnings_btn_cancel", "Cancel")}
               </button>
               <button
                 type="button"
@@ -422,7 +462,9 @@ export function PayoutMethodDetailClient({
                 disabled={Boolean(actionLoading)}
                 className="rounded-full bg-rose-600 px-5 py-2 text-xs font-medium text-white hover:bg-rose-700 transition-colors disabled:opacity-50"
               >
-                {actionLoading === "delete" ? "Removing..." : "Confirm Removal"}
+                {actionLoading === "delete"
+                  ? t("host_settings_payout_removing", "Removing...")
+                  : t("host_settings_payout_confirm_removal", "Confirm Removal")}
               </button>
             </div>
           </div>

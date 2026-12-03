@@ -202,13 +202,13 @@ function highlightMatch(text: string, query: string) {
   );
 }
 
-function formatShortDate(dateStr?: string | null): string {
+function formatShortDate(dateStr?: string | null, locale = "en"): string {
   if (!dateStr) return "";
   const parts = dateStr.split("-");
   if (parts.length === 3) {
     const d = new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10));
     if (!isNaN(d.getTime())) {
-      return d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+      return d.toLocaleDateString(locale, { month: "short", day: "numeric" });
     }
   }
   return dateStr;
@@ -404,7 +404,7 @@ export function ListingSearchBar() {
 
   const handleUseCurrentLocation = useCallback(() => {
     if (typeof window === "undefined" || !navigator.geolocation) {
-      setLocationError("Geolocation is not supported by your browser");
+      setLocationError(t("listings_geo_unsupported", "Geolocation is not supported by your browser"));
       return;
     }
     setIsLocating(true);
@@ -413,7 +413,7 @@ export function ListingSearchBar() {
     navigator.geolocation.getCurrentPosition(
       async (pos) => {
         const { latitude, longitude } = pos.coords;
-        let placeName = "Nearby stays";
+        let placeName = t("listings_nearby_stays", "Nearby stays");
         let city = "";
         let country = "";
 
@@ -449,7 +449,7 @@ export function ListingSearchBar() {
       },
       () => {
         setIsLocating(false);
-        setLocationError("Unable to retrieve location. Please type your destination.");
+        setLocationError(t("listings_geo_unavailable", "Unable to retrieve location. Please type your destination."));
       },
       { timeout: 8000, maximumAge: 60000, enableHighAccuracy: false }
     );
@@ -795,7 +795,7 @@ export function ListingSearchBar() {
       {!destination.trim() && recentSearches.length > 0 && (
         <div className="mb-0">
           <p className="text-sm font-normal text-[#1f1f1f] mb-3">
-            Recent Searches
+            {t("home_recent_searches", "Recent searches")}
           </p>
           <div className="space-y-1">
             {recentSearches.map((term, i) => (
@@ -825,7 +825,7 @@ export function ListingSearchBar() {
       {primaryCity && (
         <div className="mb-2">
           <p className="px-2 pb-1.5 my-3 text-sm font-normal text-[#1f1f1f]">
-            City
+            {t("host_city", "City")}
           </p>
           <button
             type="button"
@@ -847,7 +847,7 @@ export function ListingSearchBar() {
               </div>
             </div>
             <span className="shrink-0 rounded-full bg-amber-200/80 px-2 py-0.5 text-[10px] font-medium leading-tight text-amber-900">
-              City
+              {t("host_city", "City")}
             </span>
           </button>
         </div>
@@ -857,7 +857,9 @@ export function ListingSearchBar() {
       {places.length > 0 && (
         <div>
           <p className="px-2 mt-5 mb-2 text-sm font-normal text-[#1f1f1f]">
-            {primaryCity?.name ? `Places in ${primaryCity.name}` : "Places & Areas"}
+            {primaryCity?.name
+              ? t("listings_places_in", { city: primaryCity.name }, "Places in {city}")
+              : t("listings_places_and_areas", "Places & Areas")}
           </p>
           <div className="space-y-1">
             {places.map((p, idx) => (
@@ -882,7 +884,7 @@ export function ListingSearchBar() {
                   </div>
                 </div>
                 <span className="shrink-0 rounded-full bg-amber-100/70 px-3 py-1 text-xs leading-tight font-medium text-amber-900">
-                  {p.badge || (p.locationType ? p.locationType.charAt(0).toUpperCase() + p.locationType.slice(1) : "Place")}
+                  {p.badge || (p.locationType ? p.locationType.charAt(0).toUpperCase() + p.locationType.slice(1) : t("listings_place_badge", "Place"))}
                 </span>
               </button>
             ))}
@@ -894,7 +896,7 @@ export function ListingSearchBar() {
       {districts.length > 0 && (
         <div>
           <p className="px-2 pt-1 pb-1.5 text-sm font-medium text-[#727272]">
-            Districts & Areas
+            {t("listings_districts_and_areas", "Districts & Areas")}
           </p>
           <div className="space-y-1">
             {districts.map((d, idx) => (
@@ -917,7 +919,7 @@ export function ListingSearchBar() {
                   </div>
                 </div>
                 <span className="shrink-0 rounded-full bg-blue-100/70 px-2 py-0.5 text-[10px] font-medium text-blue-900">
-                  {d.badge || "District"}
+                  {d.badge || t("listings_district_badge", "District")}
                 </span>
               </button>
             ))}
@@ -969,7 +971,7 @@ export function ListingSearchBar() {
             <div className="flex shrink-0 items-center gap-2.5">
               <button
                 type="button"
-                aria-label={`Remove ${label.toLowerCase()}`}
+                aria-label={t("listings_remove_guest_aria", { label: label.toLowerCase() }, "Remove {label}")}
                 disabled={mobileGuests[key] === 0}
                 onClick={() => setMobileGuests((counts) => ({ ...counts, [key]: Math.max(0, counts[key] - 1) }))}
                 className="flex h-8 w-8 items-center justify-center rounded-full border border-zinc-300 disabled:opacity-40 disabled:cursor-not-allowed hover:bg-zinc-100 transition-colors cursor-pointer"
@@ -983,7 +985,7 @@ export function ListingSearchBar() {
               </span>
               <button
                 type="button"
-                aria-label={`Add ${label.toLowerCase()}`}
+                aria-label={t("listings_add_guest_aria", { label: label.toLowerCase() }, "Add {label}")}
                 onClick={() => setMobileGuests((counts) => ({ ...counts, [key]: counts[key] + 1 }))}
                 className="flex h-8 w-8 items-center justify-center rounded-full border border-zinc-300 hover:bg-zinc-100 transition-colors cursor-pointer"
               >
@@ -1013,7 +1015,7 @@ export function ListingSearchBar() {
             setIsMobileSearchOpen(true);
           }}
           className="flex h-[56px] w-full items-center justify-between rounded-full bg-[#f3f4f6] pl-6 pr-2 shadow-xs transition-transform active:scale-[0.99] cursor-pointer disabled:opacity-90 disabled:cursor-not-allowed"
-          aria-label={isSearching ? "Searching..." : "Start your search"}
+          aria-label={isSearching ? t("listings_searching_short", "Searching...") : t("listings_start_search_aria", "Start your search")}
         >
           <span className="truncate text-base font-medium text-[#1f1f1f]">
             {destination || t("home_search_where_placeholder", undefined, "Start your search")}
@@ -1110,7 +1112,7 @@ export function ListingSearchBar() {
                   type="button"
                   onClick={handleClearDestination}
                   className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-zinc-200/80 hover:bg-zinc-300 text-zinc-600 hover:text-[#1F1F1F] text-xs transition-colors cursor-pointer"
-                  aria-label="Clear destination"
+                  aria-label={t("listings_clear_destination_aria", "Clear destination")}
                 >
                   ✕
                 </button>
@@ -1149,7 +1151,7 @@ export function ListingSearchBar() {
                 className={`flex h-full min-w-0 flex-1 flex-col justify-center rounded-full px-5 text-left transition-colors duration-300 cursor-pointer ${desktopPanel === "checkIn" ? "bg-[#F3F4F5]" : "hover:bg-[#fcdf9c]"}`}
               >
                 <span className="block text-base font-normal text-[#1f1f1f]">{t("home_check_in", "Check in")}</span>
-                <span className="block truncate text-sm font-normal text-[#727272]">{formatShortDate(checkIn) || t("home_search_add_dates", undefined, "Add dates")}</span>
+                <span className="block truncate text-sm font-normal text-[#727272]">{formatShortDate(checkIn, language) || t("home_search_add_dates", undefined, "Add dates")}</span>
               </button>
               <div className={`h-7 w-px shrink-0 bg-zinc-200/90 transition-opacity duration-300 ${desktopPanel === "checkIn" || desktopPanel === "checkOut" ? "opacity-0" : "opacity-100"}`} />
               {/* Segment 3: Check Out */}
@@ -1161,7 +1163,7 @@ export function ListingSearchBar() {
                 className={`flex h-full min-w-0 flex-1 flex-col justify-center rounded-full px-5 text-left transition-colors duration-300 cursor-pointer ${desktopPanel === "checkOut" ? "bg-[#F3F4F5]" : "hover:bg-[#fcdf9c]"}`}
               >
                 <span className="block text-base font-normal text-[#1f1f1f]">{t("home_check_out", "Check out")}</span>
-                <span className="block truncate text-sm font-normal text-[#727272]">{formatShortDate(checkOut) || t("home_search_add_dates", undefined, "Add dates")}</span>
+                <span className="block truncate text-sm font-normal text-[#727272]">{formatShortDate(checkOut, language) || t("home_search_add_dates", undefined, "Add dates")}</span>
               </button>
               <div className={`h-7 w-px shrink-0 bg-zinc-200/90 transition-opacity duration-300 ${desktopPanel === "checkOut" || desktopPanel === "who" ? "opacity-0" : "opacity-100"}`} />
             </>
@@ -1188,7 +1190,7 @@ export function ListingSearchBar() {
             <button
               type="submit"
               disabled={isSearching}
-              aria-label={isSearching ? "Searching..." : t("home_search_btn", undefined, "Search")}
+              aria-label={isSearching ? t("listings_searching_short", "Searching...") : t("home_search_btn", undefined, "Search")}
               className="ml-1 flex h-[48px] w-[48px] shrink-0 items-center justify-center rounded-full bg-[#fcdf9c] text-[#1F1F1F] shadow-sm transition-all hover:bg-[#f3cf77] hover:scale-105 active:scale-95 cursor-pointer disabled:opacity-90 disabled:cursor-not-allowed"
             >
               {isSearching ? (
@@ -1212,10 +1214,10 @@ export function ListingSearchBar() {
               role="region"
               aria-label={
                 desktopPanel === "where"
-                  ? "Suggested destinations"
+                  ? t("home_search_suggested_destinations", "Suggested destinations")
                   : desktopPanel === "who"
-                  ? "Guests"
-                  : "Choose dates"
+                  ? t("book_guests", "Guests")
+                  : t("listings_choose_dates_aria", "Choose dates")
               }
               className={`absolute top-full z-99 mt-3 max-h-[min(600px,75dvh)] max-w-full overflow-y-auto rounded-[28px] border border-zinc-100 bg-[#fff] p-5 shadow-[0_20px_50px_rgba(0,0,0,0.14)] animate-in fade-in zoom-in-95 duration-150 ${
                 desktopPanel === "where"
@@ -1276,7 +1278,7 @@ export function ListingSearchBar() {
                 type="button"
                 onClick={() => setIsMobileSearchOpen(false)}
                 className="flex h-8 w-8 items-center justify-center rounded-full text-[#1f1f1f] hover:bg-[#727272] transition-colors cursor-pointer"
-                aria-label="Close search"
+                aria-label={t("header_search_close_aria", "Close search")}
               >
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" className="h-6 w-6">
                   <line x1="18" y1="6" x2="6" y2="18" />
@@ -1342,7 +1344,7 @@ export function ListingSearchBar() {
                       type="button"
                       onClick={handleClearDestination}
                       className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-zinc-200 hover:bg-zinc-300 text-zinc-600 hover:text-[#1F1F1F] text-xs mr-1 transition-colors cursor-pointer"
-                      aria-label="Clear destination"
+                      aria-label={t("listings_clear_destination_aria", "Clear destination")}
                     >
                       ✕
                     </button>
@@ -1352,7 +1354,7 @@ export function ListingSearchBar() {
                     disabled={isSearching}
                     onClick={executeSearch}
                     className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#FCDF9C] text-[#1F1F1F] transition-transform active:scale-95 cursor-pointer hover:brightness-95 disabled:opacity-90 disabled:cursor-not-allowed"
-                    aria-label={isSearching ? "Searching..." : "Search"}
+                    aria-label={isSearching ? t("listings_searching_short", "Searching...") : t("header_search_btn", "Search")}
                   >
                     {isSearching ? (
                       <svg className="h-4 w-4 animate-spin text-[#1F1F1F]" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
@@ -1388,9 +1390,9 @@ export function ListingSearchBar() {
                 {activeStep !== "when" && (
                   <span className="text-right text-lg font-medium text-[#1F1F1F]">
                     {datePreferences.mode !== "dates"
-                      ? "Flexible"
+                      ? t("listings_flexible_dates", "Flexible")
                       : checkIn
-                      ? `${formatShortDate(checkIn)}${checkOut ? " – " + formatShortDate(checkOut) : ""}`
+                      ? `${formatShortDate(checkIn, language)}${checkOut ? " – " + formatShortDate(checkOut, language) : ""}`
                       : t("home_search_add_dates", undefined, "Add dates")}
                   </span>
                 )}

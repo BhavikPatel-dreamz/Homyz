@@ -5,18 +5,26 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import type { HostInsightsData, InsightsTab } from "@/services/host-insights.service";
 import type { DateRangePreset } from "@/lib/dashboard/reporting-filter";
 import { useCurrency } from "@/lib/currency-context";
+import { useLanguage } from "@/lib/i18n/language-context";
 import { InsightsHeader } from "@/components/host/insights/insights-header";
 import { InsightsTabNav } from "@/components/host/insights/insights-tab-nav";
 import { InsightsReviewsTab } from "@/components/host/insights/insights-reviews-tab";
 import { InsightsStatsTab } from "@/components/host/insights/insights-stats-tab";
 import { InsightsOpportunitiesTab } from "@/components/host/insights/insights-opportunities-tab";
 import { InsightsSuperhostTab } from "@/components/host/insights/insights-superhost-tab";
+import {
+  InsightsOpportunitiesSkeleton,
+  InsightsReviewsSkeleton,
+  InsightsStatsSkeleton,
+  InsightsSuperhostSkeleton,
+} from "@/components/host/insights/insights-page-skeleton";
 
 interface HostInsightsClientProps {
   initialData: HostInsightsData;
 }
 
 export function HostInsightsClient({ initialData }: HostInsightsClientProps) {
+  const { t } = useLanguage();
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -47,21 +55,21 @@ export function HostInsightsClient({ initialData }: HostInsightsClientProps) {
     try {
       const res = await fetch(`/api/v1/host/insights?${params.toString()}`, { signal: controller.signal, cache: "no-store" });
       const payload = await res.json();
-      if (!res.ok) throw new Error(payload?.error?.message || "Failed to load insights data.");
+      if (!res.ok) throw new Error(payload?.error?.message || t("host_insights_err_load", "Failed to load insights data."));
       if (payload.data && requestId === requestSequence.current) {
         setData(payload.data);
       }
     } catch (err) {
       if (err instanceof DOMException && err.name === "AbortError") return;
       if (requestId === requestSequence.current) {
-        setError(err instanceof Error ? err.message : "Unable to load insights data.");
+        setError(err instanceof Error ? err.message : t("host_insights_err_unable_load", "Unable to load insights data."));
       }
     } finally {
       if (requestId === requestSequence.current) {
         setIsLoading(false);
       }
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => () => activeRequest.current?.abort(), []);
 
@@ -91,7 +99,7 @@ export function HostInsightsClient({ initialData }: HostInsightsClientProps) {
 
   const handleCustomDateChange = (startDate: string, endDate: string) => {
     if (startDate && endDate && startDate > endDate) {
-      setError("The custom start date must be on or before the end date.");
+      setError(t("host_insights_err_custom_date", "The custom start date must be on or before the end date."));
       return;
     }
     updateFilters({ period: "custom", startDate: startDate || null, endDate: endDate || null });
@@ -146,7 +154,7 @@ export function HostInsightsClient({ initialData }: HostInsightsClientProps) {
             onClick={() => void loadData(query)}
             className="cursor-pointer rounded-full bg-[#1F1F1F] px-4 py-1.5 text-xs font-medium text-white transition hover:bg-[#FCDF9C] hover:text-[#1F1F1F]"
           >
-            Retry
+            {t("host_dash_retry", "Retry")}
           </button>
         </div>
       )}
@@ -193,118 +201,16 @@ export function HostInsightsClient({ initialData }: HostInsightsClientProps) {
 
 function InsightsContentSkeleton({ tab }: { tab: InsightsTab }) {
   if (tab === "stats") {
-    return (
-      <div className="space-y-8 sm:space-y-10 animate-pulse" aria-label="Loading statistics">
-        <section>
-          <div className="h-5 w-40 rounded bg-[#F3F4F5]" />
-          <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {Array.from({ length: 6 }, (_, index) => (
-              <div key={index} className="h-36 rounded-2xl border border-white bg-[#F3F4F5] p-5 shadow-[0_2px_4px_0px_#00000040]">
-                <div className="h-3 w-20 rounded bg-white" />
-                <div className="mt-5 h-8 w-24 rounded bg-white" />
-                <div className="mt-3 h-3 w-32 rounded bg-white/70" />
-              </div>
-            ))}
-          </div>
-        </section>
-        <section>
-          <div className="h-5 w-56 rounded bg-[#F3F4F5]" />
-          <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {Array.from({ length: 3 }, (_, index) => (
-              <div
-                key={index}
-                className={`h-64 rounded-3xl border border-[#E5E5E5] bg-white p-5 sm:p-6 shadow-2xs ${
-                  index === 2 ? "sm:col-span-2 lg:col-span-1" : ""
-                }`}
-              >
-                <div className="h-4 w-24 rounded bg-[#F3F4F5]" />
-                <div className="mt-8 h-32 rounded bg-[#FAFAFA]" />
-              </div>
-            ))}
-          </div>
-        </section>
-        <section>
-          <div className="h-5 w-44 rounded bg-[#F3F4F5]" />
-          <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {Array.from({ length: 6 }, (_, index) => (
-              <div key={index} className="h-32 rounded-2xl border border-white bg-[#F3F4F5] p-5 shadow-[0_2px_4px_0px_#00000040]">
-                <div className="h-3 w-24 rounded bg-white" />
-                <div className="mt-4 h-7 w-20 rounded bg-white" />
-              </div>
-            ))}
-          </div>
-        </section>
-      </div>
-    );
+    return <InsightsStatsSkeleton />;
   }
 
   if (tab === "opportunities") {
-    return (
-      <div className="space-y-8 sm:space-y-10 animate-pulse" aria-label="Loading opportunities">
-        <section>
-          <div className="h-5 w-44 rounded bg-[#F3F4F5]" />
-          <div className="mt-5 grid grid-cols-2 gap-4 lg:grid-cols-4">
-            {Array.from({ length: 4 }, (_, index) => (
-              <div key={index} className="h-32 rounded-2xl border border-white bg-[#F3F4F5] p-5 shadow-[0_2px_4px_0px_#00000040]">
-                <div className="flex justify-between items-start">
-                  <div className="h-3 w-20 rounded bg-white" />
-                  <div className="size-7 rounded-full bg-white" />
-                </div>
-                <div className="mt-4 h-8 w-16 rounded bg-white" />
-                <div className="mt-2 h-3 w-28 rounded bg-white/70" />
-              </div>
-            ))}
-          </div>
-        </section>
-        <section>
-          <div className="h-5 w-48 rounded bg-[#F3F4F5]" />
-          <div className="mt-5 h-24 rounded-3xl border border-white bg-[#F3F4F5] shadow-[0_2px_4px_0px_#00000040]" />
-          <div className="mt-5 overflow-hidden rounded-3xl border border-[#E5E5E5] bg-white shadow-2xs divide-y divide-[#EDEDED]">
-            {Array.from({ length: 3 }, (_, index) => (
-              <div key={index} className="p-6 space-y-3">
-                <div className="flex gap-2">
-                  <div className="h-5 w-16 rounded-full bg-[#F3F4F5]" />
-                  <div className="h-5 w-24 rounded-full bg-[#F3F4F5]" />
-                </div>
-                <div className="h-5 w-1/3 rounded bg-[#F3F4F5]" />
-                <div className="h-4 w-2/3 rounded bg-[#FAFAFA]" />
-              </div>
-            ))}
-          </div>
-        </section>
-      </div>
-    );
+    return <InsightsOpportunitiesSkeleton />;
   }
 
   if (tab === "superhost") {
-    return (
-      <div className="space-y-8 sm:space-y-10 animate-pulse" aria-label="Loading Superhost details">
-        <section className="h-44 sm:h-48 rounded-3xl border border-white bg-[#F3F4F5] p-6 shadow-[0_2px_4px_0px_#00000040]" />
-        <section>
-          <div className="h-5 w-48 rounded bg-[#F3F4F5]" />
-          <div className="mt-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
-            {Array.from({ length: 6 }, (_, index) => (
-              <div key={index} className="h-56 rounded-3xl border border-[#E5E5E5] bg-white p-5 sm:p-6 shadow-2xs">
-                <div className="flex justify-between items-start">
-                  <div className="h-4 w-32 rounded bg-[#F3F4F5]" />
-                  <div className="h-5 w-16 rounded-full bg-[#F3F4F5]" />
-                </div>
-                <div className="mt-3 h-3 w-48 rounded bg-[#FAFAFA]" />
-                <div className="mt-8 h-16 rounded-2xl bg-[#F9F9F9]" />
-              </div>
-            ))}
-          </div>
-        </section>
-      </div>
-    );
+    return <InsightsSuperhostSkeleton />;
   }
 
-  return (
-    <div className="space-y-5 animate-pulse" aria-label="Loading insights">
-      <div className="h-8 w-52 rounded bg-[#F3F4F5]" />
-      {Array.from({ length: 4 }, (_, index) => (
-        <div key={index} className="h-28 rounded-2xl border border-[#E5E5E5] bg-white shadow-2xs" />
-      ))}
-    </div>
-  );
+  return <InsightsReviewsSkeleton />;
 }

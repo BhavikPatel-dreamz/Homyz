@@ -465,7 +465,7 @@ export function HostKpiOverview({
             <div ref={propertyDropdownRef} className="relative">
               <button
                 type="button"
-                aria-label="Filter dashboard by property"
+                aria-label={t("host_dash_filter_property_aria", "Filter dashboard by property")}
                 aria-expanded={propertyDropdownOpen}
                 aria-haspopup="listbox"
                 onClick={() => setPropertyDropdownOpen((prev) => !prev)}
@@ -491,7 +491,7 @@ export function HostKpiOverview({
               {propertyDropdownOpen && (
                 <div
                   role="listbox"
-                  aria-label="Filter dashboard by property"
+                  aria-label={t("host_dash_filter_property_aria", "Filter dashboard by property")}
                   className="visible-scrollbar absolute right-0 top-full z-50 mt-1.5 min-w-52 max-w-xs w-max max-h-72 overflow-y-auto rounded-2xl border border-zinc-200 bg-white p-1.5 shadow-xl"
                 >
                   <button
@@ -541,7 +541,7 @@ export function HostKpiOverview({
           <div ref={dateDropdownRef} className="relative">
             <button
               type="button"
-              aria-label="Filter dashboard by date range"
+              aria-label={t("host_dash_filter_date_aria", "Filter dashboard by date range")}
               aria-expanded={dateDropdownOpen}
               aria-haspopup="listbox"
               onClick={() => setDateDropdownOpen((prev) => !prev)}
@@ -565,7 +565,7 @@ export function HostKpiOverview({
             {dateDropdownOpen && (
               <div
                 role="listbox"
-                aria-label="Filter dashboard by date range"
+                aria-label={t("host_dash_filter_date_aria", "Filter dashboard by date range")}
                 className="visible-scrollbar absolute right-0 top-full z-50 mt-1.5 w-48 rounded-2xl border border-zinc-200 bg-white p-1.5 shadow-xl"
               >
                 {DATE_PRESETS.map((preset) => {
@@ -746,23 +746,23 @@ export function HostKpiOverview({
             <div>
               <div className="flex items-center gap-2">
                 <span className="rounded-full bg-amber-400/20 px-2.5 py-0.5 text-[10px] font-medium uppercase tracking-wider text-amber-300">
-                  Dashboard Plus
+                  {t("host_dash_plus_badge", "Dashboard Plus")}
                 </span>
                 <span className="text-xs text-zinc-400">
                   {data.entitlements.status === "ADMIN_GRANTED"
                     ? data.entitlements.expiresAt
-                      ? "Complimentary (Temporary)"
-                      : "Complimentary"
+                      ? t("host_dash_plus_status_complimentary_temp", "Complimentary (Temporary)")
+                      : t("host_dash_plus_status_complimentary", "Complimentary")
                     : data.entitlements.status === "TRIAL"
-                    ? "Trial active"
-                    : "Active"}
+                    ? t("host_dash_plus_status_trial", "Trial active")
+                    : t("host_dash_plus_status_active", "Active")}
                 </span>
               </div>
               <h2 id="dashboard-plus-tools-heading" className="mt-1 text-base font-medium text-white">
-                Dashboard Plus host tools
+                {t("host_dash_plus_tools_title", "Dashboard Plus host tools")}
               </h2>
               <p className="mt-0.5 text-xs text-zinc-300">
-                Direct access to unlocked portfolio intelligence, lead-time pacing, RevPAN, and operational management.
+                {t("host_dash_plus_tools_desc", "Direct access to unlocked portfolio intelligence, lead-time pacing, RevPAN, and operational management.")}
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
@@ -770,28 +770,28 @@ export function HostKpiOverview({
                 href={buildPlusHref("/host/insights/stats/booking-analytics")}
                 className="inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-1.5 text-xs font-medium text-zinc-950 transition hover:bg-zinc-100"
               >
-                <span>Booking Analytics</span>
+                <span>{t("host_dash_plus_link_booking_analytics", "Booking Analytics")}</span>
                 <span aria-hidden="true">→</span>
               </Link>
               <Link
                 href={buildPlusHref("/host/earnings/analytics/revpan")}
                 className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3.5 py-1.5 text-xs font-medium text-white transition hover:bg-white/20"
               >
-                <span>RevPAN</span>
+                <span>{t("host_dash_plus_link_revpan", "RevPAN")}</span>
                 <span aria-hidden="true">→</span>
               </Link>
               <Link
                 href={buildPlusHref("/host/operations")}
                 className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3.5 py-1.5 text-xs font-medium text-white transition hover:bg-white/20"
               >
-                <span>Operations</span>
+                <span>{t("host_dash_plus_link_operations", "Operations")}</span>
                 <span aria-hidden="true">→</span>
               </Link>
               <Link
                 href={buildPlusHref("/host/insights/listing-performance")}
                 className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3.5 py-1.5 text-xs font-medium text-white transition hover:bg-white/20"
               >
-                <span>Comparisons</span>
+                <span>{t("host_dash_plus_link_comparisons", "Comparisons")}</span>
                 <span aria-hidden="true">→</span>
               </Link>
             </div>
@@ -806,20 +806,20 @@ export function HostKpiOverview({
             <div>
               <div className="flex items-center gap-2">
                 <span className="rounded-full bg-zinc-200 px-2.5 py-0.5 text-[10px] font-medium uppercase tracking-wider text-zinc-700">
-                  Standard Dashboard
+                  {t("host_dash_standard_badge", "Standard Dashboard")}
                 </span>
-                <span className="text-xs text-[#727272]">Included with hosting</span>
+                <span className="text-xs text-[#727272]">{t("host_dash_standard_included", "Included with hosting")}</span>
               </div>
               <h2 id="dashboard-tier-heading" className="mt-1 text-sm font-medium text-[#1F1F1F]">
-                Standard Hosting Tools Active
+                {t("host_dash_standard_tools_active", "Standard Hosting Tools Active")}
               </h2>
               <p className="mt-0.5 text-xs text-[#727272]">
-                Your overview includes all core earnings, reservations, calendar, reviews, and Superhost progress. Advanced analytics (RevPAN, booking pacing, expense tracking) require Dashboard Plus.
+                {t("host_dash_standard_tools_desc", "Your overview includes all core earnings, reservations, calendar, reviews, and Superhost progress. Advanced analytics (RevPAN, booking pacing, expense tracking) require Dashboard Plus.")}
               </p>
             </div>
             <div className="shrink-0">
               <span className="inline-flex items-center rounded-full bg-white border border-zinc-200 px-3 py-1.5 text-xs font-medium text-zinc-600 shadow-2xs">
-                Plus available via admin grant or subscription
+                {t("host_dash_plus_available_hint", "Plus available via admin grant or subscription")}
               </span>
             </div>
           </div>
@@ -1169,7 +1169,7 @@ export function HostKpiOverview({
                   href="/host/insights/stats/guests/origins"
                   className="text-xs font-medium text-zinc-900 underline underline-offset-2 hover:text-zinc-600"
                 >
-                  View details →
+                  {t("host_dash_view_details_arrow", "View details →")}
                 </Link>
               </div>
               {guestAnalytics.guestOriginCountries.length > 0 ? (
@@ -1426,7 +1426,7 @@ export function HostKpiOverview({
             </h3>
             <form onSubmit={handleApplyCustomDates} className="mt-4 space-y-3">
               <div>
-                <label className="text-xs font-medium text-[#727272]">Start Date</label>
+                <label className="text-xs font-medium text-[#727272]">{t("host_dash_start_date_label", "Start Date")}</label>
                 <input
                   type="date"
                   required
@@ -1436,7 +1436,7 @@ export function HostKpiOverview({
                 />
               </div>
               <div>
-                <label className="text-xs font-medium text-[#727272]">End Date</label>
+                <label className="text-xs font-medium text-[#727272]">{t("host_dash_end_date_label", "End Date")}</label>
                 <input
                   type="date"
                   required
@@ -1451,13 +1451,13 @@ export function HostKpiOverview({
                   onClick={() => setShowCustomModal(false)}
                   className="rounded-full px-4 py-2 text-xs font-medium text-[#727272] hover:bg-zinc-100"
                 >
-                  Cancel
+                  {t("common_cancel", "Cancel")}
                 </button>
                 <button
                   type="submit"
                   className="rounded-full bg-[#1F1F1F] px-4 py-2 text-xs font-medium text-white hover:bg-black"
                 >
-                  Apply range
+                  {t("host_dash_apply_range", "Apply range")}
                 </button>
               </div>
             </form>
@@ -1487,6 +1487,7 @@ function PrimaryKpi({
   progress?: number;
   href?: string;
 }) {
+  const { t } = useLanguage();
   const content = (
     <article
       aria-busy={refreshing}
@@ -1533,7 +1534,7 @@ function PrimaryKpi({
               </span>
               {href && (
                 <span className="opacity-0 group-hover:opacity-100 transition-opacity text-[11px] font-medium text-zinc-500">
-                  View →
+                  {t("host_dash_view_arrow", "View →")}
                 </span>
               )}
             </div>
@@ -1575,6 +1576,7 @@ function SecondaryKpi({
   detail: string;
   href?: string;
 }) {
+  const { t } = useLanguage();
   const content = (
     <article
       aria-busy={refreshing}

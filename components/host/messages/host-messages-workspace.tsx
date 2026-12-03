@@ -1335,7 +1335,7 @@ export function HostMessagesWorkspace({
                     <button type="button" onClick={() => { setFilter("unread"); setFilterMenuOpen(false); }} className="inline-flex h-8 min-w-[67px] items-center justify-center rounded-full border border-zinc-400 bg-white px-3 text-sm font-medium text-[#1F1F1F] transition-colors hover:bg-zinc-50"><span>{t("messages_filter_unread", "Unread")}</span></button>
                   </div>
                   <div className="ml-auto flex shrink-0 items-center gap-2">
-                    <button type="button" onClick={() => { setFilterMenuOpen(false); setSearchClosing(false); setSearchOpen(true); }} aria-label="Search messages" className="flex size-8 items-center justify-center rounded-full border border-[#727272] text-[#1F1F1F] transition-transform duration-150 hover:scale-105 hover:bg-zinc-50 active:scale-95">
+                    <button type="button" onClick={() => { setFilterMenuOpen(false); setSearchClosing(false); setSearchOpen(true); }} aria-label={t("messages_search_aria", "Search messages")} className="flex size-8 items-center justify-center rounded-full border border-[#727272] text-[#1F1F1F] transition-transform duration-150 hover:scale-105 hover:bg-zinc-50 active:scale-95">
                       <Image src="/images/icons/search-icon.svg" alt="" width={16} height={16} className="size-4" />
                     </button>
                     {/* <button
@@ -1660,15 +1660,15 @@ export function HostMessagesWorkspace({
                                     </span>
                                     {hasBooking ? (
                                       <span className="inline-flex items-center rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-medium text-emerald-800 border border-emerald-300 whitespace-nowrap">
-                                        Booked & Confirmed
+                                        {t("messages_so_status_booked_confirmed", "Booked & Confirmed")}
                                       </span>
                                     ) : isExpired ? (
                                       <span className="inline-flex items-center rounded-full bg-zinc-200 px-2 py-0.5 text-[10px] font-medium text-zinc-600 border border-zinc-300 whitespace-nowrap leading-4">
-                                        Expired
+                                        {t("messages_so_status_expired", "Expired")}
                                       </span>
                                     ) : isDeclined ? (
                                       <span className="inline-flex items-center rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-medium text-rose-700 border border-rose-200 whitespace-nowrap">
-                                        Declined
+                                        {t("messages_so_status_declined", "Declined")}
                                       </span>
                                     ) : isAccepted ? (
                                             <span className="inline-flex items-center rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-medium text-emerald-800 border border-emerald-300 whitespace-nowrap">
@@ -1770,8 +1770,8 @@ export function HostMessagesWorkspace({
                                   type="button"
                                   onClick={() => setReportingMessageId(m.id)}
                                   className="text-zinc-400 hover:text-red-600 transition-colors ml-0.5 p-0.5 rounded cursor-pointer"
-                                  title="Report message"
-                                  aria-label="Report message"
+                                  title={t("messages_report_message", "Report message")}
+                                  aria-label={t("messages_report_message", "Report message")}
                                 >
                                   <svg className="size-3 inline-block" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
                                     <path strokeLinecap="round" strokeLinejoin="round" d="M3 3l1.664 9.526A2 2 0 006.644 14H17m0 0l1 5H6M17 14l1-7H7.5" />
@@ -1800,7 +1800,7 @@ export function HostMessagesWorkspace({
                                             type="button"
                                             onClick={() => setLightboxAttachment(att)}
                                             className="relative group block overflow-hidden rounded-xl bg-black/10 border border-black/5 hover:opacity-95 transition-opacity text-left"
-                                            title="Click to view full image"
+                                            title={t("messages_view_full_image", "Click to view full image")}
                                           >
                                             <img
                                               src={att.fileUrl}
@@ -1857,7 +1857,7 @@ export function HostMessagesWorkspace({
                                             ? "bg-indigo-100 hover:bg-indigo-200 text-indigo-900"
                                             : "bg-zinc-200 hover:bg-zinc-300 text-zinc-800"
                                             }`}
-                                          title="Download document"
+                                          title={t("messages_download_document", "Download document")}
                                         >
                                           <svg className="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                                             <path strokeLinecap="round" strokeLinejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
@@ -1962,9 +1962,9 @@ export function HostMessagesWorkspace({
                           <p className="text-xs font-medium text-zinc-700 truncate">{s.fileName}</p>
                           <p className="text-[10px] text-zinc-400">
                             {s.status === "UPLOADING"
-                              ? "Uploading..."
+                              ? t("messages_attachment_uploading", "Uploading...")
                               : s.status === "FAILED"
-                                ? "Failed"
+                                ? t("messages_attachment_failed", "Failed")
                                 : formatFileSize(s.fileSize)}
                           </p>
                         </div>
@@ -1972,7 +1972,7 @@ export function HostMessagesWorkspace({
                           type="button"
                           onClick={() => handleRemoveStagedAttachment(s.id)}
                           className="size-5 rounded-full bg-zinc-200 hover:bg-zinc-300 text-zinc-600 flex items-center justify-center text-xs transition-colors shrink-0 ml-1"
-                          title="Remove attachment"
+                          title={t("messages_remove_attachment", "Remove attachment")}
                         >
                           ✕
                         </button>
@@ -2093,12 +2093,12 @@ export function HostMessagesWorkspace({
             {panelIsModal ? (
               <div className={`sticky top-0 z-10 -mx-4 flex shrink-0 items-center justify-between gap-3 border-b border-zinc-100 bg-white py-3 ${isTabletViewport ? "-mx-6 px-6" : "px-4"}`}>
                 <h2 id="mobile-message-details-title" className="text-base font-medium text-[#1F1F1F]">
-                  Reservation details
+                  {t("messages_reservation_details", "Reservation details")}
                 </h2>
                 <button
                   type="button"
                   onClick={closeReservationDetails}
-                  aria-label="Close reservation details"
+                  aria-label={t("messages_close_reservation_details", "Close reservation details")}
                   className="flex size-9 shrink-0 items-center justify-center rounded-full border border-zinc-200 text-[#1F1F1F] transition-colors hover:bg-zinc-50"
                 >
                   <svg className="size-4" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
@@ -2109,9 +2109,9 @@ export function HostMessagesWorkspace({
                 type="button"
                 onClick={closeReservationDetails}
                 className="ml-auto hidden shrink-0 rounded-full border border-zinc-300 px-3 py-1.5 text-xs font-medium text-[#1F1F1F] transition-colors hover:bg-zinc-50 lg:flex xl:hidden"
-                aria-label="Close reservation details"
+                aria-label={t("messages_close_reservation_details", "Close reservation details")}
               >
-                Close details
+                {t("messages_close_details", "Close details")}
               </button>
             ) : null}
             {loadingDetails && !conversationDetailsRef.current.has(selectedId || "") ? (

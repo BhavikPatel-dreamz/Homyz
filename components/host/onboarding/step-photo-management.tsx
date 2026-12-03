@@ -14,7 +14,7 @@ const ACCEPTED_IMAGE_TYPES = new Set(["image/jpeg", "image/png", "image/webp", "
 function CameraPlaceholder() {
   return (
     <div className="w-22.5 h-22.5 flex items-center justify-center pointer-events-none">
-      <Image src="/images/icons/camera-icon.svg" alt="camera-icon.svg" width={90} height={90}/>
+      <Image src="/images/icons/camera-icon.svg" alt="" width={90} height={90} />
     </div>
   );
 }
@@ -26,7 +26,7 @@ interface PhotoDropdownMenuProps {
   onEdit: (index: number) => void;
   onMakeCover: (index: number) => void;
   onDelete: (index: number) => void;
-  t: (key: TranslationKey, fallback?: string) => string;
+  t: (key: TranslationKey, valuesOrFallback?: Record<string, string | number | boolean> | string, fallback?: string) => string;
 }
 
 function PhotoDropdownMenu({
@@ -52,7 +52,7 @@ function PhotoDropdownMenu({
           onToggle(index);
         }}
         className="w-8 h-8 rounded-full bg-white/90 hover:bg-white text-zinc-800 shadow-[0_2px_4px_rgba(0,0,0,0.18)] hover:shadow-md flex items-center justify-center transition-all cursor-pointer"
-        aria-label="Photo options"
+        aria-label={t("host_photo_options_aria", "Photo options")}
       >
         <svg className="size-4" viewBox="0 0 24 24" fill="currentColor">
           <circle cx="5" cy="12" r="1.8" />
@@ -307,7 +307,7 @@ export function StepPhotoManagement({
                       <div className="absolute inset-0 overflow-hidden sm:rounded-[20px] rounded-[10px]">
                         <img
                           src={photos[0]}
-                          alt="Cover Photo"
+                          alt={t("host_cover_photo", "Cover photo")}
                           className="h-full w-full object-cover transition-transform duration-300 ease-out group-hover:scale-105"
                         />
                       </div>
@@ -351,7 +351,7 @@ export function StepPhotoManagement({
                           <div className="absolute inset-0 overflow-hidden rounded-[10px] sm:rounded-2xl">
                             <img
                               src={photoUrl}
-                              alt={`Photo ${slotIdx + 1}`}
+                              alt={t("host_photo_numbered_alt", { num: slotIdx + 1 }, `Photo ${slotIdx + 1}`)}
                               className="h-full w-full object-cover transition-transform duration-300 ease-out group-hover:scale-105"
                             />
                           </div>
@@ -369,6 +369,7 @@ export function StepPhotoManagement({
                         <button
                           type="button"
                           onClick={() => fileInputRef.current?.click()}
+                          aria-label={t("host_add_photos", "Add photos")}
                           className="w-full h-full flex flex-col items-center justify-center cursor-pointer transition-colors hover:bg-[#E9EBFF]"
                         >
                           <CameraPlaceholder />
@@ -395,7 +396,7 @@ export function StepPhotoManagement({
                         <div className="absolute inset-0 overflow-hidden rounded-2xl">
                           <img
                             src={url}
-                            alt={`Extra photo ${idx + 1}`}
+                            alt={t("host_photo_extra_alt", { num: idx + 1 }, `Extra photo ${idx + 1}`)}
                             className="w-full h-full object-cover transition-transform duration-300 ease-out group-hover:scale-105"
                           />
                         </div>
@@ -420,7 +421,7 @@ export function StepPhotoManagement({
                     <span className="text-2xl font-medium mb-1">
                       <Image
                         src="/images/icons/add-icon.svg"
-                        alt="Add"
+                        alt=""
                         width={25}
                         height={25}
                         className="object-contain"

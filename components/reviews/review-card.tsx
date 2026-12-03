@@ -84,7 +84,7 @@ export function ReviewCard({
   const isAuthor = Boolean(session?.user?.id && author?.id && session.user.id === author.id);
   const showReportButton = canReport && sessionStatus === "authenticated" && !isAuthor;
 
-  const name = author?.name?.trim() || "Guest";
+  const name = author?.name?.trim() || t("reviews_anonymous_guest", "Guest");
   const initial = name.charAt(0).toUpperCase();
   const isLongReview = !isModalView && comment.length > 260;
   const visibleComment = isModalView || isExpanded ? comment : previewText(comment);
@@ -110,8 +110,8 @@ export function ReviewCard({
           <button
             type="button"
             onClick={() => setIsReportOpen(true)}
-            title="Report this review"
-            aria-label="Report this review"
+            title={t("reviews_report_aria", "Report this review")}
+            aria-label={t("reviews_report_aria", "Report this review")}
             className="rounded-full p-1.5 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-600 transition-colors"
           >
             <svg className="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -124,7 +124,7 @@ export function ReviewCard({
       <div className="mt-3 flex items-center text-xs text-zinc-600">
         <span
           className="flex items-center gap-0.5 text-[#1F1F1F]"
-          aria-label={`Rated ${rating} out of 5`}
+          aria-label={t("reviews_rated_out_of_5", { rating }, "Rated {rating} out of 5")}
         >
           {Array.from({ length: 5 }, (_, index) => (
             <Image
@@ -136,7 +136,7 @@ export function ReviewCard({
               className={`size-[15px] ${index < rating ? "opacity-100" : "opacity-20"}`}
             />
           ))}
-          <span className="sr-only">Rated {rating} out of 5</span>
+          <span className="sr-only">{t("reviews_rated_out_of_5", { rating }, "Rated {rating} out of 5")}</span>
         </span>
         <time className="sr-only" dateTime={new Date(createdAt).toISOString()}>
           {formatRelativeDate(createdAt)}

@@ -102,6 +102,11 @@ async function init(): Promise<Redis | null> {
   client.on("ready", markUp);
   client.on("connect", markUp);
 
+  // Publish the instance before attempting its first connection. This lets
+  // callers immediately see the degraded state instead of waiting on a
+  // network timeout, while ioredis continues reconnecting in the background.
+  state.client = client;
+
   try {
     await client.connect();
     state.available = true;
@@ -115,7 +120,6 @@ async function init(): Promise<Redis | null> {
     }
   }
 
-  state.client = client;
   return client;
 }
 
@@ -126,11 +130,14 @@ async function init(): Promise<Redis | null> {
  */
 export async function getRedisClient(): Promise<Redis | null> {
   if (!isRedisConfigured() || state.importFailed) return null;
-  if (state.client) return state.client;
+  // Redis is an optional cache. Never await its initial TCP connection on a
+  // request path: if it is down, callers must go straight to the database.
+  if (state.client) return state.available ? state.client : null;
   state.initPromise ??= init().finally(() => {
     state.initPromise = null;
   });
-  return state.initPromise;
+  void state.initPromise;
+  return null;
 }
 
 /** Live connection health. False when disabled, unreachable, or degraded. */
@@ -150,7 +157,9 @@ export async function pingRedis(): Promise<
   if (!isRedisConfigured()) return "disabled";
   try {
     const client = await getRedisClient();
-    if (!client) return "disabled";
+    // A configured client may still be establishing its background
+    // connection. Report that as unavailable rather than disabled.
+    if (!client) return state.importFailed ? "disabled" : "unavailable";
     const pong = await Promise.race([
       client.ping(),
       new Promise<string>((_resolve, reject) => {

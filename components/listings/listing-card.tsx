@@ -17,6 +17,7 @@ import {
   type PropertyCardPricingViewModel,
 } from "@/lib/booking/property-card-pricing";
 import { SuperhostBadge } from "@/components/badges/superhost-badge";
+import { GuestFavoriteBadge } from "@/components/badges/guest-favorite-badge";
 
 import { formatListingClassificationLabel, getPropertyTypeLabel } from "@/lib/constants/listing-enums";
 
@@ -47,15 +48,15 @@ function getDiscountPct(entry?: DiscountEntry): number | null {
 }
 
 // ─── Date Formatter Helper ───────────────────────────────────────────────────
-function formatDateRange(checkIn?: string, checkOut?: string): string | null {
+function formatDateRange(checkIn?: string, checkOut?: string, locale = "en"): string | null {
   if (!checkIn || !checkOut) return null;
   try {
     const inDate = new Date(checkIn);
     const outDate = new Date(checkOut);
     if (isNaN(inDate.getTime()) || isNaN(outDate.getTime())) return null;
 
-    const inMonth = inDate.toLocaleString("en-US", { month: "short" });
-    const outMonth = outDate.toLocaleString("en-US", { month: "short" });
+    const inMonth = inDate.toLocaleString(locale, { month: "short" });
+    const outMonth = outDate.toLocaleString(locale, { month: "short" });
     const inDay = inDate.getDate();
     const outDay = outDate.getDate();
 
@@ -164,7 +165,7 @@ export function ListingCard({
   openInNewTab = false,
 }: ListingCardProps) {
   const { formatPrice } = useCurrency();
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const router = useRouter();
   const [isFavorite, setIsFavorite] = useState(initialFavorite);
   const [isFavoriting, setIsFavoriting] = useState(false);
@@ -305,7 +306,7 @@ export function ListingCard({
 
   // Primary heading: "Entire rental unit in Dubai", "Room in a villa in Bali", etc.
   const primaryHeading = listing.city
-    ? t("listings_stay_in", { propertyType: formattedClassification || t("home_search_where", undefined, "Stay"), city: listing.city }, `${formattedClassification || "Stay"} in ${listing.city}`)
+    ? t("listings_stay_in", { propertyType: formattedClassification || t("listings_stay_fallback", "Stay"), city: listing.city }, `${formattedClassification || "Stay"} in ${listing.city}`)
     : listing.title || t("host_untitled_listing", "Untitled property");
 
   // Secondary subtitle: full descriptive title or location
@@ -334,14 +335,14 @@ export function ListingCard({
   if (roomSpecs.length === 0) {
     const guestVal = listing.guests ?? 1;
     roomSpecs.push(
-      `${formattedClassification || "Home"} | ${guestVal} ${guestVal === 1 ? t("home_guest_one", { count: guestVal }, "1 guest") : t("home_guest_many", { count: guestVal }, `${guestVal} guests`)}`
+      `${formattedClassification || t("host_home", "Home")} | ${guestVal === 1 ? t("home_guest_one", { count: guestVal }, "1 guest") : t("home_guest_many", { count: guestVal }, `${guestVal} guests`)}`
     );
   }
   const specsText = roomSpecs.join(" | ");
 
   // Dates if available
   const dateRangeString =
-    formatDateRange(checkIn, checkOut) || (listing as any).alternativeDates || null;
+    formatDateRange(checkIn, checkOut, language) || (listing as any).alternativeDates || null;
 
   const isFlexibleSearch = dateMode === "flexible" && Boolean(flexibleDuration);
 
@@ -524,7 +525,7 @@ export function ListingCard({
       href={targetHref}
       target={openInNewTab ? "_blank" : undefined}
       rel={openInNewTab ? "noopener noreferrer" : undefined}
-      aria-label={`${listing.title || "View property"}${openInNewTab ? " (opens in a new tab)" : ""}`}
+      aria-label={`${listing.title || t("listings_view_property", "View property")}${openInNewTab ? t("listings_opens_new_tab", " (opens in a new tab)") : ""}`}
       onClick={() => {
         if (!openInNewTab) setIsNavigating(true);
         trackListingEvent({
@@ -569,7 +570,7 @@ export function ListingCard({
                   {shouldRenderImage ? (
                     <img
                       src={photo}
-                      alt={listing.title || `Photo ${idx + 1}`}
+                      alt={listing.title || t("photo_tour_photo_number", { number: idx + 1 }, "Photo {number}")}
                       onError={() => {
                         setFailedIndices((prev) => new Set(prev).add(idx));
                       }}
@@ -596,9 +597,12 @@ export function ListingCard({
         {(showGuestFavorite || showSuperhost || isFeat || campaignOffer) && (
           <div className="absolute left-3 top-3 z-20 flex flex-wrap items-center gap-1.5 max-w-[calc(100%-4.5rem)] pointer-events-none">
             {showGuestFavorite && (
-              <span className="inline-flex items-center rounded-full bg-white px-2.5 py-1 text-[10px] sm:text-xs font-normal text-[#1F1F1F] shadow-md border border-black/5">
-                {t("listings_guest_favourite", "Guest favourite")}
-              </span>
+              <GuestFavoriteBadge
+                active={showGuestFavorite}
+                compact
+                label={t("listings_guest_favourite", "Guest favourite")}
+                className="border-black/5 bg-white px-2.5 py-1 text-[10px] font-normal text-[#1F1F1F] shadow-md sm:text-xs"
+              />
             )}
             {showSuperhost && (
               <SuperhostBadge
@@ -626,7 +630,7 @@ export function ListingCard({
           (favoriteVariant === "remove") ? (
             <button
               type="button"
-              aria-label="Remove from wishlist"
+              aria-label={t("photo_tour_remove_wishlist_aria", "Remove from wishlist")}
               onClick={handleRemoveOnly}
               disabled={isFavoriting}
               className={`absolute right-3 top-3 z-20 flex h-8 w-8 items-center justify-center rounded-full bg-white/80 backdrop-blur-xs text-[#1f1f1f] transition-transform group-hover:bg-red-500 cursor-pointer shadow-2xs disabled:opacity-60`}
@@ -647,7 +651,7 @@ export function ListingCard({
         {hasMultiplePhotos && currentPhotoIndex > 0 && (
           <button
             type="button"
-            aria-label="Previous photo"
+            aria-label={t("listing_gallery_prev_photo", "Previous photo")}
             onClick={handlePrev}
             className="absolute left-2.5 top-1/2 -translate-y-1/2 z-20 flex h-7 w-7 sm:h-8 sm:w-8 items-center justify-center rounded-full bg-white/90 text-[#1f1f1f] shadow-md transition-all hover:bg-[#FCDF9C] cursor-pointer opacity-0 group-hover:opacity-100 focus:opacity-100 backdrop-blur-xs"
           >
@@ -667,7 +671,7 @@ export function ListingCard({
         {hasMultiplePhotos && currentPhotoIndex < validPhotos.length - 1 && (
           <button
             type="button"
-            aria-label="Next photo"
+            aria-label={t("listing_gallery_next_photo", "Next photo")}
             onClick={handleNext}
             className="absolute right-2.5 top-1/2 -translate-y-1/2 z-20 flex h-7 w-7 sm:h-8 sm:w-8 items-center justify-center rounded-full bg-white/90 text-[#1f1f1f] shadow-md transition-all hover:bg-[#FCDF9C] cursor-pointer opacity-0 group-hover:opacity-100 focus:opacity-100 backdrop-blur-xs"
           >
@@ -698,7 +702,7 @@ export function ListingCard({
                 <button
                   key={idx}
                   type="button"
-                  aria-label={`Go to photo ${idx + 1}`}
+                  aria-label={t("listings_go_to_photo_aria", { number: idx + 1 }, "Go to photo {number}")}
                   onClick={(e) => {
                     e.preventDefault();
                     e.stopPropagation();
@@ -732,7 +736,7 @@ export function ListingCard({
                     <button
                       key={idx}
                       type="button"
-                      aria-label={`Go to photo ${idx + 1}`}
+                      aria-label={t("listings_go_to_photo_aria", { number: idx + 1 }, "Go to photo {number}")}
                       onClick={(e) => {
                         e.preventDefault();
                         e.stopPropagation();
@@ -787,10 +791,16 @@ export function ListingCard({
                   </span>
                 )}
                 <span className="font-medium underline">
-                  {isFlexibleSearch ? `From ${formatPrice(discountedPrice ?? basePrice, currency)}` : formatPrice(totalPrice, currency)}
+                  {isFlexibleSearch
+                    ? t("listings_from_price", { price: formatPrice(discountedPrice ?? basePrice, currency) }, "From {price}")
+                    : formatPrice(totalPrice, currency)}
                 </span>
                 <span className="text-[#1f1f1f]">
-                  {isFlexibleSearch ? "/ night" : `for ${nights} ${nights === 1 ? "night" : "nights"}`}
+                  {isFlexibleSearch
+                    ? t("listings_per_night", "/ night")
+                    : nights === 1
+                      ? t("listings_for_night", { count: nights }, "for {count} night")
+                      : t("listings_for_nights", { count: nights }, "for {count} nights")}
                 </span>
               </span>
 
@@ -886,13 +896,15 @@ export function ListingCard({
                   {formattedBasePrice}
                 </span>
                 <span className="font-medium text-[#1f1f1f] text-sm">
-                  {isFlexibleSearch ? `From ${formattedDiscountedPrice}` : formattedDiscountedPrice}
+                  {isFlexibleSearch ? t("listings_from_price", { price: formattedDiscountedPrice }, "From {price}") : formattedDiscountedPrice}
                     <span className="text-[#727272] font-normal text-sm ml-0.5">{t("listings_per_night", "/ night")}</span>
                 </span>
               </>
             ) : (
               <div className="flex items-baseline gap-1">
-                <span className="font-medium text-[#1f1f1f] text-sm">{isFlexibleSearch ? `From ${formattedBasePrice}` : formattedBasePrice}</span>
+                <span className="font-medium text-[#1f1f1f] text-sm">
+                  {isFlexibleSearch ? t("listings_from_price", { price: formattedBasePrice }, "From {price}") : formattedBasePrice}
+                </span>
                     <span className="text-[#727272] font-normal text-sm">{t("listings_per_night", "/ night")}</span>
               </div>
             )}

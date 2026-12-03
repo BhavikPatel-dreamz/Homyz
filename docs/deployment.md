@@ -197,15 +197,17 @@ Copy `.env.example` → `/opt/homyz/.env`. Production:
 
 Never commit `.env`.
 
-### Daily Guest Favorite evaluation
+### Guest Favorite and Superhost evaluation
 
 Guest Favorite is an official, persisted listing status. The daily evaluator
 must run for new reviews, cancellations, and ordinary listing activity to be
 reconciled into the public badge. It runs through an authenticated loopback
 endpoint and is protected by a Redis lease when Redis is available.
 
-1. Add a unique `GUEST_FAVORITE_EVALUATION_CRON_SECRET` to the deployed app's
-   `.env` file (for the current host deployment, `~/homyz/.env`):
+1. Add distinct, high-entropy `GUEST_FAVORITE_EVALUATION_CRON_SECRET` and
+   `SUPERHOST_EVALUATION_CRON_SECRET` values to the deployed app's `.env` file
+   (for the current host deployment, `~/homyz/.env`). Generate each value
+   independently:
 
    ```bash
    openssl rand -base64 32
@@ -241,7 +243,10 @@ endpoint and is protected by a Redis lease when Redis is available.
    journalctl --user -u homyz-superhost-evaluation.service -n 100 --no-pager
    ```
 
-The timers are persistent (a missed run is made up after the host returns) and
+The Guest Favorite timer runs daily. The Superhost timer runs daily from the
+first through seventh day of January, April, July, and October; its evaluator
+is idempotent per quarterly checkpoint, so these are safe recovery attempts.
+Both timers are persistent (a missed run is made up after the host returns) and
 call `http://127.0.0.1:3000` by default. If the app binds elsewhere, set
 `HOMYZ_APP_INTERNAL_URL` in the same `.env` file. For the Docker `/opt/homyz`
 deployment variant, install copies of these units as system units with `%h/homyz`

@@ -102,7 +102,7 @@ test("Phase 3: scheduler, protected execution, admin retry, and failure isolatio
   const service = read("services/superhost.service.ts");
 
   assert.match(internalRoute, /SUPERHOST_EVALUATION_CRON_SECRET/);
-  assert.match(timer, /OnCalendar=\*-(?:01,04,07,10-01|01,4,7,10-01)/);
+  assert.match(timer, /OnCalendar=\*-01,04,07,10-01\.\.07 03:30:00 UTC/);
   assert.match(script, /--retry 2/);
   assert.match(adminRoute, /requireApiPermission\(req, PERMISSIONS\.HOSTS_VIEW\)/);
   assert.match(adminRoute, /requireApiPermission\(req, PERMISSIONS\.HOSTS_EDIT\)/);

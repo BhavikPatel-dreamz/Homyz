@@ -22,6 +22,7 @@ import {
 import { AdminAboutHostView } from "@/app/(protected)/admin/listings/[id]/components/AdminAboutHostView";
 import { HostAboutHostView, type HostAboutData } from "./HostAboutHostView";
 import { CloseIcon } from "@/components/ui/close-icon";
+import { getHostAboutForListingAction } from "@/actions/host/listings";
 
 type CoHost = {
   id: string;
@@ -148,6 +149,35 @@ function Toggle({
   );
 }
 export function HostAndLocationViews(props: Props) {
+  const [hostAbout, setHostAbout] = React.useState<HostAboutData | undefined>(props.hostAbout);
+  const [isHostAboutLoading, setIsHostAboutLoading] = React.useState(false);
+
+  React.useEffect(() => {
+    if (props.activeSection !== "about-host" || props.presentation === "admin" || hostAbout || isHostAboutLoading) {
+      return;
+    }
+
+    let mounted = true;
+    setIsHostAboutLoading(true);
+    void getHostAboutForListingAction(props.listingId)
+      .then((result) => {
+        if (!mounted) return;
+        if (result.ok && result.data) {
+          setHostAbout(result.data as HostAboutData);
+        }
+      })
+      .catch(() => {
+        // The base editor remains usable if this optional profile panel fails.
+      })
+      .finally(() => {
+        if (mounted) setIsHostAboutLoading(false);
+      });
+
+    return () => {
+      mounted = false;
+    };
+  }, [hostAbout, isHostAboutLoading, props.activeSection, props.listingId, props.presentation]);
+
   if (props.activeSection === "location") return <LocationView {...props} />;
   if (props.activeSection === "about-host") {
     if (props.presentation === "admin") {
@@ -160,7 +190,7 @@ export function HostAndLocationViews(props: Props) {
         />
       );
     }
-    return <AboutHostView {...props} />;
+    return <AboutHostView {...props} hostAbout={hostAbout} isLoading={props.isLoading || isHostAboutLoading} />;
   }
   if (props.activeSection === "co-host") return <CoHostView {...props} />;
   return null;
@@ -383,7 +413,7 @@ function LocationView(props: Props) {
         <button
           type="button"
           onClick={onBack}
-          aria-label="Close location editor"
+          aria-label={t("host_location_close_aria", "Close location editor")}
           className="absolute right-0 top-1 flex size-10 items-center justify-center text-4xl font-normal leading-none text-[#1F1F1F] dark:text-zinc-100 sm:hidden"
         >
           <CloseIcon className="size-5" />
@@ -1051,7 +1081,7 @@ function CoHostView(props: Props) {
                     setEmail(event.target.value);
                     setInviteError(null);
                   }}
-                  placeholder="name@example.com"
+                  placeholder={t("profile_completion_email_placeholder", "name@example.com")}
                   aria-describedby={inviteError ? "co-host-invite-error" : undefined}
                   className="mt-1.5 h-11 w-full rounded-lg border border-[#b0b0b0] px-3 text-sm text-[#1f1f1f] outline-none transition placeholder:text-[#9a9a9a] font-normal"
                 />

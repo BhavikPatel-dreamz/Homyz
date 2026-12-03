@@ -1,3 +1,5 @@
+import { randomUUID } from "node:crypto";
+
 import { prisma } from "@/lib/db/prisma";
 import { AppError } from "@/lib/api/errors";
 import { invalidateUserCache } from "@/lib/redis/invalidation";
@@ -11,11 +13,22 @@ import {
   type UpdatePhoneInput,
 } from "@/lib/validation/personal-info";
 import type { Prisma } from "@/generated/prisma/client";
+import { NotificationType } from "@/generated/prisma/enums";
 import { getOrSetCache } from "@/lib/redis/cache";
 import { CACHE_KEYS } from "@/lib/redis/keys";
 import { CACHE_TTL } from "@/lib/redis/ttl";
+import { notificationService } from "@/services/notification.service";
+import {
+  normalizeIdentityVerificationStatus,
+  type IdentityVerificationStatus,
+} from "@/lib/identity/verification-lifecycle";
 
-export type IdentityStatus = "NOT_STARTED" | "PENDING" | "VERIFIED" | "REJECTED";
+/**
+ * These are the only client-facing identity verification states. Legacy
+ * NOT_STARTED and PENDING values are normalized on read so existing records
+ * remain compatible while all new submissions use the explicit lifecycle.
+ */
+export type IdentityStatus = IdentityVerificationStatus;
 
 export interface AddressData {
   street: string;
@@ -39,8 +52,11 @@ export interface EmergencyContactData {
 export interface IdentityDocumentData {
   documentType: "passport" | "license" | "national_id";
   fileName: string;
-  fileUrl: string;
   uploadedAt: string;
+  submissionId: string;
+  submissionVersion: number;
+  reviewedAt?: string;
+  statusReason?: string;
 }
 
 export interface PersonalInfoDTO {
@@ -52,6 +68,8 @@ export interface PersonalInfoDTO {
   phone: string;
   identityStatus: IdentityStatus;
   identityDocument?: IdentityDocumentData | null;
+  identitySubmissionHistory: IdentityDocumentData[];
+  identityStatusMessage?: string | null;
   residentialAddress: AddressData | null;
   postalAddress: AddressData | null;
   sameAsResidential: boolean;
@@ -62,12 +80,43 @@ interface StoredPersonalInfo {
   legalFirstName?: string;
   legalLastName?: string;
   preferredFirstName?: string;
-  identityStatus?: IdentityStatus;
-  identityDocument?: IdentityDocumentData;
+  identityStatus?: IdentityStatus | "NOT_STARTED" | "PENDING";
+  identityStatusMessage?: string;
+  identityDocument?: StoredIdentityDocumentData;
+  identitySubmissionHistory?: StoredIdentityDocumentData[];
   residentialAddress?: AddressData;
   postalAddress?: AddressData;
   sameAsResidential?: boolean;
   emergencyContact?: EmergencyContactData;
+}
+
+interface StoredIdentityDocumentData extends IdentityDocumentData {
+  /** Private object-storage key. Never include it in a client DTO. */
+  storagePath?: string;
+  /** Legacy private download route retained only for records created earlier. */
+  fileUrl?: string;
+  reviewedById?: string;
+}
+
+export function normalizeIdentityStatus(
+  status: StoredPersonalInfo["identityStatus"],
+): IdentityStatus {
+  return normalizeIdentityVerificationStatus(status);
+}
+
+function toIdentityDocumentDTO(
+  document: StoredIdentityDocumentData | undefined,
+): IdentityDocumentData | null {
+  if (!document) return null;
+  return {
+    documentType: document.documentType,
+    fileName: document.fileName,
+    uploadedAt: document.uploadedAt,
+    submissionId: document.submissionId || `legacy-${document.uploadedAt}-${document.fileName}`,
+    submissionVersion: document.submissionVersion || 1,
+    ...(document.reviewedAt ? { reviewedAt: document.reviewedAt } : {}),
+    ...(document.statusReason ? { statusReason: document.statusReason } : {}),
+  };
 }
 
 function parseStoredPersonalInfo(raw: unknown): StoredPersonalInfo {
@@ -78,6 +127,22 @@ function parseStoredPersonalInfo(raw: unknown): StoredPersonalInfo {
 }
 
 export class PersonalInfoService {
+  /**
+   * Resolves the current private storage key for the account owner only. This
+   * deliberately avoids placing an internal key in the account-settings DTO.
+   */
+  async getIdentityDocumentStoragePath(userId: string): Promise<string | null> {
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { personalInfo: true },
+    });
+    if (!user) throw AppError.notFound("User not found");
+    const document = parseStoredPersonalInfo(user.personalInfo).identityDocument;
+    if (!document) return null;
+    const legacyPrefix = "/api/v1/users/personal-info/identity-document/file/";
+    return document.storagePath || document.fileUrl?.slice(legacyPrefix.length) || null;
+  }
+
   /**
    * Fetch personal information for the given user.
    * Strictly authorized to the user themselves.
@@ -123,8 +188,12 @@ export class PersonalInfoService {
         preferredFirstName: info.preferredFirstName || "",
         email: user.email || "",
         phone: user.phone || "",
-        identityStatus: info.identityStatus || "NOT_STARTED",
-        identityDocument: info.identityDocument || null,
+        identityStatus: normalizeIdentityStatus(info.identityStatus),
+        identityDocument: toIdentityDocumentDTO(info.identityDocument),
+        identitySubmissionHistory: (info.identitySubmissionHistory || [])
+          .map((submission) => toIdentityDocumentDTO(submission))
+          .filter((submission): submission is IdentityDocumentData => submission !== null),
+        identityStatusMessage: info.identityStatusMessage || null,
         residentialAddress: info.residentialAddress || null,
         postalAddress: info.postalAddress || null,
         sameAsResidential: info.sameAsResidential ?? false,
@@ -260,36 +329,6 @@ export class PersonalInfoService {
   }
 
   /**
-   * Update identity verification status
-   */
-  async updateIdentityStatus(userId: string, status: IdentityStatus): Promise<PersonalInfoDTO> {
-    const user = await prisma.user.findUnique({
-      where: { id: userId },
-      select: { personalInfo: true },
-    });
-
-    if (!user) {
-      throw AppError.notFound("User not found");
-    }
-
-    const existingInfo = parseStoredPersonalInfo(user.personalInfo);
-    const updatedInfo: StoredPersonalInfo = {
-      ...existingInfo,
-      identityStatus: status,
-    };
-
-    await prisma.user.update({
-      where: { id: userId },
-      data: {
-        personalInfo: updatedInfo as unknown as Prisma.InputJsonValue,
-      },
-    });
-
-    await invalidateUserCache(userId);
-    return this.getPersonalInfo(userId);
-  }
-
-  /**
    * Upload identity document file and set identity verification to PENDING review.
    * Users cannot self-verify; verification requires administrative approval.
    */
@@ -298,7 +337,7 @@ export class PersonalInfoService {
     input: {
       documentType: "passport" | "license" | "national_id";
       fileName: string;
-      fileUrl: string;
+      storagePath: string;
     },
   ): Promise<PersonalInfoDTO> {
     const user = await prisma.user.findUnique({
@@ -311,15 +350,26 @@ export class PersonalInfoService {
     }
 
     const existingInfo = parseStoredPersonalInfo(user.personalInfo);
+    const submissionVersion = (existingInfo.identityDocument?.submissionVersion || 0) + 1;
+    const previousSubmissions = existingInfo.identitySubmissionHistory || [];
     const updatedInfo: StoredPersonalInfo = {
       ...existingInfo,
-      identityStatus: "PENDING",
+      identityStatus: "PENDING_REVIEW",
+      identityStatusMessage: undefined,
       identityDocument: {
         documentType: input.documentType,
         fileName: input.fileName,
-        fileUrl: input.fileUrl,
+        storagePath: input.storagePath,
         uploadedAt: new Date().toISOString(),
+        submissionId: randomUUID(),
+        submissionVersion,
       },
+      // Preserve previous documents and decisions for authorized review. The
+      // current document is intentionally kept separate and is the only one
+      // exposed to the account owner.
+      identitySubmissionHistory: existingInfo.identityDocument
+        ? [...previousSubmissions, existingInfo.identityDocument]
+        : previousSubmissions,
     };
 
     await prisma.user.update({
@@ -330,6 +380,34 @@ export class PersonalInfoService {
     });
 
     await invalidateUserCache(userId);
+    const submission = updatedInfo.identityDocument;
+    await Promise.all([
+      notificationService.create({
+        userId,
+        type: NotificationType.SYSTEM,
+        title: "Identity document submitted",
+        message: "Your identity document has been submitted successfully. Our team will review it and notify you once the verification process is complete.",
+        entityId: submission.submissionId,
+        entityType: "identity_verification",
+        link: "/profile/tab/account_settings",
+        metadata: { status: "PENDING_REVIEW" },
+        deduplicationKey: `identity-submitted:${submission.submissionId}`,
+      }),
+      notificationService.notifyAdmins({
+        eventKey: `identity-submitted:${submission.submissionId}`,
+        type: NotificationType.SYSTEM,
+        title: "Identity verification requires review",
+        message: "A user submitted an identity document for review.",
+        entityId: userId,
+        entityType: "identity_verification",
+        link: "/admin/users",
+        metadata: { submissionId: submission.submissionId },
+      }),
+    ]).catch((error) => {
+      // The document submission is durable even if notification delivery is
+      // unavailable; the transactional outbox and admin queue remain usable.
+      console.warn("[identity-verification] submission notification could not be queued", error);
+    });
     return this.getPersonalInfo(userId);
   }
 

@@ -1,9 +1,15 @@
+"use client";
+
+import { useLanguage } from "@/lib/i18n/language-context";
+
 /** Matches the two-column Homyz login/sign-up page layout (`HomyzAuthForm`) across all viewports. */
 export function AuthPageSkeleton() {
+  const { t } = useLanguage();
+
   return (
     <div
       aria-busy="true"
-      aria-label="Loading login or sign-up page"
+      aria-label={t("auth_loading_page_aria", "Loading login or sign-up page")}
       className="account-page flex min-h-screen w-full flex-col overflow-x-hidden bg-white font-sans text-[#1F1F1F]"
     >
       {/* Top header placeholder matching UnifiedGuestHeader footprint */}

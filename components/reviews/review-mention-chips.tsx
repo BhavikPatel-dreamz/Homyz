@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState, useEffect } from "react";
+import { useLanguage } from "@/lib/i18n/language-context";
 import type { ReviewMention } from "@/services/review.service";
 import { ReviewIcon, getMentionIconName } from "./review-icon";
 
@@ -17,6 +18,7 @@ export function ReviewMentionChips({
   onSelectMention,
   className = "",
 }: ReviewMentionChipsProps) {
+  const { t } = useLanguage();
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const [canScrollLeft, setCanScrollLeft] = useState(false);
   const [canScrollRight, setCanScrollRight] = useState(false);
@@ -53,12 +55,12 @@ export function ReviewMentionChips({
   if (!mentions || mentions.length === 0) return null;
 
   return (
-    <div className={`relative flex items-center ${className}`} aria-label="Guest mentions">
+    <div className={`relative flex items-center ${className}`} aria-label={t("reviews_guest_mentions_aria", "Guest mentions")}>
       {canScrollLeft && (
         <button
           type="button"
           onClick={() => scroll("left")}
-          aria-label="Scroll mentions left"
+          aria-label={t("reviews_scroll_mentions_left_aria", "Scroll mentions left")}
           className="absolute left-0 z-10 flex size-8 -translate-x-2 items-center justify-center rounded-full border border-zinc-200 bg-white shadow-md transition-transform hover:scale-105"
         >
           <ReviewIcon name="chevronLeft" className="size-4 text-zinc-700" />
@@ -111,7 +113,7 @@ export function ReviewMentionChips({
         <button
           type="button"
           onClick={() => scroll("right")}
-          aria-label="Scroll mentions right"
+          aria-label={t("reviews_scroll_mentions_right_aria", "Scroll mentions right")}
           className="absolute right-0 z-10 flex size-8 translate-x-2 items-center justify-center rounded-full border border-zinc-200 bg-white shadow-md transition-transform hover:scale-105"
         >
           <ReviewIcon name="chevronRight" className="size-4 text-zinc-700" />

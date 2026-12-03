@@ -38,6 +38,7 @@ const ChevronRight = ({ className }: { className?: string }) => (
 );
 import type { TravelPhotoDTO } from "@/types/travel";
 import { toast } from "@/components/ui/toast";
+import { useLanguage } from "@/lib/i18n/language-context";
 
 interface TravelDestinationStoryModalProps {
   country: string;
@@ -60,6 +61,7 @@ export function TravelDestinationStoryModal({
   onUploadPhotos,
   onManageTrips,
 }: TravelDestinationStoryModalProps) {
+  const { t } = useLanguage();
   const [photos, setPhotos] = useState<TravelPhotoDTO[]>([]);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [loading, setLoading] = useState(false);
@@ -86,7 +88,7 @@ export function TravelDestinationStoryModal({
       if (userId) params.set("userId", userId);
       const res = await fetch(`/api/v1/travel-media/photos?${params}`);
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Failed to load photos");
+      if (!res.ok) throw new Error(data.error || t("travel_story_load_error", "Failed to load photos"));
       if (requestId !== requestIdRef.current) return;
       const receivedPhotos = data.photos || [];
       photosCacheRef.current.set(cacheKey, receivedPhotos);
@@ -97,18 +99,18 @@ export function TravelDestinationStoryModal({
       toast.error(
         err instanceof Error
           ? err.message
-          : "Unable to load destination photos",
+          : t("travel_story_load_dest_error", "Unable to load destination photos"),
       );
       setPhotos([]);
       setError(
         err instanceof Error
           ? err.message
-          : "Unable to load destination photos",
+          : t("travel_story_load_dest_error", "Unable to load destination photos"),
       );
     } finally {
       if (requestId === requestIdRef.current) setLoading(false);
     }
-  }, [country, isOpen, reloadKey, userId]);
+  }, [country, isOpen, reloadKey, t, userId]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => void loadPhotos(), 0);
@@ -157,13 +159,13 @@ export function TravelDestinationStoryModal({
       className="fixed inset-0 z-[9999] bg-black/90 flex items-center justify-center"
       role="dialog"
       aria-modal="true"
-      aria-label={`${country} travel story`}
+      aria-label={t("travel_story_modal_aria", { country }, `${country} travel story`)}
     >
       <button
         type="button"
         onClick={onClose}
         className="absolute top-4 right-4 z-10 p-2 rounded-full bg-white/10 text-white hover:bg-white/20"
-        aria-label="Close"
+        aria-label={t("host_close", "Close")}
       >
         <X className="w-5 h-5" />
       </button>
@@ -181,15 +183,15 @@ export function TravelDestinationStoryModal({
         </div>
       )}
       {loading ? (
-        <div className="text-white/80 text-sm">Loading...</div>
+        <div className="text-white/80 text-sm">{t("common_loading", "Loading...")}</div>
       ) : photos.length === 0 ? (
         <div className="w-full max-w-sm px-6 text-center text-white">
           <div className="mx-auto flex size-14 items-center justify-center rounded-full bg-white/10 text-2xl">
             ✈️
           </div>
-          <h2 className="mt-4 text-lg font-medium">No travel photos yet</h2>
+          <h2 className="mt-4 text-lg font-medium">{t("travel_no_photos_yet", "No travel photos yet")}</h2>
           <p className="mt-2 text-sm leading-relaxed text-white/70">
-            {error || "You haven't added any photos for this destination."}
+            {error || t("travel_story_empty_desc", "You haven't added any photos for this destination.")}
           </p>
           {isOwner && (
             <div className="mt-6 flex flex-wrap justify-center gap-3">
@@ -199,7 +201,7 @@ export function TravelDestinationStoryModal({
                   onClick={() => onUploadPhotos(country)}
                   className="rounded-full bg-white px-4 py-2 text-xs font-medium text-zinc-900 transition hover:bg-zinc-200"
                 >
-                  Upload Photos
+                  {t("travel_story_upload_btn", "Upload Photos")}
                 </button>
               )}
               
@@ -218,7 +220,7 @@ export function TravelDestinationStoryModal({
             <button
               type="button"
               onClick={goPrevious}
-              aria-label="Previous destination photo"
+              aria-label={t("travel_story_prev_photo_aria", "Previous destination photo")}
               className="absolute left-2 p-2 rounded-full bg-white/10 text-white hover:bg-white/20"
             >
               <ChevronLeft className="w-6 h-6" />
@@ -238,7 +240,7 @@ export function TravelDestinationStoryModal({
             <button
               type="button"
               onClick={goNext}
-              aria-label="Next destination photo"
+              aria-label={t("travel_story_next_photo_aria", "Next destination photo")}
               className="absolute right-2 p-2 rounded-full bg-white/10 text-white hover:bg-white/20"
             >
               <ChevronRight className="w-6 h-6" />

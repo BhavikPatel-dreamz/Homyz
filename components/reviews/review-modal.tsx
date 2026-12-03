@@ -82,7 +82,7 @@ export function ReviewModal({
 
   const [loading, setLoading] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<{ key: string; fallback: string } | null>(null);
 
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
@@ -219,7 +219,7 @@ export function ReviewModal({
         setTotalFilteredCount(json.pagination.total);
       } catch (err: unknown) {
         if (err instanceof Error && err.name === "AbortError") return;
-        if (!ignore) setError("Unable to load reviews right now. Please try again.");
+        if (!ignore) setError({ key: "reviews_err_load_retry", fallback: "Unable to load reviews right now. Please try again." });
       } finally {
         if (!ignore) setLoading(false);
       }
@@ -271,7 +271,7 @@ export function ReviewModal({
       setTotalPages(json.pagination.totalPages);
       setTotalFilteredCount(json.pagination.total);
     } catch {
-      setError("Unable to load more reviews right now.");
+      setError({ key: "reviews_err_load_more", fallback: "Unable to load more reviews right now." });
     } finally {
       isFetchingRef.current = false;
       setLoadingMore(false);
@@ -442,7 +442,7 @@ export function ReviewModal({
                       <button
                         type="button"
                         onClick={() => handleMentionChange(null)}
-                        aria-label={`Remove ${selectedMention} filter`}
+                        aria-label={t("reviews_remove_mention_filter_aria", { topic: selectedMention }, "Remove {topic} filter")}
                         className="cursor-pointer hover:text-zinc-950"
                       >
                         <ReviewIcon name="close" className="size-3" />
@@ -459,7 +459,7 @@ export function ReviewModal({
                       <button
                         type="button"
                         onClick={() => handleRatingChange(null)}
-                        aria-label="Remove star rating filter"
+                        aria-label={t("reviews_remove_rating_filter_aria", "Remove star rating filter")}
                         className="cursor-pointer hover:text-zinc-300"
                       >
                         <ReviewIcon name="close" className="size-3" />
@@ -522,7 +522,7 @@ export function ReviewModal({
             >
               {error && (
                 <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">
-                  <p>{error}</p>
+                  <p>{t(error.key, error.fallback)}</p>
                   <button
                     type="button"
                     onClick={() => setRetryCount((c) => c + 1)}
@@ -535,7 +535,7 @@ export function ReviewModal({
 
               {loading && reviews.length === 0 ? (
                 // Skeletons for first page load
-                <div className="space-y-8 animate-pulse" aria-label="Loading reviews">
+                <div className="space-y-8 animate-pulse" aria-label={t("reviews_loading_aria", "Loading guest reviews")}>
                   {Array.from({ length: 4 }).map((_, i) => (
                     <div key={i} className="space-y-3 pb-6 border-b border-zinc-100">
                       <div className="flex items-center gap-3">

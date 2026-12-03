@@ -39,16 +39,16 @@ export function ReservationCard({
   const canReviewGuest = event.eventType === "completed" && !hasSubmittedReview;
   const reviewAvailabilityMessage =
     event.eventType === "cancelled"
-      ? "Reviews are unavailable for cancelled reservations"
+      ? t("host_today_review_unavail_cancelled", "Reviews are unavailable for cancelled reservations")
       : event.eventType === "pending"
-        ? "Review the guest after their stay is complete"
-        : "Guest review available after checkout";
+        ? t("host_today_review_after_stay", "Review the guest after their stay is complete")
+        : t("host_today_review_after_checkout", "Guest review available after checkout");
   const submittedReviewMessage =
     reviewStatus === "PUBLISHED"
-      ? "Review submitted"
+      ? t("host_today_review_submitted", "Review submitted")
       : reviewStatus === "PRIVATE"
-        ? "Review submitted · awaiting guest"
-        : "Review submitted";
+        ? t("host_today_review_submitted_awaiting", "Review submitted · awaiting guest")
+        : t("host_today_review_submitted", "Review submitted");
 
   const localizedTimeDisplay =
     event.timeDisplay === "Completed"
@@ -166,14 +166,18 @@ export function ReservationCard({
           {event.eventType === "pending" && (
             <div className="w-full border-t border-black/10 pt-3" onClick={(clickEvent) => clickEvent.stopPropagation()}>
               <p className="mb-2 text-center text-xs text-[#727272]">
-                Requested {new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(booking.createdAt))}
+                {t(
+                  "host_today_requested_at",
+                  { date: new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(booking.createdAt)) },
+                  `Requested ${new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(booking.createdAt))}`,
+                )}
                 {booking.totalPrice != null ? ` · ${formatPrice(booking.totalPrice, booking.currency || "SAR", 2)}` : ""}
               </p>
               <div className="grid grid-cols-2 gap-2">
-                <button type="button" disabled={actionLoading} onClick={onDecline} className="min-h-10 rounded-full border border-[#1F1F1F] px-3 text-xs font-medium hover:bg-zinc-100 disabled:opacity-50">Decline</button>
-                <button type="button" disabled={actionLoading} onClick={onAccept} className="min-h-10 rounded-full bg-[#1F1F1F] px-3 text-xs font-medium text-white hover:bg-zinc-700 disabled:opacity-50">{actionLoading ? "Saving…" : "Accept"}</button>
+                <button type="button" disabled={actionLoading} onClick={onDecline} className="min-h-10 rounded-full border border-[#1F1F1F] px-3 text-xs font-medium hover:bg-zinc-100 disabled:opacity-50">{t("messages_action_decline", "Decline")}</button>
+                <button type="button" disabled={actionLoading} onClick={onAccept} className="min-h-10 rounded-full bg-[#1F1F1F] px-3 text-xs font-medium text-white hover:bg-zinc-700 disabled:opacity-50">{actionLoading ? t("host_location_saving_button", "Saving…") : t("host_today_accept", "Accept")}</button>
               </div>
-              <button type="button" onClick={onSelect} className="mt-2 w-full text-xs font-medium underline underline-offset-2 hover:text-zinc-600">View details</button>
+              <button type="button" onClick={onSelect} className="mt-2 w-full text-xs font-medium underline underline-offset-2 hover:text-zinc-600">{t("profile_notif_view_details", "View details")}</button>
             </div>
           )}
 

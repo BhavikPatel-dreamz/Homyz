@@ -296,11 +296,11 @@ function SelectedPreviewCard({
             )}
           </div>
           <p className="text-sm text-[#727272] truncate">
-            {listing.city || listing.country || "Saudi Arabia"}
+            {listing.city || listing.country || t("listings_default_country", "Saudi Arabia")}
             {typeof listing.distanceKm === "number" ? t("listings_km_away", { distance: listing.distanceKm }, ` · ${listing.distanceKm} km away`) : ""}
           </p>
           <div className="text-xs font-medium text-zinc-950 mt-0.5">
-            {isFlexibleSearch ? `From ${formattedPrice}` : formattedPrice}
+            {isFlexibleSearch ? t("listings_from_price", { price: formattedPrice }, "From {price}") : formattedPrice}
             <span className="text-[10px] font-normal text-[#727272]">
               {isFlexibleSearch || selectedStayNights === 1 ? t("listings_per_night", " / night") : t("listings_for_nights", { count: selectedStayNights }, ` for ${selectedStayNights} nights`)}
             </span>
@@ -320,7 +320,7 @@ function SelectedPreviewCard({
                 e.stopPropagation();
                 trackGoogleMapsOpen(listing.id, "listing_marker_preview");
               }}
-              aria-label={`Open ${listing.title || "property"} location in Google Maps`}
+              aria-label={t("listings_open_location_maps_aria", { title: listing.title || t("listings_property_fallback", "property") }, "Open {title} location in Google Maps")}
               title={t("listings_open_google_maps", "Open in Google Maps")}
               className="h-7 w-7 rounded-full bg-zinc-100 hover:bg-zinc-200 flex items-center justify-center text-zinc-600 hover:text-[#1F1F1F] transition-colors cursor-pointer"
             >
@@ -422,6 +422,10 @@ export function ListingsResultsClient({
 }: ListingsResultsClientProps) {
   const { currency: selectedCurrency } = useCurrency();
   const { t } = useLanguage();
+  const tRef = useRef(t);
+  useEffect(() => {
+    tRef.current = t;
+  }, [t]);
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -1143,13 +1147,13 @@ export function ListingsResultsClient({
           setActiveErrorMessage(
             payload?.error?.details?.[0]?.message ||
             payload?.error?.message ||
-            "Something went wrong while searching. Please try again or clear your filters.",
+            tRef.current("listings_error_desc", "Something went wrong while searching. Please try again or clear your filters."),
           );
           setActiveStatus("error");
         }
       } catch (err: any) {
         if (err?.name === "AbortError" || requestSeq !== querySeqRef.current) return;
-        setActiveErrorMessage("Something went wrong while searching. Please try again or clear your filters.");
+        setActiveErrorMessage(tRef.current("listings_error_desc", "Something went wrong while searching. Please try again or clear your filters."));
         setActiveStatus("error");
       }
     },
@@ -1441,7 +1445,7 @@ export function ListingsResultsClient({
       <div className="flex items-center gap-3">
         <button
           type="button"
-          aria-label={`Decrease ${label}`}
+          aria-label={t("header_search_decrease_aria", { label }, "Decrease {label}")}
           disabled={value <= min}
           onClick={() => onChange(Math.max(min, value - 1))}
           className="flex h-8 w-8 items-center justify-center rounded-full border border-zinc-300 disabled:opacity-40 hover:bg-zinc-50"
@@ -1451,11 +1455,11 @@ export function ListingsResultsClient({
           </svg>
         </button>
         <span className="min-w-[1.5rem] text-center text-sm font-medium tabular-nums">
-          {value === 0 ? "Any" : value === max ? `${max}+` : value}
+          {value === 0 ? t("listings_any", "Any") : value === max ? `${max}+` : value}
         </span>
         <button
           type="button"
-          aria-label={`Increase ${label}`}
+          aria-label={t("header_search_increase_aria", { label }, "Increase {label}")}
           disabled={value >= max}
           onClick={() => onChange(Math.min(max, value + 1))}
           className="flex h-8 w-8 items-center justify-center rounded-full border border-zinc-300 disabled:opacity-40 hover:bg-zinc-50"
@@ -1487,13 +1491,29 @@ export function ListingsResultsClient({
         <section className="mb-5 min-h-40 overflow-hidden rounded-2xl border border-zinc-200 bg-zinc-50 sm:flex sm:min-h-44">
           {campaign.coverImageUrl && <img src={campaign.coverImageUrl} alt={campaign.coverImageAlt} className="h-40 w-full shrink-0 object-cover sm:h-44 sm:w-72" />}
           <div className="flex flex-1 flex-col justify-center p-4 sm:p-5">
-            {campaign.promotionalLabel && <p className="w-fit rounded-full px-2 py-1 text-xs font-semibold uppercase tracking-wide" style={{ backgroundColor: campaign.appearance.badgeBackgroundColor, color: campaign.appearance.badgeTextColor }}>{campaign.promotionalLabel}</p>}
-            <h1 className="mt-1 text-xl font-semibold tracking-tight" style={{ color: campaign.appearance.headlineColor === "#FFFFFF" ? "#18181B" : campaign.appearance.headlineColor }}>{campaign.heading}</h1>
+            {campaign.promotionalLabel && <p className="w-fit rounded-full px-2 py-1 text-xs font-medium uppercase tracking-wide" style={{ backgroundColor: campaign.appearance.badgeBackgroundColor, color: campaign.appearance.badgeTextColor }}>{campaign.promotionalLabel}</p>}
+            <h1 className="mt-1 text-xl font-medium tracking-tight" style={{ color: campaign.appearance.headlineColor === "#FFFFFF" ? "#18181B" : campaign.appearance.headlineColor }}>{campaign.heading}</h1>
             {campaign.subtitle && <p className="mt-1 text-sm" style={{ color: campaign.appearance.subtitleColor === "#FFFFFF" ? "#3F3F46" : campaign.appearance.subtitleColor }}>{campaign.subtitle}</p>}
             {(campaign.description || campaign.offerDescription) && <p className="mt-1 text-sm" style={{ color: campaign.appearance.descriptionColor === "#FFFFFF" ? "#52525B" : campaign.appearance.descriptionColor }}>{campaign.description || campaign.offerDescription}</p>}
             {campaign.offerDescription && campaign.subtitle && <p className="mt-1 text-xs font-medium text-emerald-700">{campaign.offerDescription}</p>}
-            {campaign.campaignType === "COUPON" && campaign.couponCode && <p className="mt-2 text-xs font-medium text-emerald-700">Coupon: <span className="font-mono tracking-wide">{campaign.couponCode}</span> · Applied automatically at checkout when eligible.</p>}
-            {campaign.minStayNights ? <p className="mt-1 text-xs text-zinc-500">Minimum stay: {campaign.minStayNights} nights.</p> : null}
+            {campaign.campaignType === "COUPON" && campaign.couponCode && (() => {
+              const couponTemplate = t("listings_campaign_coupon_notice", { code: "___CODE___" }, "Coupon: ___CODE___ · Applied automatically at checkout when eligible.");
+              const [couponPrefix, couponSuffix] = couponTemplate.split("___CODE___");
+              return (
+                <p className="mt-2 text-xs font-medium text-emerald-700">
+                  {couponPrefix}
+                  <span className="font-mono tracking-wide">{campaign.couponCode}</span>
+                  {couponSuffix}
+                </p>
+              );
+            })()}
+            {campaign.minStayNights ? (
+              <p className="mt-1 text-xs text-zinc-500">
+                {campaign.minStayNights === 1
+                  ? t("listings_campaign_min_stay_one", { count: campaign.minStayNights }, "Minimum stay: {count} night.")
+                  : t("listings_campaign_min_stay_many", { count: campaign.minStayNights }, "Minimum stay: {count} nights.")}
+              </p>
+            ) : null}
           </div>
         </section>
       )}
@@ -1579,7 +1599,7 @@ export function ListingsResultsClient({
                       executeFilterQuery({ minPrice: null, maxPrice: null });
                     }}
                     className="flex h-[32px] sm:h-[34px] items-center justify-center gap-1.5 rounded-full bg-[#1f1f1f] text-white text-[12px] sm:text-[13px] font-normal px-3 sm:px-3.5 hover:bg-[#727272] transition-all shrink-0 cursor-pointer whitespace-nowrap"
-                    aria-label={`Remove ${appliedPriceChipLabel} filter`}
+                    aria-label={t("listings_remove_filter_aria", { label: appliedPriceChipLabel }, "Remove {label} filter")}
                   >
                     <span>{appliedPriceChipLabel}</span>
                     <span className="text-zinc-300 hover:text-white font-normal text-[11px] ml-0.5" aria-hidden="true">✕</span>
@@ -1594,7 +1614,7 @@ export function ListingsResultsClient({
                       executeFilterQuery({ featured: null });
                     }}
                     className="flex h-[32px] sm:h-[34px] items-center justify-center gap-1.5 rounded-full bg-[#1f1f1f] text-white text-[12px] sm:text-[13px] font-normal px-3 sm:px-3.5 hover:bg-[#727272] transition-all shrink-0 cursor-pointer whitespace-nowrap"
-                    aria-label="Clear featured filter"
+                    aria-label={t("listings_clear_featured_filter_aria", "Clear featured filter")}
                   >
                     <span>✨ {t("listings_guest_favourite", "Featured")}</span>
                     <span className="text-zinc-300 hover:text-white font-normal text-[11px] ml-0.5">✕</span>
@@ -1607,7 +1627,7 @@ export function ListingsResultsClient({
                     type="button"
                     onClick={() => executeFilterQuery({ bedrooms: null })}
                     className="flex h-[32px] sm:h-[34px] items-center justify-center gap-1.5 rounded-full bg-[#1f1f1f] text-white text-[12px] sm:text-[13px] font-normal px-3 sm:px-3.5 hover:bg-[#727272] transition-all shrink-0 cursor-pointer whitespace-nowrap"
-                    aria-label={`Remove ${effFilters.bedrooms}+ bedrooms filter`}
+                    aria-label={t("listings_remove_bedrooms_filter_aria", { count: effFilters.bedrooms }, "Remove {count}+ bedrooms filter")}
                   >
                     <span>{`${effFilters.bedrooms}+ ${t("listings_bedrooms", "bedrooms").toLowerCase()}`}</span>
                     <span className="text-zinc-300 hover:text-white font-normal text-[11px] ml-0.5" aria-hidden="true">✕</span>
@@ -1620,7 +1640,7 @@ export function ListingsResultsClient({
                     type="button"
                     onClick={() => executeFilterQuery({ beds: null })}
                     className="flex h-[32px] sm:h-[34px] items-center justify-center gap-1.5 rounded-full bg-[#1f1f1f] text-white text-[12px] sm:text-[13px] font-normal px-3 sm:px-3.5 hover:bg-[#727272] transition-all shrink-0 cursor-pointer whitespace-nowrap"
-                    aria-label={`Remove ${effFilters.beds}+ beds filter`}
+                    aria-label={t("listings_remove_beds_filter_aria", { count: effFilters.beds }, "Remove {count}+ beds filter")}
                   >
                     <span>{`${effFilters.beds}+ ${t("listings_beds", "beds").toLowerCase()}`}</span>
                     <span className="text-zinc-300 hover:text-white font-normal text-[11px] ml-0.5" aria-hidden="true">✕</span>
@@ -1633,7 +1653,7 @@ export function ListingsResultsClient({
                     type="button"
                     onClick={() => executeFilterQuery({ listingType: null })}
                     className="flex h-[32px] sm:h-[34px] items-center justify-center gap-1.5 rounded-full bg-[#1f1f1f] text-white text-[12px] sm:text-[13px] font-normal px-3 sm:px-3.5 hover:bg-[#727272] transition-all shrink-0 cursor-pointer whitespace-nowrap"
-                    aria-label="Remove type of place filter"
+                    aria-label={t("listings_remove_place_type_filter_aria", "Remove type of place filter")}
                   >
                     <span>
                       {getListingTypeLabel(effFilters.listingType, t)}
@@ -1932,7 +1952,7 @@ export function ListingsResultsClient({
 
               {totalPages > 1 && (
                 <nav
-                  aria-label="Property search pagination"
+                  aria-label={t("listings_pagination_aria", "Property search pagination")}
                   className="mt-8 flex flex-wrap items-center justify-center gap-2 border-t border-zinc-100 pt-6 text-xs"
                 >
                   {(() => {
@@ -1955,7 +1975,7 @@ export function ListingsResultsClient({
                             href={buildPageHref(currentPage - 1)}
                             className="rounded-lg border border-zinc-200 px-3 py-1.5 font-medium text-zinc-700 hover:bg-zinc-50"
                           >
-                            Previous
+                            {t("listings_pagination_previous", "Previous")}
                           </Link>
                         )}
                         {pageNumbers.map((pageNum) => (
@@ -1977,7 +1997,7 @@ export function ListingsResultsClient({
                             href={buildPageHref(currentPage + 1)}
                             className="rounded-lg border border-zinc-200 px-3 py-1.5 font-medium text-zinc-700 hover:bg-zinc-50"
                           >
-                            Next
+                            {t("host_next", "Next")}
                           </Link>
                         )}
                       </>

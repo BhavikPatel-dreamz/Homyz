@@ -131,7 +131,7 @@ export function CoHostInvitationAcceptance({ token }: { token: string }) {
                 </div>
               ) : (
                 <>
-                  <ol className="mt-7 space-y-3" aria-label="How to accept your invitation">
+                  <ol className="mt-7 space-y-3" aria-label={t("cohost_inv_steps_aria", "How to accept your invitation")}>
                     <li className="flex gap-3 rounded-2xl border border-zinc-200 bg-[#FAFAFA] p-4">
                       <span className="grid size-6 shrink-0 place-items-center rounded-full bg-[#1F1F1F] text-xs font-medium text-white">1</span>
                       <div>
@@ -162,7 +162,11 @@ export function CoHostInvitationAcceptance({ token }: { token: string }) {
                       {isSignedIn && (
                         <>
                           <p className="mt-2 text-xs leading-5 text-rose-700">
-                            You&apos;re currently signed in as {session?.user?.email || "another Homyz account"}. Sign out, then sign in or create an account with the invited contact details.
+                            {t(
+                              "cohost_inv_signed_in_as",
+                              { account: session?.user?.email || t("cohost_inv_another_account", "another Homyz account") },
+                              `You're currently signed in as ${session?.user?.email || "another Homyz account"}. Sign out, then sign in or create an account with the invited contact details.`
+                            )}
                           </p>
                           <button
                             type="button"
@@ -179,7 +183,7 @@ export function CoHostInvitationAcceptance({ token }: { token: string }) {
 
                   <div className="mt-7">
                     {status === "loading" ? (
-                      <div className="h-12 w-44 animate-pulse rounded-full bg-zinc-200" aria-label="Checking sign-in status" />
+                      <div className="h-12 w-44 animate-pulse rounded-full bg-zinc-200" aria-label={t("cohost_inv_checking_signin_aria", "Checking sign-in status")} />
                     ) : isSignedIn ? (
                       <button
                         type="button"

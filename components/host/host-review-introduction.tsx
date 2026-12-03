@@ -4,13 +4,11 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { StarRating } from "@/components/reviews/star-rating";
+import { useLanguage } from "@/lib/i18n/language-context";
 import {
   CLEANLINESS_FEEDBACK_TAGS,
-  CLEANLINESS_RATING_LABELS,
   COMMUNICATION_FEEDBACK_TAGS,
-  COMMUNICATION_RATING_LABELS,
   HOST_PUBLIC_REVIEW_MAX_LENGTH,
-  HOUSE_RULES_RATING_LABELS,
   HOST_PRIVATE_NOTE_MAX_LENGTH,
   isCleanlinessFeedbackTag,
   isCommunicationFeedbackTag,
@@ -109,16 +107,19 @@ function FeedbackTagSelector<Tag extends string>({
   tags,
   selectedTags,
   onToggle,
+  getTagLabel,
 }: {
   label: string;
   tags: readonly Tag[];
   selectedTags: readonly Tag[];
   onToggle: (tag: Tag) => void;
+  getTagLabel?: (tag: Tag) => string;
 }) {
+  const { t } = useLanguage();
   return (
     <div className="mt-8 text-left sm:text-center">
       <h2 className="text-lg sm:text-2xl font-medium text-[#1F1F1F] text-left sm:text-center">
-        Tell them what went well
+        {t("host_guest_review_tags_heading", "Tell them what went well")}
       </h2>
       <div className="mt-4 sm:mt-5 flex flex-wrap items-center justify-start sm:justify-center gap-2 sm:gap-3" aria-label={label}>
         {tags.map((tag) => {
@@ -134,7 +135,7 @@ function FeedbackTagSelector<Tag extends string>({
                 : "border border-white bg-white text-[#1F1F1F] shadow-[0_2px_4px_rgba(0,0,0,0.25)] hover:bg-[#E9EBFF]"
                 }`}
             >
-              {tag}
+              {getTagLabel ? getTagLabel(tag) : tag}
             </button>
           );
         })}
@@ -150,6 +151,7 @@ export function HostReviewIntroduction({
   context: HostReviewContext;
   returnHref: string;
 }) {
+  const { t } = useLanguage();
   const router = useRouter();
   const draftKey = `homyz:host-review-draft:${context.hostId}:${context.bookingId}`;
   const [draft, setDraft] = useState(() => initialDraft(context));
@@ -165,6 +167,59 @@ export function HostReviewIntroduction({
   const privateNoteValid = isHostPrivateNoteText(draft.privateNote);
   const TOTAL_REVIEW_SEGMENTS = 6;
   const activePillsCount = Math.min(TOTAL_REVIEW_SEGMENTS, Math.max(1, step));
+
+  const cleanlinessRatingLabels = [
+    "",
+    t("host_guest_review_clean_1", "Very poor"),
+    t("host_guest_review_clean_2", "Below expectations"),
+    t("host_guest_review_clean_3", "Acceptable"),
+    t("host_guest_review_clean_4", "Clean"),
+    t("host_guest_review_clean_5", "Extremely clean"),
+  ] as const;
+
+  const houseRulesRatingLabels = [
+    "",
+    t("host_guest_review_rules_1", "Did not follow rules"),
+    t("host_guest_review_rules_2", "Rarely followed rules"),
+    t("host_guest_review_rules_3", "Followed some rules"),
+    t("host_guest_review_rules_4", "Followed most rules"),
+    t("host_guest_review_rules_5", "Followed all rules"),
+  ] as const;
+
+  const communicationRatingLabels = [
+    "",
+    t("host_guest_review_comm_1", "Very poorly"),
+    t("host_guest_review_comm_2", "Not very well"),
+    t("host_guest_review_comm_3", "Adequately"),
+    t("host_guest_review_comm_4", "Very well"),
+    t("host_guest_review_comm_5", "Extremely well"),
+  ] as const;
+
+  const getCleanlinessTagLabel = (tag: (typeof CLEANLINESS_FEEDBACK_TAGS)[number]) => {
+    switch (tag) {
+      case "Neat & tidy":
+        return t("host_guest_review_tag_neat", "Neat & tidy");
+      case "Took care of the garbage":
+        return t("host_guest_review_tag_garbage", "Took care of the garbage");
+      case "Kept in good condition":
+        return t("host_guest_review_tag_condition", "Kept in good condition");
+      case "Something else":
+        return t("host_guest_review_tag_other", "Something else");
+    }
+  };
+
+  const getCommunicationTagLabel = (tag: (typeof COMMUNICATION_FEEDBACK_TAGS)[number]) => {
+    switch (tag) {
+      case "Helpful messages":
+        return t("host_guest_review_tag_helpful", "Helpful messages");
+      case "Always responded":
+        return t("host_guest_review_tag_responded", "Always responded");
+      case "Respectful":
+        return t("host_guest_review_tag_respectful", "Respectful");
+      case "Something else":
+        return t("host_guest_review_tag_other", "Something else");
+    }
+  };
 
   useEffect(() => {
     const restoreId = window.setTimeout(() => {
@@ -300,7 +355,7 @@ export function HostReviewIntroduction({
           setIsSubmitted(true);
           return;
         }
-        setSubmitError(payload?.error?.message || payload?.message || "Unable to submit your review right now.");
+        setSubmitError(payload?.error?.message || payload?.message || t("review_err_default", "Unable to submit your review right now."));
         return;
       }
 
@@ -313,7 +368,7 @@ export function HostReviewIntroduction({
       }
       setIsSubmitted(true);
     } catch {
-      setSubmitError("Network error. Please check your connection and try again.");
+      setSubmitError(t("host_guest_review_err_network", "Network error. Please check your connection and try again."));
     } finally {
       setIsSubmitting(false);
     }
@@ -326,17 +381,21 @@ export function HostReviewIntroduction({
           ✓
         </span>
         <h1 className="mt-4">
-          Review submitted
+          {t("host_today_review_submitted", "Review submitted")}
         </h1>
         <p className="mt-3 text-base leading-6 text-[#727272]">
-          Thank you for sharing your feedback about {context.guest.name}. Your review has been saved and submitted successfully.
+          {t(
+            "host_guest_review_submitted_desc",
+            { name: context.guest.name },
+            `Thank you for sharing your feedback about ${context.guest.name}. Your review has been saved and submitted successfully.`,
+          )}
         </p>
         <div className="mt-8 flex justify-center">
           <Link
             href={returnHref}
             className="inline-flex min-h-11 items-center justify-center rounded-xl bg-[#1F1F1F] px-6 text-sm font-medium text-white transition-colors hover:bg-zinc-700"
           >
-            Back to reservations
+            {t("host_booking_details_back", "Back to reservations")}
           </Link>
         </div>
       </section>
@@ -362,8 +421,8 @@ export function HostReviewIntroduction({
                 disabled={isSubmitting}
                 onClick={goBack}
                 className="inline-flex size-9 items-center justify-center rounded-full border border-zinc-200 bg-[#F3F4F6] text-[#1F1F1F] transition-colors hover:bg-zinc-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-900"
-                aria-label="Back to reservations"
-                title="Back to reservations"
+                aria-label={t("host_booking_details_back", "Back to reservations")}
+                title={t("host_booking_details_back", "Back to reservations")}
               >
                 <svg className="size-3.5" fill="none" stroke="currentColor" strokeWidth={2.5} viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5" />
@@ -373,7 +432,7 @@ export function HostReviewIntroduction({
 
             {/* Desktop step counter */}
             <p className="hidden sm:block w-fit mx-auto text-center md:text-base text-sm font-normal text-[#1f1f1f] bg-[#DDDDDE] rounded-full px-4 py-3">
-              Step 1 of {REVIEW_STEPS.length}
+              {t("review_step_indicator", { current: 1, total: REVIEW_STEPS.length }, `Step 1 of ${REVIEW_STEPS.length}`)}
             </p>
 
             {/* Title matching Figma */}
@@ -381,14 +440,14 @@ export function HostReviewIntroduction({
               id="host-review-step-title"
               className="mt-6 sm:mt-6 text-center text-2xl sm:text-4xl md:text-[44px] lg:text-[48px] font-medium leading-tight sm:leading-[1.15] tracking-tight"
             >
-              <span className="block text-[#727272]">Write a review for</span>
+              <span className="block text-[#727272]">{t("host_guest_review_intro_title", "Write a review for")}</span>
               <span className="mt-2 sm:mt-1.5 block font-medium text-[#1F1F1F]">{context.guest.name}</span>
             </h1>
 
             {/* Description matching Figma */}
             <div className="mx-auto mt-6 max-w-[342px] sm:max-w-[619px] text-center text-sm sm:text-base leading-relaxed text-[#727272]">
-              <p>Honest feedback helps other hosts assess guest reliability and strengthens trust across Homyz.</p>
-              <p className="mt-2">Some submitted feedback will be shared with the guest and other hosts.</p>
+              <p>{t("host_guest_review_intro_desc_1", "Honest feedback helps other hosts assess guest reliability and strengthens trust across Homyz.")}</p>
+              <p className="mt-2">{t("host_guest_review_intro_desc_2", "Some submitted feedback will be shared with the guest and other hosts.")}</p>
             </div>
 
             {/* Desktop action buttons: side-by-side Back + Continue */}
@@ -399,14 +458,14 @@ export function HostReviewIntroduction({
                 onClick={goBack}
                 className="inline-flex h-[48px] items-center justify-center rounded-full border border-[#1F1F1F] px-8 sm:text-base text-sm font-normal text-[#1F1F1F] transition-colors duration-300 hover:bg-[#1F1F1F] hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
               >
-                Back
+                {t("review_btn_back", "Back")}
               </button>
               <button
                 type="button"
                 onClick={continueReview}
                 className="inline-flex h-[48px] items-center justify-center rounded-full bg-[#1F1F1F] px-10 py-3.5 sm:text-base text-sm font-normal text-white hover:text-[#1f1f1f] transition-colors duration-300 hover:bg-[#FCDF9C]"
               >
-                Continue
+                {t("review_btn_continue", "Continue")}
               </button>
             </div>
           </div>
@@ -418,7 +477,7 @@ export function HostReviewIntroduction({
               onClick={continueReview}
               className="inline-flex h-[48px] w-full items-center justify-center rounded-full bg-[#1F1F1F] px-6 sm:text-base text-sm font-normal text-white transition-colors duration-300 hover:bg-[#FCDF9C] focus-visible:outline-none"
             >
-              Continue
+              {t("review_btn_continue", "Continue")}
             </button>
           </div>
         </section>
@@ -431,8 +490,8 @@ export function HostReviewIntroduction({
               disabled={isSubmitting}
               onClick={goBack}
               className="inline-flex size-9 items-center justify-center rounded-full border border-zinc-200 bg-[#F3F4F6] text-[#1F1F1F] transition-colors hover:bg-zinc-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-900"
-              aria-label="Previous step"
-              title="Previous step"
+              aria-label={t("host_guest_review_prev_step", "Previous step")}
+              title={t("host_guest_review_prev_step", "Previous step")}
             >
               <svg className="size-3.5" fill="none" stroke="currentColor" strokeWidth={2.5} viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5" />
@@ -443,63 +502,112 @@ export function HostReviewIntroduction({
           <section className="flex flex-1 min-h-[calc(100dvh-12rem)] sm:min-h-[460px] flex-col justify-between sm:justify-center" aria-labelledby="host-review-step-title">
             <div className="mx-auto flex w-full max-w-[490px] flex-1 flex-col md:justify-center justify-baseline text-left sm:text-center">
                 <p className="hidden sm:block w-fit mx-auto text-center md:text-base text-sm font-normal text-[#1f1f1f] bg-[#DDDDDE] rounded-full px-4 md:py-3 py-2">
-                Step {step + 1} of {REVIEW_STEPS.length}
+                {t("review_step_indicator", { current: step + 1, total: REVIEW_STEPS.length }, `Step ${step + 1} of ${REVIEW_STEPS.length}`)}
               </p>
               {step === 1 && (
                 <>
-                  <h1 id="host-review-step-title" className="mt-6 sm:mt-6 text-left sm:text-center text-2xl sm:text-4xl md:text-[44px] lg:text-[48px] font-medium leading-tight sm:leading-[1.2] tracking-tight">How clean did <span className="capitalize">&ldquo;{context.guest.name}&rdquo;</span> leave your place?</h1>
-                  <p className="mt-2 text-sm sm:text-base leading-relaxed text-[#727272] text-left sm:text-center font-normal">We&apos;ll share this with &ldquo;{context.guest.name}&rdquo; and other Hosts.</p>
-                  <StarRating value={draft.cleanlinessRating} onChange={(cleanlinessRating) => setDraft((current) => ({ ...current, cleanlinessRating }))} label={`Cleanliness rating for ${context.guest.name}`} ratingLabels={CLEANLINESS_RATING_LABELS} />
+                  <h1 id="host-review-step-title" className="mt-6 sm:mt-6 text-left sm:text-center text-2xl sm:text-4xl md:text-[44px] lg:text-[48px] font-medium leading-tight sm:leading-[1.2] tracking-tight">
+                    {t(
+                      "host_guest_review_cleanliness_title",
+                      { name: context.guest.name },
+                      `How clean did “${context.guest.name}” leave your place?`,
+                    )}
+                  </h1>
+                  <p className="mt-2 text-sm sm:text-base leading-relaxed text-[#727272] text-left sm:text-center font-normal">
+                    {t("host_guest_review_share_notice", { name: context.guest.name }, `We'll share this with “${context.guest.name}” and other Hosts.`)}
+                  </p>
+                  <StarRating
+                    value={draft.cleanlinessRating}
+                    onChange={(cleanlinessRating) => setDraft((current) => ({ ...current, cleanlinessRating }))}
+                    label={t("host_guest_review_cleanliness_aria", { name: context.guest.name }, `Cleanliness rating for ${context.guest.name}`)}
+                    ratingLabels={cleanlinessRatingLabels}
+                  />
                   {!cleanlinessValid && (
                     <p className="mt-2 text-left sm:text-center text-sm font-normal text-[#DF4557]" role="status">
-                      Please select a rating.
+                      {t("host_guest_review_select_rating", "Please select a rating.")}
                     </p>
                   )}
-                  <FeedbackTagSelector label="Cleanliness feedback tags" tags={CLEANLINESS_FEEDBACK_TAGS} selectedTags={draft.cleanlinessTags} onToggle={toggleCleanlinessTag} />
+                  <FeedbackTagSelector
+                    label={t("host_guest_review_cleanliness_tags_aria", "Cleanliness feedback tags")}
+                    tags={CLEANLINESS_FEEDBACK_TAGS}
+                    selectedTags={draft.cleanlinessTags}
+                    onToggle={toggleCleanlinessTag}
+                    getTagLabel={getCleanlinessTagLabel}
+                  />
                 </>
               )}
               {step === 2 && (
                 <>
-                  <h1 id="host-review-step-title" className="mt-6 sm:mt-6 text-left sm:text-center text-2xl sm:text-4xl md:text-[44px] lg:text-[48px] font-medium leading-tight sm:leading-[1.2] tracking-tight">How well did {context.guest.name} follow your house rules?</h1>
-                  <p className="mt-2 text-sm sm:text-base leading-relaxed text-[#727272] text-left sm:text-center font-normal">We&apos;ll share this with &ldquo;{context.guest.name}&rdquo; and other Hosts.</p>
-                  <StarRating value={draft.houseRulesRating} onChange={(houseRulesRating) => setDraft((current) => ({ ...current, houseRulesRating }))} label={`House rules rating for ${context.guest.name}`} ratingLabels={HOUSE_RULES_RATING_LABELS} />
+                  <h1 id="host-review-step-title" className="mt-6 sm:mt-6 text-left sm:text-center text-2xl sm:text-4xl md:text-[44px] lg:text-[48px] font-medium leading-tight sm:leading-[1.2] tracking-tight">
+                    {t("host_guest_review_rules_title", { name: context.guest.name }, `How well did ${context.guest.name} follow your house rules?`)}
+                  </h1>
+                  <p className="mt-2 text-sm sm:text-base leading-relaxed text-[#727272] text-left sm:text-center font-normal">
+                    {t("host_guest_review_share_notice", { name: context.guest.name }, `We'll share this with “${context.guest.name}” and other Hosts.`)}
+                  </p>
+                  <StarRating
+                    value={draft.houseRulesRating}
+                    onChange={(houseRulesRating) => setDraft((current) => ({ ...current, houseRulesRating }))}
+                    label={t("host_guest_review_rules_aria", { name: context.guest.name }, `House rules rating for ${context.guest.name}`)}
+                    ratingLabels={houseRulesRatingLabels}
+                  />
                   {!houseRulesValid && (
                     <p className="mt-2 text-left sm:text-center text-sm font-normal text-[#DF4557]" role="status">
-                      Please select a rating.
+                      {t("host_guest_review_select_rating", "Please select a rating.")}
                     </p>
                   )}
                 </>
               )}
               {step === 3 && (
                 <>
-                  <h1 id="host-review-step-title" className="mt-6 sm:mt-6 text-left sm:text-center text-2xl sm:text-4xl md:text-[44px] lg:text-[48px] font-medium leading-tight sm:leading-[1.2] tracking-tight">How well did {context.guest.name} communicate?</h1>
-                  <p className="mt-2 text-sm sm:text-base leading-relaxed text-[#727272] text-left sm:text-center font-normal">We&apos;ll share this with &ldquo;{context.guest.name}&rdquo; and other Hosts.</p>
-                  <StarRating value={draft.communicationRating} onChange={(communicationRating) => setDraft((current) => ({ ...current, communicationRating }))} label={`Communication rating for ${context.guest.name}`} ratingLabels={COMMUNICATION_RATING_LABELS} />
+                  <h1 id="host-review-step-title" className="mt-6 sm:mt-6 text-left sm:text-center text-2xl sm:text-4xl md:text-[44px] lg:text-[48px] font-medium leading-tight sm:leading-[1.2] tracking-tight">
+                    {t("host_guest_review_comm_title", { name: context.guest.name }, `How well did ${context.guest.name} communicate?`)}
+                  </h1>
+                  <p className="mt-2 text-sm sm:text-base leading-relaxed text-[#727272] text-left sm:text-center font-normal">
+                    {t("host_guest_review_share_notice", { name: context.guest.name }, `We'll share this with “${context.guest.name}” and other Hosts.`)}
+                  </p>
+                  <StarRating
+                    value={draft.communicationRating}
+                    onChange={(communicationRating) => setDraft((current) => ({ ...current, communicationRating }))}
+                    label={t("host_guest_review_comm_aria", { name: context.guest.name }, `Communication rating for ${context.guest.name}`)}
+                    ratingLabels={communicationRatingLabels}
+                  />
                   {!communicationValid && (
                     <p className="mt-2 text-left sm:text-center text-sm font-normal text-[#DF4557]" role="status">
-                      Please select a rating.
+                      {t("host_guest_review_select_rating", "Please select a rating.")}
                     </p>
                   )}
-                  <FeedbackTagSelector label="Communication feedback tags" tags={COMMUNICATION_FEEDBACK_TAGS} selectedTags={draft.communicationTags} onToggle={toggleCommunicationTag} />
+                  <FeedbackTagSelector
+                    label={t("host_guest_review_comm_tags_aria", "Communication feedback tags")}
+                    tags={COMMUNICATION_FEEDBACK_TAGS}
+                    selectedTags={draft.communicationTags}
+                    onToggle={toggleCommunicationTag}
+                    getTagLabel={getCommunicationTagLabel}
+                  />
                 </>
               )}
               {step === 4 && (
                 <>
-                  <h1 id="host-review-step-title" className="mt-6 sm:mt-6 text-left sm:text-center text-2xl sm:text-4xl md:text-[44px] lg:text-[48px] font-medium leading-tight sm:leading-[1.2] tracking-tight">Write a public review</h1>
-                  <p className="mt-2 sm:mt-3 md:text-center text-left text-sm sm:text-base leading-relaxed text-[#727272] font-normal">We&apos;ll share this with &ldquo;{context.guest.name}&rdquo; and other Hosts.</p>
+                  <h1 id="host-review-step-title" className="mt-6 sm:mt-6 text-left sm:text-center text-2xl sm:text-4xl md:text-[44px] lg:text-[48px] font-medium leading-tight sm:leading-[1.2] tracking-tight">
+                    {t("review_comment_title", "Write a public review")}
+                  </h1>
+                  <p className="mt-2 sm:mt-3 md:text-center text-left text-sm sm:text-base leading-relaxed text-[#727272] font-normal">
+                    {t("host_guest_review_share_notice", { name: context.guest.name }, `We'll share this with “${context.guest.name}” and other Hosts.`)}
+                  </p>
                   <div className="mx-auto mt-8 sm:mt-12 w-full max-w-[490px] rounded-lg sm:rounded-xl bg-[#F3F4F5] p-4 sm:px-6 text-left shadow-[0_2px_4px_rgb(0,0,0,0.25)]">
-                    <h2 className="text-lg font-medium text-[#1F1F1F]">Your review</h2>
+                    <h2 className="text-lg font-medium text-[#1F1F1F]">{t("host_guest_review_your_review", "Your review")}</h2>
                     <p className="mt-3 text-xs text-[#727272]" aria-live="polite">
-                      <span className="font-medium text-[#1F1F1F]">{HOST_PUBLIC_REVIEW_MAX_LENGTH - draft.publicReview.length}</span>/{HOST_PUBLIC_REVIEW_MAX_LENGTH} available
+                      <span className="font-medium text-[#1F1F1F]">{HOST_PUBLIC_REVIEW_MAX_LENGTH - draft.publicReview.length}</span>/{HOST_PUBLIC_REVIEW_MAX_LENGTH} {t("host_available", "available")}
                     </p>
                     <div className="mt-4 leading-0">
-                      <label htmlFor="host-public-review" className="sr-only">Public review of {context.guest.name}</label>
+                      <label htmlFor="host-public-review" className="sr-only">
+                        {t("host_guest_review_public_sr", { name: context.guest.name }, `Public review of ${context.guest.name}`)}
+                      </label>
                       <textarea
                         id="host-public-review"
                         value={draft.publicReview}
                         onChange={(event) => setDraft((current) => ({ ...current, publicReview: event.target.value.slice(0, HOST_PUBLIC_REVIEW_MAX_LENGTH) }))}
                         maxLength={HOST_PUBLIC_REVIEW_MAX_LENGTH}
-                        placeholder="Say a few words about your stay"
+                        placeholder={t("review_comment_ph", "Say a few words about your stay")}
                         className="min-h-[126px] sm:min-h-[150px] w-full resize-none rounded-lg bg-white p-3 sm:px-4 sm:py-3 text-sm sm:text-base font-normal leading-relaxed text-[#1F1F1F] outline-none placeholder:text-[#727272] border-0 focus:ring-0 focus-visible:outline-none"
                       />
                     </div>
@@ -508,11 +616,15 @@ export function HostReviewIntroduction({
               )}
               {step === 5 && (
                 <>
-                  <h1 id="host-review-step-title" className="mt-6 sm:mt-6 md:text-center text-left text-2xl sm:text-4xl md:text-[44px] lg:text-[48px] font-medium leading-tight sm:leading-[1.15] tracking-tight">Would you recommend {context.guest.name} to other hosts?</h1>
-                  <p className="mx-auto mt-4 text-base leading-6 text-[#727272] font-normal">Your recommendation helps other hosts evaluate this guest and strengthens trust across the community.</p>
+                  <h1 id="host-review-step-title" className="mt-6 sm:mt-6 md:text-center text-left text-2xl sm:text-4xl md:text-[44px] lg:text-[48px] font-medium leading-tight sm:leading-[1.15] tracking-tight">
+                    {t("host_guest_review_recommend_title", { name: context.guest.name }, `Would you recommend ${context.guest.name} to other hosts?`)}
+                  </h1>
+                  <p className="mx-auto mt-4 text-base leading-6 text-[#727272] font-normal">
+                    {t("host_guest_review_recommend_desc", "Your recommendation helps other hosts evaluate this guest and strengthens trust across the community.")}
+                  </p>
                   <div className="mx-auto mt-8 flex sm:flex-row flex-col w-full md:max-w-xs max-w-full justify-center gap-4"
                     role="radiogroup"
-                    aria-label={`Would you recommend ${context.guest.name} to other hosts?`}
+                    aria-label={t("host_guest_review_recommend_title", { name: context.guest.name }, `Would you recommend ${context.guest.name} to other hosts?`)}
                     onKeyDown={(e) => {
                       if (e.key === "ArrowRight" || e.key === "ArrowDown") {
                         e.preventDefault();
@@ -534,7 +646,7 @@ export function HostReviewIntroduction({
                         : "border-[#1F1F1F] bg-white text-[#1f1f1f] hover:text-white hover:border-[#1f1f1f] hover:bg-[#1f1f1f]"
                         }`}
                     >
-                      Yes
+                      {t("host_guest_review_yes", "Yes")}
                     </button>
                     <button
                       type="button"
@@ -547,26 +659,32 @@ export function HostReviewIntroduction({
                         : "border-[#1F1F1F] bg-white text-[#1f1f1f] hover:text-white hover:border-[#1f1f1f] hover:bg-[#1f1f1f]"
                         }`}
                     >
-                      No
+                      {t("host_guest_review_no", "No")}
                     </button>
                   </div>
                   {!recommendationValid && (
                     <p className="mt-3 text-center text-xs font-medium text-[#DF4557]" role="status">
-                      Please choose Yes or No.
+                      {t("host_guest_review_choose_yes_no", "Please choose Yes or No.")}
                     </p>
                   )}
                 </>
               )}
               {step === 6 && (
                 <>
-                  <h1 id="host-review-step-title" className="mt-6 sm:mt-6 text-center text-2xl sm:text-4xl md:text-[44px] lg:text-[48px] font-medium leading-tight sm:leading-[1.15] tracking-tight">Write a private note</h1>
-                  <p className="mx-auto mt-4 text-base leading-6 text-[#727272] font-normal">Is there anything else you&apos;d like to share with {context.guest.name}?</p>
+                  <h1 id="host-review-step-title" className="mt-6 sm:mt-6 text-center text-2xl sm:text-4xl md:text-[44px] lg:text-[48px] font-medium leading-tight sm:leading-[1.15] tracking-tight">
+                    {t("review_private_title", "Write a private note")}
+                  </h1>
+                  <p className="mx-auto mt-4 text-base leading-6 text-[#727272] font-normal">
+                    {t("host_guest_review_private_desc", { name: context.guest.name }, `Is there anything else you'd like to share with ${context.guest.name}?`)}
+                  </p>
                   <div className="mx-auto mt-8 sm:mt-12 w-full max-w-[490px] rounded-lg sm:rounded-xl bg-[#F3F4F5] p-4 sm:px-6 text-left shadow-[0_2px_4px_rgb(0,0,0,0.25)]">
-                    <h2 className="text-lg font-medium text-[#1F1F1F]">Your note</h2>
+                    <h2 className="text-lg font-medium text-[#1F1F1F]">{t("host_guest_review_your_note", "Your note")}</h2>
                     <p className="mt-3 text-xs text-[#727272]" aria-live="polite">
-                      <span className="font-medium text-[#1F1F1F]">{HOST_PUBLIC_REVIEW_MAX_LENGTH - draft.publicReview.length}</span>/{HOST_PUBLIC_REVIEW_MAX_LENGTH} available
+                      <span className="font-medium text-[#1F1F1F]">{HOST_PUBLIC_REVIEW_MAX_LENGTH - draft.publicReview.length}</span>/{HOST_PUBLIC_REVIEW_MAX_LENGTH} {t("host_available", "available")}
                     </p>
-                    <label htmlFor="host-private-note" className="sr-only">Private note to {context.guest.name}</label>
+                    <label htmlFor="host-private-note" className="sr-only">
+                      {t("host_guest_review_private_sr", { name: context.guest.name }, `Private note to ${context.guest.name}`)}
+                    </label>
                     <div className="mt-4 leading-0">
                       <textarea
                         id="host-private-note"
@@ -578,7 +696,7 @@ export function HostReviewIntroduction({
                           }))
                         }
                         maxLength={HOST_PRIVATE_NOTE_MAX_LENGTH}
-                        placeholder={`Share private feedback with ${context.guest.name} (optional)`}
+                        placeholder={t("host_guest_review_private_ph", { name: context.guest.name }, `Share private feedback with ${context.guest.name} (optional)`)}
                         className="min-h-[126px] sm:min-h-[150px] w-full resize-none rounded-lg bg-white p-3 sm:px-4 sm:py-3 text-sm sm:text-base font-normal leading-relaxed text-[#1F1F1F] outline-none placeholder:text-[#727272] border-0 focus:ring-0 focus-visible:outline-none"
                       />
                     </div>
@@ -590,9 +708,15 @@ export function HostReviewIntroduction({
               )}
               {step === 7 && (
                 <>
-                  <h1 id="host-review-step-title" className="mt-6 sm:mt-6 text-center text-2xl sm:text-4xl md:text-[44px] lg:text-[48px] font-medium leading-tight sm:leading-[1.15] tracking-tight">Submit review</h1>
-                  <p className="mx-auto mt-4 text-base leading-6 text-[#727272] font-normal">Please review your feedback before submitting.</p>
-                  <p className="mx-auto mt-2 text-sm leading-6 text-[#727272] font-normal">Once submitted, this review is final and cannot be edited. Your feedback helps other hosts make informed decisions.</p>
+                  <h1 id="host-review-step-title" className="mt-6 sm:mt-6 text-center text-2xl sm:text-4xl md:text-[44px] lg:text-[48px] font-medium leading-tight sm:leading-[1.15] tracking-tight">
+                    {t("host_guest_review_submit_title", "Submit review")}
+                  </h1>
+                  <p className="mx-auto mt-4 text-base leading-6 text-[#727272] font-normal">
+                    {t("host_guest_review_submit_desc_1", "Please review your feedback before submitting.")}
+                  </p>
+                  <p className="mx-auto mt-2 text-sm leading-6 text-[#727272] font-normal">
+                    {t("host_guest_review_submit_desc_2", "Once submitted, this review is final and cannot be edited. Your feedback helps other hosts make informed decisions.")}
+                  </p>
                   {submitError && (
                     <div role="alert" className="mx-auto mt-6 flex w-full flex-col items-center gap-3 rounded-2xl border border-red-200 bg-red-50 p-4 text-center text-sm text-red-700">
                       <p>{submitError}</p>
@@ -602,7 +726,7 @@ export function HostReviewIntroduction({
                         disabled={isSubmitting}
                         className="inline-flex min-h-9 items-center justify-center rounded-xl bg-red-700 px-4 text-xs font-medium text-white transition-colors hover:bg-red-800 disabled:opacity-50"
                       >
-                        Try again
+                        {t("review_btn_try_again", "Try again")}
                       </button>
                     </div>
                   )}
@@ -618,7 +742,7 @@ export function HostReviewIntroduction({
                   onClick={goBack}
                   className="inline-flex h-[48px] items-center justify-center rounded-full border border-[#1F1F1F] px-8 md:text-base text-sm font-normal text-[#1F1F1F] transition-colors duration-300 hover:bg-[#1F1F1F] hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
                 >
-                  Back
+                  {t("review_btn_back", "Back")}
                 </button>
                 {step < 7 ? (
                   <button
@@ -627,7 +751,7 @@ export function HostReviewIntroduction({
                     onClick={continueReview}
                     className="inline-flex h-[48px] items-center justify-center rounded-full bg-[#1F1F1F] px-10 py-3.5 md:text-base text-sm font-normal text-white hover:text-[#1f1f1f] transition-colors duration-300 hover:bg-[#FCDF9C]"
                   >
-                    Continue
+                    {t("review_btn_continue", "Continue")}
                   </button>
                 ) : (
                   <button
@@ -639,10 +763,10 @@ export function HostReviewIntroduction({
                     {isSubmitting ? (
                       <span className="inline-flex items-center gap-2">
                         <span className="size-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
-                        <span>Submitting...</span>
+                        <span>{t("host_dispute_btn_submitting", "Submitting...")}</span>
                       </span>
                     ) : (
-                      "Submit"
+                      t("host_guest_review_btn_submit", "Submit")
                     )}
                   </button>
                 )}
@@ -652,7 +776,7 @@ export function HostReviewIntroduction({
               <div
                 className="mx-auto mt-4 sm:mt-14 md:mt-20 lg:mt-[100px] mb-1 sm:mb-4 md:flex hidden w-full max-w-[490px] items-center gap-1"
                 role="progressbar"
-                aria-label="Host review progress"
+                aria-label={t("host_guest_review_progress_aria", "Host review progress")}
                 aria-valuemin={1}
                 aria-valuemax={REVIEW_STEPS.length}
                 aria-valuenow={step + 1}

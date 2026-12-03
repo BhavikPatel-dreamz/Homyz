@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useRef, useId } from "react";
 import Image from "next/image";
+import { useLanguage } from "@/lib/i18n/language-context";
 
 export type TaggedUser = {
   id: string;
@@ -25,6 +26,7 @@ export function TagPeopleInput({
   maxTags = 10,
   disabled = false,
 }: TagPeopleInputProps) {
+  const { t } = useLanguage();
   const [query, setQuery] = useState("");
   const [suggestions, setSuggestions] = useState<TaggedUser[]>([]);
   const [loading, setLoading] = useState(false);
@@ -111,7 +113,7 @@ export function TagPeopleInput({
   return (
     <div ref={containerRef} className="relative w-full">
       <label htmlFor={inputId} className="block text-sm font-normal text-[#1F1F1F] mb-1.5">
-        Tag People
+        {t("ui_tag_people_label", "Tag People")}
       </label>
 
       {/* Combobox Chip Container */}
@@ -134,19 +136,19 @@ export function TagPeopleInput({
           >
             {user.image ? (
               <span className="relative w-4 h-4 rounded-full overflow-hidden shrink-0">
-                <Image src={user.image} alt={user.name || "User"} fill className="object-cover" sizes="16px" />
+                <Image src={user.image} alt={user.name || t("ui_tag_user_fallback", "User")} fill className="object-cover" sizes="16px" />
               </span>
             ) : (
               <span className="w-4 h-4 rounded-full bg-amber-200 text-amber-900 text-[9px] font-medium flex items-center justify-center shrink-0">
                 {(user.name || user.handle || "U")[0].toUpperCase()}
               </span>
             )}
-            <span className="truncate max-w-[110px]">{user.name || user.handle || "User"}</span>
+            <span className="truncate max-w-[110px]">{user.name || user.handle || t("ui_tag_user_fallback", "User")}</span>
             <button
               type="button"
               onClick={(e) => handleRemoveUser(user.id, e)}
               className="w-3.5 h-3.5 rounded-full hover:bg-zinc-300 text-[#727272] hover:text-[#1F1F1F] flex items-center justify-center text-[11px] leading-none transition-colors cursor-pointer"
-              title="Remove tag"
+              title={t("ui_tag_remove_title", "Remove tag")}
             >
               ✕
             </button>
@@ -167,7 +169,7 @@ export function TagPeopleInput({
             }}
             onFocus={() => setIsOpen(true)}
             onKeyDown={handleKeyDown}
-            placeholder={selectedUsers.length === 0 ? "Search people to tag..." : "Add more..."}
+            placeholder={selectedUsers.length === 0 ? t("ui_tag_search_placeholder", "Search people to tag...") : t("ui_tag_add_more_placeholder", "Add more...")}
             className="flex-1 min-w-[120px] bg-transparent text-sm text-[#1F1F1F] placeholder-zinc-400 focus:outline-none py-1"
           />
         )}
@@ -176,7 +178,7 @@ export function TagPeopleInput({
       {/* Limit Notice */}
       {isMaxReached && (
         <p className="text-[11px] text-amber-700 font-medium mt-1">
-          Maximum {maxTags} people reached.
+          {t("ui_tag_max_reached", { max: maxTags }, "Maximum {max} people reached.")}
         </p>
       )}
 
@@ -189,11 +191,11 @@ export function TagPeopleInput({
                 <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="3" className="opacity-25" />
                 <path fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z" className="opacity-75" />
               </svg>
-              <span>Searching people...</span>
+              <span>{t("ui_tag_searching", "Searching people...")}</span>
             </div>
           ) : suggestions.length === 0 ? (
             <div className="px-4 py-3 text-xs text-[#727272] italic text-center">
-              No people found
+              {t("ui_tag_empty", "No people found")}
             </div>
           ) : (
             suggestions.map((user, index) => {
@@ -215,7 +217,7 @@ export function TagPeopleInput({
                   <div className="flex items-center gap-2.5 min-w-0">
                     {user.image ? (
                       <div className="relative w-7 h-7 rounded-full overflow-hidden shrink-0 border border-[#d7d7d7]">
-                        <Image src={user.image} alt={user.name || "User"} fill className="object-cover" sizes="28px" />
+                        <Image src={user.image} alt={user.name || t("ui_tag_user_fallback", "User")} fill className="object-cover" sizes="28px" />
                       </div>
                     ) : (
                         <div className="w-7 h-7 rounded-full bg-amber-100 text-amber-800 font-medium text-xs flex items-center justify-center shrink-0">
@@ -223,7 +225,7 @@ export function TagPeopleInput({
                       </div>
                     )}
                     <div className="min-w-0">
-                      <p className="font-medium text-[#1F1F1F] truncate">{user.name || "Guest Member"}</p>
+                      <p className="font-medium text-[#1F1F1F] truncate">{user.name || t("ui_tag_guest_member", "Guest Member")}</p>
                       {user.handle && (
                         <p className="text-sm text-[#727272] truncate">
                           @{user.handle}
@@ -234,7 +236,7 @@ export function TagPeopleInput({
 
                   {isSelected && (
                     <span className="text-sm font-medium text-[#727272] bg-zinc-100 px-2 py-0.5 rounded-full">
-                      Tagged
+                      {t("ui_tag_tagged", "Tagged")}
                     </span>
                   )}
                 </div>

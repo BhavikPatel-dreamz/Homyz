@@ -29,7 +29,10 @@ function statusClasses(status: PersonalIdentityStatus): string {
   if (status === "REJECTED") {
     return "border-rose-300 bg-rose-50 text-rose-700 dark:border-rose-800 dark:bg-rose-950/40 dark:text-rose-300";
   }
-  if (status === "PENDING") {
+  if (status === "PENDING_REVIEW") {
+    return "border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-300";
+  }
+  if (status === "ACTION_REQUIRED") {
     return "border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-300";
   }
   return "border-[var(--border)] bg-[var(--surface-secondary)] text-[var(--muted-foreground)]";
@@ -47,11 +50,12 @@ export function AdminPersonalInformationPanel({
   canReviewDocument?: boolean;
 }) {
   const [data, setData] = useState(initialData);
-  const [rejectOpen, setRejectOpen] = useState(false);
-  const [rejectionReason, setRejectionReason] = useState("");
+  const [reviewOpen, setReviewOpen] = useState(false);
+  const [reviewStatus, setReviewStatus] = useState<"REJECTED" | "ACTION_REQUIRED">("REJECTED");
+  const [statusReason, setStatusReason] = useState("");
   const [pending, startTransition] = useTransition();
 
-  function reviewDocument(status: "VERIFIED" | "REJECTED", reason?: string) {
+  function reviewDocument(status: "VERIFIED" | "REJECTED" | "ACTION_REQUIRED", reason?: string) {
     startTransition(async () => {
       try {
         const response = await fetch(
@@ -59,7 +63,11 @@ export function AdminPersonalInformationPanel({
           {
             method: "PATCH",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ status, rejectionReason: reason }),
+            body: JSON.stringify({
+              status,
+              statusReason: reason,
+              submissionId: data.identityDocument?.submissionId,
+            }),
           },
         );
         const result = (await response.json().catch(() => null)) as
@@ -75,12 +83,14 @@ export function AdminPersonalInformationPanel({
         }
 
         setData(result.data);
-        setRejectOpen(false);
-        setRejectionReason("");
+        setReviewOpen(false);
+        setStatusReason("");
         toast.success(
           status === "VERIFIED"
             ? "Identity document verified."
-            : "Identity document rejected.",
+            : status === "ACTION_REQUIRED"
+              ? "Additional information requested."
+              : "Identity document rejected.",
         );
       } catch (error) {
         toast.error(
@@ -170,9 +180,9 @@ export function AdminPersonalInformationPanel({
                     {new Date(data.identityDocument.uploadedAt).toLocaleDateString("en-US")}
                   </span>
                 </p>
-                {data.identityDocument.rejectionReason && (
+                {data.identityDocument.statusReason && (
                   <p className="mt-2 text-xs text-rose-600 dark:text-rose-300">
-                    {data.identityDocument.rejectionReason}
+                    {data.identityDocument.statusReason}
                   </p>
                 )}
               </div>
@@ -191,7 +201,7 @@ export function AdminPersonalInformationPanel({
               >
                 View document
               </a>
-              {data.identityStatus === "PENDING" && canReviewDocument && (
+              {data.identityStatus === "PENDING_REVIEW" && canReviewDocument && (
                 <>
                   <button
                     type="button"
@@ -204,7 +214,23 @@ export function AdminPersonalInformationPanel({
                   <button
                     type="button"
                     disabled={pending}
-                    onClick={() => setRejectOpen(true)}
+                    onClick={() => {
+                      setReviewStatus("ACTION_REQUIRED");
+                      setStatusReason("");
+                      setReviewOpen(true);
+                    }}
+                    className="rounded-full border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800 hover:bg-amber-100 disabled:opacity-50"
+                  >
+                    Request information
+                  </button>
+                  <button
+                    type="button"
+                    disabled={pending}
+                    onClick={() => {
+                      setReviewStatus("REJECTED");
+                      setStatusReason("");
+                      setReviewOpen(true);
+                    }}
                     className="rounded-full border border-rose-300 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700 hover:bg-rose-100 disabled:opacity-50 dark:border-rose-800 dark:bg-rose-950/40 dark:text-rose-300"
                   >
                     Reject
@@ -216,26 +242,26 @@ export function AdminPersonalInformationPanel({
         </div>
       </div>
 
-      {rejectOpen && (
+      {reviewOpen && (
         <ModalOverlay
           className="fixed inset-0 z-999 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs animate-in fade-in"
           role="dialog"
           aria-modal="true"
-          aria-labelledby="identity-rejection-title"
-          onMouseDown={() => !pending && setRejectOpen(false)}
+          aria-labelledby="identity-review-title"
+          onMouseDown={() => !pending && setReviewOpen(false)}
         >
           <div
             className="w-full max-w-md rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6 shadow-xl"
             onMouseDown={(event) => event.stopPropagation()}
           >
-            <h2 id="identity-rejection-title" className="text-lg font-medium">
-              Reject identity document
+            <h2 id="identity-review-title" className="text-lg font-medium">
+              {reviewStatus === "ACTION_REQUIRED" ? "Request additional information" : "Reject identity document"}
             </h2>
             <label className="mt-4 block text-xs font-medium text-[var(--muted-foreground)]">
-              Rejection reason
+              {reviewStatus === "ACTION_REQUIRED" ? "What information is needed?" : "Rejection reason"}
               <textarea
-                value={rejectionReason}
-                onChange={(event) => setRejectionReason(event.target.value)}
+                value={statusReason}
+                onChange={(event) => setStatusReason(event.target.value)}
                 rows={4}
                 maxLength={500}
                 className="mt-2 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-secondary)] p-3 text-sm font-normal text-muted-foreground outline-none focus:border-rose-400"
@@ -245,18 +271,18 @@ export function AdminPersonalInformationPanel({
               <button
                 type="button"
                 disabled={pending}
-                onClick={() => setRejectOpen(false)}
+                onClick={() => setReviewOpen(false)}
                 className="rounded-full border border-[var(--border)] px-4 py-2 text-xs font-medium disabled:opacity-50"
               >
                 Cancel
               </button>
               <button
                 type="button"
-                disabled={pending || !rejectionReason.trim()}
-                onClick={() => reviewDocument("REJECTED", rejectionReason)}
+                disabled={pending || !statusReason.trim()}
+                onClick={() => reviewDocument(reviewStatus, statusReason)}
                 className="rounded-full bg-rose-600 px-4 py-2 text-xs font-medium text-white hover:bg-rose-700 disabled:opacity-50"
               >
-                {pending ? "Rejecting..." : "Reject document"}
+                {pending ? "Saving..." : reviewStatus === "ACTION_REQUIRED" ? "Request information" : "Reject document"}
               </button>
             </div>
           </div>

@@ -6,6 +6,7 @@ import { ModalOverlay } from "@/components/ui/modal-overlay";
 import { toast } from "@/components/ui/toast";
 import { TravelPhotoComments } from "./travel-photo-comments";
 import type { TravelPhotoDTO } from "@/types/travel";
+import { useLanguage } from "@/lib/i18n/language-context";
 
 interface TravelPhotoDetailModalProps {
   photoId: string;
@@ -32,6 +33,7 @@ export function TravelPhotoDetailModal({
   isPhotoLikePending,
   shareUrl = null,
 }: TravelPhotoDetailModalProps) {
+  const { t } = useLanguage();
   const [photo, setPhoto] = useState<TravelPhotoDTO | null>(null);
   const [loading, setLoading] = useState(true);
   const [isLiking, setIsLiking] = useState(false);
@@ -62,18 +64,18 @@ export function TravelPhotoDetailModal({
     try {
       const res = await fetch(`/api/v1/travel-media/photos/${id}`);
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Failed to load photo details");
+      if (!res.ok) throw new Error(data.error || t("travel_photo_load_details_error", "Failed to load photo details"));
       photoRef.current = data.photo;
       setPhoto(data.photo);
       setEditCaption(data.photo.caption || "");
       setEditLocation(data.photo.location || "");
     } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : "Error loading photo");
+      toast.error(err instanceof Error ? err.message : t("travel_photo_loading_error", "Error loading photo"));
       onCloseRef.current();
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => void loadPhoto(photoId), 0);
@@ -110,7 +112,7 @@ export function TravelPhotoDetailModal({
   const handleToggleLike = async () => {
     if (!photo || isLiking || isPhotoLikePending?.(photo.id)) return;
     if (isOwner) {
-      toast.info("You cannot like your own travel photo.");
+      toast.info(t("travel_photo_cannot_like_own", "You cannot like your own travel photo."));
       return;
     }
 
@@ -134,7 +136,7 @@ export function TravelPhotoDetailModal({
               method: "POST",
             });
             const payload = await res.json();
-            if (!res.ok) throw new Error(payload.error || "Failed to toggle like");
+            if (!res.ok) throw new Error(payload.error || t("travel_photo_toggle_like_error", "Failed to toggle like"));
             return payload as { liked: boolean; count: number };
           })();
       const reconciledPhoto = { ...photo, isLiked: data.liked, likesCount: data.count };
@@ -147,7 +149,7 @@ export function TravelPhotoDetailModal({
       photoRef.current = revertedPhoto;
       setPhoto(revertedPhoto);
       onPhotoUpdatedRef.current?.(revertedPhoto);
-      toast.error(err instanceof Error ? err.message : "Error liking photo");
+      toast.error(err instanceof Error ? err.message : t("travel_photo_like_generic_error", "Error liking photo"));
     } finally {
       setIsLiking(false);
     }
@@ -166,7 +168,7 @@ export function TravelPhotoDetailModal({
         }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Failed to update details");
+      if (!res.ok) throw new Error(data.error || t("travel_photo_update_details_error", "Failed to update details"));
 
       const updated = {
         ...photo,
@@ -176,9 +178,9 @@ export function TravelPhotoDetailModal({
       setPhoto(updated);
       setIsEditing(false);
       onPhotoUpdated?.(updated);
-      toast.success("Photo details updated!");
+      toast.success(t("travel_photo_details_updated_toast", "Photo details updated!"));
     } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : "Save failed");
+      toast.error(err instanceof Error ? err.message : t("travel_photo_save_failed", "Save failed"));
     } finally {
       setIsSavingEdit(false);
     }
@@ -186,7 +188,7 @@ export function TravelPhotoDetailModal({
 
   const handleDelete = async () => {
     if (!photo) return;
-    if (!confirm("Are you sure you want to permanently delete this photo?")) return;
+    if (!confirm(t("travel_photo_delete_confirm", "Are you sure you want to permanently delete this photo?"))) return;
 
     setIsDeleting(true);
     try {
@@ -194,20 +196,20 @@ export function TravelPhotoDetailModal({
         method: "DELETE",
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Failed to delete photo");
+      if (!res.ok) throw new Error(data.error || t("travel_photo_delete_error", "Failed to delete photo"));
 
-      toast.success("Photo deleted.");
+      toast.success(t("travel_photo_deleted_toast", "Photo deleted."));
       onPhotoDeleted?.(photo.id);
       onClose();
     } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : "Delete failed");
+      toast.error(err instanceof Error ? err.message : t("travel_photo_delete_failed", "Delete failed"));
       setIsDeleting(false);
     }
   };
 
   const handleSetCover = async () => {
     if (!photo || !photo.tripId) {
-      toast.error("This photo is not currently associated with a trip album.");
+      toast.error(t("travel_photo_no_trip_album", "This photo is not currently associated with a trip album."));
       return;
     }
 
@@ -218,10 +220,10 @@ export function TravelPhotoDetailModal({
         body: JSON.stringify({ coverPhotoId: photo.id }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Failed to set cover");
-      toast.success("Set as trip album cover!");
+      if (!res.ok) throw new Error(data.error || t("travel_photo_set_cover_error", "Failed to set cover"));
+      toast.success(t("travel_photo_set_cover_toast", "Set as trip album cover!"));
     } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : "Error setting cover");
+      toast.error(err instanceof Error ? err.message : t("travel_photo_setting_cover_error", "Error setting cover"));
     }
   };
 
@@ -249,7 +251,7 @@ export function TravelPhotoDetailModal({
   const handleShare = async () => {
     if (!shareUrl) return;
     try {
-      if (navigator.share) await navigator.share({ title: photo?.caption || "Travel memory", text: "View this travel memory on Homyz", url: shareUrl });
+      if (navigator.share) await navigator.share({ title: photo?.caption || t("travel_memory_fallback", "Travel memory"), text: t("travel_share_memory_text", "View this travel memory on Homyz"), url: shareUrl });
       else await navigator.clipboard.writeText(shareUrl);
     } catch { /* user cancelled */ }
   };
@@ -261,7 +263,7 @@ export function TravelPhotoDetailModal({
         <button
           type="button"
           onClick={onClose}
-          aria-label="Close dialog"
+          aria-label={t("travel_close_dialog_aria", "Close dialog")}
           className="absolute top-4 right-4 z-20 w-8 h-8 rounded-full bg-black/60 hover:bg-black/90 text-white flex items-center justify-center transition cursor-pointer"
         >
           ✕
@@ -272,7 +274,7 @@ export function TravelPhotoDetailModal({
           <button
             type="button"
             onClick={navigatePrevious}
-            aria-label="Previous photo"
+            aria-label={t("listing_gallery_prev_photo", "Previous photo")}
             className="absolute left-3 top-1/2 -translate-y-1/2 z-20 w-10 h-10 rounded-full bg-black/60 hover:bg-black/90 text-white flex items-center justify-center transition cursor-pointer"
           >
             ‹
@@ -284,7 +286,7 @@ export function TravelPhotoDetailModal({
           <button
             type="button"
             onClick={navigateNext}
-            aria-label="Next photo"
+            aria-label={t("listing_gallery_next_photo", "Next photo")}
             className="absolute right-3 md:right-[340px] top-1/2 -translate-y-1/2 z-20 w-10 h-10 rounded-full bg-black/60 hover:bg-black/90 text-white flex items-center justify-center transition cursor-pointer"
           >
             ›
@@ -299,7 +301,7 @@ export function TravelPhotoDetailModal({
             <div className="relative w-full h-full min-h-[300px] sm:min-h-[460px] md:min-h-[560px]" onTouchStart={(event) => { touchStartXRef.current = event.touches[0]?.clientX ?? null; }} onTouchEnd={handleImageTouchEnd}>
               <Image
                 src={photo.url}
-                alt={photo.caption || "Travel memory"}
+                alt={photo.caption || t("travel_memory_fallback", "Travel memory")}
                 fill
                 priority
                 className="object-contain"
@@ -318,14 +320,14 @@ export function TravelPhotoDetailModal({
                 <div className="relative size-9 rounded-full overflow-hidden bg-zinc-200">
                   <Image
                     src={photo?.author?.image || "/images/auth-traveler-water.jpg"}
-                    alt={photo?.author?.name || "Author"}
+                    alt={photo?.author?.name || t("travel_author_fallback", "Author")}
                     fill
                     className="object-cover"
                   />
                 </div>
                 <div>
                   <h4 className="text-xs sm:text-sm font-medium text-zinc-900 leading-tight">
-                    {photo?.author?.name || "Traveler"}
+                    {photo?.author?.name || t("travel_traveler_fallback", "Traveler")}
                   </h4>
                   {photo?.tripTitle && (
                     <span className="text-[11px] font-medium text-amber-700 bg-amber-100/70 px-2 py-0.5 rounded-full inline-block mt-0.5">
@@ -341,25 +343,25 @@ export function TravelPhotoDetailModal({
               <div className="space-y-3 mb-4">
                 <div>
                   <label className="text-[11px] font-medium text-zinc-700 block mb-1">
-                    Location
+                    {t("host_location_label", "Location")}
                   </label>
                   <input
                     type="text"
                     value={editLocation}
                     onChange={(e) => setEditLocation(e.target.value)}
-                    placeholder="e.g. Venice, Italy"
+                    placeholder={t("travel_edit_location_ph", "e.g. Venice, Italy")}
                     className="w-full text-xs rounded-xl border border-zinc-300 px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-amber-400"
                   />
                 </div>
                 <div>
                   <label className="text-[11px] font-medium text-zinc-700 block mb-1">
-                    Caption
+                    {t("profile_photos_caption", "Caption")}
                   </label>
                   <textarea
                     rows={3}
                     value={editCaption}
                     onChange={(e) => setEditCaption(e.target.value)}
-                    placeholder="Add story..."
+                    placeholder={t("travel_edit_caption_ph", "Add story...")}
                     className="w-full text-xs rounded-xl border border-zinc-300 px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-amber-400 resize-none"
                   />
                 </div>
@@ -369,7 +371,7 @@ export function TravelPhotoDetailModal({
                     onClick={() => setIsEditing(false)}
                     className="px-3 py-1 rounded-full border border-zinc-300 text-xs font-medium text-zinc-700 hover:bg-zinc-100"
                   >
-                    Cancel
+                    {t("host_cancel", "Cancel")}
                   </button>
                   <button
                     type="button"
@@ -377,7 +379,7 @@ export function TravelPhotoDetailModal({
                     disabled={isSavingEdit}
                     className="px-4 py-1 rounded-full bg-zinc-900 hover:bg-black text-white text-xs font-medium disabled:opacity-50"
                   >
-                    {isSavingEdit ? "Saving..." : "Save"}
+                    {isSavingEdit ? t("host_saving", "Saving...") : t("host_save", "Save")}
                   </button>
                 </div>
               </div>
@@ -400,19 +402,23 @@ export function TravelPhotoDetailModal({
                     {photo.caption}
                   </p>
                 ) : (
-                  <p className="text-xs text-zinc-400 italic">No caption provided.</p>
+                  <p className="text-xs text-zinc-400 italic">{t("travel_no_caption_provided", "No caption provided.")}</p>
                 )}
                 {photo?.taggedPeople && photo.taggedPeople.length > 0 && (
-                  <div className="flex flex-wrap gap-1.5 pt-1" aria-label="People tagged in this photo">
+                  <div className="flex flex-wrap gap-1.5 pt-1" aria-label={t("travel_tagged_people_aria", "People tagged in this photo")}>
                     {photo.taggedPeople.map((person) => (
                       <span key={person.id} className="rounded-full bg-amber-50 px-2 py-1 text-[11px] font-medium text-amber-900">
-                        {person.name || person.handle || "Traveler"}
+                        {person.name || person.handle || t("travel_traveler_fallback", "Traveler")}
                       </span>
                     ))}
                   </div>
                 )}
                 <span className="text-[10px] text-zinc-400 block pt-1">
-                  Uploaded on {photo?.createdAt ? new Date(photo.createdAt).toLocaleDateString() : ""}
+                  {t(
+                    "travel_uploaded_on",
+                    { date: photo?.createdAt ? new Date(photo.createdAt).toLocaleDateString() : "" },
+                    `Uploaded on ${photo?.createdAt ? new Date(photo.createdAt).toLocaleDateString() : ""}`,
+                  )}
                 </span>
               </div>
             )}
@@ -447,15 +453,21 @@ export function TravelPhotoDetailModal({
                   </svg>
                 </div>
                 <span className="text-xs sm:text-sm font-medium text-zinc-800">
-                  {photo?.likesCount ?? 0} {photo?.likesCount === 1 ? "like" : "likes"}
+                  {(photo?.likesCount ?? 0) === 1
+                    ? t("travel_likes_count_one", { count: photo?.likesCount ?? 0 }, `${photo?.likesCount ?? 0} like`)
+                    : t("travel_likes_count_many", { count: photo?.likesCount ?? 0 }, `${photo?.likesCount ?? 0} likes`)}
                 </span>
               </button>
 
               <span className="text-[11px] text-zinc-400">
-                {photo?.isLiked ? "You liked this" : isOwner ? "Your photo" : "Click to like"}
+                {photo?.isLiked
+                  ? t("travel_you_liked_this", "You liked this")
+                  : isOwner
+                    ? t("travel_your_photo", "Your photo")
+                    : t("travel_click_to_like", "Click to like")}
               </span>
             </div>
-            {shareUrl && photo?.visibility === "PUBLIC" && <button type="button" onClick={() => void handleShare()} className="mb-3 rounded-full border border-zinc-200 px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50">Share photo</button>}
+            {shareUrl && photo?.visibility === "PUBLIC" && <button type="button" onClick={() => void handleShare()} className="mb-3 rounded-full border border-zinc-200 px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50">{t("travel_share_photo_btn", "Share photo")}</button>}
             {photo && <TravelPhotoComments key={photo.id} photoId={photo.id} onCountChange={handleCommentsCountChange} />}
           </div>
 
@@ -468,7 +480,7 @@ export function TravelPhotoDetailModal({
                   onClick={() => setIsEditing(true)}
                   className="w-full py-1.5 px-3 rounded-full border border-zinc-300 hover:bg-zinc-100 text-xs font-medium text-zinc-700 transition cursor-pointer text-center"
                 >
-                  Edit Caption
+                  {t("travel_edit_caption_btn", "Edit Caption")}
                 </button>
                 <button
                   type="button"
@@ -478,7 +490,7 @@ export function TravelPhotoDetailModal({
                   }}
                   className="w-full py-1.5 px-3 rounded-full border border-zinc-300 hover:bg-zinc-100 text-xs font-medium text-zinc-700 transition cursor-pointer text-center"
                 >
-                  Replace Photo
+                  {t("travel_replace_photo_btn", "Replace Photo")}
                 </button>
               </div>
 
@@ -488,7 +500,7 @@ export function TravelPhotoDetailModal({
                   onClick={handleSetCover}
                   className="w-full py-1.5 px-3 rounded-full bg-amber-100 hover:bg-amber-200 text-amber-900 text-xs font-medium transition cursor-pointer text-center"
                 >
-                  Set as Album Cover
+                  {t("travel_set_album_cover_btn", "Set as Album Cover")}
                 </button>
               )}
 
@@ -498,7 +510,7 @@ export function TravelPhotoDetailModal({
                 disabled={isDeleting}
                 className="w-full py-1.5 px-3 rounded-full border border-rose-200 hover:bg-rose-50 text-rose-600 text-xs font-medium transition cursor-pointer text-center disabled:opacity-50"
               >
-                {isDeleting ? "Deleting..." : "Delete Photo"}
+                {isDeleting ? t("trip_photos_deleting", "Deleting...") : t("travel_delete_photo_btn", "Delete Photo")}
               </button>
             </div>
           )}

@@ -114,10 +114,11 @@ type TabType =
 function formatDate(
   val: string | Date | null | undefined,
   includeTime = false,
+  locale = "en-US",
 ) {
   if (!val) return "—";
   try {
-    return new Intl.DateTimeFormat("en-US", {
+    return new Intl.DateTimeFormat(locale, {
       dateStyle: "medium",
       ...(includeTime ? { timeStyle: "short" } : {}),
     }).format(new Date(val));
@@ -131,7 +132,8 @@ export function HostDisputeDetailsClient({
 }: HostDisputeDetailsProps) {
   const router = useRouter();
   const { formatPrice } = useCurrency();
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
+  const locale = language || "en-US";
   const { dispute, booking, listing } = initialData;
 
   const [activeTab, setActiveTab] = useState<TabType>("overview");
@@ -192,19 +194,19 @@ export function HostDisputeDetailsClient({
       const res = await fetch(endpoint, { method: "POST", body });
       const data = await res.json();
       if (!res.ok)
-        throw new Error(data.error?.message || "Failed to send reply");
+        throw new Error(data.error?.message || t("host_dispute_err_send_reply", "Failed to send reply"));
 
       setReplyContent("");
       setReplyFiles([]);
       setSuccessMessage(
         dispute.responseRequired
-          ? "Your requested response was submitted to Homyz Support."
-          : "Your reply was sent to Homyz Support.",
+          ? t("host_dispute_msg_response_submitted", "Your requested response was submitted to Homyz Support.")
+          : t("host_dispute_msg_reply_sent", "Your reply was sent to Homyz Support."),
       );
       router.refresh();
     } catch (err: unknown) {
       setErrorMessage(
-        err instanceof Error ? err.message : "Failed to submit response.",
+        err instanceof Error ? err.message : t("host_dispute_err_submit_response", "Failed to submit response."),
       );
     } finally {
       setIsSubmittingReply(false);
@@ -226,16 +228,16 @@ export function HostDisputeDetailsClient({
       });
       const data = await res.json().catch(() => null);
       if (!res.ok) {
-        throw new Error(data?.error?.message || "Failed to upload evidence.");
+        throw new Error(data?.error?.message || t("host_dispute_err_upload_evidence", "Failed to upload evidence."));
       }
       setEvidenceFiles([]);
       setSuccessMessage(
-        `${evidenceFiles.length} evidence file${evidenceFiles.length === 1 ? "" : "s"} uploaded securely.`,
+        t("host_dispute_msg_evidence_uploaded", { count: evidenceFiles.length }, "{count} evidence file(s) uploaded securely."),
       );
       router.refresh();
     } catch (err: unknown) {
       setErrorMessage(
-        err instanceof Error ? err.message : "Failed to upload evidence.",
+        err instanceof Error ? err.message : t("host_dispute_err_upload_evidence", "Failed to upload evidence."),
       );
     } finally {
       setIsUploadingEvidence(false);
@@ -263,7 +265,7 @@ export function HostDisputeDetailsClient({
       });
       const data = await res.json();
       if (!res.ok)
-        throw new Error(data.error?.message || "Failed to save private note.");
+        throw new Error(data.error?.message || t("host_dispute_err_save_note", "Failed to save private note."));
 
       const wasEditing = Boolean(editingNoteId);
       setNoteModalOpen(false);
@@ -271,13 +273,13 @@ export function HostDisputeDetailsClient({
       setNoteContent("");
       setSuccessMessage(
         wasEditing
-          ? "Private note updated."
-          : "Private note saved. Only you can view it.",
+          ? t("host_dispute_msg_note_updated", "Private note updated.")
+          : t("host_dispute_msg_note_saved", "Private note saved. Only you can view it."),
       );
       router.refresh();
     } catch (err: unknown) {
       setErrorMessage(
-        err instanceof Error ? err.message : "Failed to save note.",
+        err instanceof Error ? err.message : t("host_dispute_err_save_note_short", "Failed to save note."),
       );
     } finally {
       setIsSavingNote(false);
@@ -286,7 +288,7 @@ export function HostDisputeDetailsClient({
 
   // Handle Delete Note
   async function handleDeleteNote(noteId: string) {
-    if (!window.confirm("Are you sure you want to delete this private note?"))
+    if (!window.confirm(t("host_dispute_confirm_delete_note", "Are you sure you want to delete this private note?")))
       return;
 
     setErrorMessage(null);
@@ -301,13 +303,13 @@ export function HostDisputeDetailsClient({
       );
       const data = await res.json();
       if (!res.ok)
-        throw new Error(data.error?.message || "Failed to delete note.");
+        throw new Error(data.error?.message || t("host_dispute_err_delete_note", "Failed to delete note."));
 
-      setSuccessMessage("Private note deleted.");
+      setSuccessMessage(t("host_dispute_msg_note_deleted", "Private note deleted."));
       router.refresh();
     } catch (err: unknown) {
       setErrorMessage(
-        err instanceof Error ? err.message : "Failed to delete note.",
+        err instanceof Error ? err.message : t("host_dispute_err_delete_note", "Failed to delete note."),
       );
     }
   }
@@ -337,19 +339,19 @@ export function HostDisputeDetailsClient({
       const data = await res.json();
       if (!res.ok)
         throw new Error(
-          data.error?.message || "Failed to submit resolution proposal.",
+          data.error?.message || t("host_dispute_err_submit_proposal", "Failed to submit resolution proposal."),
         );
 
       setProposeModalOpen(false);
       setProposalExplanation("");
       setProposalFiles([]);
       setSuccessMessage(
-        "Resolution proposal submitted for review by Homyz Support.",
+        t("host_dispute_msg_proposal_submitted", "Resolution proposal submitted for review by Homyz Support."),
       );
       router.refresh();
     } catch (err: unknown) {
       setErrorMessage(
-        err instanceof Error ? err.message : "Failed to submit proposal.",
+        err instanceof Error ? err.message : t("host_dispute_err_submit_proposal_short", "Failed to submit proposal."),
       );
     } finally {
       setIsSubmittingProposal(false);
@@ -378,20 +380,20 @@ export function HostDisputeDetailsClient({
       const data = await res.json();
       if (!res.ok)
         throw new Error(
-          data.error?.message || "Failed to update complaint status.",
+          data.error?.message || t("host_dispute_err_update_complaint", "Failed to update complaint status."),
         );
 
       setResolveOwnModalOpen(false);
       setResolveOwnNotes("");
       setSuccessMessage(
         resolveOwnAction === "RESOLVE"
-          ? "Your dispute complaint has been marked as resolved."
-          : "Your dispute complaint has been successfully withdrawn.",
+          ? t("host_dispute_msg_complaint_resolved", "Your dispute complaint has been marked as resolved.")
+          : t("host_dispute_msg_complaint_withdrawn", "Your dispute complaint has been successfully withdrawn."),
       );
       router.refresh();
     } catch (err: unknown) {
       setErrorMessage(
-        err instanceof Error ? err.message : "Failed to update case.",
+        err instanceof Error ? err.message : t("host_dispute_err_update_case", "Failed to update case."),
       );
     } finally {
       setIsSubmittingResolveOwn(false);
@@ -399,22 +401,22 @@ export function HostDisputeDetailsClient({
   }
 
   const tabs: Array<{ id: TabType; label: string; count?: number }> = [
-    { id: "overview", label: "Case Overview" },
+    { id: "overview", label: t("host_dispute_tab_overview", "Case Overview") },
     {
       id: "conversation",
-      label: "Conversation",
+      label: t("host_dispute_tab_conversation", "Conversation"),
       count: dispute.infoRequests.length + dispute.replies.length,
     },
-    { id: "notes", label: "My Notes", count: dispute.privateNotes.length },
-    { id: "evidence", label: "Evidence", count: dispute.evidence.length },
+    { id: "notes", label: t("host_dispute_tab_notes", "My Notes"), count: dispute.privateNotes.length },
+    { id: "evidence", label: t("host_dispute_tab_evidence", "Evidence"), count: dispute.evidence.length },
     {
       id: "activity",
-      label: "Activity Timeline",
+      label: t("host_dispute_tab_activity", "Activity Timeline"),
       count: dispute.timeline.length,
     },
     {
       id: "resolution",
-      label: "Resolution",
+      label: t("host_dispute_tab_resolution", "Resolution"),
       count: dispute.resolutionProposals.length,
     },
   ];
@@ -431,18 +433,18 @@ export function HostDisputeDetailsClient({
               router.push("/host/support");
             }
           }}
-          aria-label="Back to Resolution Center"
+          aria-label={t("host_dispute_back_res_center_aria", "Back to Resolution Center")}
           className="shrink-0"
         />
         <nav
-          aria-label="Breadcrumb"
+          aria-label={t("host_dispute_breadcrumb_aria", "Breadcrumb")}
           className="flex items-center gap-1.5 sm:gap-2 text-[#727272] min-w-0 py-0.5 overflow-hidden"
         >
           <Link
             href="/host/support"
             className="shrink-0 font-normal hover:text-[#1F1F1F] transition-colors"
           >
-            Case Details
+            {t("host_dispute_case_details_link", "Case Details")}
           </Link>
           <span
             className="text-[#727272] shrink-0 font-normal"
@@ -462,11 +464,11 @@ export function HostDisputeDetailsClient({
           {/* Status & Category Badges */}
           <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
             <span className="text-xs sm:text-sm font-medium text-[#727272]">
-              Case #{dispute.caseReference}
+              {t("host_dispute_case_ref", { ref: dispute.caseReference }, "Case #{ref}")}
             </span>
             {dispute.responseRequired && (
               <span className="inline-flex items-center rounded-full bg-amber-100 border border-amber-300 px-3 py-0.5 sm:px-3.5 sm:py-1 text-xs font-medium text-amber-900 shadow-2xs">
-                Response Required
+                {t("host_dispute_response_required", "Response Required")}
               </span>
             )}
             <span
@@ -483,7 +485,7 @@ export function HostDisputeDetailsClient({
                   : dispute.disputeWorkflowStatus.replaceAll("_", " ")}
             </span>
             <span className="inline-flex items-center rounded-full bg-zinc-100 border border-zinc-200 px-2.5 py-0.5 sm:px-3 sm:py-1 text-xs font-medium text-[#727272]">
-              {dispute.severity} Priority
+              {t("host_dispute_priority_badge", { severity: dispute.severity }, "{severity} Priority")}
             </span>
             <span className="inline-flex items-center rounded-full bg-zinc-100 border border-zinc-200 px-2.5 py-0.5 sm:px-3 sm:py-1 text-xs font-medium text-[#727272]">
               {t(
@@ -509,7 +511,7 @@ export function HostDisputeDetailsClient({
             {booking?.id
               ? ` · ${t("host_res_center_booking_label", { id: booking.id.slice(0, 12) }, `Booking #${booking.id.slice(0, 12)}`)}`
               : ""}
-            {` · ${t("host_res_center_filed_label", { date: formatDate(dispute.createdAt) }, `Filed: ${formatDate(dispute.createdAt)}`)}`}
+            {` · ${t("host_res_center_filed_label", { date: formatDate(dispute.createdAt, false, locale) }, `Filed: ${formatDate(dispute.createdAt, false, locale)}`)}`}
           </p>
         </div>
 
@@ -642,12 +644,13 @@ export function HostDisputeDetailsClient({
                     </span>
                     <div className="flex-1 space-y-1.5 min-w-0">
                       <h3 className="text-base font-medium text-amber-950">
-                        Action Required: Support Inquiry
+                        {t("host_dispute_action_required_inquiry", "Action Required: Support Inquiry")}
                       </h3>
                       <p className="text-xs sm:text-sm text-amber-900 leading-relaxed">
-                        Homyz Support has requested information from you
-                        regarding this case. Please review the inquiry in the
-                        Conversation tab and submit your response.
+                        {t(
+                          "host_dispute_action_required_desc",
+                          "Homyz Support has requested information from you regarding this case. Please review the inquiry in the Conversation tab and submit your response.",
+                        )}
                       </p>
                       <div className="pt-2">
                         <button
@@ -655,7 +658,7 @@ export function HostDisputeDetailsClient({
                           onClick={() => setActiveTab("conversation")}
                           className="w-full sm:w-auto inline-flex items-center justify-center rounded-full bg-amber-900 px-5 py-2.5 sm:py-3 text-xs sm:text-sm font-medium text-white hover:bg-black transition-colors cursor-pointer text-center"
                         >
-                          Go to Response Inquiry
+                          {t("host_dispute_go_to_inquiry", "Go to Response Inquiry")}
                         </button>
                       </div>
                     </div>
@@ -667,16 +670,20 @@ export function HostDisputeDetailsClient({
               <section className="rounded-2xl border border-zinc-200 bg-white p-5 sm:p-7 shadow-xs">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 border-b border-zinc-100 pb-4">
                   <h2 className="text-base sm:text-lg font-medium text-[#1F1F1F]">
-                    Complaint &amp; Issue Details
+                    {t("host_dispute_complaint_details_heading", "Complaint & Issue Details")}
                   </h2>
                   <span className="text-xs sm:text-sm font-medium text-[#727272]">
-                    Reported by {dispute.reporterRole}
+                    {t(
+                      "host_res_center_reported_by",
+                      { role: dispute.reporterRole.toLowerCase() },
+                      `Reported by ${dispute.reporterRole}`,
+                    )}
                   </span>
                 </div>
                 <div className="mt-5">
                   <p className="text-sm sm:text-base leading-relaxed text-[#1F1F1F] whitespace-pre-wrap">
                     {dispute.description ||
-                      "No additional written statement was provided."}
+                      t("host_dispute_no_written_statement", "No additional written statement was provided.")}
                   </p>
                 </div>
               </section>
@@ -687,7 +694,7 @@ export function HostDisputeDetailsClient({
                   <div className="flex flex-col sm:flex-row sm:items-start sm:items-center justify-between gap-2 border-b border-emerald-200/60 pb-4">
                     <div>
                       <span className="text-xs sm:text-sm font-medium text-[#727272]">
-                        Official Case Decision
+                        {t("host_dispute_official_decision_label", "Official Case Decision")}
                       </span>
                       <h2 className="text-lg sm:text-xl font-medium text-[#1f1f1f] mt-1">
                         {dispute.resolution.decisionCategory.replaceAll(
@@ -697,12 +704,16 @@ export function HostDisputeDetailsClient({
                       </h2>
                     </div>
                     <span className="self-start sm:self-center rounded-full bg-emerald-100 border border-emerald-200 px-3.5 py-1 text-xs font-medium text-emerald-800">
-                      Resolved on {formatDate(dispute.resolution.resolvedAt)}
+                      {t(
+                        "host_dispute_resolved_on",
+                        { date: formatDate(dispute.resolution.resolvedAt, false, locale) },
+                        "Resolved on {date}",
+                      )}
                     </span>
                   </div>
                   <div>
                     <span className="text-xs sm:text-sm font-medium text-[#727272] block mb-1.5">
-                      Decision Explanation &amp; Terms
+                      {t("host_dispute_decision_explanation_heading", "Decision Explanation & Terms")}
                     </span>
                     <p className="text-sm sm:text-base leading-relaxed text-[#1f1f1f] whitespace-pre-wrap">
                       {dispute.resolution.explanation}
@@ -769,17 +780,17 @@ export function HostDisputeDetailsClient({
               <section className="rounded-2xl border border-zinc-200 bg-white p-5 sm:p-7 shadow-xs">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 border-b border-zinc-100 pb-4">
                   <h2 className="text-base sm:text-lg font-medium text-[#1F1F1F]">
-                    Support Communications
+                    {t("host_dispute_support_comms_heading", "Support Communications")}
                   </h2>
                   <span className="text-xs sm:text-sm text-[#727272]">
-                    Visible to Homyz Support
+                    {t("host_dispute_visible_to_support", "Visible to Homyz Support")}
                   </span>
                 </div>
 
                 {dispute.infoRequests.length === 0 &&
                 dispute.replies.length === 0 ? (
                   <div className="py-14 text-center text-sm text-[#727272] italic">
-                    No communication messages exchanged yet.
+                    {t("host_dispute_no_comms_yet", "No communication messages exchanged yet.")}
                   </div>
                 ) : (
                   <div className="mt-6 space-y-4">
@@ -792,7 +803,7 @@ export function HostDisputeDetailsClient({
                         <div className="flex flex-col sm:flex-row sm:items-start sm:items-center justify-between gap-2">
                           <span className="text-sm sm:text-base font-medium text-amber-950 flex items-center gap-2">
                             <span className="h-2.5 w-2.5 rounded-full bg-amber-500 shrink-0" />
-                            Homyz Support Request
+                            {t("host_dispute_support_request_title", "Homyz Support Request")}
                           </span>
                           <span
                             className={`self-start sm:self-center rounded-full px-3 py-0.5 text-xs font-normal ${
@@ -802,15 +813,15 @@ export function HostDisputeDetailsClient({
                             }`}
                           >
                             {request.status === "PENDING_RESPONSE"
-                              ? "Response Required"
-                              : "Responded"}
+                              ? t("host_dispute_response_required", "Response Required")
+                              : t("host_dispute_status_responded", "Responded")}
                           </span>
                         </div>
                         <p className="text-sm sm:text-base text-[#1F1F1F] whitespace-pre-wrap leading-relaxed">
                           {request.message}
                         </p>
                         <p className="text-xs text-[#727272]">
-                          {formatDate(request.createdAt, true)}
+                          {formatDate(request.createdAt, true, locale)}
                         </p>
                       </article>
                     ))}
@@ -824,20 +835,24 @@ export function HostDisputeDetailsClient({
                         <div className="flex flex-col sm:flex-row sm:items-start sm:items-center justify-between gap-1.5 sm:gap-2">
                           <span className="text-sm sm:text-base font-medium text-[#1F1F1F] flex items-center gap-2">
                             <span className="h-2.5 w-2.5 rounded-full bg-[#1F1F1F] shrink-0" />
-                            Your Host Reply
+                            {t("host_dispute_your_reply_title", "Your Host Reply")}
                           </span>
                           <span className="text-xs text-[#727272]">
-                            Sent to Homyz Support
+                            {t("host_dispute_sent_to_support", "Sent to Homyz Support")}
                           </span>
                         </div>
                         <p className="text-sm sm:text-base text-[#1F1F1F] whitespace-pre-wrap leading-relaxed">
-                          {reply.content || "Evidence files submitted."}
+                          {reply.content || t("host_dispute_evidence_files_submitted", "Evidence files submitted.")}
                         </p>
                         <div className="flex flex-col sm:flex-row sm:items-start sm:items-center justify-between gap-1 text-xs text-[#727272]">
-                          <span>{formatDate(reply.createdAt, true)}</span>
+                          <span>{formatDate(reply.createdAt, true, locale)}</span>
                           {reply.evidenceIds.length > 0 && (
                             <span className="font-medium">
-                              {reply.evidenceIds.length} file(s) attached
+                              {t(
+                                "host_dispute_files_attached_count",
+                                { count: reply.evidenceIds.length },
+                                "{count} file(s) attached",
+                              )}
                             </span>
                           )}
                         </div>
@@ -856,12 +871,14 @@ export function HostDisputeDetailsClient({
                   <div>
                     <h3 className="text-base sm:text-lg font-medium text-[#1F1F1F]">
                       {dispute.responseRequired
-                        ? "Submit Requested Information"
-                        : "Send Official Reply to Support"}
+                        ? t("host_dispute_submit_requested_info", "Submit Requested Information")
+                        : t("host_dispute_send_official_reply", "Send Official Reply to Support")}
                     </h3>
                     <p className="mt-1 text-xs sm:text-sm text-[#727272]">
-                      This response is recorded in the official investigation
-                      record and shared with Homyz Support.
+                      {t(
+                        "host_dispute_official_record_note",
+                        "This response is recorded in the official investigation record and shared with Homyz Support.",
+                      )}
                     </p>
                   </div>
 
@@ -883,7 +900,7 @@ export function HostDisputeDetailsClient({
                       onChange={setReplyFiles}
                       onError={setErrorMessage}
                       disabled={isSubmittingReply}
-                      label="Attach evidence (optional)"
+                      label={t("host_dispute_attach_evidence_optional", "Attach evidence (optional)")}
                     />
 
                     <div className="flex justify-end">
@@ -896,10 +913,10 @@ export function HostDisputeDetailsClient({
                         className="w-full sm:w-auto inline-flex items-center justify-center min-h-11 rounded-full bg-[#1F1F1F] border border-[#1f1f1f] px-6 py-2.5 text-sm font-medium text-white hover:text-[#1f1f1f] hover:bg-white transition-all duration-300 disabled:opacity-50 cursor-pointer text-center"
                       >
                         {isSubmittingReply
-                          ? "Sending..."
+                          ? t("host_dispute_btn_sending", "Sending...")
                           : dispute.responseRequired
-                            ? "Submit Response"
-                            : "Send Reply"}
+                            ? t("host_dispute_btn_submit_response", "Submit Response")
+                            : t("host_dispute_btn_send_reply", "Send Reply")}
                       </button>
                     </div>
                   </form>
@@ -915,10 +932,14 @@ export function HostDisputeDetailsClient({
                 <div className="flex flex-col sm:flex-row sm:items-start sm:items-center justify-between gap-3 border-b border-zinc-100 pb-4">
                   <div>
                     <h2 className="text-base sm:text-lg font-medium text-[#1F1F1F]">
-                      My Private Case Notes ({dispute.privateNotes.length})
+                      {t(
+                        "host_dispute_my_notes_heading",
+                        { count: dispute.privateNotes.length },
+                        "My Private Case Notes ({count})",
+                      )}
                     </h2>
                     <span className="text-xs font-normal text-emerald-800 bg-emerald-50 border border-emerald-200 px-3 py-1 rounded-full inline-block mt-1.5">
-                      🔒 Private Note — Not shared with Guest or Admin
+                      {t("host_dispute_private_note_badge", "🔒 Private Note — Not shared with Guest or Admin")}
                     </span>
                   </div>
                   <button
@@ -942,18 +963,20 @@ export function HostDisputeDetailsClient({
                     >
                       <path d="M12 4.5v15m7.5-7.5h-15" />
                     </svg>
-                    <span>Add Note</span>
+                    <span>{t("host_dispute_add_note_btn", "Add Note")}</span>
                   </button>
                 </div>
 
                 {dispute.privateNotes.length === 0 ? (
                   <div className="py-14 text-center text-sm text-[#727272] space-y-1">
                     <p className="text-base">
-                      You haven&apos;t saved any private notes for this case.
+                      {t("host_dispute_no_notes_saved", "You haven't saved any private notes for this case.")}
                     </p>
                     <p className="text-sm">
-                      Keep personal reminders, inspection findings, or timeline
-                      notes for your records.
+                      {t(
+                        "host_dispute_notes_hint",
+                        "Keep personal reminders, inspection findings, or timeline notes for your records.",
+                      )}
                     </p>
                   </div>
                 ) : (
@@ -969,8 +992,16 @@ export function HostDisputeDetailsClient({
                         <div className="flex flex-col sm:flex-row sm:items-start sm:items-center justify-between gap-2 pt-3 border-t border-zinc-200/60 text-xs text-[#727272]">
                           <span>
                             {note.updatedAt !== note.createdAt
-                              ? `Updated on ${formatDate(note.updatedAt, true)}`
-                              : `Created on ${formatDate(note.createdAt, true)}`}
+                              ? t(
+                                  "host_dispute_note_updated_on",
+                                  { date: formatDate(note.updatedAt, true, locale) },
+                                  "Updated on {date}",
+                                )
+                              : t(
+                                  "host_dispute_note_created_on",
+                                  { date: formatDate(note.createdAt, true, locale) },
+                                  "Created on {date}",
+                                )}
                           </span>
                           <div className="flex items-center gap-4">
                             <button
@@ -982,14 +1013,14 @@ export function HostDisputeDetailsClient({
                               }}
                               className="font-medium text-[#1F1F1F] underline underline-offset-2 hover:text-[#555] cursor-pointer"
                             >
-                              Edit
+                              {t("common_edit", "Edit")}
                             </button>
                             <button
                               type="button"
                               onClick={() => handleDeleteNote(note.id)}
                               className="font-medium text-red-600 underline underline-offset-2 hover:text-red-800 cursor-pointer"
                             >
-                              Delete
+                              {t("common_delete", "Delete")}
                             </button>
                           </div>
                         </div>
@@ -1007,10 +1038,14 @@ export function HostDisputeDetailsClient({
               <section className="rounded-2xl border border-zinc-200 bg-white p-5 sm:p-7 shadow-xs">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 border-b border-zinc-100 pb-4">
                   <h2 className="text-base sm:text-lg font-medium text-[#1F1F1F]">
-                    Uploaded Case Evidence ({dispute.evidence.length})
+                    {t(
+                      "host_dispute_uploaded_evidence_heading",
+                      { count: dispute.evidence.length },
+                      "Uploaded Case Evidence ({count})",
+                    )}
                   </h2>
                   <span className="text-xs sm:text-sm text-[#727272]">
-                    Secure platform storage
+                    {t("host_dispute_secure_storage", "Secure platform storage")}
                   </span>
                 </div>
 
@@ -1020,8 +1055,8 @@ export function HostDisputeDetailsClient({
                     onChange={setEvidenceFiles}
                     onError={setErrorMessage}
                     disabled={!isOpen || isUploadingEvidence}
-                    label="Upload case evidence"
-                    description="JPG, PNG, WEBP, or PDF files — up to 5 files, 15 MB each."
+                    label={t("host_dispute_upload_evidence_label", "Upload case evidence")}
+                    description={t("host_dispute_upload_evidence_desc", "JPG, PNG, WEBP, or PDF files — up to 5 files, 15 MB each.")}
                   />
                   <button
                     type="button"
@@ -1034,18 +1069,21 @@ export function HostDisputeDetailsClient({
                     className="mt-3 inline-flex items-center justify-center rounded-xl bg-[#1F1F1F] px-4 py-2 text-xs font-medium text-white transition-colors hover:bg-black disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     {isUploadingEvidence
-                      ? "Uploading…"
-                      : `Upload ${evidenceFiles.length || ""} evidence${
-                          evidenceFiles.length === 1 ? "" : " files"
-                        }`}
+                      ? t("messages_attachment_uploading", "Uploading...")
+                      : t(
+                          "host_dispute_btn_upload_evidence",
+                          { count: evidenceFiles.length },
+                          "Upload {count} evidence file(s)",
+                        )}
                   </button>
                 </div>
 
                 {dispute.evidence.length === 0 ? (
                   <div className="py-14 text-center text-sm text-[#727272] italic">
-                    No evidence files uploaded by you yet. Upload photos or
-                    documents directly above, or attach them to a reply or
-                    resolution proposal.
+                    {t(
+                      "host_dispute_no_evidence_yet",
+                      "No evidence files uploaded by you yet. Upload photos or documents directly above, or attach them to a reply or resolution proposal.",
+                    )}
                   </div>
                 ) : (
                   <div className="mt-6 grid grid-cols-1 sm:grid-cols-2 gap-3.5 sm:gap-4">
@@ -1059,7 +1097,11 @@ export function HostDisputeDetailsClient({
                             {item.fileName}
                           </p>
                           <p className="text-xs text-[#727272]">
-                            Uploaded {formatDate(item.createdAt)}
+                            {t(
+                              "host_dispute_uploaded_date",
+                              { date: formatDate(item.createdAt, false, locale) },
+                              "Uploaded {date}",
+                            )}
                           </p>
                         </div>
                         <a
@@ -1068,7 +1110,7 @@ export function HostDisputeDetailsClient({
                           rel="noreferrer"
                           className="w-full sm:w-auto text-center inline-flex items-center justify-center rounded-xl bg-white border border-zinc-300 px-4 py-2 text-xs sm:text-sm font-medium text-[#1F1F1F] hover:bg-zinc-100 shrink-0 transition-colors"
                         >
-                          View / Download
+                          {t("host_dispute_view_download", "View / Download")}
                         </a>
                       </div>
                     ))}
@@ -1084,16 +1126,16 @@ export function HostDisputeDetailsClient({
               <section className="rounded-2xl border border-zinc-200 bg-white p-5 sm:p-7 shadow-xs">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 border-b border-zinc-100 pb-4">
                   <h2 className="text-base sm:text-lg font-medium text-[#1F1F1F]">
-                    Activity Timeline
+                    {t("host_dispute_tab_activity", "Activity Timeline")}
                   </h2>
                   <span className="text-xs sm:text-sm text-[#727272]">
-                    Official audit history
+                    {t("host_dispute_official_audit_history", "Official audit history")}
                   </span>
                 </div>
 
                 {dispute.timeline.length === 0 ? (
                   <div className="py-14 text-center text-sm text-[#727272] italic">
-                    No milestone events recorded yet.
+                    {t("host_dispute_no_milestones_yet", "No milestone events recorded yet.")}
                   </div>
                 ) : (
                   <ol className="mt-6 space-y-5 sm:space-y-6 border-l-2 border-zinc-200 pl-4 sm:pl-5 ml-2.5 sm:ml-3">
@@ -1106,7 +1148,7 @@ export function HostDisputeDetailsClient({
                               {event.title}
                             </h4>
                             <span className="text-xs text-[#727272]">
-                              {formatDate(event.timestamp, true)}
+                              {formatDate(event.timestamp, true, locale)}
                             </span>
                           </div>
                           <p className="text-xs sm:text-sm text-[#555] leading-relaxed">
@@ -1130,7 +1172,7 @@ export function HostDisputeDetailsClient({
                   <div className="flex flex-col sm:flex-row sm:items-start sm:items-center justify-between gap-2 border-b border-emerald-200 pb-4">
                     <div>
                       <span className="text-xs sm:text-sm font-medium text-[#727272]">
-                        Final Resolution Decision
+                        {t("host_dispute_final_decision_label", "Final Resolution Decision")}
                       </span>
                       <h2 className="text-lg sm:text-xl font-medium text-emerald-950 mt-0.5">
                         {dispute.resolution.decisionCategory.replaceAll(
@@ -1140,12 +1182,16 @@ export function HostDisputeDetailsClient({
                       </h2>
                     </div>
                     <span className="self-start sm:self-center rounded-full bg-emerald-100 border border-emerald-200 px-3.5 py-1 text-xs font-medium text-emerald-800">
-                      Resolved {formatDate(dispute.resolution.resolvedAt)}
+                      {t(
+                        "host_dispute_resolved_short",
+                        { date: formatDate(dispute.resolution.resolvedAt, false, locale) },
+                        "Resolved {date}",
+                      )}
                     </span>
                   </div>
                   <div>
                     <span className="text-xs sm:text-sm font-medium text-[#727272] block mb-1.5">
-                      Official Decision Explanation
+                      {t("host_dispute_official_explanation_label", "Official Decision Explanation")}
                     </span>
                     <p className="text-sm sm:text-base leading-relaxed text-emerald-950 whitespace-pre-wrap">
                       {dispute.resolution.explanation}
@@ -1155,12 +1201,13 @@ export function HostDisputeDetailsClient({
               ) : (
                 <section className="rounded-2xl border border-zinc-200 bg-white p-5 sm:p-7 shadow-xs space-y-4">
                   <h3 className="text-base sm:text-lg font-medium text-[#1F1F1F]">
-                    Dispute Investigation Active
+                    {t("host_dispute_investigation_active_title", "Dispute Investigation Active")}
                   </h3>
                   <p className="text-xs sm:text-sm text-[#727272] leading-relaxed">
-                    This case is currently under review by Homyz Support. As a
-                    host, you can propose a mutual resolution or mark your own
-                    complaint as resolved.
+                    {t(
+                      "host_dispute_investigation_active_desc",
+                      "This case is currently under review by Homyz Support. As a host, you can propose a mutual resolution or mark your own complaint as resolved.",
+                    )}
                   </p>
                   {isOpen && (
                     <div className="flex flex-col sm:flex-row gap-2.5 sm:gap-3 pt-2 w-full sm:w-auto">
@@ -1169,7 +1216,7 @@ export function HostDisputeDetailsClient({
                         onClick={() => setProposeModalOpen(true)}
                         className="w-full sm:w-auto text-center inline-flex items-center justify-center rounded-full bg-[#1F1F1F] px-5 py-2.5 text-sm font-medium text-white hover:bg-black transition-all cursor-pointer"
                       >
-                        Propose Resolution Outcome
+                        {t("host_dispute_propose_title", "Propose Resolution Outcome")}
                       </button>
                       {dispute.isReporter && (
                         <button
@@ -1177,7 +1224,7 @@ export function HostDisputeDetailsClient({
                           onClick={() => setResolveOwnModalOpen(true)}
                           className="w-full sm:w-auto text-center inline-flex items-center justify-center rounded-full border border-emerald-300 bg-emerald-50 px-5 py-2.5 text-sm font-medium text-emerald-800 hover:bg-emerald-100 transition-all cursor-pointer"
                         >
-                          Resolve / Withdraw My Complaint
+                          {t("host_dispute_btn_resolve_withdraw_own", "Resolve / Withdraw My Complaint")}
                         </button>
                       )}
                     </div>
@@ -1189,14 +1236,17 @@ export function HostDisputeDetailsClient({
               <section className="rounded-2xl border border-zinc-200 bg-white p-5 sm:p-7 shadow-xs">
                 <div className="flex items-center justify-between border-b border-zinc-100 pb-4">
                   <h2 className="text-base sm:text-lg font-medium text-[#1F1F1F]">
-                    Your Submitted Proposals (
-                    {dispute.resolutionProposals.length})
+                    {t(
+                      "host_dispute_submitted_proposals_heading",
+                      { count: dispute.resolutionProposals.length },
+                      "Your Submitted Proposals ({count})",
+                    )}
                   </h2>
                 </div>
 
                 {dispute.resolutionProposals.length === 0 ? (
                   <div className="py-14 text-center text-sm text-[#727272] italic">
-                    No resolution proposals submitted yet.
+                    {t("host_dispute_no_proposals_yet", "No resolution proposals submitted yet.")}
                   </div>
                 ) : (
                   <div className="mt-6 space-y-4">
@@ -1207,7 +1257,7 @@ export function HostDisputeDetailsClient({
                       >
                         <div className="flex flex-col sm:flex-row sm:items-start sm:items-center justify-between gap-2">
                           <span className="text-sm sm:text-base font-medium text-[#1F1F1F]">
-                            Proposal:{" "}
+                            {t("host_dispute_proposal_prefix", "Proposal:")}{" "}
                             {proposal.proposalType.replaceAll("_", " ")}
                           </span>
                           <span className="self-start sm:self-center rounded-full bg-blue-100 text-blue-800 px-3 py-0.5 text-xs font-medium">
@@ -1218,7 +1268,7 @@ export function HostDisputeDetailsClient({
                           {proposal.explanation}
                         </p>
                         <p className="text-xs text-[#727272]">
-                          {formatDate(proposal.createdAt, true)}
+                          {formatDate(proposal.createdAt, true, locale)}
                         </p>
                       </article>
                     ))}
@@ -1234,11 +1284,11 @@ export function HostDisputeDetailsClient({
           {/* Section 1: Case Summary */}
           <section className="rounded-2xl border border-zinc-200 p-5 sm:p-6 bg-white shadow-xs">
             <h3 className="text-base sm:text-lg font-medium text-[#1F1F1F] border-b border-zinc-100 pb-3">
-              Case Summary
+              {t("host_dispute_case_summary_heading", "Case Summary")}
             </h3>
             <dl className="mt-4 divide-y divide-zinc-100 text-xs sm:text-sm">
               <div className="flex items-center justify-between py-2 sm:py-2.5">
-                <dt className="text-[#727272]">Case Status</dt>
+                <dt className="text-[#727272]">{t("host_dispute_case_status_label", "Case Status")}</dt>
                 <dd className="font-medium text-[#1F1F1F]">
                   <span
                     className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${
@@ -1252,33 +1302,33 @@ export function HostDisputeDetailsClient({
                 </dd>
               </div>
               <div className="flex items-center justify-between py-2 sm:py-2.5">
-                <dt className="text-[#727272]">Priority</dt>
+                <dt className="text-[#727272]">{t("host_dispute_priority_label", "Priority")}</dt>
                 <dd className="font-medium uppercase text-[#1F1F1F]">
                   {dispute.severity}
                 </dd>
               </div>
               <div className="flex items-center justify-between py-2 sm:py-2.5">
-                <dt className="text-[#727272]">Issue Category</dt>
+                <dt className="text-[#727272]">{t("host_dispute_issue_category_label", "Issue Category")}</dt>
                 <dd className="font-medium text-[#1F1F1F]">
                   {dispute.category.replaceAll("_", " ")}
                 </dd>
               </div>
               <div className="flex items-center justify-between py-2 sm:py-2.5">
-                <dt className="text-[#727272]">Case Reviewer</dt>
+                <dt className="text-[#727272]">{t("host_dispute_case_reviewer_label", "Case Reviewer")}</dt>
                 <dd className="font-medium text-[#1F1F1F]">
                   {dispute.hasAssignedReviewer
-                    ? "Assigned (Support)"
-                    : "Triage Queue"}
+                    ? t("host_dispute_reviewer_assigned", "Assigned (Support)")
+                    : t("host_dispute_reviewer_triage", "Triage Queue")}
                 </dd>
               </div>
               <div className="flex items-center justify-between py-2 sm:py-2.5">
-                <dt className="text-[#727272]">Date Filed</dt>
-                <dd className="text-[#555]">{formatDate(dispute.createdAt)}</dd>
+                <dt className="text-[#727272]">{t("host_dispute_date_filed_label", "Date Filed")}</dt>
+                <dd className="text-[#555]">{formatDate(dispute.createdAt, false, locale)}</dd>
               </div>
               <div className="flex items-center justify-between py-2 sm:py-2.5">
-                <dt className="text-[#727272]">Last Updated</dt>
+                <dt className="text-[#727272]">{t("host_dispute_last_updated_label", "Last Updated")}</dt>
                 <dd className="text-[#555]">
-                  {formatDate(dispute.updatedAt, true)}
+                  {formatDate(dispute.updatedAt, true, locale)}
                 </dd>
               </div>
             </dl>
@@ -1287,7 +1337,7 @@ export function HostDisputeDetailsClient({
           {/* Section 2: Reservation & Property Details */}
           <section className="rounded-2xl border border-zinc-200 p-5 sm:p-6 bg-white shadow-xs">
             <h3 className="text-base sm:text-lg font-medium text-[#1F1F1F] border-b border-zinc-100 pb-3">
-              Reservation Details
+              {t("host_dispute_reservation_details_heading", "Reservation Details")}
             </h3>
 
             {listing && (
@@ -1307,7 +1357,7 @@ export function HostDisputeDetailsClient({
                     {listing.title}
                   </p>
                   <p className="text-xs sm:text-sm text-[#727272] mt-0.5">
-                    {listing.city || "Saudi Arabia"}
+                    {listing.city || t("host_dispute_default_country", "Saudi Arabia")}
                   </p>
                 </div>
               </div>
@@ -1316,36 +1366,36 @@ export function HostDisputeDetailsClient({
             {booking && (
               <div className="mt-4 space-y-2.5 text-xs sm:text-sm pt-4 border-t border-zinc-100">
                 <div className="flex items-center justify-between py-1">
-                  <span className="text-[#727272]">Booking Code:</span>
+                  <span className="text-[#727272]">{t("host_dispute_booking_code_label", "Booking Code:")}</span>
                   <span className="font-medium text-[#1F1F1F]">
                     #{booking.id.slice(0, 10).toUpperCase()}
                   </span>
                 </div>
 
                 <div className="flex items-center justify-between py-1">
-                  <span className="text-[#727272]">Check-in:</span>
+                  <span className="text-[#727272]">{t("host_dispute_checkin_label", "Check-in:")}</span>
                   <span className="font-medium text-[#1F1F1F]">
-                    {formatDate(booking.startDate)}
+                    {formatDate(booking.startDate, false, locale)}
                   </span>
                 </div>
 
                 <div className="flex items-center justify-between py-1">
-                  <span className="text-[#727272]">Check-out:</span>
+                  <span className="text-[#727272]">{t("host_dispute_checkout_label", "Check-out:")}</span>
                   <span className="font-medium text-[#1F1F1F]">
-                    {formatDate(booking.endDate)}
+                    {formatDate(booking.endDate, false, locale)}
                   </span>
                 </div>
 
                 <div className="flex items-center justify-between py-1">
-                  <span className="text-[#727272]">Guests:</span>
+                  <span className="text-[#727272]">{t("host_dispute_guests_label", "Guests:")}</span>
                   <span className="font-medium text-[#1F1F1F]">
-                    {booking.guests} guest(s)
+                    {t("host_dispute_guests_count", { count: booking.guests }, "{count} guest(s)")}
                   </span>
                 </div>
 
                 {typeof booking.totalPrice === "number" && (
                   <div className="flex items-center justify-between pt-2.5 border-t border-zinc-200">
-                    <span className="text-[#727272]">Total Booking:</span>
+                    <span className="text-[#727272]">{t("host_dispute_total_booking_label", "Total Booking:")}</span>
                     <span className="font-medium text-base text-[#1F1F1F]">
                       {formatPrice(
                         booking.totalPrice / 100,
@@ -1360,7 +1410,7 @@ export function HostDisputeDetailsClient({
                     href={`/host/bookings/${booking.id}`}
                     className="flex min-h-11 w-full items-center justify-center rounded-full border border-[#1F1F1F] bg-[#1F1F1F] hover:bg-white px-4 py-2.5 font-medium text-sm sm:text-base hover:text-[#1F1F1F] text-white transition-colors duration-300 text-center"
                   >
-                    View Booking Details
+                    {t("host_dispute_view_booking_details", "View Booking Details")}
                   </Link>
                 </div>
               </div>
@@ -1371,29 +1421,29 @@ export function HostDisputeDetailsClient({
           {booking?.user && (
             <section className="rounded-2xl border border-zinc-200 p-5 sm:p-6 bg-white shadow-xs">
               <h3 className="text-base sm:text-lg font-medium text-[#1F1F1F] border-b border-zinc-100 pb-3">
-                Guest Information
+                {t("host_dispute_guest_info_heading", "Guest Information")}
               </h3>
               <div className="mt-4 flex items-center gap-3.5">
                 <div className="relative h-11 w-11 sm:h-12 sm:w-12 rounded-full overflow-hidden bg-zinc-100 shrink-0 border border-zinc-200">
                   {booking.user.image ? (
                     <Image
                       src={booking.user.image}
-                      alt={booking.user.name || "Guest"}
+                      alt={booking.user.name || t("common_guest", "Guest")}
                       fill
                       className="object-cover"
                     />
                   ) : (
                     <div className="w-full h-full flex items-center justify-center text-sm font-medium text-zinc-500">
-                      {booking.user.name?.charAt(0) || "G"}
+                      {booking.user.name?.charAt(0) || t("common_guest_initial", "G")}
                     </div>
                   )}
                 </div>
                 <div className="min-w-0 flex-1">
                   <p className="text-sm sm:text-base font-medium text-[#1F1F1F] truncate">
-                    {booking.user.name || "Guest"}
+                    {booking.user.name || t("common_guest", "Guest")}
                   </p>
                   <p className="text-xs sm:text-sm text-[#727272]">
-                    Booking Guest
+                    {t("host_dispute_booking_guest_role", "Booking Guest")}
                   </p>
                 </div>
               </div>
@@ -1403,13 +1453,14 @@ export function HostDisputeDetailsClient({
           {/* Section 4: Privacy & Security Policy Badge */}
           <section className="rounded-2xl border border-zinc-200 bg-zinc-50/60 p-4 sm:p-5 space-y-1.5 leading-relaxed">
             <p className="font-medium text-[#1F1F1F] flex items-center gap-1.5 text-sm sm:text-base">
-              <span className="text-base sm:text-lg">🛡️</span> Security &amp;
-              Privacy Notice
+              <span className="text-base sm:text-lg">🛡️</span>{" "}
+              {t("host_dispute_security_privacy_heading", "Security & Privacy Notice")}
             </p>
             <p className="text-[#727272] text-xs sm:text-sm">
-              Your private notes are never shared with Guests or Homyz Support.
-              Official replies and evidence files are reviewed only by
-              authorized resolution administrators.
+              {t(
+                "host_dispute_security_privacy_desc",
+                "Your private notes are never shared with Guests or Homyz Support. Official replies and evidence files are reviewed only by authorized resolution administrators.",
+              )}
             </p>
           </section>
         </aside>
@@ -1424,17 +1475,19 @@ export function HostDisputeDetailsClient({
             <div className="flex items-center justify-between border-b border-zinc-200 pb-3.5">
               <div>
                 <h3 className="text-base sm:text-lg font-medium text-[#1F1F1F]">
-                  {editingNoteId ? "Edit Private Note" : "Add Private Note"}
+                  {editingNoteId
+                    ? t("host_dispute_edit_note_title", "Edit Private Note")
+                    : t("host_dispute_add_note_title", "Add Private Note")}
                 </h3>
                 <span className="text-xs text-emerald-800 font-medium">
-                  🔒 Visible only to you (Host)
+                  {t("host_dispute_visible_only_host", "🔒 Visible only to you (Host)")}
                 </span>
               </div>
               <button
                 type="button"
                 onClick={() => setNoteModalOpen(false)}
                 className="font-medium text-zinc-500 hover:text-black p-1 text-base sm:text-lg cursor-pointer"
-                aria-label="Close"
+                aria-label={t("common_close", "Close")}
               >
                 ✕
               </button>

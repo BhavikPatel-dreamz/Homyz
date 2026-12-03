@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { AttachmentPicker } from "@/components/support/attachment-picker";
 import { BackButton } from "@/components/ui/back-button";
+import { useLanguage } from "@/lib/i18n/language-context";
 
 type OfferType =
   | "MONETARY_COMPENSATION"
@@ -80,9 +81,9 @@ const date = (value: string) =>
     dateStyle: "medium",
     timeStyle: "short",
   }).format(new Date(value));
-const money = (amount: number | null, currency: string) =>
+const money = (amount: number | null, currency: string, nonFinancialLabel: string) =>
   amount === null
-    ? "Non-financial"
+    ? nonFinancialLabel
     : new Intl.NumberFormat(undefined, { style: "currency", currency }).format(
         amount / 100,
       );
@@ -94,29 +95,33 @@ const emptyOffer: FormState = {
 };
 
 function HostSupportTabs({ total }: { total: number | null }) {
+  const { t } = useLanguage();
   const tabs = [
     {
       href: "/host/support",
-      label: `All Cases${total === null ? "" : ` (${total})`}`,
+      label:
+        total === null
+          ? t("resolution_tab_all_cases", "All Cases")
+          : t("resolution_tab_all_cases_count", { count: total }, `All Cases (${total})`),
     },
-    { href: "/host/support?tab=support", label: "Support Requests" },
-    { href: "/host/support?tab=booking_disputes", label: "Booking Disputes" },
+    { href: "/host/support?tab=support", label: t("resolution_tab_support_requests", "Support Requests") },
+    { href: "/host/support?tab=booking_disputes", label: t("resolution_tab_booking_disputes", "Booking Disputes") },
     {
       href: "/host/support?view=direct",
-      label: "Direct Resolutions",
+      label: t("resolution_tab_direct", "Direct Resolutions"),
       active: true,
     },
     {
       href: "/host/support?tab=action_needed",
-      label: "Action Needed from You",
+      label: t("resolution_tab_action_needed", "Action Needed from You"),
     },
-    { href: "/host/support?tab=in_review", label: "Under Review" },
-    { href: "/host/support?tab=resolved", label: "Resolved & Closed" },
+    { href: "/host/support?tab=in_review", label: t("resolution_tab_under_review", "Under Review") },
+    { href: "/host/support?tab=resolved", label: t("resolution_tab_resolved", "Resolved & Closed") },
   ];
 
   return (
     <nav
-      aria-label="Help and Resolution Center case views"
+      aria-label={t("resolution_tabs_aria", "Help and Resolution Center case views")}
       className="-mt-2 overflow-x-auto border-b border-zinc-200"
     >
       <div className="flex min-w-max gap-4 text-xs font-medium sm:text-sm">
@@ -134,13 +139,12 @@ function HostSupportTabs({ total }: { total: number | null }) {
   );
 }
 
-async function api<T>(url: string, init?: RequestInit): Promise<T> {
+async function api<T>(url: string, init?: RequestInit, fallbackError = "Resolution service is temporarily unavailable."): Promise<T> {
   const response = await fetch(url, { cache: "no-store", ...init });
   const payload = await response.json().catch(() => null);
   if (!response.ok || !payload?.success)
     throw new Error(
-      payload?.error?.message ||
-        "Resolution service is temporarily unavailable.",
+      payload?.error?.message || fallbackError,
     );
   return payload.data as T;
 }
@@ -152,13 +156,21 @@ function OfferFields({
   form: FormState;
   onChange: (next: FormState) => void;
 }) {
+  const { t } = useLanguage();
   const monetary =
     form.offerType === "MONETARY_COMPENSATION" ||
     form.offerType === "PROPERTY_DAMAGE";
+  const offerTypeLabels: Record<OfferType, string> = {
+    MONETARY_COMPENSATION: t("resolution_offer_type_monetary", "Monetary Compensation"),
+    PROPERTY_DAMAGE: t("resolution_offer_type_damage", "Property Damage"),
+    NON_FINANCIAL: t("resolution_offer_type_non_financial", "Non Financial"),
+    AMENITY_ISSUE: t("resolution_offer_type_amenity", "Amenity Issue"),
+    OTHER: t("resolution_offer_type_other", "Other"),
+  };
   return (
     <div className="space-y-3">
       <label className="block text-sm font-medium">
-        Offer type
+        {t("resolution_field_offer_type", "Offer type")}
         <select
           value={form.offerType}
           onChange={(event) =>
@@ -168,14 +180,14 @@ function OfferFields({
         >
           {offerTypes.map((type) => (
             <option key={type} value={type}>
-              {title(type)}
+              {offerTypeLabels[type]}
             </option>
           ))}
         </select>
       </label>
       {monetary && (
         <label className="block text-sm font-medium">
-          Amount (minor units)
+          {t("resolution_field_amount", "Amount (minor units)")}
           <input
             required
             min="1"
@@ -189,7 +201,7 @@ function OfferFields({
         </label>
       )}
       <label className="block text-sm font-medium">
-        Explanation
+        {t("resolution_field_explanation", "Explanation")}
         <textarea
           required
           maxLength={4000}
@@ -201,7 +213,7 @@ function OfferFields({
         />
       </label>
       <label className="block text-sm font-medium">
-        Expires at <span className="font-normal text-zinc-500">(optional)</span>
+        {t("resolution_field_expires_at", "Expires at")} <span className="font-normal text-zinc-500">({t("resolution_optional", "optional")})</span>
         <input
           type="datetime-local"
           value={form.expiresAt}
@@ -232,6 +244,7 @@ export function DirectResolutionCenter({
   statusFilter?: string;
   onSelectCase?: (caseId: string) => void;
 }) {
+  const { t } = useLanguage();
   const router = useRouter();
   const searchParams = useSearchParams();
   const [cases, setCases] = useState<ResolutionCase[]>([]);
@@ -261,24 +274,26 @@ export function DirectResolutionCenter({
     try {
       const data = await api<{ cases: ResolutionCase[] }>(
         "/api/v1/support/cases?page=1&limit=100&resolutionOnly=true",
+        undefined,
+        t("resolution_err_service_unavailable", "Resolution service is temporarily unavailable."),
       );
       setCases(data.cases);
     } catch (error) {
       setNotice(
         error instanceof Error
           ? error.message
-          : "Unable to load resolution requests.",
+          : t("resolution_err_load_list", "Unable to load resolution requests."),
       );
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [t]);
 
   const open = useCallback(
     async (id: string, updateUrl = true) => {
       setLoading(true);
       try {
-        setActive(await api<ResolutionCase>(`/api/v1/support/cases/${id}`));
+        setActive(await api<ResolutionCase>(`/api/v1/support/cases/${id}`, undefined, t("resolution_err_service_unavailable", "Resolution service is temporarily unavailable.")));
         setEvidenceFiles([]);
         setScreen("detail");
         setCountering(null);
@@ -291,13 +306,13 @@ export function DirectResolutionCenter({
         setNotice(
           error instanceof Error
             ? error.message
-            : "Unable to load this resolution request.",
+            : t("resolution_err_load_one", "Unable to load this resolution request."),
         );
       } finally {
         setLoading(false);
       }
     },
-    [embedded, router, searchParams],
+    [embedded, router, searchParams, t],
   );
 
   useEffect(() => {
@@ -399,7 +414,7 @@ export function DirectResolutionCenter({
       !requestForm.description.trim()
     )
       return setNotice(
-        "Choose a booking and provide a subject and explanation.",
+        t("resolution_err_missing_fields", "Choose a booking and provide a subject and explanation."),
       );
     setSaving(true);
     setNotice(null);
@@ -418,6 +433,7 @@ export function DirectResolutionCenter({
             idempotencyKey: createKey.current,
           }),
         },
+        t("resolution_err_service_unavailable", "Resolution service is temporarily unavailable."),
       );
       createKey.current = null;
       setIsCreateModalOpen(false);
@@ -430,7 +446,7 @@ export function DirectResolutionCenter({
       setNotice(
         error instanceof Error
           ? error.message
-          : "Unable to create resolution request.",
+          : t("resolution_err_create", "Unable to create resolution request."),
       );
     } finally {
       setSaving(false);
@@ -452,7 +468,7 @@ export function DirectResolutionCenter({
           idempotencyKey:
             globalThis.crypto?.randomUUID?.() || `offer-${Date.now()}`,
         }),
-      });
+      }, t("resolution_err_service_unavailable", "Resolution service is temporarily unavailable."));
       setOfferForm(emptyOffer);
       setCountering(null);
       await open(active.id);
@@ -460,7 +476,7 @@ export function DirectResolutionCenter({
       setNotice(
         error instanceof Error
           ? error.message
-          : "Unable to submit resolution offer.",
+          : t("resolution_err_submit_offer", "Unable to submit resolution offer."),
       );
     } finally {
       setSaving(false);
@@ -468,10 +484,13 @@ export function DirectResolutionCenter({
   }
 
   async function act(offer: Offer, action: "ACCEPT" | "REJECT" | "WITHDRAW") {
-    if (
-      !window.confirm(`${title(action.toLowerCase())} this resolution offer?`)
-    )
-      return;
+    const confirmMsg =
+      action === "ACCEPT"
+        ? t("resolution_confirm_accept_offer", "Accept this resolution offer?")
+        : action === "REJECT"
+          ? t("resolution_confirm_reject_offer", "Reject this resolution offer?")
+          : t("resolution_confirm_withdraw_offer", "Withdraw this resolution offer?");
+    if (!window.confirm(confirmMsg)) return;
     setSaving(true);
     setNotice(null);
     try {
@@ -479,13 +498,13 @@ export function DirectResolutionCenter({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action, expectedVersion: offer.version }),
-      });
+      }, t("resolution_err_service_unavailable", "Resolution service is temporarily unavailable."));
       if (active) await open(active.id);
     } catch (error) {
       setNotice(
         error instanceof Error
           ? error.message
-          : "Unable to update resolution offer.",
+          : t("resolution_err_update_offer", "Unable to update resolution offer."),
       );
     } finally {
       setSaving(false);
@@ -504,12 +523,12 @@ export function DirectResolutionCenter({
           expectedVersion: active.version,
           reason: mediationReason.trim(),
         }),
-      });
+      }, t("resolution_err_service_unavailable", "Resolution service is temporarily unavailable."));
       setMediationReason("");
       await open(active.id);
     } catch (error) {
       setNotice(
-        error instanceof Error ? error.message : "Unable to request mediation.",
+        error instanceof Error ? error.message : t("resolution_err_mediation", "Unable to request mediation."),
       );
     } finally {
       setSaving(false);
@@ -531,13 +550,13 @@ export function DirectResolutionCenter({
           content: discussion.trim(),
           idempotencyKey: messageKey.current,
         }),
-      });
+      }, t("resolution_err_service_unavailable", "Resolution service is temporarily unavailable."));
       messageKey.current = null;
       setDiscussion("");
       await open(active.id);
     } catch (error) {
       setNotice(
-        error instanceof Error ? error.message : "Unable to send your message.",
+        error instanceof Error ? error.message : t("resolution_err_send_message", "Unable to send your message."),
       );
     } finally {
       setSaving(false);
@@ -556,7 +575,7 @@ export function DirectResolutionCenter({
         await api(`/api/v1/support/cases/${active.id}/evidence/upload`, {
           method: "POST",
           body: data,
-        });
+        }, t("resolution_err_service_unavailable", "Resolution service is temporarily unavailable."));
         uploaded += 1;
       }
       setEvidenceFiles([]);
@@ -564,7 +583,7 @@ export function DirectResolutionCenter({
     } catch (error) {
       setEvidenceFiles((current) => current.slice(uploaded));
       setNotice(
-        error instanceof Error ? error.message : "Unable to upload evidence.",
+        error instanceof Error ? error.message : t("resolution_err_upload_evidence", "Unable to upload evidence."),
       );
     } finally {
       setSaving(false);
@@ -587,26 +606,27 @@ export function DirectResolutionCenter({
               {audience === "guest" && screen === "list" ? (
                 <BackButton
                   href="/profile/tab/support"
-                  aria-label="Back to Help & Support"
+                  aria-label={t("resolution_back_help_aria", "Back to Help & Support")}
                   className="mt-1 sm:mt-1.5"
                 />
               ) : (
                 <BackButton
                   onClick={backToDirectList}
-                  aria-label="Back to List of Direct Resolutions"
+                  aria-label={t("resolution_back_list_aria", "Back to List of Direct Resolutions")}
                   className="mt-1 sm:mt-1.5"
                 />
               )}
               <div>
                 <p className="text-xs font-medium text-zinc-500">
-                  {audience === "host" ? "Host Operations" : "Help & support"}
+                  {audience === "host"
+                    ? t("resolution_audience_host", "Host Operations")
+                    : t("resolution_audience_guest", "Help & support")}
                 </p>
                 <h1 className="mt-1.5 text-2xl font-medium tracking-tight text-zinc-950 sm:text-3xl">
-                  Direct resolutions
+                  {t("resolution_page_title", "Direct resolutions")}
                 </h1>
                 <p className="mt-1 max-w-2xl text-sm font-normal text-zinc-500">
-                  Work directly with the booking participant. Agreements are
-                  recorded; no payment or payout is executed here.
+                  {t("resolution_page_subtitle", "Work directly with the booking participant. Agreements are recorded; no payment or payout is executed here.")}
                 </p>
               </div>
             </div>
@@ -617,7 +637,7 @@ export function DirectResolutionCenter({
                   href="/host/today"
                   className="text-sm font-medium text-zinc-900 underline underline-offset-4"
                 >
-                  ← Back to Today
+                  {t("resolution_back_to_today", "← Back to Today")}
                 </Link>
               )}
               {screen === "list" && (
@@ -629,7 +649,7 @@ export function DirectResolutionCenter({
                   }}
                   className="rounded-full bg-zinc-900 px-5 py-2.5 text-sm font-medium text-white hover:bg-black transition-colors"
                 >
-                  New resolution request
+                  {t("resolution_new_request_btn", "New resolution request")}
                 </button>
               )}
             </div>
@@ -644,7 +664,7 @@ export function DirectResolutionCenter({
             onClick={backToDirectList}
             className="text-sm font-medium text-zinc-900 underline underline-offset-4"
           >
-            ← Back to Direct Resolutions
+            {t("resolution_back_to_direct", "← Back to Direct Resolutions")}
           </button>
         </div>
       )}
@@ -685,7 +705,7 @@ export function DirectResolutionCenter({
                         {item.caseNumber}
                       </span>
                       <span className="rounded-md border border-violet-200 bg-violet-50 px-1.5 py-0.5 text-[10px] font-medium text-violet-800">
-                        Direct resolution
+                        {t("resolution_badge_direct", "Direct resolution")}
                       </span>
                     </div>
                     <h2 className="mt-1 text-base font-medium text-zinc-950">
@@ -694,9 +714,9 @@ export function DirectResolutionCenter({
                     <p className="mt-0.5 text-xs font-normal text-zinc-500">
                       {item.category
                         ? item.category.replaceAll("_", " ")
-                        : "Booking resolution"}
+                        : t("resolution_default_category", "Booking resolution")}
                       {item.listing?.title
-                        ? ` · Property: ${item.listing.title}`
+                        ? ` · ${t("resolution_property_prefix", { title: item.listing.title }, `Property: ${item.listing.title}`)}`
                         : ""}
                     </p>
                   </div>
@@ -705,13 +725,13 @@ export function DirectResolutionCenter({
                   </span>
                 </div>
                 <p className="mt-3 text-xs font-normal text-zinc-400">
-                  Last updated {date(item.updatedAt)}
+                  {t("resolution_last_updated", { date: date(item.updatedAt) }, `Last updated ${date(item.updatedAt)}`)}
                 </p>
               </button>
             ))}
             {!visibleCases.length && (
               <div className="rounded-2xl border border-dashed border-zinc-200 bg-zinc-50/50 p-12 text-center text-sm text-zinc-500">
-                No direct resolution requests match these filters.
+                {t("resolution_empty_filtered", "No direct resolution requests match these filters.")}
               </div>
             )}
           </div>
@@ -731,13 +751,13 @@ export function DirectResolutionCenter({
                   id="new-resolution-request-title"
                   className="text-xl font-medium"
                 >
-                  New resolution request
+                  {t("resolution_new_request_title", "New resolution request")}
                 </h2>
                 <button
                   type="button"
                   onClick={() => setIsCreateModalOpen(false)}
                   disabled={saving}
-                  aria-label="Close new resolution request form"
+                  aria-label={t("resolution_close_form_aria", "Close new resolution request form")}
                   className="flex size-8 shrink-0 items-center justify-center rounded-full text-zinc-500 transition-colors hover:bg-zinc-100 hover:text-zinc-900 disabled:opacity-50"
                 >
                   ×
@@ -752,7 +772,7 @@ export function DirectResolutionCenter({
                 </div>
               )}
               <label className="block text-sm font-medium">
-                Booking
+                {t("resolution_field_booking", "Booking")}
                 <select
                   required
                   value={requestForm.bookingId}
@@ -764,17 +784,17 @@ export function DirectResolutionCenter({
                   }
                   className="mt-1 block w-full rounded-lg border border-zinc-300 p-2"
                 >
-                  <option value="">Choose your booking</option>
+                  <option value="">{t("resolution_field_booking_ph", "Choose your booking")}</option>
                   {bookings.map((booking) => (
                     <option key={booking.id} value={booking.id}>
-                      {booking.listing?.title || "Booking"} ·{" "}
+                      {booking.listing?.title || t("resolution_booking_fallback", "Booking")} ·{" "}
                       {new Date(booking.startDate).toLocaleDateString()}
                     </option>
                   ))}
                 </select>
               </label>
               <label className="block text-sm font-medium">
-                Subject
+                {t("resolution_field_subject", "Subject")}
                 <input
                   required
                   maxLength={160}
@@ -797,7 +817,7 @@ export function DirectResolutionCenter({
                   disabled={saving}
                   className="rounded-full bg-[#1f1f1f] px-5 py-2.5 text-sm font-medium text-white disabled:opacity-50"
                 >
-                  {saving ? "Creating…" : "Send resolution request"}
+                  {saving ? t("resolution_btn_creating", "Creating…") : t("resolution_btn_send_request", "Send resolution request")}
                 </button>
                 <button
                   type="button"
@@ -805,7 +825,7 @@ export function DirectResolutionCenter({
                   disabled={saving}
                   className="rounded-full border border-zinc-300 px-5 py-2.5 text-sm font-medium text-zinc-700 transition-colors hover:bg-zinc-50 disabled:opacity-50"
                 >
-                  Cancel
+                  {t("resolution_btn_cancel", "Cancel")}
                 </button>
               </div>
             </form>
@@ -829,9 +849,9 @@ export function DirectResolutionCenter({
               </section>
               <section className="rounded-2xl border border-zinc-200 bg-white p-5">
                 <div className="flex items-center justify-between gap-3">
-                  <h2 className="font-medium">Guest–host discussion</h2>
+                  <h2 className="font-medium">{t("resolution_discussion_title", "Guest–host discussion")}</h2>
                   <span className="text-xs text-zinc-500">
-                    Shared with authorized participants
+                    {t("resolution_discussion_visibility", "Shared with authorized participants")}
                   </span>
                 </div>
                 <div className="mt-4 space-y-3">
@@ -846,8 +866,8 @@ export function DirectResolutionCenter({
                           className={`text-xs font-medium ${own ? "text-zinc-300" : "text-zinc-500"}`}
                         >
                           {own
-                            ? "You"
-                            : `${message.sender.name || "Participant"}${message.sender.role ? ` · ${title(message.sender.role)}` : ""}`}
+                            ? t("resolution_sender_you", "You")
+                            : `${message.sender.name || t("resolution_sender_participant", "Participant")}${message.sender.role ? ` · ${title(message.sender.role)}` : ""}`}
                         </p>
                         <p className="mt-1 whitespace-pre-wrap leading-6">
                           {message.content}
@@ -862,19 +882,19 @@ export function DirectResolutionCenter({
                   })}
                   {!active.messages?.length && (
                     <p className="text-sm text-zinc-500">
-                      No discussion messages yet.
+                      {t("resolution_discussion_empty", "No discussion messages yet.")}
                     </p>
                   )}
                 </div>
                 <form onSubmit={sendDiscussion} className="mt-5 border-t pt-4">
                   <label className="sr-only">
-                    Message to booking participant
+                    {t("resolution_discussion_input_aria", "Message to booking participant")}
                   </label>
                   <textarea
                     value={discussion}
                     onChange={(event) => setDiscussion(event.target.value)}
                     maxLength={10000}
-                    placeholder="Write a message to the booking participant…"
+                    placeholder={t("resolution_discussion_input_ph", "Write a message to the booking participant…")}
                     className="min-h-24 w-full rounded-xl border border-zinc-300 p-3 text-sm"
                   />
                   <div className="mt-3 flex justify-end">
@@ -882,17 +902,24 @@ export function DirectResolutionCenter({
                       disabled={saving || !discussion.trim()}
                       className="rounded-lg bg-zinc-900 px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
                     >
-                      Send message
+                      {t("resolution_btn_send_message", "Send message")}
                     </button>
                   </div>
                 </form>
               </section>
               <section className="rounded-2xl border border-zinc-200 bg-white p-5">
-                <h2 className="font-medium">Negotiation history</h2>
+                <h2 className="font-medium">{t("resolution_negotiation_title", "Negotiation history")}</h2>
                 <div className="mt-4 space-y-3">
                   {active.resolutionOffers?.map((offer) => {
                     const recipient = active.viewer.id === offer.recipient.id;
                     const proposer = active.viewer.id === offer.proposer.id;
+                    const offerTypeLabels: Record<OfferType, string> = {
+                      MONETARY_COMPENSATION: t("resolution_offer_type_monetary", "Monetary Compensation"),
+                      PROPERTY_DAMAGE: t("resolution_offer_type_damage", "Property Damage"),
+                      NON_FINANCIAL: t("resolution_offer_type_non_financial", "Non Financial"),
+                      AMENITY_ISSUE: t("resolution_offer_type_amenity", "Amenity Issue"),
+                      OTHER: t("resolution_offer_type_other", "Other"),
+                    };
                     return (
                       <article
                         key={offer.id}
@@ -900,23 +927,23 @@ export function DirectResolutionCenter({
                       >
                         <div className="flex flex-wrap justify-between gap-2">
                           <span className="font-medium">
-                            {title(offer.offerType)}
+                            {offerTypeLabels[offer.offerType] || title(offer.offerType)}
                           </span>
                           <span className="rounded-full bg-white px-2 py-1 text-xs font-medium">
                             {offer.status}
                           </span>
                         </div>
                         <p className="mt-2 text-sm">
-                          {money(offer.amount, offer.currency)} ·{" "}
-                          {offer.proposer.name || "Participant"} →{" "}
-                          {offer.recipient.name || "Participant"}
+                          {money(offer.amount, offer.currency, t("resolution_non_financial", "Non-financial"))} ·{" "}
+                          {offer.proposer.name || t("resolution_sender_participant", "Participant")} →{" "}
+                          {offer.recipient.name || t("resolution_sender_participant", "Participant")}
                         </p>
                         <p className="mt-2 text-sm text-zinc-700">
                           {offer.description}
                         </p>
                         {offer.expiresAt && (
                           <p className="mt-2 text-xs text-zinc-500">
-                            Expires {date(offer.expiresAt)}
+                            {t("resolution_offer_expires", { date: date(offer.expiresAt) }, `Expires ${date(offer.expiresAt)}`)}
                           </p>
                         )}
                         {offer.status === "PENDING" && (
@@ -929,7 +956,7 @@ export function DirectResolutionCenter({
                                   onClick={() => void act(offer, "ACCEPT")}
                                   className="rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-medium text-white"
                                 >
-                                  Accept
+                                  {t("resolution_btn_accept", "Accept")}
                                 </button>
                                 <button
                                   type="button"
@@ -937,7 +964,7 @@ export function DirectResolutionCenter({
                                   onClick={() => void act(offer, "REJECT")}
                                   className="rounded-lg border border-rose-300 px-3 py-1.5 text-xs font-medium text-rose-800"
                                 >
-                                  Reject
+                                  {t("resolution_btn_reject", "Reject")}
                                 </button>
                                 <button
                                   type="button"
@@ -953,7 +980,7 @@ export function DirectResolutionCenter({
                                   }}
                                   className="rounded-lg border px-3 py-1.5 text-xs font-medium"
                                 >
-                                  Counteroffer
+                                  {t("resolution_btn_counteroffer", "Counteroffer")}
                                 </button>
                               </>
                             )}
@@ -964,7 +991,7 @@ export function DirectResolutionCenter({
                                 onClick={() => void act(offer, "WITHDRAW")}
                                 className="rounded-lg border px-3 py-1.5 text-xs font-medium"
                               >
-                                Withdraw
+                                {t("resolution_btn_withdraw", "Withdraw")}
                               </button>
                             )}
                           </div>
@@ -975,7 +1002,9 @@ export function DirectResolutionCenter({
                 </div>
                 <form onSubmit={createOffer} className="mt-5 border-t pt-5">
                   <h3 className="font-medium">
-                    {countering ? "Counteroffer" : "Propose a new offer"}
+                    {countering
+                      ? t("resolution_form_counteroffer_title", "Counteroffer")
+                      : t("resolution_form_propose_offer_title", "Propose a new offer")}
                   </h3>
                   {countering && (
                     <button
@@ -983,7 +1012,7 @@ export function DirectResolutionCenter({
                       onClick={() => setCountering(null)}
                       className="mt-1 text-xs font-medium underline"
                     >
-                      Cancel counteroffer
+                      {t("resolution_btn_cancel_counteroffer", "Cancel counteroffer")}
                     </button>
                   )}
                   <div className="mt-3">
@@ -993,21 +1022,21 @@ export function DirectResolutionCenter({
                     disabled={saving}
                     className="mt-3 rounded-lg bg-zinc-900 px-4 py-2 text-sm font-medium text-white"
                   >
-                    Send offer
+                    {t("resolution_btn_send_offer", "Send offer")}
                   </button>
                 </form>
               </section>
             </div>
             <aside className="space-y-5">
               <section className="rounded-2xl border border-zinc-200 bg-white p-5">
-                <h2 className="font-medium">Supporting evidence</h2>
+                <h2 className="font-medium">{t("resolution_evidence_title", "Supporting evidence")}</h2>
                 <AttachmentPicker
                   files={evidenceFiles}
                   onChange={setEvidenceFiles}
                   onError={setNotice}
                   disabled={saving}
-                  label="Select evidence"
-                  description="JPG, PNG, WEBP, or PDF files up to 15 MB each."
+                  label={t("resolution_evidence_picker_label", "Select evidence")}
+                  description={t("resolution_evidence_picker_desc", "JPG, PNG, WEBP, or PDF files up to 15 MB each.")}
                 />
                 <button
                   type="button"
@@ -1016,10 +1045,12 @@ export function DirectResolutionCenter({
                   className="mt-3 rounded-lg bg-zinc-900 px-3 py-2 text-sm font-medium text-white disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {saving
-                    ? "Uploading…"
-                    : `Upload ${evidenceFiles.length || ""} evidence${
-                        evidenceFiles.length === 1 ? "" : " files"
-                      }`}
+                    ? t("resolution_evidence_uploading", "Uploading…")
+                    : evidenceFiles.length === 1
+                      ? t("resolution_evidence_upload_one", "Upload 1 evidence")
+                      : evidenceFiles.length > 1
+                        ? t("resolution_evidence_upload_many", { count: evidenceFiles.length }, `Upload ${evidenceFiles.length} evidence files`)
+                        : t("resolution_evidence_upload_none", "Upload evidence files")}
                 </button>
                 <ul className="mt-3 space-y-2 text-sm">
                   {active.evidence?.map((item) => (
@@ -1037,15 +1068,13 @@ export function DirectResolutionCenter({
                 </ul>
               </section>
               <section className="rounded-2xl border border-zinc-200 bg-white p-5">
-                <h2 className="font-medium">Request mediation</h2>
+                <h2 className="font-medium">{t("resolution_mediation_title", "Request mediation")}</h2>
                 <p className="mt-1 text-sm text-zinc-600">
-                  Ask an authorized administrator to review the negotiation.
-                  This does not force a payment or decision.
+                  {t("resolution_mediation_desc", "Ask an authorized administrator to review the negotiation. This does not force a payment or decision.")}
                 </p>
                 {active.status === "ESCALATED" ? (
                   <p className="mt-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
-                    Mediation is already requested. Support will update this
-                    case here.
+                    {t("resolution_mediation_already_requested", "Mediation is already requested. Support will update this case here.")}
                   </p>
                 ) : (
                   <>
@@ -1056,7 +1085,7 @@ export function DirectResolutionCenter({
                       }
                       maxLength={2000}
                       className="mt-3 min-h-24 w-full rounded-lg border border-zinc-300 p-2 text-sm"
-                      placeholder="Why is mediation needed?"
+                      placeholder={t("resolution_mediation_ph", "Why is mediation needed?")}
                     />
                     <button
                       type="button"
@@ -1064,13 +1093,13 @@ export function DirectResolutionCenter({
                       onClick={() => void requestMediation()}
                       className="mt-3 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm font-medium text-amber-900"
                     >
-                      Request mediation
+                      {t("resolution_mediation_btn", "Request mediation")}
                     </button>
                   </>
                 )}
               </section>
               <section className="rounded-2xl border border-zinc-200 bg-white p-5">
-                <h2 className="font-medium">Case activity</h2>
+                <h2 className="font-medium">{t("resolution_activity_title", "Case activity")}</h2>
                 <ol className="mt-3 space-y-3 border-l border-zinc-200 pl-4">
                   {active.events?.map((event) => (
                     <li key={event.id} className="text-sm">

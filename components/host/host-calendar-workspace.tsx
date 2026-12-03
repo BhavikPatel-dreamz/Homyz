@@ -187,6 +187,7 @@ function MobileViewSelector({
   view: CalendarView;
   onSelectView: (view: CalendarView) => void;
 }) {
+  const { t } = useLanguage();
   const [isViewMenuOpen, setIsViewMenuOpen] = useState(false);
 
   return (
@@ -196,10 +197,10 @@ function MobileViewSelector({
         onClick={() => setIsViewMenuOpen((isOpen) => !isOpen)}
         aria-expanded={isViewMenuOpen}
         aria-haspopup="menu"
-        aria-label="Calendar view"
+        aria-label={t("host_cal_view_aria", "Calendar view")}
         className="flex items-center gap-1.5 rounded-full bg-[#F3F4F5] px-3.5 py-2 text-sm font-medium text-[#1F1F1F] transition-colors hover:bg-[#e9e9e9]"
       >
-        {view === "list" ? "List" : view === "month" ? "Month" : "Year"}
+        {view === "list" ? t("host_cal_view_list", "List") : view === "month" ? t("host_cal_view_month", "Month") : t("host_cal_view_year", "Year")}
         <svg
           className={`size-4 transition-transform ${isViewMenuOpen ? "rotate-180" : ""}`}
           viewBox="0 0 24 24"
@@ -217,11 +218,12 @@ function MobileViewSelector({
       {isViewMenuOpen && (
         <div
           role="menu"
-          aria-label="Calendar view switcher"
+          aria-label={t("host_cal_view_switcher_aria", "Calendar view switcher")}
           className="absolute right-0 top-full z-20 mt-2 w-28 overflow-hidden rounded-xl border border-[#d7d7d7] bg-white p-1.5 shadow-xl"
         >
           {(["list", "month", "year"] as const).map((option) => {
             const isSelected = view === option;
+            const optionLabel = option === "list" ? t("host_cal_view_list", "List") : option === "month" ? t("host_cal_view_month", "Month") : t("host_cal_view_year", "Year");
             return (
               <button
                 key={option}
@@ -237,7 +239,7 @@ function MobileViewSelector({
                   : "text-[#525252] hover:bg-[#F3F4F5]"
                   }`}
               >
-                {option}
+                {optionLabel}
                 {isSelected && <span aria-hidden="true">✓</span>}
               </button>
             );
@@ -1365,6 +1367,7 @@ function ContinuousMonthCalendar({
   onVisibleMonthChange,
   ...monthGridProps
 }: ContinuousMonthCalendarProps) {
+  const { t, language } = useLanguage();
   const monthElements = useRef(new Map<string, HTMLElement>());
   const onVisibleMonthChangeRef = useRef(onVisibleMonthChange);
   const activeMonthRef = useRef(activeMonth);
@@ -1496,9 +1499,9 @@ function ContinuousMonthCalendar({
           >
             <div className="mb-4 flex items-baseline justify-between">
               <h2 className="text-xl font-medium tracking-tight text-[#202124] dark:text-zinc-100">
-                {monthName(calendarMonth)} {calendarMonth.getFullYear()}
+                {monthName(calendarMonth, language)} {calendarMonth.getFullYear()}
               </h2>
-              <span className="text-xs font-medium uppercase tracking-[0.14em] text-[#777b83]">Calendar</span>
+              <span className="text-xs font-medium uppercase tracking-[0.14em] text-[#777b83]">{t("host_calendar_title", "Calendar")}</span>
             </div>
             <MonthGrid {...monthGridProps} month={calendarMonth} compact={false} />
           </section>
@@ -1620,7 +1623,7 @@ function MultiPropertyCalendar({
   onSelectReservation: (booking: HostReservation) => void;
   onOpenPropertyDate: (listingId: string, date: string) => void;
 }) {
-  const { language } = useLanguage();
+  const { t, language } = useLanguage();
   const year = month.getFullYear();
   const monthIndex = month.getMonth();
   const dayCount = new Date(year, monthIndex + 1, 0).getDate();
@@ -1693,13 +1696,13 @@ function MultiPropertyCalendar({
       ref={timelineViewportRef}
       onScroll={(event) => setScrollTop(event.currentTarget.scrollTop)}
       className="h-full min-h-[340px] overflow-auto rounded-2xl border border-[#e3e4e8] bg-[#f7f8fa] shadow-[0_8px_24px_rgba(31,31,31,0.04)] calendar-panel-scrollbar dark:border-zinc-700 dark:bg-zinc-950"
-      aria-label={`${monthName(month, language)} ${year} all listings calendar`}
+      aria-label={t("host_calendar_all_listings_month_aria", { month: monthName(month, language), year }, "{month} {year} all listings calendar")}
     >
       <div style={{ minWidth: propertyColumnWidth + dateKeys.length * dateColumnWidth }}>
         <div className="sticky top-0 z-30 grid border-b border-[#e3e4e8] bg-white text-center shadow-[0_2px_8px_rgba(31,31,31,0.04)] dark:border-zinc-700 dark:bg-zinc-900" style={{ ...gridStyle, height: headerHeight }}>
           <div className="sticky left-0 z-40 flex flex-col justify-center border-r border-[#dedfe3] bg-white px-4 text-left dark:border-zinc-700 dark:bg-zinc-900">
-            <span className="text-[11px] font-medium uppercase tracking-[0.12em] text-[#777b83]">Properties</span>
-            <span className="mt-0.5 text-xs font-medium text-[#25282d] dark:text-zinc-100">{listings.length} selected</span>
+            <span className="text-[11px] font-medium uppercase tracking-[0.12em] text-[#777b83]">{t("host_calendar_properties_heading", "Properties")}</span>
+            <span className="mt-0.5 text-xs font-medium text-[#25282d] dark:text-zinc-100">{t("host_calendar_properties_selected", { count: listings.length }, "{count} selected")}</span>
           </div>
           {dateKeys.map((key) => {
             const day = new Date(`${key}T12:00:00`);
@@ -4385,8 +4388,8 @@ export function HostCalendarWorkspace({
               </div>
             </div>
 
-            <div className="flex items-center justify-center gap-4 py-2.5 text-[10px] text-[#727272] dark:text-zinc-400" aria-label="Calendar status key">
-              <span><span className="mr-1 font-medium text-rose-700">B</span>Booked</span>
+            <div className="flex items-center justify-center gap-4 py-2.5 text-[10px] text-[#727272] dark:text-zinc-400" aria-label={t("host_cal_status_key_aria", "Calendar status key")}>
+              <span><span className="mr-1 font-medium text-rose-700">{t("host_cal_booked_initial", "B")}</span>{t("host_cal_legend_booked", "Booked")}</span>
               <span><span className="mr-1 font-medium text-zinc-600">×</span>{t("host_cal_blocked_label", "Blocked")}</span>
             </div>
 
@@ -4546,7 +4549,7 @@ export function HostCalendarWorkspace({
                 }}
                 aria-expanded={showMonthDropdown}
                 aria-haspopup="dialog"
-                aria-label="Select month and year"
+                aria-label={t("host_cal_select_month_year_aria", "Select month and year")}
                 className="flex items-center gap-2 rounded-xl px-2.5 py-1 text-xl sm:text-2xl font-medium tracking-tight text-[#1F1F1F] dark:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800/60 transition-colors cursor-pointer"
               >
                 <span className="capitalize">
@@ -4765,7 +4768,7 @@ export function HostCalendarWorkspace({
         <div className={`mt-4 hidden items-start gap-4 xl:gap-6 sm:flex ${isAllListings ? "lg:h-[calc(100dvh-226px)] lg:min-h-[420px]" : "lg:h-[970px]"}`}>
           {/* 1. Left Rail: Property Switcher (Desktop & Tablet) */}
           <aside
-            aria-label="Property selection"
+            aria-label={t("host_cal_property_selection_aria", "Property selection")}
             className="hidden w-[105px] shrink-0 flex-col items-center gap-3 sm:flex lg:max-h-full lg:overflow-y-auto [scrollbar-width:none]"
           >
             {/* All Listings Option (when host has 2+ listings) */}

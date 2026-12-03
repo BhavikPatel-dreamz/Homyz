@@ -34,6 +34,11 @@ export function AdminNav() {
       permission: PERMISSIONS.USERS_VIEW,
     },
     {
+      href: "/admin/identity-verifications",
+      label: "Identity verification",
+      permission: PERMISSIONS.USERS_VIEW,
+    },
+    {
       href: "/admin/roles",
       label: "Roles & Permissions",
       permission: PERMISSIONS.ROLES_VIEW,

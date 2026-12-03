@@ -110,18 +110,18 @@ export function BecomeHostModal({
       });
       const payload = await response.json().catch(() => null);
       if (!response.ok || !payload?.success || !Array.isArray(payload?.data?.items)) {
-        throw new Error(payload?.error?.message || "Unable to load your listings.");
+        throw new Error(payload?.error?.message || t("host_modal_err_load_listings", "Unable to load your listings."));
       }
       const items = payload.data.items as HostListingCardDTO[];
       setSourceListings((current) => append ? [...current, ...items] : items);
       setHasMoreSources(Boolean(payload.data.hasMore));
       setSourcePage(page);
     } catch (error) {
-      setSourceError(error instanceof Error ? error.message : "Unable to load your listings.");
+      setSourceError(error instanceof Error ? error.message : t("host_modal_err_load_listings", "Unable to load your listings."));
     } finally {
       setIsLoadingSources(false);
     }
-  }, []);
+  }, [t]);
 
   if (!isOpen && !isClosing) return null;
 
@@ -129,7 +129,7 @@ export function BecomeHostModal({
     ? user.name.split(" ")[0]
     : user?.email
       ? user.email.split("@")[0]
-      : "Host";
+      : t("host_drawer_default_host", "Host");
 
   // Step 1 Actions
   const handleSelectCreateNew = () => {
@@ -153,12 +153,12 @@ export function BecomeHostModal({
     let didStartNavigation = false;
     try {
       const result = await duplicateListingAction(selectedSource.id, includePhotos, requestKey);
-      if (!result.ok) throw new Error(result.error || "Unable to duplicate this listing.");
+      if (!result.ok) throw new Error(result.error || t("host_modal_err_duplicate", "Unable to duplicate this listing."));
       didStartNavigation = true;
       onClose();
       router.push(`/host/listings/new?type=HOME&draftId=${result.data.id}`);
     } catch (error) {
-      setSourceError(error instanceof Error ? error.message : "Unable to duplicate this listing.");
+      setSourceError(error instanceof Error ? error.message : t("host_modal_err_duplicate", "Unable to duplicate this listing."));
       setStep(3);
     } finally {
       if (!didStartNavigation) {
@@ -215,7 +215,7 @@ export function BecomeHostModal({
               type="button"
               onClick={handleClose}
               className="flex h-10 w-10 items-center justify-center rounded-full text-[#727272] hover:bg-[#E9EBFF] hover:text-zinc-700 transition-colors cursor-pointer"
-              aria-label="Close modal"
+              aria-label={t("host_close_modal_aria", "Close modal")}
             >
               <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="#1A1A1A" strokeWidth={2}>
                 <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
@@ -284,15 +284,15 @@ export function BecomeHostModal({
           <div className="flex items-center justify-between mb-4">
             <BackButton
               onClick={() => setStep(1)}
-              aria-label="Back to welcome screen"
-              title="Back"
+              aria-label={t("host_modal_back_welcome_aria", "Back to welcome screen")}
+              title={t("host_back", "Back")}
             />
 
             <button
               type="button"
               onClick={handleClose}
               className="flex h-10 w-10 items-center justify-center rounded-full text-[#727272] hover:bg-[#E9EBFF] hover:text-zinc-700 transition-colors cursor-pointer dark:text-[#727272] dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
-              aria-label="Close modal"
+              aria-label={t("host_close_modal_aria", "Close modal")}
             >
               <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                 <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
@@ -436,13 +436,13 @@ export function BecomeHostModal({
           }`}
         >
           <h2 id="duplicate-listing-title" className="text-center text-xl font-medium text-[#1F1F1F]">
-            Choose a listing
+            {t("host_modal_choose_listing", "Choose a listing")}
           </h2>
           <button
             type="button"
             onClick={handleClose}
             className="absolute right-4 top-4 inline-flex size-10 items-center justify-center rounded-full text-[#1F1F1F] transition-colors hover:bg-zinc-100"
-            aria-label="Close modal"
+            aria-label={t("host_close_modal_aria", "Close modal")}
           >
             <svg className="size-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
               <path strokeLinecap="round" strokeLinejoin="round" d="m6 6 12 12M18 6 6 18" />
@@ -451,7 +451,7 @@ export function BecomeHostModal({
 
           <div className="mt-8 min-h-0 flex-1 overflow-y-auto pr-1 sm:mt-10">
             {isLoadingSources && sourceListings.length === 0 ? (
-              <div className="space-y-3" aria-label="Loading listings">
+              <div className="space-y-3" aria-label={t("host_modal_loading_listings_aria", "Loading listings")}>
                 {Array.from({ length: 4 }).map((_, index) => (
                   <div key={index} className="h-26 animate-pulse rounded-2xl border border-zinc-200 bg-zinc-50" />
                 ))}
@@ -464,19 +464,19 @@ export function BecomeHostModal({
                   onClick={() => void loadSourceListings(1)}
                   className="mt-4 rounded-full border border-rose-300 px-4 py-2 text-sm font-medium text-rose-800 hover:bg-white"
                 >
-                  Retry
+                  {t("host_listings_btn_retry", "Retry")}
                 </button>
               </div>
             ) : sourceListings.length === 0 ? (
               <div className="flex min-h-56 flex-col items-center justify-center rounded-2xl border border-dashed border-zinc-300 bg-zinc-50 p-6 text-center">
-                <p className="text-base font-medium text-[#1F1F1F]">No listings to copy yet</p>
-                <p className="mt-2 max-w-sm text-sm text-[#727272]">Create your first listing to use it as a starting point for another one.</p>
+                <p className="text-base font-medium text-[#1F1F1F]">{t("host_modal_no_listings_copy_title", "No listings to copy yet")}</p>
+                <p className="mt-2 max-w-sm text-sm text-[#727272]">{t("host_modal_no_listings_copy_desc", "Create your first listing to use it as a starting point for another one.")}</p>
                 <button
                   type="button"
                   onClick={() => setStep(2)}
                   className="mt-5 rounded-full bg-[#FCDF9C] px-5 py-2.5 text-sm font-medium text-[#1F1F1F] hover:bg-[#1F1F1F] hover:text-white"
                 >
-                  Create a new listing
+                  {t("host_create_new", "Create a new listing")}
                 </button>
               </div>
             ) : (
@@ -502,7 +502,7 @@ export function BecomeHostModal({
                           </svg>
                         )}
                       </div>
-                      <span className="min-w-0 flex-1 truncate text-base font-medium text-[#1F1F1F]">{listing.title || "Untitled listing"}</span>
+                      <span className="min-w-0 flex-1 truncate text-base font-medium text-[#1F1F1F]">{listing.title || t("host_untitled_listing", "Untitled listing")}</span>
                       <svg aria-hidden="true" className="size-5 shrink-0 text-[#1F1F1F]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                         <path strokeLinecap="round" strokeLinejoin="round" d="m9 5 7 7-7 7" />
                       </svg>
@@ -516,7 +516,7 @@ export function BecomeHostModal({
                     disabled={isLoadingSources}
                           className="mx-auto mt-2 block rounded-full border border-[#FCDF9C] bg-[#FCDF9C] hover:bg-[#1f1f1f] px-5 py-2 text-sm font-medium text-[#1F1F1F] hover:text-white hover:border-[#1F1F1F] disabled:opacity-50 duration-300"
                   >
-                    {isLoadingSources ? "Loading…" : "Load more"}
+                    {isLoadingSources ? t("host_loading", "Loading…") : t("profile_saved_load_more", "Load more")}
                   </button>
                 )}
               </div>
@@ -536,14 +536,14 @@ export function BecomeHostModal({
           }`}
         >
           <h2 id="duplicate-photo-title" className="text-center text-lg font-medium text-[#1F1F1F]">
-            Want to use the same photos?
+            {t("host_modal_same_photos_title", "Want to use the same photos?")}
           </h2>
           <button
             type="button"
             onClick={handleClose}
             disabled={isNavigating}
             className="absolute right-4 top-4 inline-flex size-10 items-center justify-center rounded-full text-[#1F1F1F] transition-colors hover:bg-zinc-100 disabled:opacity-50"
-            aria-label="Close modal"
+            aria-label={t("host_close_modal_aria", "Close modal")}
           >
             <svg className="size-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
               <path strokeLinecap="round" strokeLinejoin="round" d="m6 6 12 12M18 6 6 18" />
@@ -562,7 +562,7 @@ export function BecomeHostModal({
                   <rect x="3" y="4" width="18" height="16" rx="2" /><circle cx="8.5" cy="9" r="1.5" /><path strokeLinecap="round" strokeLinejoin="round" d="m21 15-4.5-4.5L8 19" />
                 </svg>
               </span>
-              <span className="flex-1 text-base font-medium text-[#1F1F1F]">{isNavigating ? "Creating draft…" : "Duplicate with photos"}</span>
+              <span className="flex-1 text-base font-medium text-[#1F1F1F]">{isNavigating ? t("host_modal_creating_draft", "Creating draft…") : t("host_modal_duplicate_with_photos", "Duplicate with photos")}</span>
               <svg aria-hidden="true" className="size-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="m9 5 7 7-7 7" /></svg>
             </button>
             <button
@@ -576,7 +576,7 @@ export function BecomeHostModal({
                   <rect x="7" y="5" width="11" height="15" rx="2" /><path strokeLinecap="round" strokeLinejoin="round" d="M4 16V6a2 2 0 0 1 2-2h8" />
                 </svg>
               </span>
-              <span className="flex-1 text-base font-medium text-[#1F1F1F]">Duplicate without photos</span>
+              <span className="flex-1 text-base font-medium text-[#1F1F1F]">{t("host_modal_duplicate_without_photos", "Duplicate without photos")}</span>
               <svg aria-hidden="true" className="size-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="m9 5 7 7-7 7" /></svg>
             </button>
           </div>

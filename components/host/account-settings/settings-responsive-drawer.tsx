@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect } from "react";
+import { useLanguage } from "@/lib/i18n/language-context";
 import { ModalOverlay } from "@/components/ui/modal-overlay";
 
 export interface SettingsResponsiveDrawerProps {
@@ -22,6 +23,8 @@ export function SettingsResponsiveDrawer({
   footer,
   className = "",
 }: SettingsResponsiveDrawerProps) {
+  const { t } = useLanguage();
+
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
       if (e.key === "Escape" && isOpen) {
@@ -61,7 +64,7 @@ export function SettingsResponsiveDrawer({
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close dialog"
+            aria-label={t("host_settings_close_dialog_aria", "Close dialog")}
             className="rounded-full p-2 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700 transition-colors"
           >
             <span className="text-xl leading-none">×</span>

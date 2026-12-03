@@ -5,6 +5,7 @@ import "leaflet/dist/leaflet.css";
 import type { PublicListingCardDTO } from "@/services/mappers";
 import { getCurrencyForCountry } from "@/lib/currency";
 import { useCurrency } from "@/lib/currency-context";
+import { useLanguage } from "@/lib/i18n/language-context";
 import { toPropertyCardPricingViewModel } from "@/lib/booking/property-card-pricing";
 
 
@@ -182,7 +183,7 @@ function pillStyle(isHighlighted: boolean): string {
     "border-radius:24px",
     "padding:4px 10px",
     "font-size:12px",
-    "font-weight:700",
+    "font-weight:500",
     "white-space:nowrap",
     `box-shadow:0 3px 10px rgba(0,0,0,${isHighlighted ? ".28" : ".12"})`,
     "cursor:pointer",
@@ -281,6 +282,11 @@ export function SearchMap({
   zoom = 13,
 }: SearchMapProps) {
   const { formatPrice } = useCurrency();
+  const { t, language } = useLanguage();
+  const tRef = useRef(t);
+  useEffect(() => {
+    tRef.current = t;
+  }, [t]);
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<LeafletMap | null>(null);
   const markersRef = useRef<Map<string, LeafletMarker>>(new Map());
@@ -298,7 +304,7 @@ export function SearchMap({
   const highlightedIdRef = useRef(highlightedId);
   highlightedIdRef.current = highlightedId;
 
-  const [mapError, setMapError] = useState<string | null>(null);
+  const [mapLoadFailed, setMapLoadFailed] = useState(false);
   const [mapInstance, setMapInstance] = useState<LeafletMap | null>(null);
   const [hasMoved, setHasMoved] = useState(false);
   const [searchAsMove, setSearchAsMove] = useState(false);
@@ -397,7 +403,7 @@ export function SearchMap({
         }
       } catch (err) {
         if (isMounted) {
-          setMapError("Map failed to load. Property results are still available below.");
+          setMapLoadFailed(true);
           console.error("[SearchMap] Leaflet initialization error:", err);
         }
       }
@@ -479,7 +485,10 @@ export function SearchMap({
           cardPricing.hasDiscount && cardPricing.discountedDisplayPrice != null
             ? cardPricing.discountedDisplayPrice
             : cardPricing.baseDisplayPrice;
-        const priceLabel = `${isFlexibleSearch ? "From " : ""}${formatPrice(activeNightlyPrice * (isFlexibleSearch ? 1 : selectedStayNights), currency)}`;
+        const formattedMarkerPrice = formatPrice(activeNightlyPrice * (isFlexibleSearch ? 1 : selectedStayNights), currency);
+        const priceLabel = isFlexibleSearch
+          ? tRef.current("listings_from_price", { price: formattedMarkerPrice }, "From {price}")
+          : formattedMarkerPrice;
 
 
         const icon = L.divIcon({
@@ -533,7 +542,7 @@ export function SearchMap({
       isMounted = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mapInstance, listings, buildDetailUrl, onMarkerClick, formatPrice, selectedStayNights, checkIn, checkOut, isFlexibleSearch]);
+  }, [mapInstance, listings, buildDetailUrl, onMarkerClick, formatPrice, selectedStayNights, checkIn, checkOut, isFlexibleSearch, language]);
 
 
   // ── Effect 4: In-place highlight update — no marker rebuild ──────────────
@@ -555,7 +564,7 @@ export function SearchMap({
   };
 
   // ── Error state ───────────────────────────────────────────────────────────
-  if (mapError) {
+  if (mapLoadFailed) {
     return (
       <div
         className={`relative ${className} bg-zinc-50 flex flex-col items-center justify-center gap-3 rounded-2xl border border-zinc-200`}
@@ -563,7 +572,7 @@ export function SearchMap({
       >
         <span className="text-3xl" aria-hidden="true">🗺️</span>
         <p className="text-xs text-[#727272] text-center px-6 font-medium max-w-[220px]">
-          {mapError}
+          {t("listings_map_failed_load", "Map failed to load. Property results are still available below.")}
         </p>
       </div>
     );
@@ -574,7 +583,7 @@ export function SearchMap({
       <div
         ref={containerRef}
         className="w-full h-full"
-        aria-label="Property location map"
+        aria-label={t("ui_map_property_location_aria", "Property location map")}
         role="region"
       />
 
@@ -583,7 +592,7 @@ export function SearchMap({
         <button
           type="button"
           onClick={handleZoomIn}
-          aria-label="Zoom in"
+          aria-label={t("ui_map_zoom_in", "Zoom in")}
           className="w-8 h-8 flex items-center justify-center text-zinc-800 hover:bg-zinc-100 transition-colors border-b border-zinc-100 text-sm font-medium cursor-pointer"
         >
           +
@@ -591,7 +600,7 @@ export function SearchMap({
         <button
           type="button"
           onClick={handleZoomOut}
-          aria-label="Zoom out"
+          aria-label={t("ui_map_zoom_out", "Zoom out")}
           className="w-8 h-8 flex items-center justify-center text-zinc-800 hover:bg-zinc-100 transition-colors text-sm font-medium cursor-pointer"
         >
           −
@@ -619,7 +628,7 @@ export function SearchMap({
                 d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z"
               />
             </svg>
-            <span>Search this area</span>
+            <span>{t("listings_search_this_area", "Search this area")}</span>
           </button>
         </div>
       )}
@@ -637,7 +646,7 @@ export function SearchMap({
           className="rounded border-zinc-300 text-[#1F1F1F] focus:ring-zinc-900 cursor-pointer"
         />
         <label htmlFor="search-as-move" className="cursor-pointer select-none text-[11px] font-medium text-zinc-700">
-          Search as I move the map
+          {t("listings_search_as_move", "Search as I move the map")}
         </label>
       </div>
     </div>

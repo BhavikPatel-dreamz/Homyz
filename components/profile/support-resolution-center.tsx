@@ -11,6 +11,7 @@ import {
 import { useRouter, useSearchParams } from "next/navigation";
 import Image from "next/image";
 import { ModalOverlay } from "@/components/ui/modal-overlay";
+import { useLanguage, type TranslationKey } from "@/lib/i18n/language-context";
 
 type Status =
   | "OPEN"
@@ -104,16 +105,24 @@ type Offer = {
   recipient: { id: string; name: string | null };
 };
 
-const offerTypeLabels: Record<OfferType, string> = {
-  MONETARY_COMPENSATION: "Monetary compensation",
-  PROPERTY_DAMAGE: "Property damage",
-  NON_FINANCIAL: "Non-financial resolution",
-  AMENITY_ISSUE: "Amenity issue",
-  OTHER: "Other resolution",
-};
+type TranslateFn = (
+  key: TranslationKey,
+  valuesOrFallback?: Record<string, string | number | boolean> | string,
+  fallback?: string,
+) => string;
 
-function formatCurrency(amount: number | null, currency = "SAR") {
-  if (amount === null || amount === undefined) return "Non-financial";
+function getOfferTypeLabels(t: TranslateFn): Record<OfferType, string> {
+  return {
+    MONETARY_COMPENSATION: t("support_center_offer_type_monetary", "Monetary compensation"),
+    PROPERTY_DAMAGE: t("support_center_offer_type_damage", "Property damage"),
+    NON_FINANCIAL: t("support_center_offer_type_non_financial", "Non-financial resolution"),
+    AMENITY_ISSUE: t("support_center_offer_type_amenity", "Amenity issue"),
+    OTHER: t("support_center_offer_type_other", "Other resolution"),
+  };
+}
+
+function formatCurrency(amount: number | null, currency = "SAR", nonFinancialLabel = "Non-financial") {
+  if (amount === null || amount === undefined) return nonFinancialLabel;
   return new Intl.NumberFormat(undefined, {
     style: "currency",
     currency,
@@ -171,17 +180,19 @@ type SupportMetrics = {
   resolved: number;
 };
 
-const labels: Record<Status, string> = {
-  OPEN: "Open",
-  IN_REVIEW: "Under review",
-  WAITING_FOR_GUEST: "Action needed",
-  WAITING_FOR_HOST: "In negotiation",
-  WAITING_FOR_ADMIN: "Under review",
-  RESOLVED: "Resolved",
-  CLOSED: "Closed",
-  REOPENED: "Reopened",
-  ESCALATED: "Escalated",
-};
+function getStatusLabels(t: TranslateFn): Record<Status, string> {
+  return {
+    OPEN: t("support_center_status_open", "Open"),
+    IN_REVIEW: t("support_center_status_in_review", "Under review"),
+    WAITING_FOR_GUEST: t("support_center_status_action_needed", "Action needed"),
+    WAITING_FOR_HOST: t("support_center_status_in_negotiation", "In negotiation"),
+    WAITING_FOR_ADMIN: t("support_center_status_in_review", "Under review"),
+    RESOLVED: t("support_center_status_resolved", "Resolved"),
+    CLOSED: t("support_center_status_closed", "Closed"),
+    REOPENED: t("support_center_status_reopened", "Reopened"),
+    ESCALATED: t("support_center_status_escalated", "Escalated"),
+  };
+}
 
 const mutableStatuses = new Set<Status>([
   "OPEN",
@@ -214,7 +225,7 @@ function formatBytes(value: number) {
   return `${(value / 1048576).toFixed(1)} MB`;
 }
 
-async function api<T>(url: string, init?: RequestInit): Promise<T> {
+async function api<T>(url: string, init?: RequestInit, fallbackError = "Support service is temporarily unavailable."): Promise<T> {
   const headers = new Headers(init?.headers);
   if (!headers.has("Cache-Control")) {
     headers.set("Cache-Control", "no-cache, no-store, must-revalidate");
@@ -227,7 +238,7 @@ async function api<T>(url: string, init?: RequestInit): Promise<T> {
   const payload = await response.json().catch(() => null);
   if (!response.ok || !payload?.success) {
     throw new Error(
-      payload?.error?.message || "Support service is temporarily unavailable.",
+      payload?.error?.message || fallbackError,
     );
   }
   return payload.data as T;
@@ -259,46 +270,46 @@ function getInitials(name?: string | null, fallback = "U") {
   return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 }
 
-function humanEventDescription(eventType: string, description: string | null) {
+function humanEventDescription(eventType: string, description: string | null, t: TranslateFn) {
   if (description && description.trim()) return description;
   switch (eventType) {
     case "CASE_CREATED":
     case "SUPPORT_CASE_CREATED":
-      return "Case created";
+      return t("support_center_evt_case_created", "Case created");
     case "GUEST_REPLIED":
     case "GUEST_MESSAGE_SENT":
-      return "Guest reply added";
+      return t("support_center_evt_guest_replied", "Guest reply added");
     case "SUPPORT_REPLIED":
     case "ADMIN_REPLIED":
-      return "Support reply added";
+      return t("support_center_evt_support_replied", "Support reply added");
     case "STATUS_CHANGED":
     case "SUPPORT_CASE_STATUS_UPDATED":
-      return "Status updated";
+      return t("support_center_evt_status_updated", "Status updated");
     case "EVIDENCE_SUBMITTED":
     case "SUPPORT_EVIDENCE_UPLOADED":
-      return "Evidence submitted";
+      return t("support_center_evt_evidence_submitted", "Evidence submitted");
     case "CASE_ESCALATED":
-      return "Case escalated for review";
+      return t("support_center_evt_case_escalated", "Case escalated for review");
     case "CASE_RESOLVED":
-      return "Case resolved";
+      return t("support_center_evt_case_resolved", "Case resolved");
     case "CASE_CLOSED":
-      return "Case closed";
+      return t("support_center_evt_case_closed", "Case closed");
     case "CASE_REOPENED":
-      return "Case reopened";
+      return t("support_center_evt_case_reopened", "Case reopened");
     case "RESOLUTION_REQUESTED":
-      return "Direct resolution requested";
+      return t("support_center_evt_resolution_requested", "Direct resolution requested");
     case "RESOLUTION_OFFER_CREATED":
-      return "Resolution offer proposed";
+      return t("support_center_evt_offer_created", "Resolution offer proposed");
     case "RESOLUTION_COUNTEROFFERED":
-      return "Counteroffer proposed";
+      return t("support_center_evt_counteroffered", "Counteroffer proposed");
     case "RESOLUTION_OFFER_ACCEPTED":
-      return "Resolution offer accepted";
+      return t("support_center_evt_offer_accepted", "Resolution offer accepted");
     case "RESOLUTION_OFFER_REJECTED":
-      return "Resolution offer rejected";
+      return t("support_center_evt_offer_rejected", "Resolution offer rejected");
     case "RESOLUTION_OFFER_WITHDRAWN":
-      return "Resolution offer withdrawn";
+      return t("support_center_evt_offer_withdrawn", "Resolution offer withdrawn");
     case "MEDIATION_REQUESTED":
-      return "Support mediation requested";
+      return t("support_center_evt_mediation_requested", "Support mediation requested");
     default:
       return eventType
         .toLowerCase()
@@ -327,6 +338,12 @@ export function GuestCaseDetailPanel({
   onCaseMutated?: (updatedFields?: Partial<Case>) => void;
   isDirectView?: boolean;
 }) {
+  const { t } = useLanguage();
+  const offerTypeLabels = getOfferTypeLabels(t);
+  const labels = getStatusLabels(t);
+  const serviceUnavailableErr = t("support_center_err_service_unavailable", "Support service is temporarily unavailable.");
+  const nonFinancialLabel = t("support_center_non_financial", "Non-financial");
+
   const isDirectResolution =
     isDirectView ||
     Boolean(
@@ -373,13 +390,13 @@ export function GuestCaseDetailPanel({
   const getNextActionMessage = () => {
     if (isDirectResolution) {
       if (caseData.status === "RESOLVED") {
-        return "An agreement has been recorded. This resolution case is completed.";
+        return t("support_center_next_res_resolved", "An agreement has been recorded. This resolution case is completed.");
       }
       if (caseData.status === "CLOSED") {
-        return "This resolution case has been closed.";
+        return t("support_center_next_res_closed", "This resolution case has been closed.");
       }
       if (caseData.status === "ESCALATED") {
-        return "Mediation has been requested. StayElite Support is reviewing the negotiation and evidence.";
+        return t("support_center_next_res_escalated", "Mediation has been requested. StayElite Support is reviewing the negotiation and evidence.");
       }
       const activePendingOffer = caseData.resolutionOffers?.find(
         (o) => o.status === "PENDING",
@@ -389,30 +406,38 @@ export function GuestCaseDetailPanel({
           ? activePendingOffer.recipient.id === caseData.viewer.id
           : false;
         if (isRecipient) {
-          return `Action needed: ${activePendingOffer.proposer.name || "The host"} proposed a resolution offer for you to review.`;
+          return t(
+            "support_center_next_res_review_offer",
+            { name: activePendingOffer.proposer.name || t("support_center_the_host", "The host") },
+            `Action needed: ${activePendingOffer.proposer.name || "The host"} proposed a resolution offer for you to review.`,
+          );
         }
-        return `Your resolution offer is awaiting review by ${activePendingOffer.recipient.name || "the host"}.`;
+        return t(
+          "support_center_next_res_awaiting_offer",
+          { name: activePendingOffer.recipient.name || t("support_center_the_host_lower", "the host") },
+          `Your resolution offer is awaiting review by ${activePendingOffer.recipient.name || "the host"}.`,
+        );
       }
-      return "Direct negotiation is open. You may discuss terms and propose a settlement offer.";
+      return t("support_center_next_res_open", "Direct negotiation is open. You may discuss terms and propose a settlement offer.");
     }
 
     switch (caseData.status) {
       case "WAITING_FOR_GUEST":
-        return "Support needs additional information or evidence from you to proceed with this request.";
+        return t("support_center_next_waiting_guest", "Support needs additional information or evidence from you to proceed with this request.");
       case "IN_REVIEW":
-        return "StayElite Support is reviewing your request and will follow up shortly.";
+        return t("support_center_next_in_review", "StayElite Support is reviewing your request and will follow up shortly.");
       case "WAITING_FOR_ADMIN":
-        return "Your update has been received. StayElite Support is reviewing your details.";
+        return t("support_center_next_waiting_admin", "Your update has been received. StayElite Support is reviewing your details.");
       case "WAITING_FOR_HOST":
-        return "Support is coordinating with the property host regarding your inquiry.";
+        return t("support_center_next_waiting_host", "Support is coordinating with the property host regarding your inquiry.");
       case "ESCALATED":
-        return "Your request has been escalated to senior support for detailed review.";
+        return t("support_center_next_escalated", "Your request has been escalated to senior support for detailed review.");
       case "RESOLVED":
-        return "This support request has been marked as resolved. If you need further assistance, please contact support.";
+        return t("support_center_next_resolved", "This support request has been marked as resolved. If you need further assistance, please contact support.");
       case "CLOSED":
-        return "This support request has been closed. You may create a new request if needed.";
+        return t("support_center_next_closed", "This support request has been closed. You may create a new request if needed.");
       default:
-        return "StayElite Support is handling your request.";
+        return t("support_center_next_default", "StayElite Support is handling your request.");
     }
   };
 
@@ -427,10 +452,13 @@ export function GuestCaseDetailPanel({
       `reply-${Date.now()}-${Math.random()}`;
 
     try {
+      const attachedTag = stagedAttachment
+        ? t("support_center_attached_tag", { name: stagedAttachment.name }, `[Attached: ${stagedAttachment.name}]`)
+        : "";
       const content = stagedAttachment
         ? replyText.trim()
-          ? `${replyText.trim()}\n\n[Attached: ${stagedAttachment.name}]`
-          : `[Attached: ${stagedAttachment.name}]`
+          ? `${replyText.trim()}\n\n${attachedTag}`
+          : attachedTag
         : replyText.trim();
 
       const savedMessage = await api<{ id: string }>(
@@ -443,6 +471,7 @@ export function GuestCaseDetailPanel({
             idempotencyKey: replyKey.current,
           }),
         },
+        serviceUnavailableErr,
       );
 
       if (stagedAttachment) {
@@ -452,7 +481,7 @@ export function GuestCaseDetailPanel({
         await api(`/api/v1/support/cases/${caseData.id}/evidence/upload`, {
           method: "POST",
           body: formData,
-        });
+        }, serviceUnavailableErr);
       }
 
       replyKey.current = null;
@@ -464,7 +493,7 @@ export function GuestCaseDetailPanel({
       messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
     } catch (err) {
       setActionError(
-        err instanceof Error ? err.message : "Unable to send message.",
+        err instanceof Error ? err.message : t("support_center_err_send_message", "Unable to send message."),
       );
     } finally {
       setSendingReply(false);
@@ -483,7 +512,7 @@ export function GuestCaseDetailPanel({
       await api(`/api/v1/support/cases/${caseData.id}/evidence/upload`, {
         method: "POST",
         body: formData,
-      });
+      }, serviceUnavailableErr);
 
       await onRefresh();
       onCaseMutated?.({ updatedAt: new Date().toISOString() });
@@ -491,7 +520,7 @@ export function GuestCaseDetailPanel({
       setActionError(
         err instanceof Error
           ? err.message
-          : "Unable to upload evidence document.",
+          : t("support_center_err_upload_evidence", "Unable to upload evidence document."),
       );
     } finally {
       setUploadingEvidence(false);
@@ -503,18 +532,13 @@ export function GuestCaseDetailPanel({
     offer: Offer,
     action: "ACCEPT" | "REJECT" | "WITHDRAW",
   ) {
-    const actionVerb =
+    const confirmMsg =
       action === "ACCEPT"
-        ? "accept"
+        ? t("support_center_confirm_accept_offer", "Are you sure you want to accept this resolution offer?")
         : action === "REJECT"
-          ? "reject"
-          : "withdraw";
-    if (
-      !window.confirm(
-        `Are you sure you want to ${actionVerb} this resolution offer?`,
-      )
-    )
-      return;
+          ? t("support_center_confirm_reject_offer", "Are you sure you want to reject this resolution offer?")
+          : t("support_center_confirm_withdraw_offer", "Are you sure you want to withdraw this resolution offer?");
+    if (!window.confirm(confirmMsg)) return;
     setOfferActionLoading(true);
     setActionError(null);
     try {
@@ -522,18 +546,20 @@ export function GuestCaseDetailPanel({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action, expectedVersion: offer.version }),
-      });
+      }, serviceUnavailableErr);
       await onRefresh();
       onCaseMutated?.({
         status: action === "ACCEPT" ? "RESOLVED" : caseData.status,
         updatedAt: new Date().toISOString(),
       });
     } catch (err) {
-      setActionError(
-        err instanceof Error
-          ? err.message
-          : `Unable to ${actionVerb} resolution offer.`,
-      );
+      const fallbackErr =
+        action === "ACCEPT"
+          ? t("support_center_err_accept_offer", "Unable to accept resolution offer.")
+          : action === "REJECT"
+            ? t("support_center_err_reject_offer", "Unable to reject resolution offer.")
+            : t("support_center_err_withdraw_offer", "Unable to withdraw resolution offer.");
+      setActionError(err instanceof Error ? err.message : fallbackErr);
     } finally {
       setOfferActionLoading(false);
     }
@@ -564,7 +590,7 @@ export function GuestCaseDetailPanel({
           idempotencyKey:
             globalThis.crypto?.randomUUID?.() || `offer-${Date.now()}`,
         }),
-      });
+      }, serviceUnavailableErr);
       setOfferForm({
         offerType: "MONETARY_COMPENSATION",
         amount: "",
@@ -578,7 +604,7 @@ export function GuestCaseDetailPanel({
       setActionError(
         err instanceof Error
           ? err.message
-          : "Unable to submit resolution offer.",
+          : t("support_center_err_submit_offer", "Unable to submit resolution offer."),
       );
     } finally {
       setSubmittingOffer(false);
@@ -598,7 +624,7 @@ export function GuestCaseDetailPanel({
           expectedVersion: caseData.version || 1,
           reason: mediationReason.trim(),
         }),
-      });
+      }, serviceUnavailableErr);
       setMediationReason("");
       await onRefresh();
       onCaseMutated?.({
@@ -607,7 +633,7 @@ export function GuestCaseDetailPanel({
       });
     } catch (err) {
       setActionError(
-        err instanceof Error ? err.message : "Unable to request mediation.",
+        err instanceof Error ? err.message : t("support_center_err_request_mediation", "Unable to request mediation."),
       );
     } finally {
       setRequestingMediation(false);
@@ -650,14 +676,14 @@ export function GuestCaseDetailPanel({
             <path d="M19 12H5M12 19l-7-7 7-7" />
           </svg>
           {isDirectResolution
-            ? "Back to direct resolutions"
-            : "Back to requests"}
+            ? t("support_center_back_to_direct", "Back to direct resolutions")
+            : t("support_center_back_to_requests", "Back to requests")}
         </button>
 
         <div className="flex items-center gap-2">
           {isDirectResolution && (
             <span className="rounded-md border border-violet-200 bg-violet-50 px-2 py-0.5 text-xs font-medium text-violet-800">
-              Direct resolution
+              {t("support_center_badge_direct", "Direct resolution")}
             </span>
           )}
           <span
@@ -681,7 +707,7 @@ export function GuestCaseDetailPanel({
       <div className="rounded-2xl border border-zinc-200/80 bg-white p-5 sm:p-7 shadow-2xs space-y-5">
         <div className="space-y-1.5">
           <p className="font-mono text-xs font-medium text-zinc-500">
-            Case #{caseData.caseNumber}
+            {t("support_center_case_number_prefix", { number: caseData.caseNumber }, `Case #${caseData.caseNumber}`)}
           </p>
           <h2 className="profile-page-title text-zinc-950">
             {caseData.subject}
@@ -702,7 +728,7 @@ export function GuestCaseDetailPanel({
             <line x1="12" y1="8" x2="12.01" y2="8" />
           </svg>
           <div className="space-y-0.5">
-            <p className="font-medium">What&apos;s happening next</p>
+            <p className="font-medium">{t("support_center_whats_next", "What's happening next")}</p>
             <p className="font-normal text-blue-800/90 leading-relaxed">
               {getNextActionMessage()}
             </p>
@@ -714,8 +740,8 @@ export function GuestCaseDetailPanel({
           <div className="space-y-1.5">
             <h3 className="text-xs font-medium text-zinc-500">
               {isDirectResolution
-                ? "Original dispute explanation"
-                : "Original issue description"}
+                ? t("support_center_original_dispute_desc", "Original dispute explanation")
+                : t("support_center_original_issue_desc", "Original issue description")}
             </h3>
             <p className="whitespace-pre-wrap rounded-xl bg-zinc-50 p-4 text-xs sm:text-sm font-normal text-zinc-800 leading-relaxed border border-zinc-100">
               {caseData.description}
@@ -737,7 +763,7 @@ export function GuestCaseDetailPanel({
                 <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z" />
                 <line x1="7" y1="7" x2="7.01" y2="7" />
               </svg>
-              <span>Category</span>
+              <span>{t("support_center_meta_category", "Category")}</span>
             </div>
             <p className="mt-1 text-xs sm:text-sm font-medium text-zinc-900 truncate">
               {caseData.category.replaceAll("_", " ")}
@@ -761,7 +787,7 @@ export function GuestCaseDetailPanel({
                 <line x1="8" y1="2" x2="8" y2="6" />
                 <line x1="3" y1="10" x2="21" y2="10" />
               </svg>
-              <span>Related booking</span>
+              <span>{t("support_center_meta_related_booking", "Related booking")}</span>
             </div>
             <p className="mt-1 text-xs sm:text-sm font-medium text-zinc-900 truncate">
               {caseData.booking?.id ? (
@@ -771,7 +797,7 @@ export function GuestCaseDetailPanel({
                     caseData.booking.id.slice(0, 10)}
                 </span>
               ) : (
-                "Not linked to booking"
+                t("support_center_not_linked_booking", "Not linked to booking")
               )}
             </p>
           </div>
@@ -788,7 +814,7 @@ export function GuestCaseDetailPanel({
                 <circle cx="12" cy="12" r="10" />
                 <polyline points="12 6 12 12 16 14" />
               </svg>
-              <span>Created</span>
+              <span>{t("support_center_meta_created", "Created")}</span>
             </div>
             <p className="mt-1 text-xs sm:text-sm font-medium text-zinc-900 truncate">
               {formatCaseDate(caseData.createdAt)}
@@ -807,7 +833,7 @@ export function GuestCaseDetailPanel({
                 <circle cx="12" cy="12" r="10" />
                 <polyline points="12 6 12 12 14 10" />
               </svg>
-              <span>Last activity</span>
+              <span>{t("support_center_meta_last_activity", "Last activity")}</span>
             </div>
             <p className="mt-1 text-xs sm:text-sm font-medium text-zinc-900 truncate">
               {formatCaseDate(caseData.updatedAt)}
@@ -822,7 +848,7 @@ export function GuestCaseDetailPanel({
         <div className="border-b border-zinc-200 px-5 sm:px-7 bg-zinc-50/50">
           <nav
             role="tablist"
-            aria-label="Support Case Detail Tabs"
+            aria-label={t("support_center_detail_tabs_aria", "Support Case Detail Tabs")}
             className="-mb-px flex flex-wrap gap-4 sm:gap-8 text-sm font-medium"
           >
             <button
@@ -847,7 +873,7 @@ export function GuestCaseDetailPanel({
               >
                 <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
               </svg>
-              Conversation ({caseData.messages?.length || 0})
+              {t("support_center_tab_conversation", { count: caseData.messages?.length || 0 }, `Conversation (${caseData.messages?.length || 0})`)}
             </button>
 
             {isDirectResolution && (
@@ -874,7 +900,7 @@ export function GuestCaseDetailPanel({
                   <rect x="2" y="4" width="20" height="16" rx="2" />
                   <path d="M7 15h0M2 9.5h20" />
                 </svg>
-                Offers &amp; Negotiation ({activeOffers.length})
+                {t("support_center_tab_offers", { count: activeOffers.length }, `Offers & Negotiation (${activeOffers.length})`)}
               </button>
             )}
 
@@ -901,7 +927,7 @@ export function GuestCaseDetailPanel({
                 <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
                 <polyline points="14 2 14 8 20 8" />
               </svg>
-              Evidence ({caseData.evidence?.length || 0})
+              {t("support_center_tab_evidence", { count: caseData.evidence?.length || 0 }, `Evidence (${caseData.evidence?.length || 0})`)}
             </button>
 
             <button
@@ -927,7 +953,7 @@ export function GuestCaseDetailPanel({
                 <circle cx="12" cy="12" r="10" />
                 <polyline points="12 6 12 12 14 10" />
               </svg>
-              Activity
+              {t("support_center_tab_activity", "Activity")}
             </button>
 
             {isDirectResolution && (
@@ -953,7 +979,7 @@ export function GuestCaseDetailPanel({
                 >
                   <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
                 </svg>
-                Mediation
+                {t("support_center_tab_mediation", "Mediation")}
               </button>
             )}
           </nav>
@@ -979,13 +1005,17 @@ export function GuestCaseDetailPanel({
                     ) || [];
                   const roleLabel = msg.sender.role
                     ? msg.sender.role === "ADMIN"
-                      ? "Support Specialist"
-                      : msg.sender.role
-                          .toLowerCase()
-                          .replace(/^\w/, (c) => c.toUpperCase())
+                      ? t("support_center_role_specialist", "Support Specialist")
+                      : msg.sender.role === "HOST"
+                        ? t("support_center_role_host", "Host")
+                        : msg.sender.role === "GUEST"
+                          ? t("support_center_role_guest", "Guest")
+                          : msg.sender.role
+                              .toLowerCase()
+                              .replace(/^\w/, (c) => c.toUpperCase())
                     : isViewer
-                      ? "You"
-                      : "Host / Participant";
+                      ? t("support_center_sender_you", "You")
+                      : t("support_center_role_host_participant", "Host / Participant");
 
                   return (
                     <div
@@ -1001,8 +1031,8 @@ export function GuestCaseDetailPanel({
                         <div className="flex items-center gap-2 text-xs text-zinc-500">
                           <span className="font-medium text-zinc-900">
                             {isViewer
-                              ? "You"
-                              : msg.sender?.name || "Participant"}
+                              ? t("support_center_sender_you", "You")
+                              : msg.sender?.name || t("support_center_sender_participant", "Participant")}
                           </span>
                           <span>·</span>
                           <span className="rounded bg-zinc-100 px-1.5 py-0.5 text-[10px] text-zinc-600 font-normal">
@@ -1030,7 +1060,7 @@ export function GuestCaseDetailPanel({
                             rel="noopener noreferrer"
                             className={`block rounded-lg border px-3 py-2 text-xs font-medium underline ${isViewer ? "border-zinc-700 text-zinc-100" : "border-zinc-200 text-zinc-700"}`}
                           >
-                            Attachment: {attachment.originalName}
+                            {t("support_center_attachment_prefix", { name: attachment.originalName }, `Attachment: ${attachment.originalName}`)}
                           </a>
                         ))}
                       </div>
@@ -1040,10 +1070,10 @@ export function GuestCaseDetailPanel({
               ) : (
                 <div className="py-12 text-center space-y-2">
                   <p className="text-sm font-medium text-zinc-700">
-                    No messages in this case yet.
+                    {t("support_center_no_messages_title", "No messages in this case yet.")}
                   </p>
                   <p className="text-xs text-zinc-500">
-                    Send a message below to communicate directly.
+                    {t("support_center_no_messages_desc", "Send a message below to communicate directly.")}
                   </p>
                 </div>
               )}
@@ -1059,12 +1089,12 @@ export function GuestCaseDetailPanel({
                 {stagedAttachment && (
                   <div className="flex items-center justify-between rounded-xl border border-zinc-200 bg-white px-3.5 py-2 text-xs font-medium text-zinc-800">
                     <span className="truncate">
-                      Attached: {stagedAttachment.name} (
-                      {formatBytes(stagedAttachment.size)})
+                      {t("support_center_attached_file_preview", { name: stagedAttachment.name, size: formatBytes(stagedAttachment.size) }, `Attached: ${stagedAttachment.name} (${formatBytes(stagedAttachment.size)})`)}
                     </span>
                     <button
                       type="button"
                       onClick={() => setStagedAttachment(null)}
+                      aria-label={t("support_center_remove_attachment_aria", "Remove attachment")}
                       className="text-zinc-400 hover:text-zinc-700 ml-2"
                     >
                       ✕
@@ -1078,7 +1108,7 @@ export function GuestCaseDetailPanel({
                     maxLength={10000}
                     value={replyText}
                     onChange={(e) => setReplyText(e.target.value)}
-                    placeholder="Type your message here..."
+                    placeholder={t("support_center_reply_ph", "Type your message here...")}
                     className="w-full rounded-xl border border-zinc-200 bg-white p-3.5 pr-24 text-xs sm:text-sm font-normal text-zinc-900 focus:border-zinc-950 focus:outline-none"
                   />
                   <div className="absolute bottom-3 right-3 flex items-center gap-2">
@@ -1095,7 +1125,8 @@ export function GuestCaseDetailPanel({
                     />
                     <button
                       type="button"
-                      title="Attach file"
+                      title={t("support_center_attach_file_title", "Attach file")}
+                      aria-label={t("support_center_attach_file_title", "Attach file")}
                       onClick={() => composerFileInputRef.current?.click()}
                       className="size-8 rounded-full border border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-100 flex items-center justify-center transition-colors"
                     >
@@ -1116,15 +1147,14 @@ export function GuestCaseDetailPanel({
                       }
                       className="rounded-full bg-zinc-900 px-4 py-1.5 text-xs font-medium text-white hover:bg-black transition-colors disabled:opacity-50"
                     >
-                      {sendingReply ? "Sending..." : "Send"}
+                      {sendingReply ? t("support_center_sending", "Sending...") : t("support_center_send", "Send")}
                     </button>
                   </div>
                 </div>
               </form>
             ) : (
               <div className="border-t border-zinc-200 p-4 text-center text-xs text-zinc-500 bg-zinc-50">
-                This case has been resolved or closed. Replies can no longer be
-                added.
+                {t("support_center_case_closed_replies_disabled", "This case has been resolved or closed. Replies can no longer be added.")}
               </div>
             )}
           </div>
@@ -1151,6 +1181,7 @@ export function GuestCaseDetailPanel({
                       {formatCurrency(
                         activePendingOffer.amount,
                         activePendingOffer.currency,
+                        nonFinancialLabel,
                       )}
                     </h3>
                   </div>
@@ -1169,14 +1200,14 @@ export function GuestCaseDetailPanel({
 
                 <div className="text-xs sm:text-sm text-zinc-600 space-y-1">
                   <p>
-                    <span className="font-medium text-zinc-900">From: </span>
-                    {activePendingOffer.proposer.name || "Participant"} →{" "}
-                    <span className="font-medium text-zinc-900">To: </span>
-                    {activePendingOffer.recipient.name || "Participant"}
+                    <span className="font-medium text-zinc-900">{t("support_center_offer_from", "From:")} </span>
+                    {activePendingOffer.proposer.name || t("support_center_sender_participant", "Participant")} →{" "}
+                    <span className="font-medium text-zinc-900">{t("support_center_offer_to", "To:")} </span>
+                    {activePendingOffer.recipient.name || t("support_center_sender_participant", "Participant")}
                   </p>
                   {activePendingOffer.expiresAt && (
                     <p className="text-xs text-zinc-500">
-                      Expires: {formatCaseDate(activePendingOffer.expiresAt)}
+                      {t("support_center_offer_expires", { date: formatCaseDate(activePendingOffer.expiresAt) }, `Expires: ${formatCaseDate(activePendingOffer.expiresAt)}`)}
                     </p>
                   )}
                 </div>
@@ -1198,7 +1229,7 @@ export function GuestCaseDetailPanel({
                           }
                           className="rounded-full bg-emerald-600 px-5 py-2 text-xs sm:text-sm font-medium text-white hover:bg-emerald-700 transition-colors disabled:opacity-50"
                         >
-                          Accept offer
+                          {t("support_center_btn_accept_offer", "Accept offer")}
                         </button>
                         <button
                           type="button"
@@ -1208,7 +1239,7 @@ export function GuestCaseDetailPanel({
                           }
                           className="rounded-full border border-rose-200 bg-rose-50 px-5 py-2 text-xs sm:text-sm font-medium text-rose-700 hover:bg-rose-100 transition-colors disabled:opacity-50"
                         >
-                          Reject offer
+                          {t("support_center_btn_reject_offer", "Reject offer")}
                         </button>
                         <button
                           type="button"
@@ -1226,7 +1257,7 @@ export function GuestCaseDetailPanel({
                           }}
                           className="rounded-full border border-zinc-300 bg-white px-5 py-2 text-xs sm:text-sm font-medium text-zinc-800 hover:bg-zinc-50 transition-colors disabled:opacity-50"
                         >
-                          Counteroffer
+                          {t("support_center_btn_counteroffer", "Counteroffer")}
                         </button>
                       </>
                     )}
@@ -1239,7 +1270,7 @@ export function GuestCaseDetailPanel({
                         }
                         className="rounded-full border border-zinc-300 bg-white px-5 py-2 text-xs sm:text-sm font-medium text-zinc-700 hover:bg-zinc-50 transition-colors disabled:opacity-50"
                       >
-                        Withdraw offer
+                        {t("support_center_btn_withdraw_offer", "Withdraw offer")}
                       </button>
                     )}
                   </div>
@@ -1247,7 +1278,7 @@ export function GuestCaseDetailPanel({
               </div>
             ) : (
               <div className="rounded-2xl border border-dashed border-zinc-200 p-8 text-center text-xs sm:text-sm text-zinc-500">
-                No active offer is pending. You can propose a new offer below.
+                {t("support_center_no_pending_offer", "No active offer is pending. You can propose a new offer below.")}
               </div>
             )}
 
@@ -1255,7 +1286,7 @@ export function GuestCaseDetailPanel({
             {activeOffers.length > 1 && (
               <div className="space-y-3 pt-2">
                 <h4 className="text-sm font-medium text-zinc-950">
-                  Negotiation history ({activeOffers.length})
+                  {t("support_center_negotiation_history", { count: activeOffers.length }, `Negotiation history (${activeOffers.length})`)}
                 </h4>
                 <div className="space-y-3">
                   {activeOffers.map((offer) => (
@@ -1266,15 +1297,15 @@ export function GuestCaseDetailPanel({
                       <div className="flex items-center justify-between">
                         <span className="font-medium text-zinc-900">
                           {offerTypeLabels[offer.offerType] || offer.offerType}{" "}
-                          · {formatCurrency(offer.amount, offer.currency)}
+                          · {formatCurrency(offer.amount, offer.currency, nonFinancialLabel)}
                         </span>
                         <span className="rounded-full bg-zinc-100 px-2.5 py-0.5 text-xs text-zinc-600 font-medium">
                           {offer.status}
                         </span>
                       </div>
                       <p className="text-xs text-zinc-500 font-normal">
-                        {offer.proposer.name || "Participant"} →{" "}
-                        {offer.recipient.name || "Participant"}
+                        {offer.proposer.name || t("support_center_sender_participant", "Participant")} →{" "}
+                        {offer.recipient.name || t("support_center_sender_participant", "Participant")}
                       </p>
                       <p className="text-zinc-700 font-normal">
                         {offer.description}
@@ -1297,8 +1328,8 @@ export function GuestCaseDetailPanel({
                   <div className="flex items-center justify-between border-b border-zinc-100 pb-3">
                     <h4 className="text-base font-medium text-zinc-950">
                       {counteringOffer
-                        ? "Submit a counteroffer"
-                        : "Propose a new resolution offer"}
+                        ? t("support_center_submit_counteroffer_title", "Submit a counteroffer")
+                        : t("support_center_propose_offer_title", "Propose a new resolution offer")}
                     </h4>
                     {counteringOffer && (
                       <button
@@ -1306,14 +1337,14 @@ export function GuestCaseDetailPanel({
                         onClick={() => setCounteringOffer(null)}
                         className="text-xs font-medium text-zinc-500 hover:text-zinc-800 underline"
                       >
-                        Cancel counteroffer
+                        {t("support_center_cancel_counteroffer", "Cancel counteroffer")}
                       </button>
                     )}
                   </div>
 
                   <div className="grid gap-3 sm:grid-cols-2">
                     <label className="block text-xs font-medium text-zinc-800">
-                      Offer type
+                      {t("support_center_field_offer_type", "Offer type")}
                       <select
                         value={offerForm.offerType}
                         onChange={(e) =>
@@ -1325,25 +1356,25 @@ export function GuestCaseDetailPanel({
                         className="mt-1.5 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-xs sm:text-sm font-normal text-zinc-900 focus:border-zinc-950 focus:outline-none"
                       >
                         <option value="MONETARY_COMPENSATION">
-                          Monetary compensation
+                          {t("support_center_opt_monetary", "Monetary compensation")}
                         </option>
                         <option value="PROPERTY_DAMAGE">
-                          Property damage compensation
+                          {t("support_center_opt_property_damage", "Property damage compensation")}
                         </option>
                         <option value="NON_FINANCIAL">
-                          Non-financial agreement
+                          {t("support_center_opt_non_financial", "Non-financial agreement")}
                         </option>
                         <option value="AMENITY_ISSUE">
-                          Amenity issue resolution
+                          {t("support_center_opt_amenity_issue", "Amenity issue resolution")}
                         </option>
-                        <option value="OTHER">Other resolution</option>
+                        <option value="OTHER">{t("support_center_offer_type_other", "Other resolution")}</option>
                       </select>
                     </label>
 
                     {(offerForm.offerType === "MONETARY_COMPENSATION" ||
                       offerForm.offerType === "PROPERTY_DAMAGE") && (
                       <label className="block text-xs font-medium text-zinc-800">
-                        Amount (SAR)
+                        {t("support_center_field_amount_sar", "Amount (SAR)")}
                         <input
                           type="number"
                           min="1"
@@ -1356,7 +1387,7 @@ export function GuestCaseDetailPanel({
                               amount: e.target.value,
                             })
                           }
-                          placeholder="e.g. 250"
+                          placeholder={t("support_center_field_amount_ph", "e.g. 250")}
                           className="mt-1.5 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-xs sm:text-sm font-normal text-zinc-900 focus:border-zinc-950 focus:outline-none"
                         />
                       </label>
@@ -1364,7 +1395,7 @@ export function GuestCaseDetailPanel({
                   </div>
 
                   <label className="block text-xs font-medium text-zinc-800">
-                    Explanation / Settlement terms
+                    {t("support_center_field_settlement_terms", "Explanation / Settlement terms")}
                     <textarea
                       required
                       rows={3}
@@ -1376,7 +1407,7 @@ export function GuestCaseDetailPanel({
                           description: e.target.value,
                         })
                       }
-                      placeholder="Describe the terms you propose to resolve this dispute..."
+                      placeholder={t("support_center_field_settlement_terms_ph", "Describe the terms you propose to resolve this dispute...")}
                       className="mt-1.5 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-xs sm:text-sm font-normal text-zinc-900 focus:border-zinc-950 focus:outline-none"
                     />
                   </label>
@@ -1390,10 +1421,10 @@ export function GuestCaseDetailPanel({
                       className="rounded-full bg-zinc-900 px-5 py-2 text-xs sm:text-sm font-medium text-white hover:bg-black transition-colors disabled:opacity-50"
                     >
                       {submittingOffer
-                        ? "Submitting..."
+                        ? t("support_center_submitting", "Submitting...")
                         : counteringOffer
-                          ? "Send counteroffer"
-                          : "Send resolution offer"}
+                          ? t("support_center_btn_send_counteroffer", "Send counteroffer")
+                          : t("support_center_btn_send_offer", "Send resolution offer")}
                     </button>
                   </div>
                 </form>
@@ -1412,10 +1443,10 @@ export function GuestCaseDetailPanel({
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-zinc-100 pb-4">
               <div>
                 <h3 className="text-base font-medium text-zinc-950">
-                  Supporting evidence &amp; documents
+                  {t("support_center_evidence_heading", "Supporting evidence & documents")}
                 </h3>
                 <p className="text-xs text-zinc-500 font-normal">
-                  JPG, PNG, WEBP, or PDF files. Maximum size: 15 MB per file.
+                  {t("support_center_evidence_formats", "JPG, PNG, WEBP, or PDF files. Maximum size: 15 MB per file.")}
                 </p>
               </div>
 
@@ -1448,7 +1479,7 @@ export function GuestCaseDetailPanel({
                       <polyline points="17 8 12 3 7 8" />
                       <line x1="12" y1="3" x2="12" y2="15" />
                     </svg>
-                    {uploadingEvidence ? "Uploading..." : "Upload evidence"}
+                    {uploadingEvidence ? t("support_center_uploading", "Uploading...") : t("support_center_btn_upload_evidence", "Upload evidence")}
                   </button>
                 </div>
               )}
@@ -1490,7 +1521,8 @@ export function GuestCaseDetailPanel({
                       target="_blank"
                       rel="noopener noreferrer"
                       className="inline-flex size-8 items-center justify-center rounded-full border border-zinc-200 text-zinc-600 hover:bg-zinc-100 transition-colors shrink-0 ml-2"
-                      title="Download file"
+                      title={t("support_center_download_file", "Download file")}
+                      aria-label={t("support_center_download_file", "Download file")}
                     >
                       <svg
                         className="size-4"
@@ -1509,7 +1541,7 @@ export function GuestCaseDetailPanel({
               </div>
             ) : (
               <div className="rounded-xl border border-dashed border-zinc-200 bg-zinc-50/50 p-8 text-center text-xs sm:text-sm text-zinc-500">
-                No evidence or documents have been uploaded for this case yet.
+                {t("support_center_no_evidence_empty", "No evidence or documents have been uploaded for this case yet.")}
               </div>
             )}
           </div>
@@ -1524,7 +1556,7 @@ export function GuestCaseDetailPanel({
             className="p-5 sm:p-7 space-y-6"
           >
             <h3 className="text-base font-medium text-zinc-950">
-              Activity timeline
+              {t("support_center_activity_timeline", "Activity timeline")}
             </h3>
             {events.length > 0 ? (
               <div className="relative pl-6 space-y-6 border-l-2 border-zinc-200 ml-2">
@@ -1533,11 +1565,15 @@ export function GuestCaseDetailPanel({
                     <span className="absolute -left-[31px] top-1 size-3 rounded-full bg-zinc-900 ring-4 ring-white" />
                     <div className="space-y-0.5">
                       <p className="text-xs sm:text-sm font-medium text-zinc-900">
-                        {humanEventDescription(evt.eventType, evt.description)}
+                        {humanEventDescription(evt.eventType, evt.description, t)}
                       </p>
                       <div className="flex items-center gap-2 text-[11px] text-zinc-500 font-normal">
                         <span>{formatCaseDate(evt.createdAt)}</span>
-                        {evt.actor?.name && <span>· by {evt.actor.name}</span>}
+                        {evt.actor?.name && (
+                          <span>
+                            · {t("support_center_by_actor", { name: evt.actor.name }, `by ${evt.actor.name}`)}
+                          </span>
+                        )}
                       </div>
                     </div>
                   </div>
@@ -1549,14 +1585,17 @@ export function GuestCaseDetailPanel({
                     onClick={() => setVisibleEventsCount((prev) => prev + 10)}
                     className="text-xs font-medium text-zinc-600 hover:text-zinc-900 underline"
                   >
-                    Show more events ({events.length - visibleEventsCount}{" "}
-                    remaining)
+                    {t(
+                      "support_center_show_more_events",
+                      { count: events.length - visibleEventsCount },
+                      `Show more events (${events.length - visibleEventsCount} remaining)`,
+                    )}
                   </button>
                 )}
               </div>
             ) : (
               <div className="rounded-xl border border-dashed border-zinc-200 bg-zinc-50/50 p-8 text-center text-xs sm:text-sm text-zinc-500">
-                No activity history recorded for this case yet.
+                {t("support_center_activity_empty", "No activity history recorded for this case yet.")}
               </div>
             )}
           </div>
@@ -1585,31 +1624,24 @@ export function GuestCaseDetailPanel({
                     </svg>
                   </span>
                   <h4 className="text-base font-medium text-amber-950">
-                    Mediation is active
+                    {t("support_center_mediation_active_title", "Mediation is active")}
                   </h4>
                 </div>
                 <p className="text-xs sm:text-sm font-normal text-amber-900/90 leading-relaxed">
-                  StayElite Support has been notified and is currently reviewing
-                  this dispute. A neutral support specialist will review
-                  messages, offers, and evidence, and communicate with both
-                  parties here.
+                  {t("support_center_mediation_active_desc", "StayElite Support has been notified and is currently reviewing this dispute. A neutral support specialist will review messages, offers, and evidence, and communicate with both parties here.")}
                 </p>
                 <p className="text-xs text-amber-800 font-normal">
-                  No duplicate mediation request is necessary. You will be
-                  notified as soon as an administrator responds.
+                  {t("support_center_mediation_active_note", "No duplicate mediation request is necessary. You will be notified as soon as an administrator responds.")}
                 </p>
               </div>
             ) : (
               <div className="space-y-5">
                 <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-5 space-y-2">
                   <h4 className="text-sm font-medium text-zinc-950">
-                    Need neutral assistance?
+                    {t("support_center_mediation_need_help_title", "Need neutral assistance?")}
                   </h4>
                   <p className="text-xs sm:text-sm font-normal text-zinc-600 leading-relaxed">
-                    If you and the host are unable to reach an agreement
-                    directly, you can request an authorized StayElite
-                    administrator to review the dispute. Both parties will be
-                    assisted through official support mediation.
+                    {t("support_center_mediation_need_help_desc", "If you and the host are unable to reach an agreement directly, you can request an authorized StayElite administrator to review the dispute. Both parties will be assisted through official support mediation.")}
                   </p>
                 </div>
 
@@ -1619,14 +1651,14 @@ export function GuestCaseDetailPanel({
                     className="space-y-4 max-w-xl"
                   >
                     <label className="block text-xs font-medium text-zinc-800">
-                      Reason for requesting administrator mediation
+                      {t("support_center_mediation_reason_label", "Reason for requesting administrator mediation")}
                       <textarea
                         required
                         rows={4}
                         maxLength={2000}
                         value={mediationReason}
                         onChange={(e) => setMediationReason(e.target.value)}
-                        placeholder="Explain what terms could not be resolved directly with the host..."
+                        placeholder={t("support_center_mediation_reason_ph", "Explain what terms could not be resolved directly with the host...")}
                         className="mt-1.5 w-full rounded-xl border border-zinc-200 bg-white px-3.5 py-2.5 text-xs sm:text-sm font-normal text-zinc-900 focus:border-zinc-950 focus:outline-none"
                       />
                     </label>
@@ -1636,14 +1668,13 @@ export function GuestCaseDetailPanel({
                       className="rounded-full bg-zinc-900 px-5 py-2.5 text-xs sm:text-sm font-medium text-white hover:bg-black transition-colors disabled:opacity-50"
                     >
                       {requestingMediation
-                        ? "Submitting request..."
-                        : "Request mediation"}
+                        ? t("support_center_submitting_request", "Submitting request...")
+                        : t("support_center_btn_request_mediation", "Request mediation")}
                     </button>
                   </form>
                 ) : (
                   <p className="text-xs text-zinc-500">
-                    This case is resolved or closed; mediation is no longer
-                    available.
+                    {t("support_center_mediation_closed", "This case is resolved or closed; mediation is no longer available.")}
                   </p>
                 )}
               </div>
@@ -1662,6 +1693,8 @@ export function GuestCaseDetailPanel({
  * // Layout contract: full-width mutually exclusive views (legacy reference: xl:grid-cols-[minmax(280px,40%)_minmax(0,1fr)])
  */
 export function SupportResolutionCenter() {
+  const { t } = useLanguage();
+  const labels = getStatusLabels(t);
   const router = useRouter();
   const searchParams = useSearchParams();
   const categorySelectId = useId();
@@ -1733,19 +1766,19 @@ export function SupportResolutionCenter() {
   const loadMetrics = useCallback(async () => {
     try {
       const resOnly = currentView === "direct" ? "&resolutionOnly=true" : "";
-      const t = `&_t=${Date.now()}`;
+      const cacheBust = `&_t=${Date.now()}`;
       const [allRes, actionRes, reviewRes, resolvedRes] = await Promise.all([
         api<{ pagination: { total: number } }>(
-          `/api/v1/support/cases?page=1&limit=1${resOnly}${t}`,
+          `/api/v1/support/cases?page=1&limit=1${resOnly}${cacheBust}`,
         ),
         api<{ pagination: { total: number } }>(
-          `/api/v1/support/cases?page=1&limit=1&status=WAITING_FOR_GUEST${resOnly}${t}`,
+          `/api/v1/support/cases?page=1&limit=1&status=WAITING_FOR_GUEST${resOnly}${cacheBust}`,
         ),
         api<{ pagination: { total: number } }>(
-          `/api/v1/support/cases?page=1&limit=1&status=IN_REVIEW${resOnly}${t}`,
+          `/api/v1/support/cases?page=1&limit=1&status=IN_REVIEW${resOnly}${cacheBust}`,
         ),
         api<{ pagination: { total: number } }>(
-          `/api/v1/support/cases?page=1&limit=1&status=RESOLVED${resOnly}${t}`,
+          `/api/v1/support/cases?page=1&limit=1&status=RESOLVED${resOnly}${cacheBust}`,
         ),
       ]);
 
@@ -1799,7 +1832,7 @@ export function SupportResolutionCenter() {
         setMessage(
           err instanceof Error
             ? err.message
-            : "Unable to load support requests.",
+            : t("support_center_err_load_requests", "Unable to load support requests."),
         );
         setItems([]);
       } finally {
@@ -1808,7 +1841,7 @@ export function SupportResolutionCenter() {
         }
       }
     },
-    [currentView, filters],
+    [currentView, filters, t],
   );
 
   // Open a specific support case details
@@ -1841,7 +1874,7 @@ export function SupportResolutionCenter() {
         setMessage(
           error instanceof Error
             ? error.message
-            : "Unable to open this support request or you do not have permission.",
+            : t("support_center_err_open_request", "Unable to open this support request or you do not have permission."),
         );
         setActive(null);
       }
@@ -1853,7 +1886,7 @@ export function SupportResolutionCenter() {
         setDetailLoading(false);
       }
     }
-  }, []);
+  }, [t]);
 
   // Initial mount: load taxonomy, bookings, metrics
   useEffect(() => {
@@ -1970,7 +2003,7 @@ export function SupportResolutionCenter() {
   async function handleCreateCase(e: FormEvent) {
     e.preventDefault();
     if (!form.category || !form.subject.trim() || !form.description.trim()) {
-      setMessage("Please fill out category, subject, and description.");
+      setMessage(t("support_center_err_fill_fields", "Please fill out category, subject, and description."));
       return;
     }
 
@@ -2032,7 +2065,7 @@ export function SupportResolutionCenter() {
       setMessage(
         err instanceof Error
           ? err.message
-          : "Unable to create support request.",
+          : t("support_center_err_create_request", "Unable to create support request."),
       );
     } finally {
       setSubmitting(false);
@@ -2048,7 +2081,7 @@ export function SupportResolutionCenter() {
       !directForm.description.trim()
     ) {
       setMessage(
-        "Please choose a booking and provide a subject and explanation.",
+        t("support_center_err_fill_direct_fields", "Please choose a booking and provide a subject and explanation."),
       );
       return;
     }
@@ -2133,7 +2166,7 @@ export function SupportResolutionCenter() {
       setMessage(
         err instanceof Error
           ? err.message
-          : "Unable to create direct resolution request.",
+          : t("support_center_err_create_direct", "Unable to create direct resolution request."),
       );
     } finally {
       setSubmittingDirect(false);
@@ -2143,10 +2176,10 @@ export function SupportResolutionCenter() {
   const selectedCategoryObj = taxonomy.find((c) => c.value === form.category);
 
   return (
-    <section aria-label="Guest Help & Support Center" className="w-full">
+    <section aria-label={t("support_center_section_aria", "Guest Help & Support Center")} className="w-full">
       {detailLoading && !active ? (
         <div
-          aria-label="Loading selected support request"
+          aria-label={t("support_center_loading_detail_aria", "Loading selected support request")}
           role="status"
           className="w-full space-y-6 animate-pulse"
         >
@@ -2189,18 +2222,18 @@ export function SupportResolutionCenter() {
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2">
                 <h1 className="profile-page-title text-zinc-950">
-                  Help &amp; Support
+                  {t("profile_nav_support", "Help & Support")}
                 </h1>
                 {currentView === "direct" && (
                   <span className="rounded-md border border-violet-200 bg-violet-50 px-2 py-0.5 text-xs font-medium text-violet-800">
-                    Direct Resolutions
+                    {t("support_center_direct_resolutions", "Direct Resolutions")}
                   </span>
                 )}
               </div>
               <p className="mt-1 max-w-2xl text-xs sm:text-sm font-normal text-zinc-500">
                 {currentView === "direct"
-                  ? "Work directly with the host to resolve booking issues, agree on settlements, and track negotiations."
-                  : "Manage your support requests, track updates, and communicate with StayElite Support."}
+                  ? t("support_center_direct_subtitle", "Work directly with the host to resolve booking issues, agree on settlements, and track negotiations.")
+                  : t("support_center_support_subtitle", "Manage your support requests, track updates, and communicate with StayElite Support.")}
               </p>
             </div>
 
@@ -2212,7 +2245,7 @@ export function SupportResolutionCenter() {
                     onClick={() => switchPrimaryView("support")}
                     className="inline-flex min-h-10 items-center justify-center whitespace-nowrap rounded-full border border-zinc-300 bg-white px-4 sm:px-5 text-xs sm:text-sm font-medium text-zinc-800 shadow-2xs hover:bg-zinc-50 transition-colors shrink-0"
                   >
-                    ← Support Requests
+                    {t("support_center_btn_back_support_requests", "← Support Requests")}
                   </button>
                   <button
                     type="button"
@@ -2232,7 +2265,7 @@ export function SupportResolutionCenter() {
                       <line x1="12" y1="5" x2="12" y2="19" />
                       <line x1="5" y1="12" x2="19" y2="12" />
                     </svg>
-                    New resolution request
+                    {t("support_center_btn_new_resolution", "New resolution request")}
                   </button>
                 </>
               ) : (
@@ -2242,7 +2275,7 @@ export function SupportResolutionCenter() {
                     onClick={() => switchPrimaryView("direct")}
                     className="inline-flex min-h-10 items-center justify-center whitespace-nowrap rounded-full border border-zinc-300 bg-white px-4 sm:px-5 text-xs sm:text-sm font-medium text-zinc-800 shadow-2xs hover:bg-zinc-50 transition-colors shrink-0"
                   >
-                    Direct Resolutions
+                    {t("support_center_direct_resolutions", "Direct Resolutions")}
                   </button>
                   <button
                     type="button"
@@ -2262,7 +2295,7 @@ export function SupportResolutionCenter() {
                       <line x1="12" y1="5" x2="12" y2="19" />
                       <line x1="5" y1="12" x2="19" y2="12" />
                     </svg>
-                    Create support request
+                    {t("support_center_btn_create_request", "Create support request")}
                   </button>
                 </>
               )}
@@ -2271,7 +2304,7 @@ export function SupportResolutionCenter() {
 
           {/* Primary View Switcher Tabs: Support Requests | Direct Resolutions */}
           <nav
-            aria-label="Support workspace views"
+            aria-label={t("support_center_workspace_views_aria", "Support workspace views")}
             className="flex items-center gap-2"
           >
             <button
@@ -2283,7 +2316,7 @@ export function SupportResolutionCenter() {
                   : "border border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50"
               }`}
             >
-              Support Requests
+              {t("support_center_tab_support_requests", "Support Requests")}
             </button>
             <button
               type="button"
@@ -2294,7 +2327,7 @@ export function SupportResolutionCenter() {
                   : "border border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50"
               }`}
             >
-              Direct Resolutions
+              {t("support_center_direct_resolutions", "Direct Resolutions")}
             </button>
           </nav>
 
@@ -2325,8 +2358,8 @@ export function SupportResolutionCenter() {
                 </span>
                 <span>
                   {currentView === "direct"
-                    ? "Total resolutions"
-                    : "Total requests"}
+                    ? t("support_center_metric_total_resolutions", "Total resolutions")
+                    : t("support_center_metric_total_requests", "Total requests")}
                 </span>
               </div>
               <p className="profile-value mt-3 text-zinc-950">
@@ -2349,7 +2382,7 @@ export function SupportResolutionCenter() {
                     <line x1="12" y1="16" x2="12.01" y2="16" />
                   </svg>
                 </span>
-                <span>Action needed</span>
+                <span>{t("support_center_status_action_needed", "Action needed")}</span>
               </div>
               <p className="profile-value mt-3 text-zinc-950">
                 {metrics.actionNeeded}
@@ -2371,7 +2404,9 @@ export function SupportResolutionCenter() {
                   </svg>
                 </span>
                 <span>
-                  {currentView === "direct" ? "In negotiation" : "Under review"}
+                  {currentView === "direct"
+                    ? t("support_center_status_in_negotiation", "In negotiation")
+                    : t("support_center_status_in_review", "Under review")}
                 </span>
               </div>
               <p className="profile-value mt-3 text-zinc-950">
@@ -2393,7 +2428,7 @@ export function SupportResolutionCenter() {
                     <polyline points="22 4 12 14.01 9 11.01" />
                   </svg>
                 </span>
-                <span>Resolved</span>
+                <span>{t("support_center_status_resolved", "Resolved")}</span>
               </div>
               <p className="profile-value mt-3 text-zinc-950">
                 {metrics.resolved}
@@ -2412,8 +2447,10 @@ export function SupportResolutionCenter() {
                   : "border border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50"
               }`}
             >
-              {currentView === "direct" ? "All resolutions" : "All requests"} (
-              {metrics.all})
+              {currentView === "direct"
+                ? t("support_center_tab_all_resolutions", "All resolutions")
+                : t("support_center_tab_all_requests", "All requests")}{" "}
+              ({metrics.all})
             </button>
             <button
               type="button"
@@ -2424,7 +2461,7 @@ export function SupportResolutionCenter() {
                   : "border border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50"
               }`}
             >
-              Action needed ({metrics.actionNeeded})
+              {t("support_center_status_action_needed", "Action needed")} ({metrics.actionNeeded})
             </button>
             <button
               type="button"
@@ -2435,8 +2472,10 @@ export function SupportResolutionCenter() {
                   : "border border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50"
               }`}
             >
-              {currentView === "direct" ? "In negotiation" : "Under review"} (
-              {metrics.underReview})
+              {currentView === "direct"
+                ? t("support_center_status_in_negotiation", "In negotiation")
+                : t("support_center_status_in_review", "Under review")}{" "}
+              ({metrics.underReview})
             </button>
             <button
               type="button"
@@ -2447,7 +2486,7 @@ export function SupportResolutionCenter() {
                   : "border border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50"
               }`}
             >
-              Resolved ({metrics.resolved})
+              {t("support_center_status_resolved", "Resolved")} ({metrics.resolved})
             </button>
           </div>
 
@@ -2465,7 +2504,7 @@ export function SupportResolutionCenter() {
                 <line x1="21" y1="21" x2="16.65" y2="16.65" />
               </svg>
               <label htmlFor={searchInputId} className="sr-only">
-                Search
+                {t("header_search_btn", "Search")}
               </label>
               <input
                 id={searchInputId}
@@ -2477,8 +2516,8 @@ export function SupportResolutionCenter() {
                 }}
                 placeholder={
                   currentView === "direct"
-                    ? "Search case #, subject, or property..."
-                    : "Search case #, subject, or booking..."
+                    ? t("support_center_search_direct_ph", "Search case #, subject, or property...")
+                    : t("support_center_search_support_ph", "Search case #, subject, or booking...")
                 }
                 className="w-full rounded-xl border border-zinc-200 bg-zinc-50/50 py-2 pl-9 pr-4 text-xs sm:text-sm font-normal text-zinc-900 placeholder:text-zinc-400 focus:border-zinc-950 focus:bg-white focus:outline-none"
               />
@@ -2487,7 +2526,7 @@ export function SupportResolutionCenter() {
             {currentView !== "direct" && (
               <div className="w-full sm:w-48">
                 <label htmlFor={categorySelectId} className="sr-only">
-                  Filter by category
+                  {t("support_center_filter_category_aria", "Filter by category")}
                 </label>
                 <select
                   id={categorySelectId}
@@ -2498,7 +2537,7 @@ export function SupportResolutionCenter() {
                   }}
                   className="w-full rounded-xl border border-zinc-200 bg-zinc-50/50 px-3 py-2 text-xs sm:text-sm font-normal text-zinc-800 focus:border-zinc-950 focus:bg-white focus:outline-none"
                 >
-                  <option value="">All categories</option>
+                  <option value="">{t("support_center_all_categories", "All categories")}</option>
                   {taxonomy.map((c) => (
                     <option key={c.value} value={c.value}>
                       {c.label}
@@ -2510,7 +2549,7 @@ export function SupportResolutionCenter() {
 
             <div className="w-full sm:w-44">
               <label htmlFor={statusSelectId} className="sr-only">
-                Filter by status
+                {t("support_center_filter_status_aria", "Filter by status")}
               </label>
               <select
                 id={statusSelectId}
@@ -2521,14 +2560,14 @@ export function SupportResolutionCenter() {
                 }}
                 className="w-full rounded-xl border border-zinc-200 bg-zinc-50/50 px-3 py-2 text-xs sm:text-sm font-normal text-zinc-800 focus:border-zinc-950 focus:bg-white focus:outline-none"
               >
-                <option value="">All statuses</option>
-                <option value="OPEN">Open</option>
-                <option value="WAITING_FOR_GUEST">Waiting for you</option>
-                <option value="WAITING_FOR_HOST">Waiting for host</option>
-                <option value="IN_REVIEW">Under review</option>
-                <option value="ESCALATED">Escalated</option>
-                <option value="RESOLVED">Resolved</option>
-                <option value="CLOSED">Closed</option>
+                <option value="">{t("support_center_all_statuses", "All statuses")}</option>
+                <option value="OPEN">{t("support_center_status_open", "Open")}</option>
+                <option value="WAITING_FOR_GUEST">{t("support_center_filter_waiting_you", "Waiting for you")}</option>
+                <option value="WAITING_FOR_HOST">{t("support_center_filter_waiting_host", "Waiting for host")}</option>
+                <option value="IN_REVIEW">{t("support_center_status_in_review", "Under review")}</option>
+                <option value="ESCALATED">{t("support_center_status_escalated", "Escalated")}</option>
+                <option value="RESOLVED">{t("support_center_status_resolved", "Resolved")}</option>
+                <option value="CLOSED">{t("support_center_status_closed", "Closed")}</option>
               </select>
             </div>
           </div>
@@ -2538,7 +2577,7 @@ export function SupportResolutionCenter() {
             <div
               className="space-y-3"
               role="status"
-              aria-label="Loading support cases"
+              aria-label={t("support_center_loading_cases_aria", "Loading support cases")}
             >
               {[1, 2, 3, 4].map((i) => (
                 <div
@@ -2611,14 +2650,19 @@ export function SupportResolutionCenter() {
                           </span>
                           {isDirectItem && (
                             <span className="rounded-md border border-violet-200 bg-violet-50 px-1.5 py-0.5 text-[10px] font-medium text-violet-800">
-                              Direct resolution
+                              {t("support_center_badge_direct", "Direct resolution")}
                             </span>
                           )}
                           {c.booking && (
                             <span className="text-xs text-blue-600 font-normal">
-                              Booking · {c.listing?.title || "Reservation"} #
-                              {c.booking.submissionId ||
-                                c.booking.id.slice(0, 8)}
+                              {t(
+                                "support_center_booking_ref",
+                                {
+                                  title: c.listing?.title || t("support_center_reservation_fallback", "Reservation"),
+                                  id: c.booking.submissionId || c.booking.id.slice(0, 8),
+                                },
+                                `Booking · ${c.listing?.title || "Reservation"} #${c.booking.submissionId || c.booking.id.slice(0, 8)}`,
+                              )}
                             </span>
                           )}
                         </div>
@@ -2626,8 +2670,14 @@ export function SupportResolutionCenter() {
                           {c.subject}
                         </h3>
                         <p className="text-xs font-normal text-zinc-500 truncate">
-                          Created {formatCaseDate(c.createdAt)} · Last activity{" "}
-                          {formatCaseDate(c.updatedAt)}
+                          {t(
+                            "support_center_case_dates_summary",
+                            {
+                              created: formatCaseDate(c.createdAt),
+                              updated: formatCaseDate(c.updatedAt),
+                            },
+                            `Created ${formatCaseDate(c.createdAt)} · Last activity ${formatCaseDate(c.updatedAt)}`,
+                          )}
                         </p>
                       </div>
                     </div>
@@ -2661,13 +2711,13 @@ export function SupportResolutionCenter() {
             <div className="rounded-2xl border border-dashed border-zinc-200 bg-zinc-50/50 p-12 text-center space-y-3">
               <p className="text-base font-medium text-zinc-800">
                 {currentView === "direct"
-                  ? "No direct resolution requests match these filters"
-                  : "No support requests match these filters"}
+                  ? t("support_center_empty_direct_title", "No direct resolution requests match these filters")
+                  : t("support_center_empty_support_title", "No support requests match these filters")}
               </p>
               <p className="text-xs sm:text-sm text-zinc-500 max-w-md mx-auto">
                 {currentView === "direct"
-                  ? "You have not created or received any direct resolution requests matching the active filter criteria."
-                  : "You have not submitted any support tickets matching the active search or category filters."}
+                  ? t("support_center_empty_direct_desc", "You have not created or received any direct resolution requests matching the active filter criteria.")
+                  : t("support_center_empty_support_desc", "You have not submitted any support tickets matching the active search or category filters.")}
               </p>
               {currentView === "direct" ? (
                 <button
@@ -2675,7 +2725,7 @@ export function SupportResolutionCenter() {
                   onClick={() => setShowDirectCreateModal(true)}
                   className="inline-flex items-center gap-1.5 rounded-full bg-zinc-900 px-5 py-2 text-xs sm:text-sm font-medium text-white hover:bg-black transition-colors"
                 >
-                  New resolution request
+                  {t("support_center_btn_new_resolution", "New resolution request")}
                 </button>
               ) : (
                 <button
@@ -2683,7 +2733,7 @@ export function SupportResolutionCenter() {
                   onClick={() => setShowCreateModal(true)}
                   className="inline-flex items-center gap-1.5 rounded-full bg-zinc-900 px-5 py-2 text-xs sm:text-sm font-medium text-white hover:bg-black transition-colors"
                 >
-                  Create support request
+                  {t("support_center_btn_create_request", "Create support request")}
                 </button>
               )}
             </div>
@@ -2693,13 +2743,11 @@ export function SupportResolutionCenter() {
           {pages.totalPages > 1 && (
             <div className="flex items-center justify-between border-t border-zinc-200 pt-4 text-xs sm:text-sm">
               <p className="text-zinc-500 font-normal">
-                Showing page{" "}
-                <span className="font-medium text-zinc-900">{pages.page}</span>{" "}
-                of{" "}
-                <span className="font-medium text-zinc-900">
-                  {pages.totalPages}
-                </span>{" "}
-                ({pages.total} total)
+                {t(
+                  "support_center_pagination_summary",
+                  { page: pages.page, totalPages: pages.totalPages, total: pages.total },
+                  `Showing page ${pages.page} of ${pages.totalPages} (${pages.total} total)`,
+                )}
               </p>
               <div className="flex items-center gap-2">
                 <button
@@ -2708,7 +2756,7 @@ export function SupportResolutionCenter() {
                   onClick={() => setPage((p) => Math.max(1, p - 1))}
                   className="rounded-full border border-zinc-200 bg-white px-4 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 transition-colors disabled:opacity-40"
                 >
-                  Previous
+                  {t("host_res_center_btn_prev", "Previous")}
                 </button>
                 <button
                   type="button"
@@ -2718,7 +2766,7 @@ export function SupportResolutionCenter() {
                   }
                   className="rounded-full border border-zinc-200 bg-white px-4 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 transition-colors disabled:opacity-40"
                 >
-                  Next
+                  {t("host_res_center_btn_next", "Next")}
                 </button>
               </div>
             </div>
@@ -2745,18 +2793,17 @@ export function SupportResolutionCenter() {
                   id="create-support-modal-title"
                   className="text-lg font-medium text-zinc-950"
                 >
-                  Create support request
+                  {t("support_center_btn_create_request", "Create support request")}
                 </h2>
                 <p className="text-xs font-normal text-zinc-500">
-                  Connect with StayElite Support regarding a booking, payment,
-                  account, or general question.
+                  {t("support_center_create_modal_subtitle", "Connect with StayElite Support regarding a booking, payment, account, or general question.")}
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setShowCreateModal(false)}
                 className="size-8 rounded-full flex items-center justify-center text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700 transition-colors"
-                aria-label="Close modal"
+                aria-label={t("support_center_close_modal_aria", "Close modal")}
               >
                 <svg
                   className="size-4"
@@ -2774,7 +2821,7 @@ export function SupportResolutionCenter() {
             <form onSubmit={handleCreateCase} className="space-y-4">
               <div className="grid gap-3 sm:grid-cols-2">
                 <label className="block text-xs font-medium text-zinc-800">
-                  Category
+                  {t("host_category", "Category")}
                   <select
                     required
                     value={form.category}
@@ -2787,7 +2834,7 @@ export function SupportResolutionCenter() {
                     }
                     className="mt-1.5 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-xs sm:text-sm font-normal text-zinc-900 focus:border-zinc-950 focus:outline-none"
                   >
-                    <option value="">Choose a category</option>
+                    <option value="">{t("support_center_choose_category", "Choose a category")}</option>
                     {taxonomy.map((entry) => (
                       <option key={entry.value} value={entry.value}>
                         {entry.label}
@@ -2797,7 +2844,7 @@ export function SupportResolutionCenter() {
                 </label>
 
                 <label className="block text-xs font-medium text-zinc-800">
-                  Issue type
+                  {t("support_center_field_issue_type", "Issue type")}
                   <select
                     required
                     disabled={!selectedCategoryObj}
@@ -2807,7 +2854,7 @@ export function SupportResolutionCenter() {
                     }
                     className="mt-1.5 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-xs sm:text-sm font-normal text-zinc-900 focus:border-zinc-950 focus:outline-none disabled:bg-zinc-100 disabled:text-zinc-400"
                   >
-                    <option value="">Choose an issue type</option>
+                    <option value="">{t("support_center_choose_issue_type", "Choose an issue type")}</option>
                     {selectedCategoryObj?.issueTypes.map((entry) => (
                       <option key={entry.value} value={entry.value}>
                         {entry.label}
@@ -2818,8 +2865,8 @@ export function SupportResolutionCenter() {
               </div>
 
               <label className="block text-xs font-medium text-zinc-800">
-                Related booking{" "}
-                <span className="font-normal text-zinc-500">(optional)</span>
+                {t("support_center_meta_related_booking", "Related booking")}{" "}
+                <span className="font-normal text-zinc-500">{t("support_center_optional_paren", "(optional)")}</span>
                 <select
                   value={form.bookingId}
                   onChange={(e) =>
@@ -2827,10 +2874,10 @@ export function SupportResolutionCenter() {
                   }
                   className="mt-1.5 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-xs sm:text-sm font-normal text-zinc-900 focus:border-zinc-950 focus:outline-none"
                 >
-                  <option value="">No related booking</option>
+                  <option value="">{t("support_center_no_related_booking", "No related booking")}</option>
                   {bookings.map((b) => (
                     <option key={b.id} value={b.id}>
-                      {b.listing?.title || "Reservation"} ·{" "}
+                      {b.listing?.title || t("support_center_reservation_fallback", "Reservation")} ·{" "}
                       {new Date(b.startDate).toLocaleDateString()}–
                       {new Date(b.endDate).toLocaleDateString()}
                     </option>
@@ -2839,7 +2886,7 @@ export function SupportResolutionCenter() {
               </label>
 
               <label className="block text-xs font-medium text-zinc-800">
-                Subject
+                {t("support_center_field_subject", "Subject")}
                 <input
                   required
                   maxLength={160}
@@ -2847,13 +2894,13 @@ export function SupportResolutionCenter() {
                   onChange={(e) =>
                     setForm({ ...form, subject: e.target.value })
                   }
-                  placeholder="Brief summary of the issue..."
+                  placeholder={t("support_center_subject_ph", "Brief summary of the issue...")}
                   className="mt-1.5 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-xs sm:text-sm font-normal text-zinc-900 focus:border-zinc-950 focus:outline-none"
                 />
               </label>
 
               <label className="block text-xs font-medium text-zinc-800">
-                Description
+                {t("host_description_heading", "Description")}
                 <textarea
                   required
                   maxLength={10000}
@@ -2862,7 +2909,7 @@ export function SupportResolutionCenter() {
                   onChange={(e) =>
                     setForm({ ...form, description: e.target.value })
                   }
-                  placeholder="Share relevant details. Do not include passwords or payment-card details."
+                  placeholder={t("support_center_description_ph", "Share relevant details. Do not include passwords or payment-card details.")}
                   className="mt-1.5 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-xs sm:text-sm font-normal text-zinc-900 focus:border-zinc-950 focus:outline-none"
                 />
               </label>
@@ -2873,14 +2920,14 @@ export function SupportResolutionCenter() {
                   onClick={() => setShowCreateModal(false)}
                   className="rounded-full border border-zinc-200 bg-white px-4 py-2 text-xs sm:text-sm font-medium text-zinc-700 hover:bg-zinc-50 transition-colors"
                 >
-                  Cancel
+                  {t("host_cancel", "Cancel")}
                 </button>
                 <button
                   type="submit"
                   disabled={submitting}
                   className="rounded-full bg-zinc-900 px-5 py-2 text-xs sm:text-sm font-medium text-white hover:bg-black transition-colors disabled:opacity-50"
                 >
-                  {submitting ? "Creating..." : "Submit request"}
+                  {submitting ? t("host_creating", "Creating...") : t("support_center_btn_submit_request", "Submit request")}
                 </button>
               </div>
             </form>
@@ -2907,18 +2954,17 @@ export function SupportResolutionCenter() {
                   id="create-direct-modal-title"
                   className="text-lg font-medium text-zinc-950"
                 >
-                  New resolution request
+                  {t("support_center_btn_new_resolution", "New resolution request")}
                 </h2>
                 <p className="text-xs font-normal text-zinc-500">
-                  Negotiate directly with the host to settle booking, property,
-                  or amenity issues.
+                  {t("support_center_direct_modal_subtitle", "Negotiate directly with the host to settle booking, property, or amenity issues.")}
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setShowDirectCreateModal(false)}
                 className="size-8 rounded-full flex items-center justify-center text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700 transition-colors"
-                aria-label="Close modal"
+                aria-label={t("support_center_close_modal_aria", "Close modal")}
               >
                 <svg
                   className="size-4"
@@ -2935,7 +2981,7 @@ export function SupportResolutionCenter() {
 
             <form onSubmit={handleCreateDirectResolution} className="space-y-4">
               <label className="block text-xs font-medium text-zinc-800">
-                Select booking
+                {t("support_center_field_select_booking", "Select booking")}
                 <select
                   required
                   value={directForm.bookingId}
@@ -2944,10 +2990,10 @@ export function SupportResolutionCenter() {
                   }
                   className="mt-1.5 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-xs sm:text-sm font-normal text-zinc-900 focus:border-zinc-950 focus:outline-none"
                 >
-                  <option value="">Choose your reservation</option>
+                  <option value="">{t("support_center_choose_reservation", "Choose your reservation")}</option>
                   {bookings.map((b) => (
                     <option key={b.id} value={b.id}>
-                      {b.listing?.title || "Reservation"} ·{" "}
+                      {b.listing?.title || t("support_center_reservation_fallback", "Reservation")} ·{" "}
                       {new Date(b.startDate).toLocaleDateString()}–
                       {new Date(b.endDate).toLocaleDateString()}
                     </option>
@@ -2957,7 +3003,7 @@ export function SupportResolutionCenter() {
 
               <div className="grid gap-3 sm:grid-cols-2">
                 <label className="block text-xs font-medium text-zinc-800">
-                  Initial offer type
+                  {t("support_center_field_initial_offer_type", "Initial offer type")}
                   <select
                     value={directForm.offerType}
                     onChange={(e) =>
@@ -2969,25 +3015,25 @@ export function SupportResolutionCenter() {
                     className="mt-1.5 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-xs sm:text-sm font-normal text-zinc-900 focus:border-zinc-950 focus:outline-none"
                   >
                     <option value="MONETARY_COMPENSATION">
-                      Monetary compensation
+                      {t("support_center_opt_monetary", "Monetary compensation")}
                     </option>
                     <option value="PROPERTY_DAMAGE">
-                      Property damage compensation
+                      {t("support_center_opt_property_damage", "Property damage compensation")}
                     </option>
                     <option value="NON_FINANCIAL">
-                      Non-financial agreement
+                      {t("support_center_opt_non_financial", "Non-financial agreement")}
                     </option>
                     <option value="AMENITY_ISSUE">
-                      Amenity issue resolution
+                      {t("support_center_opt_amenity_issue", "Amenity issue resolution")}
                     </option>
-                    <option value="OTHER">Other resolution</option>
+                    <option value="OTHER">{t("support_center_offer_type_other", "Other resolution")}</option>
                   </select>
                 </label>
 
                 {(directForm.offerType === "MONETARY_COMPENSATION" ||
                   directForm.offerType === "PROPERTY_DAMAGE") && (
                   <label className="block text-xs font-medium text-zinc-800">
-                    Amount (SAR)
+                    {t("support_center_field_amount_sar", "Amount (SAR)")}
                     <input
                       type="number"
                       min="1"
@@ -2997,7 +3043,7 @@ export function SupportResolutionCenter() {
                       onChange={(e) =>
                         setDirectForm({ ...directForm, amount: e.target.value })
                       }
-                      placeholder="e.g. 300"
+                      placeholder={t("support_center_direct_amount_ph", "e.g. 300")}
                       className="mt-1.5 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-xs sm:text-sm font-normal text-zinc-900 focus:border-zinc-950 focus:outline-none"
                     />
                   </label>
@@ -3005,7 +3051,7 @@ export function SupportResolutionCenter() {
               </div>
 
               <label className="block text-xs font-medium text-zinc-800">
-                Subject
+                {t("support_center_field_subject", "Subject")}
                 <input
                   required
                   maxLength={160}
@@ -3013,13 +3059,13 @@ export function SupportResolutionCenter() {
                   onChange={(e) =>
                     setDirectForm({ ...directForm, subject: e.target.value })
                   }
-                  placeholder="Summary of dispute (e.g. Broken AC compensation)..."
+                  placeholder={t("support_center_direct_subject_ph", "Summary of dispute (e.g. Broken AC compensation)...")}
                   className="mt-1.5 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-xs sm:text-sm font-normal text-zinc-900 focus:border-zinc-950 focus:outline-none"
                 />
               </label>
 
               <label className="block text-xs font-medium text-zinc-800">
-                Explanation &amp; Settlement proposal
+                {t("support_center_field_direct_proposal", "Explanation & Settlement proposal")}
                 <textarea
                   required
                   maxLength={4000}
@@ -3031,7 +3077,7 @@ export function SupportResolutionCenter() {
                       description: e.target.value,
                     })
                   }
-                  placeholder="Explain what occurred and how you propose to settle this issue..."
+                  placeholder={t("support_center_direct_proposal_ph", "Explain what occurred and how you propose to settle this issue...")}
                   className="mt-1.5 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-xs sm:text-sm font-normal text-zinc-900 focus:border-zinc-950 focus:outline-none"
                 />
               </label>
@@ -3042,7 +3088,7 @@ export function SupportResolutionCenter() {
                   onClick={() => setShowDirectCreateModal(false)}
                   className="rounded-full border border-zinc-200 bg-white px-4 py-2 text-xs sm:text-sm font-medium text-zinc-700 hover:bg-zinc-50 transition-colors"
                 >
-                  Cancel
+                  {t("host_cancel", "Cancel")}
                 </button>
                 <button
                   type="submit"
@@ -3050,8 +3096,8 @@ export function SupportResolutionCenter() {
                   className="rounded-full bg-zinc-900 px-5 py-2 text-xs sm:text-sm font-medium text-white hover:bg-black transition-colors disabled:opacity-50"
                 >
                   {submittingDirect
-                    ? "Submitting..."
-                    : "Send resolution request"}
+                    ? t("support_center_submitting", "Submitting...")
+                    : t("support_center_btn_send_resolution", "Send resolution request")}
                 </button>
               </div>
             </form>

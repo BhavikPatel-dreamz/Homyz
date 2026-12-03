@@ -39,11 +39,12 @@ function AllowDenyButtons({
   onChange: (value: boolean) => void;
   label: string;
 }) {
+  const { t } = useLanguage();
   return (
     <div className="flex shrink-0 items-center gap-3" aria-label={label}>
       <button
         type="button"
-        aria-label={`Do not allow ${label}`}
+        aria-label={t("host_rules_do_not_allow_aria", { label }, `Do not allow ${label}`)}
         aria-pressed={value === false}
         onClick={() => onChange(false)}
         className={`flex size-10 cursor-pointer items-center justify-center rounded-full text-xs font-medium transition-all ${value === false
@@ -62,7 +63,7 @@ function AllowDenyButtons({
       </button>
       <button
         type="button"
-        aria-label={`Allow ${label}`}
+        aria-label={t("host_rules_allow_aria", { label }, `Allow ${label}`)}
         aria-pressed={value === true}
         onClick={() => onChange(true)}
         className={`flex size-10 cursor-pointer items-center justify-center rounded-full text-xs font-medium transition-all ${value === true
@@ -339,7 +340,7 @@ export function HouseRulesAndArrivalViews({
                       </p>
                     </div>
                     <AllowDenyButtons
-                      label="pets"
+                      label={t("host_rules_label_pets", "pets")}
                       value={petsAllowed}
                       onChange={(val) => setPetsAllowed(val)}
                     />
@@ -432,7 +433,7 @@ export function HouseRulesAndArrivalViews({
                     <span className="font-medium text-lg text-[#1F1F1F] dark:text-[#1f1f1f] block">{t("host_events_allowed") || "Events allowed"}</span>
                   </div>
                   <AllowDenyButtons
-                    label="events"
+                    label={t("host_rules_label_events", "events")}
                     value={eventsAllowed}
                     onChange={(val) => setEventsAllowed(val)}
                   />
@@ -444,7 +445,7 @@ export function HouseRulesAndArrivalViews({
                     <span className="font-medium text-lg text-[#1F1F1F] dark:text-[#1f1f1f] block">{t("host_smoking_allowed") || "Smoking, vaping, e-cigarettes allowed"}</span>
                   </div>
                   <AllowDenyButtons
-                    label="smoking"
+                    label={t("host_rules_label_smoking", "smoking")}
                     value={smokingAllowed}
                     onChange={(val) => setSmokingAllowed(val)}
                   />
@@ -457,7 +458,7 @@ export function HouseRulesAndArrivalViews({
                       <span className="font-medium text-lg text-[#1F1F1F] dark:text-[#1f1f1f] block">{t("host_quiet_hours") || "Quiet hours"}</span>
                     </div>
                     <AllowDenyButtons
-                      label="quiet hours"
+                      label={t("host_rules_label_quiet_hours", "quiet hours")}
                       value={quietHours}
                       onChange={(val) => setQuietHours(val)}
                     />
@@ -519,7 +520,7 @@ export function HouseRulesAndArrivalViews({
                     <span className="font-medium text-lg text-[#1F1F1F] dark:text-[#1f1f1f] block">{t("host_commercial_filming_allowed") || "Commercial photography and filming allowed"}</span>
                   </div>
                   <AllowDenyButtons
-                    label="commercial photography and filming"
+                    label={t("host_rules_label_photography", "commercial photography and filming")}
                     value={commercialFilmingAllowed}
                     onChange={setCommercialFilmingAllowed}
                   />
@@ -752,7 +753,7 @@ export function HouseRulesAndArrivalViews({
               <div className="flex items-center gap-1.5">
                 <button
                   type="button"
-                  aria-label="Parking is not available"
+                  aria-label={t("host_parking_not_available_aria", "Parking is not available")}
                   aria-pressed={parkingAvailable === false}
                   onClick={() => setParkingAvailable?.(false)}
                   className={`flex size-8 cursor-pointer items-center justify-center rounded-full border text-xs font-medium transition-all ${parkingAvailable === false
@@ -771,7 +772,7 @@ export function HouseRulesAndArrivalViews({
                 </button>
                 <button
                   type="button"
-                  aria-label="Parking is available"
+                  aria-label={t("host_parking_available_aria", "Parking is available")}
                   aria-pressed={parkingAvailable === true}
                   onClick={() => setParkingAvailable?.(true)}
                   className={`flex size-8 cursor-pointer items-center justify-center rounded-full border text-xs font-medium transition-all ${parkingAvailable === true
@@ -849,7 +850,7 @@ export function HouseRulesAndArrivalViews({
                   <div className="flex items-center gap-1.5">
                     <button
                       type="button"
-                      aria-label="Parking reservation is not required"
+                      aria-label={t("host_parking_res_not_required_aria", "Parking reservation is not required")}
                       aria-pressed={parkingReservation === false}
                       onClick={() => setParkingReservation?.(false)}
                       className={`flex size-8 cursor-pointer items-center justify-center rounded-full border text-xs font-medium transition-all ${parkingReservation === false
@@ -868,7 +869,7 @@ export function HouseRulesAndArrivalViews({
                     </button>
                     <button
                       type="button"
-                      aria-label="Parking reservation is required"
+                      aria-label={t("host_parking_res_required_aria", "Parking reservation is required")}
                       aria-pressed={parkingReservation === true}
                       onClick={() => setParkingReservation?.(true)}
                       className={`flex size-8 cursor-pointer items-center justify-center rounded-full border text-xs font-medium transition-all ${parkingReservation === true
@@ -1792,7 +1793,7 @@ function LanguagesView({
               <span>{languageName}</span>
               <button
                 type="button"
-                aria-label={`Remove ${languageName}`}
+                aria-label={t("host_remove_language_aria", { language: languageName }, `Remove ${languageName}`)}
                 onClick={() => {
                   if (!setSelectedLanguageIds) return;
                   setSelectedLanguageIds(selectedLanguageIds.filter((id) => id !== languageId));
@@ -1836,7 +1837,7 @@ function LanguagesView({
                 type="button"
                 onClick={() => setSearchLang("")}
                 className="absolute right-3 top-1/2 -translate-y-1/2 flex items-center justify-center text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200 cursor-pointer text-xs"
-                aria-label="Clear search"
+                aria-label={t("dashboard_search_clear", "Clear search")}
               >
                 ✕
               </button>
@@ -3066,23 +3067,24 @@ function TaxesView({
   isSaving: boolean;
   handleSaveSection: (key: any) => void;
 }) {
+  const { t } = useLanguage();
   const [isSaved, setIsSaved] = React.useState(false);
 
   return (
     <div className="w-full max-w-2xl space-y-6 animate-in fade-in pb-10 font-sans">
       <div className="flex items-center gap-6">
         <BackButton onClick={() => setActiveSection("description")} />
-        <h1>Taxes</h1>
+        <h1>{t("host_taxes_title", "Taxes")}</h1>
       </div>
 
       <p className="text-xs text-[#727272] font-normal leading-relaxed pt-1">
-        Learn how local occupancy taxes and value-added tax (VAT) apply to your host earnings and how Homyz helps collect and remit taxes on eligible bookings.
+        {t("host_taxes_intro", "Learn how local occupancy taxes and value-added tax (VAT) apply to your host earnings and how Homyz helps collect and remit taxes on eligible bookings.")}
       </p>
 
       <div className="rounded-2xl border border-zinc-200/90 bg-white p-5 space-y-3 shadow-2xs">
-        <h3 className="text-xs font-medium text-[#1F1F1F]">Occupancy Tax Collection</h3>
+        <h3 className="text-xs font-medium text-[#1F1F1F]">{t("host_taxes_collection_title", "Occupancy Tax Collection")}</h3>
         <p className="text-xs text-[#727272] font-normal leading-relaxed">
-          Depending on your jurisdiction, occupancy tax may automatically be included at checkout for guest reservations.
+          {t("host_taxes_collection_desc", "Depending on your jurisdiction, occupancy tax may automatically be included at checkout for guest reservations.")}
         </p>
       </div>
 
@@ -3097,7 +3099,7 @@ function TaxesView({
           }}
           className="rounded-full bg-[#FCDF9C] hover:bg-[#FDE047] text-zinc-950 font-medium text-xs px-7 py-2.5 shadow-2xs transition-all cursor-pointer"
         >
-          {isSaving ? "Saving..." : isSaved ? "Saved!" : "Save"}
+          {isSaving ? t("host_saving_btn", "Saving...") : isSaved ? t("host_saved_btn", "Saved!") : t("host_save_btn", "Save")}
         </button>
 
         <button
@@ -3105,7 +3107,7 @@ function TaxesView({
           onClick={() => setActiveSection("description")}
           className="rounded-full bg-white border border-zinc-300 hover:bg-zinc-100 text-zinc-800 font-medium text-xs px-7 py-2.5 shadow-2xs transition-all cursor-pointer"
         >
-          Cancel
+          {t("common_cancel", "Cancel")}
         </button>
       </div>
     </div>
@@ -3124,23 +3126,24 @@ function HomyzStaysView({
   isSaving: boolean;
   handleSaveSection: (key: any) => void;
 }) {
+  const { t } = useLanguage();
   const [isSaved, setIsSaved] = React.useState(false);
 
   return (
     <div className="w-full max-w-2xl space-y-6 animate-in fade-in pb-10 font-sans">
       <div className="flex items-center gap-6">
         <BackButton onClick={() => setActiveSection("description")} />
-        <h1>Homyz.com stays</h1>
+        <h1>{t("host_homyz_stays_title", "Homyz.com stays")}</h1>
       </div>
 
       <p className="text-xs text-[#727272] font-normal leading-relaxed pt-1">
-        Learn how host contributions and community hosting initiatives help support local stays, emergency relief housing, and community experiences.
+        {t("host_homyz_stays_intro", "Learn how host contributions and community hosting initiatives help support local stays, emergency relief housing, and community experiences.")}
       </p>
 
       <div className="rounded-2xl border border-zinc-200/90 bg-white p-5 space-y-3 shadow-2xs">
-        <h3 className="text-xs font-medium text-[#1F1F1F]">Community Housing Network</h3>
+        <h3 className="text-xs font-medium text-[#1F1F1F]">{t("host_homyz_stays_network_title", "Community Housing Network")}</h3>
         <p className="text-xs text-[#727272] font-normal leading-relaxed">
-          Opt in to share emergency housing or offer discounted stays for non-profit and community partners.
+          {t("host_homyz_stays_network_desc", "Opt in to share emergency housing or offer discounted stays for non-profit and community partners.")}
         </p>
       </div>
 
@@ -3155,7 +3158,7 @@ function HomyzStaysView({
           }}
           className="rounded-full bg-[#FCDF9C] hover:bg-[#FDE047] text-zinc-950 font-medium text-xs px-7 py-2.5 shadow-2xs transition-all cursor-pointer"
         >
-          {isSaving ? "Saving..." : isSaved ? "Saved!" : "Save"}
+          {isSaving ? t("host_saving_btn", "Saving...") : isSaved ? t("host_saved_btn", "Saved!") : t("host_save_btn", "Save")}
         </button>
 
         <button
@@ -3163,7 +3166,7 @@ function HomyzStaysView({
           onClick={() => setActiveSection("description")}
           className="rounded-full bg-white border border-zinc-300 hover:bg-zinc-100 text-zinc-800 font-medium text-xs px-7 py-2.5 shadow-2xs transition-all cursor-pointer"
         >
-          Cancel
+          {t("common_cancel", "Cancel")}
         </button>
       </div>
     </div>

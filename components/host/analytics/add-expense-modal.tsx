@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import { useLanguage, type TranslationKey } from "@/lib/i18n/language-context";
 import { ModalOverlay } from "@/components/ui/modal-overlay";
 import { toast } from "@/components/ui/toast";
 
@@ -13,15 +14,15 @@ interface AddExpenseModalProps {
   onSuccess: () => void;
 }
 
-const CATEGORIES = [
-  { value: "CLEANING", label: "Cleaning" },
-  { value: "MAINTENANCE", label: "Maintenance" },
-  { value: "GUEST_SUPPLIES", label: "Supplies & Amenities" },
-  { value: "UTILITIES", label: "Utilities (Water, Electric, Wifi)" },
-  { value: "LAUNDRY", label: "Laundry & Linens" },
-  { value: "PROPERTY_MANAGEMENT", label: "Property Management" },
-  { value: "REPAIRS", label: "Repairs & Improvements" },
-  { value: "OTHER", label: "Other Operating Cost" },
+const CATEGORIES: ReadonlyArray<{ value: string; labelKey: TranslationKey; fallback: string }> = [
+  { value: "CLEANING", labelKey: "host_analytics_exp_cat_cleaning", fallback: "Cleaning" },
+  { value: "MAINTENANCE", labelKey: "host_analytics_exp_cat_maintenance", fallback: "Maintenance" },
+  { value: "GUEST_SUPPLIES", labelKey: "host_analytics_exp_cat_supplies", fallback: "Supplies & Amenities" },
+  { value: "UTILITIES", labelKey: "host_analytics_exp_cat_utilities", fallback: "Utilities (Water, Electric, Wifi)" },
+  { value: "LAUNDRY", labelKey: "host_analytics_exp_cat_laundry", fallback: "Laundry & Linens" },
+  { value: "PROPERTY_MANAGEMENT", labelKey: "host_analytics_exp_cat_management", fallback: "Property Management" },
+  { value: "REPAIRS", labelKey: "host_analytics_exp_cat_repairs", fallback: "Repairs & Improvements" },
+  { value: "OTHER", labelKey: "host_analytics_exp_cat_other", fallback: "Other Operating Cost" },
 ];
 
 export function AddExpenseModal({
@@ -32,6 +33,7 @@ export function AddExpenseModal({
   currency = "SAR",
   onSuccess,
 }: AddExpenseModalProps) {
+  const { t } = useLanguage();
   const [listingId, setListingId] = useState(
     selectedListingId || listings[0]?.id || "",
   );
@@ -52,15 +54,15 @@ export function AddExpenseModal({
     const amountCents = Math.round(parsedAmount * 100);
 
     if (!listingId) {
-      setError("Please select a property.");
+      setError(t("host_analytics_exp_err_property", "Please select a property."));
       return;
     }
     if (!Number.isFinite(amountCents) || amountCents <= 0) {
-      setError("Please enter a valid expense amount greater than 0.");
+      setError(t("host_analytics_exp_err_amount", "Please enter a valid expense amount greater than 0."));
       return;
     }
     if (!expenseDate) {
-      setError("Please select the date this expense was incurred.");
+      setError(t("host_analytics_exp_err_date", "Please select the date this expense was incurred."));
       return;
     }
 
@@ -84,16 +86,16 @@ export function AddExpenseModal({
 
       const payload = await response.json();
       if (!response.ok) {
-        throw new Error(payload?.error?.message || "Failed to record expense.");
+        throw new Error(payload?.error?.message || t("host_analytics_exp_err_record", "Failed to record expense."));
       }
 
-      toast.success("Operating expense recorded successfully!");
+      toast.success(t("host_analytics_exp_toast_success", "Operating expense recorded successfully!"));
       setAmount("");
       setDescription("");
       onSuccess();
       onClose();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to record expense.");
+      setError(err instanceof Error ? err.message : t("host_analytics_exp_err_record", "Failed to record expense."));
     } finally {
       setSaving(false);
     }
@@ -107,7 +109,7 @@ export function AddExpenseModal({
           type="button"
           onClick={onClose}
           disabled={saving}
-          aria-label="Close dialog"
+          aria-label={t("host_settings_close_dialog_aria", "Close dialog")}
           className="absolute top-5 right-5 size-8 rounded-full bg-zinc-100 text-zinc-600 flex items-center justify-center hover:bg-zinc-200 transition cursor-pointer"
         >
           ✕
@@ -116,14 +118,13 @@ export function AddExpenseModal({
         {/* Heading */}
         <div>
           <span className="text-[11px] font-medium uppercase tracking-wider text-amber-800">
-            Operating Expenses
+            {t("host_analytics_exp_eyebrow", "Operating Expenses")}
           </span>
           <h2 className="text-xl font-medium tracking-tight text-zinc-950 mt-1">
-            Record Operating Cost
+            {t("host_analytics_exp_modal_title", "Record Operating Cost")}
           </h2>
           <p className="text-xs text-zinc-500 mt-1">
-            Record expenses by property and date. Costs are calculated into your
-            estimated operating profit.
+            {t("host_analytics_exp_modal_desc", "Record expenses by property and date. Costs are calculated into your estimated operating profit.")}
           </p>
         </div>
 
@@ -137,7 +138,7 @@ export function AddExpenseModal({
           {/* Property Select */}
           <div>
             <label className="block text-xs font-medium text-zinc-700 mb-1">
-              Property <span className="text-amber-800">*</span>
+              {t("host_earnings_th_property", "Property")} <span className="text-amber-800">*</span>
             </label>
             <select
               value={listingId}
@@ -155,7 +156,7 @@ export function AddExpenseModal({
           {/* Category Select */}
           <div>
             <label className="block text-xs font-medium text-zinc-700 mb-1">
-              Category <span className="text-amber-800">*</span>
+              {t("host_analytics_exp_label_category", "Category")} <span className="text-amber-800">*</span>
             </label>
             <select
               value={category}
@@ -164,7 +165,7 @@ export function AddExpenseModal({
             >
               {CATEGORIES.map((c) => (
                 <option key={c.value} value={c.value}>
-                  {c.label}
+                  {t(c.labelKey, c.fallback)}
                 </option>
               ))}
             </select>
@@ -174,7 +175,7 @@ export function AddExpenseModal({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block text-xs font-medium text-zinc-700 mb-1">
-                Amount ({currency}) <span className="text-amber-800">*</span>
+                {t("host_analytics_exp_label_amount", { currency }, "Amount ({currency})")} <span className="text-amber-800">*</span>
               </label>
               <input
                 type="number"
@@ -189,7 +190,7 @@ export function AddExpenseModal({
 
             <div>
               <label className="block text-xs font-medium text-zinc-700 mb-1">
-                Expense Date <span className="text-amber-800">*</span>
+                {t("host_analytics_exp_label_date", "Expense Date")} <span className="text-amber-800">*</span>
               </label>
               <input
                 type="date"
@@ -203,11 +204,11 @@ export function AddExpenseModal({
           {/* Description */}
           <div>
             <label className="block text-xs font-medium text-zinc-700 mb-1">
-              Notes / Description (Optional)
+              {t("host_analytics_exp_label_notes", "Notes / Description (Optional)")}
             </label>
             <input
               type="text"
-              placeholder="e.g. Deep cleaning supplies after turnover"
+              placeholder={t("host_analytics_exp_placeholder_notes", "e.g. Deep cleaning supplies after turnover")}
               value={description}
               maxLength={120}
               onChange={(e) => setDescription(e.target.value)}
@@ -223,14 +224,16 @@ export function AddExpenseModal({
               disabled={saving}
               className="rounded-full border border-zinc-300 px-5 py-2 text-xs sm:text-sm font-medium text-zinc-700 hover:bg-zinc-100 transition cursor-pointer"
             >
-              Cancel
+              {t("host_earnings_btn_cancel", "Cancel")}
             </button>
             <button
               type="submit"
               disabled={saving}
               className="rounded-full bg-zinc-950 px-5 py-2 text-xs sm:text-sm font-medium text-white hover:bg-black transition cursor-pointer disabled:opacity-50"
             >
-              {saving ? "Saving..." : "Record Expense"}
+              {saving
+                ? t("host_earnings_btn_saving", "Saving...")
+                : t("host_analytics_exp_submit_btn", "Record Expense")}
             </button>
           </div>
         </form>

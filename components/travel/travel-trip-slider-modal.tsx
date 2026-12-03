@@ -5,6 +5,7 @@ import Image from "next/image";
 import { ModalOverlay } from "@/components/ui/modal-overlay";
 import type { TravelTripDTO } from "@/types/travel";
 import { toast } from "@/components/ui/toast";
+import { useLanguage } from "@/lib/i18n/language-context";
 
 interface TravelTripSliderModalProps {
   trip: TravelTripDTO;
@@ -29,6 +30,7 @@ export function TravelTripSliderModal({
   isOwner = false,
   onManageTrip,
 }: TravelTripSliderModalProps) {
+  const { t } = useLanguage();
   const photos = trip.photos || [];
   const [currentIndex, setCurrentIndex] = useState(0);
   const [liked, setLiked] = useState(Boolean(trip.isLiked));
@@ -82,16 +84,16 @@ export function TravelTripSliderModal({
     try {
       const response = await fetch(`/api/v1/travel-media/trips/${trip.id}/like`, { method: "POST" });
       const data = await response.json();
-      if (!response.ok) throw new Error(data.error || "Unable to update trip like.");
+      if (!response.ok) throw new Error(data.error || t("travel_trip_like_error", "Unable to update trip like."));
       setLiked(data.liked); setLikesCount(data.count);
       onTripLikeUpdated?.({ tripId: trip.id, liked: data.liked, likesCount: data.count, profileLikes: data.profileLikes });
-    } catch (error) { setLiked(previous.liked); setLikesCount(previous.likesCount); onTripLikeUpdated?.({ tripId: trip.id, liked: previous.liked, likesCount: previous.likesCount }); toast.error(error instanceof Error ? error.message : "Unable to update trip like."); }
+    } catch (error) { setLiked(previous.liked); setLikesCount(previous.likesCount); onTripLikeUpdated?.({ tripId: trip.id, liked: previous.liked, likesCount: previous.likesCount }); toast.error(error instanceof Error ? error.message : t("travel_trip_like_error", "Unable to update trip like.")); }
     finally { setIsLiking(false); }
   };
   const shareTrip = async () => {
     if (!shareUrl) return;
     try {
-      if (navigator.share) await navigator.share({ title: trip.title, text: `Explore ${trip.title} on Homyz`, url: shareUrl });
+      if (navigator.share) await navigator.share({ title: trip.title, text: t("travel_trip_share_text", { title: trip.title }, `Explore ${trip.title} on Homyz`), url: shareUrl });
       else await navigator.clipboard.writeText(shareUrl);
     } catch { /* cancellation is not an error */ }
   };
@@ -109,14 +111,16 @@ export function TravelTripSliderModal({
               <span>✈️</span> {trip.title}
             </h2>
             <p className="text-xs text-zinc-400 mt-0.5">
-              {photos.length} photo{photos.length === 1 ? "" : "s"}
+              {photos.length === 1
+                ? t("travel_photo_count_one", { count: photos.length }, `${photos.length} photo`)
+                : t("travel_photo_count_many", { count: photos.length }, `${photos.length} photos`)}
               {trip.destination?.countryName ? ` · ${trip.destination.countryName}` : ""}
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close trip slider"
+            aria-label={t("travel_close_trip_slider_aria", "Close trip slider")}
             className="flex h-9 w-9 items-center justify-center rounded-full bg-zinc-800/80 text-zinc-300 hover:bg-zinc-700 hover:text-white transition"
           >
             ✕
@@ -124,9 +128,9 @@ export function TravelTripSliderModal({
         </div>
 
         <div className="absolute right-16 top-4 z-10 flex gap-2">
-          {shareUrl && <button type="button" onClick={() => void shareTrip()} className="rounded-full bg-zinc-800 px-3 py-1.5 text-xs font-medium text-zinc-100 hover:bg-zinc-700">Share</button>}
+          {shareUrl && <button type="button" onClick={() => void shareTrip()} className="rounded-full bg-zinc-800 px-3 py-1.5 text-xs font-medium text-zinc-100 hover:bg-zinc-700">{t("host_share", "Share")}</button>}
           {canLike && <button type="button" onClick={() => void toggleLike()} disabled={isLiking} aria-pressed={liked} className={`rounded-full px-3 py-1.5 text-xs font-medium transition ${liked ? "bg-rose-500 text-white" : "bg-zinc-800 text-zinc-100 hover:bg-zinc-700"}`}>♥ {likesCount}</button>}
-          {isOwner && onManageTrip && <button type="button" onClick={onManageTrip} className="rounded-full bg-zinc-800 px-3 py-1.5 text-xs font-medium text-zinc-100 hover:bg-zinc-700">Manage</button>}
+          {isOwner && onManageTrip && <button type="button" onClick={onManageTrip} className="rounded-full bg-zinc-800 px-3 py-1.5 text-xs font-medium text-zinc-100 hover:bg-zinc-700">{t("travel_trip_manage_btn", "Manage")}</button>}
         </div>
 
         {/* Main Body */}
@@ -156,7 +160,7 @@ export function TravelTripSliderModal({
                   <button
                     type="button"
                     onClick={handlePrev}
-                    aria-label="Previous photo"
+                    aria-label={t("listing_gallery_prev_photo", "Previous photo")}
                     className="absolute left-4 top-1/2 -translate-y-1/2 flex h-11 w-11 items-center justify-center rounded-full bg-black/60 text-white hover:bg-black/90 backdrop-blur-xs transition shadow-lg"
                   >
                     ‹
@@ -164,7 +168,7 @@ export function TravelTripSliderModal({
                   <button
                     type="button"
                     onClick={handleNext}
-                    aria-label="Next photo"
+                    aria-label={t("listing_gallery_next_photo", "Next photo")}
                     className="absolute right-4 top-1/2 -translate-y-1/2 flex h-11 w-11 items-center justify-center rounded-full bg-black/60 text-white hover:bg-black/90 backdrop-blur-xs transition shadow-lg"
                   >
                     ›
@@ -178,7 +182,7 @@ export function TravelTripSliderModal({
                   {currentPhoto.caption ? (
                     <span className="font-medium text-white">{currentPhoto.caption}</span>
                   ) : (
-                    <span className="text-zinc-500 italic">No caption</span>
+                    <span className="text-zinc-500 italic">{t("travel_no_caption", "No caption")}</span>
                   )}
                   {currentPhoto.location && (
                     <span className="ml-2 text-zinc-400">📍 {currentPhoto.location}</span>
@@ -191,7 +195,7 @@ export function TravelTripSliderModal({
             </>
           ) : (
             <div className="py-20 text-center text-zinc-400">
-              <p className="text-sm">No photos uploaded to this trip yet.</p>
+              <p className="text-sm">{t("travel_trip_slider_empty_photos", "No photos uploaded to this trip yet.")}</p>
             </div>
           )}
         </div>
@@ -212,7 +216,7 @@ export function TravelTripSliderModal({
               >
                 <Image
                   src={p.thumbnailUrl || p.mediumUrl || p.url}
-                  alt={`Thumbnail ${idx + 1}`}
+                  alt={t("travel_thumbnail_alt", { index: idx + 1 }, `Thumbnail ${idx + 1}`)}
                   fill
                   className="object-cover"
                   sizes="56px"

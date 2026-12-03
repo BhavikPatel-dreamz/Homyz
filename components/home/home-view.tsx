@@ -845,7 +845,7 @@ export function HomeView({
                       <button
                         type="button"
                         onClick={() => moveDestinationCarousel(-1)}
-                        aria-label="Previous destinations"
+                        aria-label={t("home_prev_destinations_aria", "Previous destinations")}
                         className="flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full border border-zinc-300 bg-white text-zinc-800 transition-[width,background-color] duration-200 hover:bg-zinc-100 sm:size-10 sm:border-[#727272] sm:text-[#1f1f1f] sm:hover:w-[60px] sm:hover:bg-[#f3f4f5] sm:focus-visible:w-[60px] sm:focus-visible:bg-[#f3f4f5] sm:focus-visible:outline-none sm:focus-visible:ring-2 sm:focus-visible:ring-[#1f1f1f] sm:focus-visible:ring-offset-2 sm:active:w-[60px]"
                       >
                         <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className="size-4 sm:size-5" stroke="currentColor" strokeWidth="1.75">
@@ -855,7 +855,7 @@ export function HomeView({
                       <button
                         type="button"
                         onClick={() => moveDestinationCarousel(1)}
-                        aria-label="Next destinations"
+                        aria-label={t("home_next_destinations_aria", "Next destinations")}
                         className="flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full border border-zinc-300 bg-white text-zinc-800 transition-[width,background-color] duration-200 hover:bg-zinc-100 sm:size-10 sm:border-[#727272] sm:text-[#1f1f1f] sm:hover:w-[60px] sm:hover:bg-[#f3f4f5] sm:focus-visible:w-[60px] sm:focus-visible:bg-[#f3f4f5] sm:focus-visible:outline-none sm:focus-visible:ring-2 sm:focus-visible:ring-[#1f1f1f] sm:focus-visible:ring-offset-2 sm:active:w-[60px]"
                       >
                         <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className="size-4 sm:size-5" stroke="currentColor" strokeWidth="1.75">
@@ -900,7 +900,7 @@ export function HomeView({
                       <button
                         key={index}
                         type="button"
-                        aria-label={`Go to destination position ${index + 1}`}
+                        aria-label={t("home_goto_destination_aria", { position: index + 1 }, "Go to destination position {position}")}
                         aria-current={index === Math.min(destinationActiveIndex, 5) ? "true" : undefined}
                         onClick={() => goToDestinationPosition(index)}
                         className={`cursor-pointer transition-all duration-300 ${index === Math.min(destinationActiveIndex, 5)

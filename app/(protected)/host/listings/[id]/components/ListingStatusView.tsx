@@ -216,8 +216,7 @@ export function ListingStatusView({
   // Saudi license verification guard
   const isSaudiLicenseRestricted =
     isSaudi &&
-    listing?.licenseEligibilityStatus &&
-    listing.licenseEligibilityStatus !== "ELIGIBLE";
+    listing?.licenseEligibilityStatus !== "ELIGIBLE";
 
   // Setup progress steps (only shown during incomplete onboarding)
   const setupSteps = [
@@ -257,14 +256,14 @@ export function ListingStatusView({
           if (res.data.published || isSaudi) {
             onUpdateListing?.({ published: true, status: "ACTIVE", isPaused: false });
             propSetStatus?.("listed");
-            toast.success("Your listing is now listed and visible to guests.");
+            toast.success(t("host_status_toast_listed", "Your listing is now listed and visible to guests."));
           } else {
             onUpdateListing?.({ published: false, status: "PENDING_REVIEW", isPaused: false });
             propSetStatus?.("unlisted");
-            toast.success("Listing submitted for review.");
+            toast.success(t("host_status_toast_submitted", "Listing submitted for review."));
           }
         } else {
-          toast.error((res as any).error || "Failed to publish listing.");
+          toast.error((res as { error?: string }).error || t("host_status_err_publish_failed", "Failed to publish listing."));
         }
       } else {
         const res = await unpublishListingAction(listing.id);
@@ -272,21 +271,22 @@ export function ListingStatusView({
         if (res.ok && res.data) {
           onUpdateListing?.({ published: false, status: "DRAFT" });
           propSetStatus?.("unlisted");
-          toast.success("Your listing is now unlisted and hidden from search.");
+          toast.success(t("host_status_toast_unlisted", "Your listing is now unlisted and hidden from search."));
         } else {
-          toast.error((res as any).error || "Failed to unpublish listing.");
+          toast.error((res as { error?: string }).error || t("host_status_err_unpublish_failed", "Failed to unpublish listing."));
         }
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       setIsSubmitting(false);
-      toast.error("Error updating visibility: " + (err?.message || "Unknown error"));
+      const errMsg = err instanceof Error ? err.message : t("common_unknown_error", "Unknown error");
+      toast.error(t("host_status_err_visibility_prefix", { error: errMsg }, `Error updating visibility: ${errMsg}`));
     }
   };
 
   const handlePublishListing = async () => {
     if (!listing) return;
     if (isSaudiLicenseRestricted) {
-      toast.error("Your Saudi property license must be verified before publishing.");
+      toast.error(t("host_status_saudi_license_verify_err", "Your Saudi property license must be verified before publishing."));
       setActiveSection("regulations");
       return;
     }
@@ -297,13 +297,14 @@ export function ListingStatusView({
       if (res.ok && res.data) {
         onUpdateListing?.({ published: true, status: "ACTIVE", isPaused: false });
         propSetStatus?.("listed");
-        toast.success("Congratulations! Your listing is now published and live.");
+        toast.success(t("host_status_toast_live", "Congratulations! Your listing is now published and live."));
       } else {
-        toast.error((res as any).error || "Failed to publish listing.");
+        toast.error((res as { error?: string }).error || t("host_status_err_publish_failed", "Failed to publish listing."));
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       setIsSubmitting(false);
-      toast.error("Error publishing listing: " + (err?.message || "Unknown error"));
+      const errMsg = err instanceof Error ? err.message : t("common_unknown_error", "Unknown error");
+      toast.error(t("host_status_err_publish_prefix", { error: errMsg }, `Error publishing listing: ${errMsg}`));
     }
   };
 
@@ -319,13 +320,14 @@ export function ListingStatusView({
           published: false,
           submittedAt: new Date().toISOString(),
         });
-        toast.success("Listing submitted for review.");
+        toast.success(t("host_status_toast_submitted", "Listing submitted for review."));
       } else {
-        toast.error((res as any).error || "Failed to submit listing.");
+        toast.error((res as { error?: string }).error || t("host_status_err_submit_failed", "Failed to submit listing."));
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       setIsSubmitting(false);
-      toast.error("Error submitting listing: " + (err?.message || "Unknown error"));
+      const errMsg = err instanceof Error ? err.message : t("common_unknown_error", "Unknown error");
+      toast.error(t("host_status_err_submit_prefix", { error: errMsg }, `Error submitting listing: ${errMsg}`));
     }
   };
 
@@ -343,13 +345,14 @@ export function ListingStatusView({
           requestedChanges: null,
           rejectionReason: null,
         });
-        toast.success("Listing resubmitted successfully for review.");
+        toast.success(t("host_status_toast_resubmitted", "Listing resubmitted successfully for review."));
       } else {
-        toast.error((res as any).error || "Failed to resubmit listing.");
+        toast.error((res as { error?: string }).error || t("host_status_err_resubmit_failed", "Failed to resubmit listing."));
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       setIsSubmitting(false);
-      toast.error("Error resubmitting listing: " + (err?.message || "Unknown error"));
+      const errMsg = err instanceof Error ? err.message : t("common_unknown_error", "Unknown error");
+      toast.error(t("host_status_err_resubmit_prefix", { error: errMsg }, `Error resubmitting listing: ${errMsg}`));
     }
   };
 

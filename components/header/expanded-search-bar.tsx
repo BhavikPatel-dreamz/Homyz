@@ -21,7 +21,8 @@ export function ExpandedSearchBar() {
     setActiveField,
     executeSearch,
   } = useHeaderSearch();
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
+  const locale = language === "ar" ? "ar-EG" : language === "hi" ? "hi-IN" : language || "en-US";
 
   const containerRef = useRef<HTMLDivElement>(null);
   const destinationInputRef = useRef<HTMLInputElement>(null);
@@ -40,24 +41,24 @@ export function ExpandedSearchBar() {
   // Formatted display values
   const formattedDates = React.useMemo(() => {
     if (datePreferences.mode === "flexible") {
-      return datePreferences.stay;
+      return t(`home_when_stay_${datePreferences.stay.toLowerCase()}` as Parameters<typeof t>[0], datePreferences.stay);
     }
     if (checkIn && checkOut) {
-      return `${formatShortDate(checkIn)} – ${formatShortDate(checkOut)}`;
+      return `${formatShortDate(checkIn, locale)} – ${formatShortDate(checkOut, locale)}`;
     }
     if (checkIn) {
-      return `From ${formatShortDate(checkIn)}`;
+      return t("header_from_date", { date: formatShortDate(checkIn, locale) }, "From {date}");
     }
     return t("header_search_add_dates", "Add dates");
-  }, [checkIn, checkOut, datePreferences, t]);
+  }, [checkIn, checkOut, datePreferences, locale, t]);
 
   const formattedGuests = React.useMemo(() => {
     if (totalGuests > 0) {
       const parts: string[] = [
         `${totalGuests} ${totalGuests === 1 ? t("header_search_who_single", "guest") : t("header_search_who_plural", "guests")}`,
       ];
-      if (guests.infants > 0) parts.push(`${guests.infants} inf`);
-      if (guests.pets > 0) parts.push(`${guests.pets} pet`);
+      if (guests.infants > 0) parts.push(`${guests.infants} ${t("header_guest_inf_short", "inf")}`);
+      if (guests.pets > 0) parts.push(`${guests.pets} ${t("header_guest_pet_short", "pet")}`);
       return parts.join(", ");
     }
     return t("header_search_add_guests", "Add guests");
@@ -123,7 +124,7 @@ export function ExpandedSearchBar() {
             {destination && (
               <button
                 type="button"
-                aria-label="Clear destination"
+                aria-label={t("home_clear_destination_aria", "Clear destination")}
                 onClick={(e) => {
                   e.stopPropagation();
                   clearDestination();
@@ -217,7 +218,7 @@ export function ExpandedSearchBar() {
           {/* Prominent Action Button */}
           <button
             type="button"
-            aria-label="Search"
+            aria-label={t("header_search_btn", "Search")}
             onClick={(e) => {
               e.stopPropagation();
               executeSearch();

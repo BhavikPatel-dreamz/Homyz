@@ -80,7 +80,7 @@ function SummaryImage({ src, title }: { src: string | null; title: string }) {
           onError={() => setFailed(true)}
         />
       ) : (
-        <div className="flex size-full items-center justify-center text-sm font-medium text-zinc-500" role="img" aria-label={`${title} image unavailable`}>
+        <div className="flex size-full items-center justify-center text-sm font-medium text-zinc-500" role="img" aria-label={t("book_image_unavailable_aria", { title }, "{title} image unavailable")}>
           {t("book_no_image", "Image unavailable")}
         </div>
       )}
@@ -112,7 +112,7 @@ function PriceRows({
           </div>
         );
       })}
-      <div className="sr-only">Price currency: {displayCurrency}</div>
+      <div className="sr-only">{t("book_price_currency_sr", { currency: displayCurrency }, "Price currency: {currency}")}</div>
     </dl>
   );
 }
@@ -145,7 +145,7 @@ export const BookingSummary = memo(function BookingSummary({ state, actions, isB
           <h2 id="booking-summary-property" className="text-xl font-medium text-[#1f1f1f]">{property.title}</h2>
           <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-[#1f1f1f]">
             {property.rating !== null && property.reviewsCount > 0 ? (
-              <span className="inline-flex items-center gap-1.5" aria-label={`${property.rating.toFixed(2)} out of 5, ${reviewLabel}`}>
+              <span className="inline-flex items-center gap-1.5" aria-label={t("book_rating_aria", { rating: property.rating.toFixed(2), reviews: reviewLabel }, "{rating} out of 5, {reviews}")}>
                 <Image src="/images/icons/star-fill.svg" alt="" aria-hidden="true" width={18} height={18} />
                 {property.rating.toFixed(2)} · {reviewLabel}
               </span>
@@ -192,7 +192,7 @@ export const BookingSummary = memo(function BookingSummary({ state, actions, isB
             <h3 id="booking-summary-dates" className="text-base font-medium text-[#1f1f1f]">{t("book_dates", "Dates")}</h3>
             <p className="mt-0.5 text-sm text-[#727272]">{formatCheckoutDateRange(stay.checkIn, stay.checkOut)}</p>
           </div>
-          <button type="button" onClick={actions.onChangeDates} aria-label={`Change dates, currently ${formatCheckoutDateRange(stay.checkIn, stay.checkOut)}`} className="min-h-11 shrink-0 rounded-full border border-[#1F1F1F] bg-[#F3F4F5] px-4 text-base font-medium text-[#1f1f1f] transition-colors hover:bg-[#1f1f1f] hover:text-white sm:min-w-[121px] sm:text-lg">{t("book_change", "Change")}</button>
+          <button type="button" onClick={actions.onChangeDates} aria-label={t("book_change_dates_aria", { dates: formatCheckoutDateRange(stay.checkIn, stay.checkOut) }, "Change dates, currently {dates}")} className="min-h-11 shrink-0 rounded-full border border-[#1F1F1F] bg-[#F3F4F5] px-4 text-base font-medium text-[#1f1f1f] transition-colors hover:bg-[#1f1f1f] hover:text-white sm:min-w-[121px] sm:text-lg">{t("book_change", "Change")}</button>
         </section>
 
         <section className="flex items-center justify-between gap-4 border-b border-[#727272] py-4 sm:py-6" aria-labelledby="booking-summary-guests">
@@ -200,19 +200,19 @@ export const BookingSummary = memo(function BookingSummary({ state, actions, isB
             <h3 id="booking-summary-guests" className="text-base font-medium text-[#1f1f1f]">{t("book_guests", "Guests")}</h3>
             <p className="mt-0.5 text-sm text-[#727272]">{formatCheckoutGuests(stay)}</p>
           </div>
-          <button type="button" onClick={actions.onChangeGuests} aria-label={`Change guests, currently ${formatCheckoutGuests(stay)}`} className="min-h-11 shrink-0 rounded-full border border-[#1F1F1F] bg-[#F3F4F5] px-4 text-base font-medium text-[#1f1f1f] transition-colors hover:bg-[#1f1f1f] hover:text-white sm:min-w-[121px] sm:text-lg">{t("book_change", "Change")}</button>
+          <button type="button" onClick={actions.onChangeGuests} aria-label={t("book_change_guests_aria", { guests: formatCheckoutGuests(stay) }, "Change guests, currently {guests}")} className="min-h-11 shrink-0 rounded-full border border-[#1F1F1F] bg-[#F3F4F5] px-4 text-base font-medium text-[#1f1f1f] transition-colors hover:bg-[#1f1f1f] hover:text-white sm:min-w-[121px] sm:text-lg">{t("book_change", "Change")}</button>
         </section>
 
         <section className="border-b border-[#727272] py-5" aria-labelledby="booking-summary-coupon">
-          <h3 id="booking-summary-coupon" className="text-base font-medium text-[#1f1f1f]">Coupon code</h3>
+          <h3 id="booking-summary-coupon" className="text-base font-medium text-[#1f1f1f]">{t("book_coupon_code", "Coupon code")}</h3>
           {coupon.appliedCode ? (
             <div className="mt-3 flex items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900">
               <div>
-                <span><span className="font-medium">{coupon.appliedCode}</span> applied successfully</span>
+                <span><span className="font-medium">{coupon.appliedCode}</span> {t("book_coupon_applied_suffix", "applied successfully")}</span>
                 {coupon.campaignName && <p className="mt-0.5 text-xs text-emerald-800">{coupon.campaignName}</p>}
-                {typeof coupon.savingsAmount === "number" && coupon.savingsAmount > 0 && <p className="mt-0.5 text-xs text-emerald-800">You saved {actions.formatMoney(coupon.savingsAmount, 2)}.</p>}
+                {typeof coupon.savingsAmount === "number" && coupon.savingsAmount > 0 && <p className="mt-0.5 text-xs text-emerald-800">{t("book_coupon_saved", { amount: actions.formatMoney(coupon.savingsAmount, 2) }, "You saved {amount}.")}</p>}
               </div>
-              <button type="button" onClick={coupon.onRemove} disabled={coupon.isApplying} className="min-h-9 rounded-full border border-emerald-700 px-3 text-xs font-medium hover:bg-emerald-100 disabled:opacity-50">Remove</button>
+              <button type="button" onClick={coupon.onRemove} disabled={coupon.isApplying} className="min-h-9 rounded-full border border-emerald-700 px-3 text-xs font-medium hover:bg-emerald-100 disabled:opacity-50">{t("book_coupon_remove", "Remove")}</button>
             </div>
           ) : (
             <div className="mt-3 flex gap-2">
@@ -222,12 +222,12 @@ export const BookingSummary = memo(function BookingSummary({ state, actions, isB
                 onChange={(event) => coupon.onCodeChange(event.target.value)}
                 onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); coupon.onApply(); } }}
                 disabled={coupon.isApplying}
-                placeholder="Enter code"
+                placeholder={t("book_coupon_placeholder", "Enter code")}
                 autoCapitalize="characters"
                 className="min-h-11 min-w-0 flex-1 rounded-lg border border-zinc-300 px-3 text-sm uppercase focus:border-zinc-900 focus:outline-none disabled:bg-zinc-50"
               />
               <button type="button" onClick={coupon.onApply} disabled={coupon.isApplying || !coupon.code.trim()} className="min-h-11 rounded-full border border-zinc-900 px-4 text-sm font-medium hover:bg-zinc-900 hover:text-white disabled:cursor-not-allowed disabled:opacity-50">
-                {coupon.isApplying ? "Applying…" : "Apply"}
+                {coupon.isApplying ? t("book_coupon_applying", "Applying…") : t("book_coupon_apply", "Apply")}
               </button>
             </div>
           )}
@@ -255,7 +255,7 @@ export const BookingSummary = memo(function BookingSummary({ state, actions, isB
         <div className="flex items-center justify-between pt-4">
           <span className="text-sm font-medium text-[#1f1f1f] sm:text-base">{t("book_total", { currency: displayCurrency }, `Total (${displayCurrency})`)}</span>
           <span className="text-sm font-medium text-zinc-950 sm:text-base" aria-live="polite">
-            {pricing.quote ? actions.formatMoney(pricing.quote.guestTotal, 2) : "Unavailable"}
+            {pricing.quote ? actions.formatMoney(pricing.quote.guestTotal, 2) : t("book_unavailable", "Unavailable")}
           </span>
         </div>
 

@@ -13,6 +13,7 @@ import {
   getCampaignStatusMeta,
   getPropertyAuthBadge,
 } from "./host-promotions-modals";
+import { useLanguage } from "@/lib/i18n/language-context";
 
 type PromotionsTab = "ALL" | "PENDING" | "ACTIVE" | "HISTORY";
 
@@ -49,6 +50,7 @@ function isHistoryItem(inv: HostInvitationSummaryItem): boolean {
 }
 
 export function HostPromotionsWorkspace() {
+  const { t } = useLanguage();
   const searchParams = useSearchParams();
   const targetCampaignId = searchParams?.get("campaignId")?.trim() || null;
   const targetInvitationId = searchParams?.get("invitationId")?.trim() || null;
@@ -88,7 +90,7 @@ export function HostPromotionsWorkspace() {
       const res = await fetch("/api/v1/host/campaign-invitations", { cache: "no-store" });
       const data = await res.json();
       if (!res.ok) {
-        throw new Error(data?.error?.message || "Failed to load promotions and campaigns.");
+        throw new Error(data?.error?.message || t("host_promo_err_load", "Failed to load promotions and campaigns."));
       }
       const items: HostInvitationSummaryItem[] = data.data || [];
       setError(null);
@@ -115,11 +117,11 @@ export function HostPromotionsWorkspace() {
       }
       setSelectedListingsMap(initialMap);
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "An error occurred while loading promotions.");
+      setError(err instanceof Error ? err.message : t("host_promo_err_load_generic", "An error occurred while loading promotions."));
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -162,17 +164,17 @@ export function HostPromotionsWorkspace() {
         if (match.effectiveStatus === "EXPIRED") {
           setDeepLinkNotice({
             tone: "info",
-            message: `Showing "${match.publicHeading}" in Participation History — this campaign has expired.`,
+            message: t("host_promo_deeplink_expired", { heading: match.publicHeading }, "Showing \"{heading}\" in Participation History — this campaign has expired."),
           });
         } else if (match.effectiveStatus === "PAUSED") {
           setDeepLinkNotice({
             tone: "warning",
-            message: `"${match.publicHeading}" is currently paused by Homyz.`,
+            message: t("host_promo_deeplink_paused", { heading: match.publicHeading }, "\"{heading}\" is currently paused by Homyz."),
           });
         } else if (match.effectiveStatus === "UNPUBLISHED") {
           setDeepLinkNotice({
             tone: "info",
-            message: `"${match.publicHeading}" has ended and is stored in your Participation History.`,
+            message: t("host_promo_deeplink_ended", { heading: match.publicHeading }, "\"{heading}\" has ended and is stored in your Participation History."),
           });
         } else {
           setDeepLinkNotice(null);
@@ -210,7 +212,7 @@ export function HostPromotionsWorkspace() {
         if (!ok || !resolution) {
           setDeepLinkNotice({
             tone: "warning",
-            message: "The referenced campaign is no longer available or does not apply to your properties.",
+            message: t("host_promo_deeplink_unavailable", "The referenced campaign is no longer available or does not apply to your properties."),
           });
           return;
         }
@@ -218,14 +220,14 @@ export function HostPromotionsWorkspace() {
           tone: resolution.accessible ? "info" : "warning",
           message:
             resolution.message ||
-            "The referenced campaign is no longer available or does not apply to your properties.",
+            t("host_promo_deeplink_unavailable", "The referenced campaign is no longer available or does not apply to your properties."),
         });
       })
       .catch(() => {
         if (!cancelled) {
           setDeepLinkNotice({
             tone: "warning",
-            message: "Unable to resolve the referenced campaign right now.",
+            message: t("host_promo_deeplink_resolve_err", "Unable to resolve the referenced campaign right now."),
           });
         }
       });
@@ -233,7 +235,7 @@ export function HostPromotionsWorkspace() {
     return () => {
       cancelled = true;
     };
-  }, [loading, invitations, targetCampaignId, targetInvitationId]);
+  }, [loading, invitations, targetCampaignId, targetInvitationId, t]);
 
   const handleToggleListing = useCallback((campaignId: string, listingId: string) => {
     setSelectedListingsMap((prev) => {
@@ -270,13 +272,13 @@ export function HostPromotionsWorkspace() {
     const termsAcknowledged = Boolean(termsAcknowledgedMap[invitation.campaignId]);
 
     if (action === "ACCEPT" && invitation.requiresHostAuthorization && !termsAcknowledged) {
-      setError("Please review and confirm the funding terms before joining this campaign.");
+      setError(t("host_promo_err_terms_ack", "Please review and confirm the funding terms before joining this campaign."));
       setSubmittingId(null);
       return;
     }
 
     if (action === "ACCEPT" && actionableListingIds.length === 0) {
-      setError("Please select at least one property to authorize in this campaign.");
+      setError(t("host_promo_err_select_prop", "Please select at least one property to authorize in this campaign."));
       setSubmittingId(null);
       return;
     }
@@ -299,23 +301,25 @@ export function HostPromotionsWorkspace() {
 
       const data = await res.json();
       if (!res.ok) {
-        throw new Error(data?.error?.message || "Failed to update campaign participation.");
+        throw new Error(data?.error?.message || t("host_promo_err_respond", "Failed to update campaign participation."));
       }
 
       setActionSuccess(
         action === "ACCEPT"
-          ? `Authorized ${actionableListingIds.length} ${actionableListingIds.length === 1 ? "property" : "properties"} for "${invitation.publicHeading}".`
+          ? actionableListingIds.length === 1
+            ? t("host_promo_succ_accepted_single", { count: actionableListingIds.length, heading: invitation.publicHeading }, "Authorized {count} property for \"{heading}\".")
+            : t("host_promo_succ_accepted_plural", { count: actionableListingIds.length, heading: invitation.publicHeading }, "Authorized {count} properties for \"{heading}\".")
           : action === "DECLINE"
           ? invitation.authorizationStatus === "PARTIALLY_ACCEPTED"
-            ? `Declined pending properties for "${invitation.publicHeading}". Existing authorized properties remain active.`
-            : `Declined invitation for "${invitation.publicHeading}".`
-          : `Withdrew participation from "${invitation.publicHeading}".`,
+            ? t("host_promo_succ_declined_partial", { heading: invitation.publicHeading }, "Declined pending properties for \"{heading}\". Existing authorized properties remain active.")
+            : t("host_promo_succ_declined", { heading: invitation.publicHeading }, "Declined invitation for \"{heading}\".")
+          : t("host_promo_succ_withdrew", { heading: invitation.publicHeading }, "Withdrew participation from \"{heading}\"."),
       );
       setConfirmActionModal(null);
 
       await fetchInvitations();
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Failed to update your campaign participation.");
+      setError(err instanceof Error ? err.message : t("host_promo_err_respond_generic", "Failed to update your campaign participation."));
     } finally {
       setSubmittingId(null);
     }
@@ -369,10 +373,10 @@ export function HostPromotionsWorkspace() {
       <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h1 className="text-2xl font-medium tracking-tight text-zinc-900 sm:text-3xl">
-            Promotions &amp; Campaigns
+            {t("host_promo_title", "Promotions & Campaigns")}
           </h1>
           <p className="mt-1.5 text-sm font-normal text-zinc-600 sm:text-base">
-            Discover promotional opportunities and manage your campaign participation.
+            {t("host_promo_subtitle", "Discover promotional opportunities and manage your campaign participation.")}
           </p>
         </div>
 
@@ -382,7 +386,7 @@ export function HostPromotionsWorkspace() {
           disabled={loading}
           className="inline-flex min-h-10 shrink-0 items-center gap-2 self-start rounded-full border border-zinc-300 bg-white px-4 py-2 text-sm font-medium text-zinc-800 transition hover:bg-zinc-50 disabled:opacity-50 sm:self-auto cursor-pointer"
         >
-          <span>{loading ? "Refreshing..." : "↻ Refresh"}</span>
+          <span>{loading ? t("host_promo_refreshing", "Refreshing...") : t("host_promo_refresh", "↻ Refresh")}</span>
         </button>
       </header>
 
@@ -402,7 +406,7 @@ export function HostPromotionsWorkspace() {
             onClick={() => setDeepLinkNotice(null)}
             className="shrink-0 text-sm font-medium underline hover:opacity-80 cursor-pointer"
           >
-            Dismiss
+            {t("common_dismiss", "Dismiss")}
           </button>
         </div>
       )}
@@ -419,7 +423,7 @@ export function HostPromotionsWorkspace() {
             onClick={() => setActionSuccess(null)}
             className="shrink-0 text-sm font-medium text-emerald-800 underline cursor-pointer"
           >
-            Dismiss
+            {t("common_dismiss", "Dismiss")}
           </button>
         </div>
       )}
@@ -435,34 +439,34 @@ export function HostPromotionsWorkspace() {
             onClick={() => setError(null)}
             className="shrink-0 text-sm font-medium text-rose-800 underline cursor-pointer"
           >
-            Dismiss
+            {t("common_dismiss", "Dismiss")}
           </button>
         </div>
       )}
 
       {/* Summary Cards */}
-      <section aria-label="Campaign summary" className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+      <section aria-label={t("host_promo_summary_aria", "Campaign summary")} className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <div className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-2xs">
-          <p className="text-sm font-medium text-zinc-600">Available Campaigns</p>
+          <p className="text-sm font-medium text-zinc-600">{t("host_promo_kpi_available", "Available Campaigns")}</p>
           <p className="mt-2 text-2xl font-medium text-zinc-900 sm:text-3xl">{counts.available}</p>
           <p className="mt-1 text-xs font-normal text-zinc-500">
-            Active promotions matching your listings
+            {t("host_promo_kpi_available_desc", "Active promotions matching your listings")}
           </p>
         </div>
 
         <div className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-2xs">
-          <p className="text-sm font-medium text-zinc-600">Pending Invitations</p>
+          <p className="text-sm font-medium text-zinc-600">{t("host_promo_kpi_pending", "Pending Invitations")}</p>
           <p className="mt-2 text-2xl font-medium text-amber-700 sm:text-3xl">{counts.pending}</p>
           <p className="mt-1 text-xs font-normal text-zinc-500">
-            Awaiting your review and confirmation
+            {t("host_promo_kpi_pending_desc", "Awaiting your review and confirmation")}
           </p>
         </div>
 
         <div className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-2xs">
-          <p className="text-sm font-medium text-zinc-600">Active Participations</p>
+          <p className="text-sm font-medium text-zinc-600">{t("host_promo_kpi_active", "Active Participations")}</p>
           <p className="mt-2 text-2xl font-medium text-emerald-700 sm:text-3xl">{counts.active}</p>
           <p className="mt-1 text-xs font-normal text-zinc-500">
-            Campaigns currently running on your properties
+            {t("host_promo_kpi_active_desc", "Campaigns currently running on your properties")}
           </p>
         </div>
       </section>
@@ -470,15 +474,15 @@ export function HostPromotionsWorkspace() {
       {/* Tabs Navigation */}
       <div
         role="tablist"
-        aria-label="Campaign views"
+        aria-label={t("host_promo_tabs_aria", "Campaign views")}
         className="flex gap-1 overflow-x-auto border-b border-zinc-200"
       >
         {(
           [
-            { id: "ALL" as const, label: "All Campaigns", count: counts.all },
-            { id: "PENDING" as const, label: "Pending Invitations", count: counts.pending },
-            { id: "ACTIVE" as const, label: "Active Participations", count: counts.active },
-            { id: "HISTORY" as const, label: "Participation History", count: counts.history },
+            { id: "ALL" as const, label: t("host_promo_tab_all", "All Campaigns"), count: counts.all },
+            { id: "PENDING" as const, label: t("host_promo_kpi_pending", "Pending Invitations"), count: counts.pending },
+            { id: "ACTIVE" as const, label: t("host_promo_kpi_active", "Active Participations"), count: counts.active },
+            { id: "HISTORY" as const, label: t("host_promo_tab_history", "Participation History"), count: counts.history },
           ] as const
         ).map((tab) => {
           const isSelected = activeTab === tab.id;
@@ -503,7 +507,7 @@ export function HostPromotionsWorkspace() {
 
       {/* Campaign List */}
       {loading ? (
-        <div className="space-y-5" aria-label="Loading campaigns" role="status">
+        <div className="space-y-5" aria-label={t("host_promo_loading_aria", "Loading campaigns")} role="status">
           {[1, 2].map((n) => (
             <div key={n} className="h-64 w-full animate-pulse rounded-2xl bg-zinc-100" />
           ))}
@@ -512,21 +516,21 @@ export function HostPromotionsWorkspace() {
         <div className="rounded-2xl border border-dashed border-zinc-300 bg-zinc-50/40 px-6 py-14 text-center">
           <h3 className="text-base font-medium text-zinc-900">
             {activeTab === "PENDING"
-              ? "No pending invitations"
+              ? t("host_promo_empty_pending_title", "No pending invitations")
               : activeTab === "ACTIVE"
-              ? "No active campaign participations"
+              ? t("host_promo_empty_active_title", "No active campaign participations")
               : activeTab === "HISTORY"
-              ? "No past campaign history yet"
-              : "No promotional campaigns available right now"}
+              ? t("host_promo_empty_history_title", "No past campaign history yet")
+              : t("host_promo_empty_all_title", "No promotional campaigns available right now")}
           </h3>
           <p className="mx-auto mt-1.5 max-w-md text-sm font-normal text-zinc-500">
             {activeTab === "PENDING"
-              ? "You are all caught up on campaign invitations requiring your response."
+              ? t("host_promo_empty_pending_desc", "You are all caught up on campaign invitations requiring your response.")
               : activeTab === "ACTIVE"
-              ? "Join pending invitations or wait for upcoming platform promotions matching your listings."
+              ? t("host_promo_empty_active_desc", "Join pending invitations or wait for upcoming platform promotions matching your listings.")
               : activeTab === "HISTORY"
-              ? "Completed, expired, declined, or withdrawn campaigns will appear here."
-              : "When Homyz launches promotions eligible for your listings, they will appear here."}
+              ? t("host_promo_empty_history_desc", "Completed, expired, declined, or withdrawn campaigns will appear here.")
+              : t("host_promo_empty_all_desc", "When Homyz launches promotions eligible for your listings, they will appear here.")}
           </p>
         </div>
       ) : (
@@ -543,7 +547,7 @@ export function HostPromotionsWorkspace() {
             const isSubmitting = submittingId === inv.campaignId;
             const isHighlighted = highlightedCampaignId === inv.campaignId;
 
-            const statusMeta = getCampaignStatusMeta(inv);
+            const statusMeta = getCampaignStatusMeta(inv, t);
             const selectedListingIds = selectedListingsMap[inv.campaignId] || [];
             const allListingIds = inv.eligibleProperties.map((p) => p.id);
             const actionableListingIds = isPartiallyAccepted
@@ -563,10 +567,10 @@ export function HostPromotionsWorkspace() {
 
             const fundingLabel =
               inv.fundingSource === "HOMYZ"
-                ? "Homyz-funded"
+                ? t("host_promo_funding_homyz_short", "Homyz-funded")
                 : inv.fundingSource === "HOST"
-                ? "Host-funded"
-                : "Shared-funded";
+                ? t("host_promo_funding_host_short", "Host-funded")
+                : t("host_promo_funding_shared_short", "Shared-funded");
 
             return (
               <article
@@ -590,7 +594,9 @@ export function HostPromotionsWorkspace() {
                       />
                     ) : (
                       <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-zinc-100 to-zinc-200 text-xs font-medium text-zinc-500">
-                        {inv.campaignType === "COUPON" ? "Coupon Promotion" : "Homyz Campaign"}
+                        {inv.campaignType === "COUPON"
+                          ? t("host_promo_card_coupon_fallback", "Coupon Promotion")
+                          : t("host_promo_card_campaign_fallback", "Homyz Campaign")}
                       </div>
                     )}
                   </div>
@@ -605,7 +611,9 @@ export function HostPromotionsWorkspace() {
                           {statusMeta.label}
                         </span>
                         <span className="inline-flex items-center rounded-full bg-zinc-100 px-2.5 py-0.5 text-xs font-medium text-zinc-700">
-                          {inv.campaignType === "COUPON" ? "Coupon" : "Auto Discount"}
+                          {inv.campaignType === "COUPON"
+                            ? t("host_promo_type_coupon_short", "Coupon")
+                            : t("host_promo_type_auto_discount", "Auto Discount")}
                         </span>
                         {inv.promotionalLabel && (
                           <span className="inline-flex items-center rounded-full bg-zinc-100 px-2.5 py-0.5 text-xs font-medium text-zinc-700">
@@ -627,24 +635,26 @@ export function HostPromotionsWorkspace() {
                     {/* Key Campaign Facts */}
                     <div className="grid grid-cols-2 gap-x-6 gap-y-2.5 border-t border-zinc-100 pt-3 sm:grid-cols-4">
                       <div>
-                        <span className="block text-xs font-normal text-zinc-500">Discount</span>
+                        <span className="block text-xs font-normal text-zinc-500">{t("host_promo_fact_discount", "Discount")}</span>
                         <span className="text-sm font-medium text-zinc-900">{inv.discountSummary}</span>
                       </div>
                       <div>
-                        <span className="block text-xs font-normal text-zinc-500">Funding</span>
+                        <span className="block text-xs font-normal text-zinc-500">{t("host_promo_fact_funding", "Funding")}</span>
                         <span className="text-sm font-medium text-zinc-900">{fundingLabel}</span>
                       </div>
                       <div>
-                        <span className="block text-xs font-normal text-zinc-500">Properties</span>
+                        <span className="block text-xs font-normal text-zinc-500">{t("host_promo_fact_properties", "Properties")}</span>
                         <span className="text-sm font-medium text-zinc-900">
                           {inv.eligibleProperties.length}{" "}
-                          {inv.eligibleProperties.length === 1 ? "listing" : "listings"}
+                          {inv.eligibleProperties.length === 1
+                            ? t("host_listings_count_single", "listing")
+                            : t("host_listings_count_multiple", "listings")}
                         </span>
                       </div>
                       <div>
-                        <span className="block text-xs font-normal text-zinc-500">Validity</span>
+                        <span className="block text-xs font-normal text-zinc-500">{t("host_promo_fact_validity", "Validity")}</span>
                         <span className="text-sm font-medium text-zinc-900">
-                          {formatCampaignDateRange(inv.startAt, inv.endAt)}
+                          {formatCampaignDateRange(inv.startAt, inv.endAt, t)}
                         </span>
                       </div>
                     </div>
@@ -656,31 +666,29 @@ export function HostPromotionsWorkspace() {
                   <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                     {isHomyzFunded ? (
                       <p className="text-sm font-medium text-emerald-800">
-                        100% funded by Homyz. Your contractual earnings are protected.
+                        {t("host_promo_homyz_funded_protected", "100% funded by Homyz. Your contractual earnings are protected.")}
                       </p>
                     ) : inv.fundingSource === "HOST" ? (
                       <div className="text-sm font-normal text-zinc-700">
                         <span className="font-medium text-zinc-900">
-                          Guest discount: {inv.discountSummary}
+                          {t("host_promo_guest_discount_label", { summary: inv.discountSummary }, "Guest discount: {summary}")}
                         </span>{" "}
-                        · Funded 100% by you
+                        · {t("host_promo_funded_by_you", "Funded 100% by you")}
                         {inv.financialConditions.minStayNights
-                          ? ` · Min. ${inv.financialConditions.minStayNights} nights`
+                          ? ` · ${t("host_promo_min_nights_pill", { nights: inv.financialConditions.minStayNights }, "Min. {nights} nights")}`
                           : ""}
                       </div>
                     ) : (
                       <div className="text-sm font-normal text-zinc-700">
                         <span className="font-medium text-zinc-900">
-                          Guest discount: {inv.discountSummary}
+                          {t("host_promo_guest_discount_label", { summary: inv.discountSummary }, "Guest discount: {summary}")}
                         </span>{" "}
-                        · {inv.platformSharePercent}% Homyz · {inv.hostSharePercent}% Host · Sample
-                        base:{" "}
+                        · {t("host_promo_shared_split_line", { platform: inv.platformSharePercent, host: inv.hostSharePercent }, "{platform}% Homyz · {host}% Host · Sample base:")}{" "}
                         <span className="font-medium text-zinc-900">
                           {inv.earningsPreview.currency}{" "}
                           {inv.earningsPreview.estimatedNetAccommodationBase.toLocaleString()}
                         </span>{" "}
-                        on {inv.earningsPreview.currency}{" "}
-                        {inv.earningsPreview.sampleBookingAmount.toLocaleString()}
+                        {t("host_promo_on_amount", { currency: inv.earningsPreview.currency, amount: inv.earningsPreview.sampleBookingAmount.toLocaleString() }, "on {currency} {amount}")}
                       </div>
                     )}
 
@@ -695,7 +703,9 @@ export function HostPromotionsWorkspace() {
                       }
                       className="self-start shrink-0 text-sm font-medium text-zinc-800 underline hover:text-zinc-600 sm:self-auto cursor-pointer"
                     >
-                      {isFundingExpanded ? "Hide Funding Details" : "View Funding Details"}
+                      {isFundingExpanded
+                        ? t("host_promo_hide_funding", "Hide Funding Details")
+                        : t("host_promo_view_funding", "View Funding Details")}
                     </button>
                   </div>
 
@@ -703,21 +713,24 @@ export function HostPromotionsWorkspace() {
                     <div className="mt-4 grid grid-cols-1 gap-4 rounded-2xl border border-zinc-200 bg-white p-4 sm:grid-cols-2">
                       <div className="space-y-2 text-sm font-normal text-zinc-700">
                         <h3 className="text-sm font-medium text-zinc-900">
-                          Estimated Earnings Impact
+                          {t("host_promo_est_earnings_impact", "Estimated Earnings Impact")}
                         </h3>
                         {isHomyzFunded ? (
                           <p className="text-sm font-normal leading-relaxed text-zinc-600">
-                            On a {inv.earningsPreview.currency}{" "}
-                            {inv.earningsPreview.sampleBookingAmount.toLocaleString()} booking,
-                            Homyz covers the full {inv.earningsPreview.currency}{" "}
-                            {inv.earningsPreview.totalDiscountAmount.toLocaleString()} discount. Your
-                            accommodation base remains {inv.earningsPreview.currency}{" "}
-                            {inv.earningsPreview.sampleBookingAmount.toLocaleString()}.
+                            {t(
+                              "host_promo_homyz_covers_full",
+                              {
+                                currency: inv.earningsPreview.currency,
+                                sample: inv.earningsPreview.sampleBookingAmount.toLocaleString(),
+                                discount: inv.earningsPreview.totalDiscountAmount.toLocaleString(),
+                              },
+                              "On a {currency} {sample} booking, Homyz covers the full {currency} {discount} discount. Your accommodation base remains {currency} {sample}.",
+                            )}
                           </p>
                         ) : (
                           <div className="space-y-1.5 text-sm">
                             <div className="flex justify-between">
-                              <span className="text-zinc-600">Sample accommodation stay</span>
+                              <span className="text-zinc-600">{t("host_promo_sample_stay", "Sample accommodation stay")}</span>
                               <span className="font-medium text-zinc-900">
                                 {inv.earningsPreview.currency}{" "}
                                 {inv.earningsPreview.sampleBookingAmount.toLocaleString()}
@@ -725,7 +738,7 @@ export function HostPromotionsWorkspace() {
                             </div>
                             <div className="flex justify-between">
                               <span className="text-zinc-600">
-                                Homyz share ({inv.platformSharePercent}%)
+                                {t("host_promo_homyz_share", { pct: inv.platformSharePercent }, "Homyz share ({pct}%)")}
                               </span>
                               <span className="font-medium text-emerald-700">
                                 {inv.earningsPreview.currency}{" "}
@@ -734,7 +747,7 @@ export function HostPromotionsWorkspace() {
                             </div>
                             <div className="flex justify-between">
                               <span className="text-zinc-600">
-                                Host share ({inv.hostSharePercent}%)
+                                {t("host_promo_host_share", { pct: inv.hostSharePercent }, "Host share ({pct}%)")}
                               </span>
                               <span className="font-medium text-zinc-900">
                                 {inv.earningsPreview.currency}{" "}
@@ -743,7 +756,7 @@ export function HostPromotionsWorkspace() {
                             </div>
                             <div className="flex justify-between border-t border-zinc-100 pt-1.5">
                               <span className="font-medium text-zinc-900">
-                                Estimated accommodation base
+                                {t("host_promo_est_base_lower", "Estimated accommodation base")}
                               </span>
                               <span className="font-medium text-zinc-900">
                                 {inv.earningsPreview.currency}{" "}
@@ -755,31 +768,31 @@ export function HostPromotionsWorkspace() {
                       </div>
 
                       <div className="space-y-2 text-sm font-normal text-zinc-700">
-                        <h3 className="text-sm font-medium text-zinc-900">Campaign Conditions</h3>
+                        <h3 className="text-sm font-medium text-zinc-900">{t("host_promo_conditions_title", "Campaign Conditions")}</h3>
                         <ul className="space-y-1 text-sm text-zinc-600">
                           <li>
-                            • Minimum stay:{" "}
+                            • {t("host_promo_cond_min_stay", "Minimum stay:")}{" "}
                             {inv.financialConditions.minStayNights
-                              ? `${inv.financialConditions.minStayNights} nights`
-                              : "No minimum stay"}
+                              ? t("host_insights_stats_nights_val", { count: inv.financialConditions.minStayNights }, "{count} nights")
+                              : t("host_promo_cond_no_min_stay", "No minimum stay")}
                           </li>
                           <li>
-                            • Minimum booking:{" "}
+                            • {t("host_promo_cond_min_booking", "Minimum booking:")}{" "}
                             {inv.financialConditions.minBookingAmount
                               ? `${inv.financialConditions.currency} ${inv.financialConditions.minBookingAmount.toLocaleString()}`
-                              : "No minimum amount"}
+                              : t("host_promo_cond_no_min_amount", "No minimum amount")}
                           </li>
                           {inv.financialConditions.maxDiscountPerBooking && (
                             <li>
-                              • Maximum discount cap: {inv.financialConditions.currency}{" "}
+                              • {t("host_promo_cond_max_cap", "Maximum discount cap:")} {inv.financialConditions.currency}{" "}
                               {inv.financialConditions.maxDiscountPerBooking.toLocaleString()}
                             </li>
                           )}
                           <li>
-                            • Discount stacking:{" "}
+                            • {t("host_promo_cond_stacking", "Discount stacking:")}{" "}
                             {inv.financialConditions.allowHostDiscountCombinations
-                              ? "Combines with your listing discounts"
-                              : "Does not combine with your listing discounts"}
+                              ? t("host_promo_cond_combines", "Combines with your listing discounts")
+                              : t("host_promo_cond_no_combine", "Does not combine with your listing discounts")}
                           </li>
                         </ul>
                       </div>
@@ -791,14 +804,26 @@ export function HostPromotionsWorkspace() {
                 <div className="space-y-3 p-5 sm:p-6">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <h3 className="text-sm font-medium text-zinc-900">
-                      Participating Properties{" "}
+                      {t("host_promo_part_props_heading", "Participating Properties")}{" "}
                       <span className="font-normal text-zinc-500">
                         (
                         {isPartiallyAccepted
-                          ? `${inv.authorizedCount} authorized · ${inv.pendingCount} pending (${selectedActionableIds.length} selected)`
+                          ? t(
+                              "host_promo_partial_counts",
+                              {
+                                authorized: inv.authorizedCount,
+                                pending: inv.pendingCount,
+                                selected: selectedActionableIds.length,
+                              },
+                              "{authorized} authorized · {pending} pending ({selected} selected)",
+                            )
                           : isEditableSelection
-                          ? `${selectedActionableIds.length} of ${actionableListingIds.length} selected`
-                          : `${inv.eligibleProperties.length} applicable`}
+                          ? t(
+                              "host_promo_selected_of_total",
+                              { selected: selectedActionableIds.length, total: actionableListingIds.length },
+                              "{selected} of {total} selected",
+                            )
+                          : t("host_promo_applicable_count", { count: inv.eligibleProperties.length }, "{count} applicable")}
                         )
                       </span>
                     </h3>
@@ -810,7 +835,9 @@ export function HostPromotionsWorkspace() {
                           onClick={() => handleToggleSelectAll(inv.campaignId, actionableListingIds)}
                           className="text-sm font-medium text-zinc-800 underline hover:text-zinc-600 cursor-pointer"
                         >
-                          {isAllSelected ? "Deselect All" : "Select All Pending"}
+                          {isAllSelected
+                            ? t("host_promo_deselect_all", "Deselect All")
+                            : t("host_promo_select_all_pending", "Select All Pending")}
                         </button>
                       )}
                       {hasMoreProperties && (
@@ -819,7 +846,7 @@ export function HostPromotionsWorkspace() {
                           onClick={() => setPropertiesModalCampaignId(inv.campaignId)}
                           className="text-sm font-medium text-zinc-900 underline hover:text-zinc-700 cursor-pointer"
                         >
-                          View All {inv.eligibleProperties.length} Properties
+                          {t("host_promo_view_all_props", { count: inv.eligibleProperties.length }, "View All {count} Properties")}
                         </button>
                       )}
                     </div>
@@ -827,7 +854,7 @@ export function HostPromotionsWorkspace() {
 
                   {inv.eligibleProperties.length === 0 ? (
                     <p className="text-sm font-normal text-zinc-500">
-                      No active properties currently matched this campaign.
+                      {t("host_promo_no_active_matched", "No active properties currently matched this campaign.")}
                     </p>
                   ) : (
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -836,7 +863,7 @@ export function HostPromotionsWorkspace() {
                           isPartiallyAccepted && property.authorizationStatus === "ACCEPTED";
                         const isPropertyEditable = isEditableSelection && !isAlreadyAuthorized;
                         const isSelected = selectedActionableIds.includes(property.id);
-                        const propBadge = getPropertyAuthBadge(property.authorizationStatus);
+                        const propBadge = getPropertyAuthBadge(property.authorizationStatus, t);
 
                         return (
                           <label
@@ -876,7 +903,7 @@ export function HostPromotionsWorkspace() {
                               </p>
                               <p className="truncate text-xs font-normal text-zinc-500">
                                 {[property.city, property.country].filter(Boolean).join(", ") ||
-                                  "Location unlisted"}
+                                  t("host_promo_location_unlisted", "Location unlisted")}
                               </p>
                               <span
                                 className={`mt-1 inline-flex rounded-full px-2 py-0.5 text-[11px] font-medium ${propBadge.badgeClass}`}
@@ -897,7 +924,7 @@ export function HostPromotionsWorkspace() {
                         onClick={() => setPropertiesModalCampaignId(inv.campaignId)}
                         className="inline-flex items-center gap-1.5 rounded-full border border-zinc-300 bg-white px-4 py-1.5 text-sm font-medium text-zinc-800 hover:bg-zinc-50 cursor-pointer"
                       >
-                        View All {inv.eligibleProperties.length} Properties
+                        {t("host_promo_view_all_props", { count: inv.eligibleProperties.length }, "View All {count} Properties")}
                       </button>
                     </div>
                   )}
@@ -910,25 +937,41 @@ export function HostPromotionsWorkspace() {
                     {!isLiveOrScheduled ? (
                       <p className="text-sm font-normal text-zinc-600">
                         {inv.effectiveStatus === "EXPIRED"
-                          ? "This campaign has ended."
+                          ? t("host_promo_ended_msg", "This campaign has ended.")
                           : inv.effectiveStatus === "PAUSED"
-                          ? "This campaign is temporarily paused."
-                          : "This campaign is no longer active."}
+                          ? t("host_promo_paused_msg", "This campaign is temporarily paused.")
+                          : t("host_promo_inactive_msg", "This campaign is no longer active.")}
                       </p>
                     ) : isHomyzFunded ? (
                       <p className="text-sm font-normal text-emerald-800">
-                        Active automatically under platform funding — no action needed.
+                        {t("host_promo_auto_active_msg", "Active automatically under platform funding — no action needed.")}
                       </p>
                     ) : isEditableSelection ? (
                       <div className="space-y-2">
                         {isRenewalRequired && (
                           <p className="text-xs font-medium text-amber-800">
-                            Campaign financial terms or schedule changed. Review and accept the updated terms to keep your properties participating.
+                            {t("host_promo_renewal_notice", "Campaign financial terms or schedule changed. Review and accept the updated terms to keep your properties participating.")}
                           </p>
                         )}
                         {isPartiallyAccepted && (
                           <p className="text-xs font-medium text-emerald-800">
-                            ✓ {inv.authorizedCount} {inv.authorizedCount === 1 ? "property is" : "properties are"} already authorized · {inv.pendingCount} newly added {inv.pendingCount === 1 ? "property awaits" : "properties await"} approval.
+                            ✓{" "}
+                            {t(
+                              "host_promo_partial_notice",
+                              {
+                                authCount: inv.authorizedCount,
+                                authPhrase:
+                                  inv.authorizedCount === 1
+                                    ? t("host_promo_prop_is", "property is")
+                                    : t("host_promo_props_are", "properties are"),
+                                pendingCount: inv.pendingCount,
+                                pendingPhrase:
+                                  inv.pendingCount === 1
+                                    ? t("host_promo_prop_awaits", "property awaits")
+                                    : t("host_promo_props_await", "properties await"),
+                              },
+                              "{authCount} {authPhrase} already authorized · {pendingCount} newly added {pendingPhrase} approval.",
+                            )}
                           </p>
                         )}
                         <label
@@ -948,17 +991,22 @@ export function HostPromotionsWorkspace() {
                             className="mt-0.5 size-4 shrink-0 rounded border-zinc-300 text-zinc-900 focus:ring-zinc-900 cursor-pointer"
                           />
                           <span>
-                            I confirm and authorize the {inv.hostSharePercent}% host funding
-                            contribution for the {selectedActionableIds.length}{" "}
-                            {isPartiallyAccepted ? "selected pending" : "selected"}{" "}
-                            {selectedActionableIds.length === 1 ? "property" : "properties"}.
+                            {isPartiallyAccepted
+                              ? selectedActionableIds.length === 1
+                                ? t("host_promo_ack_pending_single", { pct: inv.hostSharePercent, count: selectedActionableIds.length }, "I confirm and authorize the {pct}% host funding contribution for the {count} selected pending property.")
+                                : t("host_promo_ack_pending_plural", { pct: inv.hostSharePercent, count: selectedActionableIds.length }, "I confirm and authorize the {pct}% host funding contribution for the {count} selected pending properties.")
+                              : selectedActionableIds.length === 1
+                              ? t("host_promo_ack_single", { pct: inv.hostSharePercent, count: selectedActionableIds.length }, "I confirm and authorize the {pct}% host funding contribution for the {count} selected property.")
+                              : t("host_promo_ack_plural", { pct: inv.hostSharePercent, count: selectedActionableIds.length }, "I confirm and authorize the {pct}% host funding contribution for the {count} selected properties.")}
                           </span>
                         </label>
                       </div>
                     ) : (
                       <p className="text-sm font-normal text-emerald-800">
-                        ✓ Authorized for {inv.authorizedCount}{" "}
-                        {inv.authorizedCount === 1 ? "property" : "properties"}.
+                        ✓{" "}
+                        {inv.authorizedCount === 1
+                          ? t("host_promo_authorized_single", { count: inv.authorizedCount }, "Authorized for {count} property.")
+                          : t("host_promo_authorized_plural", { count: inv.authorizedCount }, "Authorized for {count} properties.")}
                       </p>
                     )}
                   </div>
@@ -970,7 +1018,7 @@ export function HostPromotionsWorkspace() {
                       onClick={() => setDetailsModalInvitation(inv)}
                       className="rounded-full border border-zinc-300 bg-white px-4 py-2 text-sm font-medium text-zinc-800 hover:bg-zinc-100 cursor-pointer"
                     >
-                      View Campaign Details
+                      {t("host_promo_btn_view_details", "View Campaign Details")}
                     </button>
 
                     {isLiveOrScheduled && inv.requiresHostAuthorization && (
@@ -985,10 +1033,10 @@ export function HostPromotionsWorkspace() {
                             className="rounded-full border border-zinc-300 bg-white px-4 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-100 disabled:opacity-50 cursor-pointer"
                           >
                             {isPartiallyAccepted
-                              ? "Decline Pending"
+                              ? t("host_promo_btn_decline_pending", "Decline Pending")
                               : isRenewalRequired
-                                ? "Decline Updated Terms"
-                                : "Decline Invitation"}
+                                ? t("host_promo_btn_decline_updated", "Decline Updated Terms")
+                                : t("host_promo_btn_decline_inv", "Decline Invitation")}
                           </button>
                         )}
 
@@ -1002,12 +1050,12 @@ export function HostPromotionsWorkspace() {
                             className="rounded-full bg-zinc-900 px-5 py-2 text-sm font-medium text-white hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-45 cursor-pointer"
                           >
                             {isSubmitting
-                              ? "Submitting..."
+                              ? t("host_promo_submitting", "Submitting...")
                               : isPartiallyAccepted
-                                ? "Approve Pending Properties"
+                                ? t("host_promo_btn_approve_pending", "Approve Pending Properties")
                                 : isRenewalRequired
-                                  ? "Accept Updated Terms"
-                                  : "Accept & Join"}
+                                  ? t("host_promo_btn_accept_updated", "Accept Updated Terms")
+                                  : t("host_promo_btn_accept_join", "Accept & Join")}
                           </button>
                         )}
 
@@ -1020,7 +1068,7 @@ export function HostPromotionsWorkspace() {
                             }
                             className="rounded-full border border-rose-200 bg-white px-4 py-2 text-sm font-medium text-rose-700 hover:bg-rose-50 disabled:opacity-50 cursor-pointer"
                           >
-                            Withdraw Participation
+                            {t("host_promo_btn_withdraw", "Withdraw Participation")}
                           </button>
                         )}
                       </>

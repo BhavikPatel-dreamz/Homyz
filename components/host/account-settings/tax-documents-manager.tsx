@@ -1,19 +1,16 @@
 "use client";
 
 import React, { useState } from "react";
-import Link from "next/link";
+import { useLanguage } from "@/lib/i18n/language-context";
 import { ModalOverlay } from "@/components/ui/modal-overlay";
 import type { HostTaxDocumentDTO } from "@/services/host-tax.service";
 import {
   SettingsStatusBadge,
   FileTextIcon,
   DownloadIcon,
-  BuildingBankIcon,
-  ReceiptTaxIcon,
   AlertTriangleIcon,
   CheckCircleIcon,
   InfoIcon,
-  ExternalLinkIcon,
   XIcon,
 } from "@/components/host/account-settings";
 
@@ -23,9 +20,10 @@ interface TaxDocumentsManagerProps {
 }
 
 export function TaxDocumentsManager({
-  hostId,
+  hostId: _hostId,
   initialDocuments,
 }: TaxDocumentsManagerProps) {
+  const { t, language } = useLanguage();
   const [documents, setDocuments] = useState<HostTaxDocumentDTO[]>(initialDocuments);
   const [selectedYear, setSelectedYear] = useState<string>("ALL");
   const [selectedType, setSelectedType] = useState<string>("ALL");
@@ -74,7 +72,7 @@ export function TaxDocumentsManager({
 
       const data = await res.json();
       if (!res.ok) {
-        throw new Error(data.error?.message || data.message || "Failed to generate tax summary.");
+        throw new Error(data.error?.message || data.message || t("host_settings_tax_docs_err_generate", "Failed to generate tax summary."));
       }
 
       const generatedDoc: HostTaxDocumentDTO = data.data;
@@ -88,10 +86,12 @@ export function TaxDocumentsManager({
         return [generatedDoc, ...prev];
       });
 
-      setSuccessMsg(`Successfully generated ${generateYear} Annual Tax Summary!`);
+      setSuccessMsg(
+        t("host_settings_tax_docs_msg_generated", { year: generateYear }, "Successfully generated {year} Annual Tax Summary!"),
+      );
       setIsGenerateModalOpen(false);
     } catch (err: any) {
-      setErrorMsg(err.message || "An unexpected error occurred while generating document.");
+      setErrorMsg(err.message || t("host_settings_tax_docs_err_unexpected", "An unexpected error occurred while generating document."));
     } finally {
       setActionLoading(false);
     }
@@ -107,11 +107,11 @@ export function TaxDocumentsManager({
   const getDocTypeBadge = (type: string) => {
     switch (type) {
       case "ANNUAL_TAX_SUMMARY":
-        return { label: "Annual Summary", variant: "info" as const };
+        return { label: t("host_settings_tax_docs_badge_annual", "Annual Summary"), variant: "info" as const };
       case "BOOKING_TAX_INVOICE":
-        return { label: "Booking Invoice", variant: "neutral" as const };
+        return { label: t("host_settings_tax_docs_badge_booking", "Booking Invoice"), variant: "neutral" as const };
       case "VAT_CERTIFICATE":
-        return { label: "VAT Certificate", variant: "success" as const };
+        return { label: t("host_settings_tax_docs_badge_vat", "VAT Certificate"), variant: "success" as const };
       default:
         return { label: type.replace(/_/g, " "), variant: "neutral" as const };
     }
@@ -127,6 +127,7 @@ export function TaxDocumentsManager({
           <button
             type="button"
             onClick={() => setErrorMsg(null)}
+            aria-label={t("common_dismiss", "Dismiss")}
             className="text-rose-500 hover:text-rose-700"
           >
             <XIcon size={16} />
@@ -141,6 +142,7 @@ export function TaxDocumentsManager({
           <button
             type="button"
             onClick={() => setSuccessMsg(null)}
+            aria-label={t("common_dismiss", "Dismiss")}
             className="text-emerald-500 hover:text-emerald-700"
           >
             <XIcon size={16} />
@@ -153,10 +155,10 @@ export function TaxDocumentsManager({
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h2 className="text-xl font-medium tracking-tight text-[#1f1f1f]">
-              Tax Documents & Statements
+              {t("host_settings_tax_docs_heading", "Tax Documents & Statements")}
             </h2>
             <p className="mt-1 text-sm text-zinc-500">
-              Review and download annual tax summaries, VAT reports, and reservation tax invoices.
+              {t("host_settings_tax_docs_subtitle", "Review and download annual tax summaries, VAT reports, and reservation tax invoices.")}
             </p>
           </div>
           <button
@@ -168,20 +170,23 @@ export function TaxDocumentsManager({
             className="inline-flex items-center justify-center gap-2 rounded-full bg-zinc-950 px-5 py-2.5 text-sm font-medium text-white shadow-xs transition hover:bg-zinc-800"
           >
             <FileTextIcon size={16} />
-            <span>Generate Annual Summary</span>
+            <span>{t("host_settings_tax_docs_generate_btn", "Generate Annual Summary")}</span>
           </button>
         </div>
 
         {/* Filters */}
         <div className="mt-6 flex flex-wrap items-center gap-3 border-y border-zinc-100 py-4">
           <div className="flex items-center gap-2">
-            <span className="text-xs font-medium text-zinc-500">Tax Year:</span>
+            <span className="text-xs font-medium text-zinc-500">
+              {t("host_settings_tax_docs_filter_year", "Tax Year:")}
+            </span>
             <select
               value={selectedYear}
               onChange={(e) => setSelectedYear(e.target.value)}
+              aria-label={t("host_settings_tax_docs_filter_year_aria", "Filter by tax year")}
               className="rounded-xl border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-800 shadow-2xs focus:border-zinc-900 focus:outline-none"
             >
-              <option value="ALL">All Years</option>
+              <option value="ALL">{t("host_settings_tax_docs_all_years", "All Years")}</option>
               {availableYears.map((yr) => (
                 <option key={yr} value={yr.toString()}>
                   {yr}
@@ -191,21 +196,26 @@ export function TaxDocumentsManager({
           </div>
 
           <div className="flex items-center gap-2">
-            <span className="text-xs font-medium text-zinc-500">Type:</span>
+            <span className="text-xs font-medium text-zinc-500">
+              {t("host_settings_tax_docs_filter_type", "Type:")}
+            </span>
             <select
               value={selectedType}
               onChange={(e) => setSelectedType(e.target.value)}
+              aria-label={t("host_settings_tax_docs_filter_type_aria", "Filter by document type")}
               className="rounded-xl border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-800 shadow-2xs focus:border-zinc-900 focus:outline-none"
             >
-              <option value="ALL">All Document Types</option>
-              <option value="ANNUAL_TAX_SUMMARY">Annual Tax Summary</option>
-              <option value="BOOKING_TAX_INVOICE">Booking Tax Invoice</option>
-              <option value="VAT_CERTIFICATE">VAT Certificate</option>
+              <option value="ALL">{t("host_settings_tax_docs_all_types", "All Document Types")}</option>
+              <option value="ANNUAL_TAX_SUMMARY">{t("host_settings_tax_docs_type_annual", "Annual Tax Summary")}</option>
+              <option value="BOOKING_TAX_INVOICE">{t("host_settings_tax_docs_type_booking", "Booking Tax Invoice")}</option>
+              <option value="VAT_CERTIFICATE">{t("host_settings_tax_docs_type_vat", "VAT Certificate")}</option>
             </select>
           </div>
 
           <span className="ml-auto text-xs text-zinc-400">
-            {filteredDocuments.length} document{filteredDocuments.length === 1 ? "" : "s"} found
+            {filteredDocuments.length === 1
+              ? t("host_settings_tax_docs_count_singular", { count: 1 }, "1 document found")
+              : t("host_settings_tax_docs_count_plural", { count: filteredDocuments.length }, "{count} documents found")}
           </span>
         </div>
 
@@ -235,16 +245,22 @@ export function TaxDocumentsManager({
                           </span>
                         </div>
                         <p className="mt-1 text-xs text-zinc-500">
-                          Tax Year {doc.taxYear}
+                          {t("host_settings_tax_docs_tax_year_label", { year: doc.taxYear }, "Tax Year {year}")}
                           {doc.description ? ` • ${doc.description}` : ""}
                           {doc.fileSize ? ` • ${formatFileSize(doc.fileSize)}` : ""}
                         </p>
                         <p className="mt-0.5 text-[11px] text-zinc-400">
-                          Issued {new Date(doc.generatedAt).toLocaleDateString("en-US", {
-                            year: "numeric",
-                            month: "short",
-                            day: "numeric",
-                          })}
+                          {t(
+                            "host_settings_tax_docs_issued_on",
+                            {
+                              date: new Date(doc.generatedAt).toLocaleDateString(language, {
+                                year: "numeric",
+                                month: "short",
+                                day: "numeric",
+                              }),
+                            },
+                            "Issued {date}",
+                          )}
                         </p>
                       </div>
                     </div>
@@ -256,7 +272,7 @@ export function TaxDocumentsManager({
                         className="inline-flex items-center gap-1.5 rounded-full border border-zinc-200 bg-white px-4 py-2 text-xs font-medium text-zinc-800 shadow-2xs transition hover:border-zinc-300 hover:bg-zinc-50"
                       >
                         <DownloadIcon size={14} className="text-zinc-600" />
-                        <span>Download</span>
+                        <span>{t("host_settings_download", "Download")}</span>
                       </a>
                     </div>
                   </div>
@@ -267,10 +283,10 @@ export function TaxDocumentsManager({
             <div className="rounded-2xl border border-dashed border-zinc-200 bg-zinc-50/60 p-8 text-center">
               <FileTextIcon size={36} className="mx-auto text-zinc-400" />
               <h3 className="mt-3 text-sm font-medium text-zinc-900">
-                No tax documents match your filters
+                {t("host_settings_tax_docs_empty_title", "No tax documents match your filters")}
               </h3>
               <p className="mx-auto mt-1 max-w-sm text-xs text-zinc-500">
-                You can generate an Annual Tax Summary for any tax year, or download invoices for completed reservations.
+                {t("host_settings_tax_docs_empty_desc", "You can generate an Annual Tax Summary for any tax year, or download invoices for completed reservations.")}
               </p>
               <div className="mt-5">
                 <button
@@ -278,7 +294,7 @@ export function TaxDocumentsManager({
                   onClick={() => setIsGenerateModalOpen(true)}
                   className="rounded-full bg-zinc-950 px-4 py-2 text-xs font-medium text-white shadow-2xs hover:bg-zinc-800 transition"
                 >
-                  Generate Tax Summary
+                  {t("host_settings_tax_docs_empty_btn", "Generate Tax Summary")}
                 </button>
               </div>
             </div>
@@ -292,10 +308,10 @@ export function TaxDocumentsManager({
           <InfoIcon size={18} className="mt-0.5 shrink-0 text-zinc-500" />
           <div className="space-y-1">
             <p className="font-medium text-zinc-800">
-              Tax Document Specifications & Compliance
+              {t("host_settings_tax_docs_compliance_title", "Tax Document Specifications & Compliance")}
             </p>
             <p className="leading-relaxed">
-              Annual Tax Summaries aggregate gross reservation receipts, host service fees, and applicable tax collections for calendar years. These documents are generated for your accounting and filing records. For booking-level invoices with VAT breakdowns, records are generated upon reservation completion.
+              {t("host_settings_tax_docs_compliance_desc", "Annual Tax Summaries aggregate gross reservation receipts, host service fees, and applicable tax collections for calendar years. These documents are generated for your accounting and filing records. For booking-level invoices with VAT breakdowns, records are generated upon reservation completion.")}
             </p>
           </div>
         </div>
@@ -317,12 +333,12 @@ export function TaxDocumentsManager({
             {/* Pinned Header */}
             <div className="shrink-0 flex items-center justify-between border-b border-zinc-100 px-6 py-5 bg-white">
               <h3 id="generate-tax-modal-title" className="text-base font-medium text-zinc-950">
-                Generate Annual Tax Summary
+                {t("host_settings_tax_docs_modal_title", "Generate Annual Tax Summary")}
               </h3>
               <button
                 type="button"
                 onClick={() => setIsGenerateModalOpen(false)}
-                aria-label="Close dialog"
+                aria-label={t("host_settings_close_dialog_aria", "Close dialog")}
                 className="rounded-full p-1.5 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700 transition cursor-pointer"
               >
                 <XIcon size={18} />
@@ -333,7 +349,7 @@ export function TaxDocumentsManager({
             <form id="generate-tax-summary-form" onSubmit={handleGenerateSummary} className="flex-1 overflow-y-auto min-h-0 px-6 py-5 space-y-4">
               <div>
                 <label className="block text-xs font-medium text-zinc-800">
-                  Select Tax Year
+                  {t("host_settings_tax_docs_select_year_label", "Select Tax Year")}
                 </label>
                 <select
                   value={generateYear}
@@ -342,19 +358,19 @@ export function TaxDocumentsManager({
                 >
                   {availableYears.map((yr) => (
                     <option key={yr} value={yr}>
-                      {yr} Calendar Year (Jan 1 – Dec 31)
+                      {t("host_settings_tax_docs_calendar_year_option", { year: yr }, "{year} Calendar Year (Jan 1 – Dec 31)")}
                     </option>
                   ))}
                 </select>
                 <p className="mt-2 text-xs text-zinc-500">
-                  Includes all reservations completed between January 1 and December 31 of {generateYear}.
+                  {t("host_settings_tax_docs_calendar_year_hint", { year: generateYear }, "Includes all reservations completed between January 1 and December 31 of {year}.")}
                 </p>
               </div>
 
               <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-3.5 text-xs text-amber-900">
-                <p className="font-medium">Instant PDF Generation</p>
+                <p className="font-medium">{t("host_settings_tax_docs_instant_pdf_title", "Instant PDF Generation")}</p>
                 <p className="mt-0.5 text-amber-800">
-                  The summary PDF will be compiled and immediately saved to your Tax Documents repository for download.
+                  {t("host_settings_tax_docs_instant_pdf_desc", "The summary PDF will be compiled and immediately saved to your Tax Documents repository for download.")}
                 </p>
               </div>
             </form>
@@ -367,7 +383,7 @@ export function TaxDocumentsManager({
                 disabled={actionLoading}
                 className="rounded-full border border-zinc-200 bg-white px-4 py-2 text-xs font-medium text-zinc-700 hover:bg-zinc-100 transition cursor-pointer"
               >
-                Cancel
+                {t("host_earnings_btn_cancel", "Cancel")}
               </button>
               <button
                 type="submit"
@@ -375,7 +391,9 @@ export function TaxDocumentsManager({
                 disabled={actionLoading}
                 className="inline-flex items-center gap-1.5 rounded-full bg-zinc-950 px-5 py-2 text-xs font-medium text-white hover:bg-zinc-800 transition disabled:opacity-50 cursor-pointer"
               >
-                {actionLoading ? "Generating..." : "Generate PDF Summary"}
+                {actionLoading
+                  ? t("host_settings_generating", "Generating...")
+                  : t("host_settings_tax_docs_generate_pdf_btn", "Generate PDF Summary")}
               </button>
             </div>
           </div>

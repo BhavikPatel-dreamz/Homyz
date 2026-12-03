@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { OnboardingStepHeading } from "./onboarding-step-heading";
 import { OnboardingStepLayout } from "./onboarding-step-layout";
 import { StepProgressFooter } from "./step-progress-footer";
+import { useLanguage } from "@/lib/i18n/language-context";
 
 export type SaudiRegistrationDetails = {
   accommodationType: string;
@@ -35,6 +36,7 @@ export function StepRegistrationDetails({
   onContinue,
   isSaving = false,
 }: Props) {
+  const { t } = useLanguage();
 
   const [details, setDetails] = useState<SaudiRegistrationDetails>(() => ({
     accommodationType: resolveAccommodationType(initialDetails?.accommodationType),
@@ -70,13 +72,13 @@ export function StepRegistrationDetails({
       effectiveType !== PRIVATE_ACCOMMODATION_TYPE &&
       effectiveType !== TRADITIONAL_ACCOMMODATION_TYPE
     ) {
-      next.accommodationType = "Select an accommodation type.";
+      next.accommodationType = t("host_reg_err_type", "Select an accommodation type.");
     }
     if (!/^[A-Z0-9][A-Z0-9-]{2,119}$/.test(permit)) {
-      next.licenseNumber = "Enter a valid property permit number.";
+      next.licenseNumber = t("host_reg_err_permit", "Enter a valid property permit number.");
     }
     if (!nationalId || nationalId.length < 10) {
-      next.nationalId = "Enter your national identification number.";
+      next.nationalId = t("host_reg_err_national_id", "Enter your national identification number.");
     }
 
     setErrors(next);
@@ -92,7 +94,7 @@ export function StepRegistrationDetails({
     } catch (error: unknown) {
       const message = error instanceof Error
         ? error.message
-        : "We couldn't save your registration details. Please try again.";
+        : t("host_reg_err_save", "We couldn't save your registration details. Please try again.");
 
       // A duplicate or invalid permit belongs next to the permit field so the
       // host knows exactly what to correct. Other server failures stay in a
@@ -113,8 +115,8 @@ export function StepRegistrationDetails({
     >
       <div className="mx-auto my-auto w-full max-w-2xl">
         <OnboardingStepHeading
-          title="Add registration details"
-          description="Enter your registration details to verify your property license before publishing your listing."
+          title={t("host_reg_title", "Add registration details")}
+          description={t("host_reg_desc", "Enter your registration details to verify your property license before publishing your listing.")}
           titleClassName="mb-3"
           descriptionClassName="mb-8 max-w-xl"
         />
@@ -133,7 +135,7 @@ export function StepRegistrationDetails({
                 htmlFor="accommodation-type"
                 className="mb-2 block text-sm font-medium text-zinc-900"
               >
-                Accommodation type
+                {t("host_reg_accommodation_type_label", "Accommodation type")}
               </label>
               <select
                 id="accommodation-type"
@@ -155,10 +157,10 @@ export function StepRegistrationDetails({
                 className="min-h-12 w-full rounded-xl border border-zinc-300 bg-white px-4 text-sm outline-none transition focus:border-zinc-900"
               >
                 <option value={PRIVATE_ACCOMMODATION_TYPE}>
-                  I am hosting a private accommodation facility (Short-term rental)
+                  {t("host_reg_type_private", "I am hosting a private accommodation facility (Short-term rental)")}
                 </option>
                 <option value={TRADITIONAL_ACCOMMODATION_TYPE}>
-                  I am hosting a traditional accommodation (Hotel, Hostel, Serviced Apartment)
+                  {t("host_reg_type_traditional", "I am hosting a traditional accommodation (Hotel, Hostel, Serviced Apartment)")}
                 </option>
               </select>
               {errors.accommodationType && (
@@ -176,7 +178,7 @@ export function StepRegistrationDetails({
                 htmlFor="property-permit"
                 className="mb-2 block text-sm font-medium text-zinc-900"
               >
-                Private tourism accommodation activity License number
+                {t("host_reg_license_label", "Private tourism accommodation activity License number")}
               </label>
               <input
                 id="property-permit"
@@ -192,7 +194,7 @@ export function StepRegistrationDetails({
                     setErrors((prev) => ({ ...prev, licenseNumber: undefined }));
                   }
                 }}
-                placeholder="Enter your property license number"
+                placeholder={t("host_reg_license_ph", "Enter your property license number")}
                 maxLength={120}
                 autoCapitalize="characters"
                 aria-invalid={Boolean(errors.licenseNumber)}
@@ -210,7 +212,7 @@ export function StepRegistrationDetails({
                 htmlFor="national-id"
                 className="mb-2 block text-sm font-medium text-zinc-900"
               >
-                National identification number
+                {t("host_reg_national_id_label", "National identification number")}
               </label>
               <input
                 id="national-id"
@@ -225,7 +227,7 @@ export function StepRegistrationDetails({
                     setErrors((prev) => ({ ...prev, nationalId: undefined }));
                   }
                 }}
-                placeholder="Enter your national identification number"
+                placeholder={t("host_reg_national_id_ph", "Enter your national identification number")}
                 inputMode="numeric"
                 maxLength={12}
                 autoComplete="off"
@@ -249,7 +251,7 @@ export function StepRegistrationDetails({
         onNext={() => void submit()}
         isLoading={isSaving}
         disableNext={!draftId || isSaving}
-        nextLabel="Continue"
+        nextLabel={t("review_btn_continue", "Continue")}
       />
     </OnboardingStepLayout>
   );

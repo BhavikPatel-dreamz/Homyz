@@ -5,6 +5,7 @@ import Link from "next/link";
 import Image from "next/image";
 import type { HostInsightsData } from "@/services/host-insights.service";
 import type { HostReviewItemDTO } from "@/services/host-reviews-insights.service";
+import { useLanguage } from "@/lib/i18n/language-context";
 
 interface InsightsReviewsTabProps {
   data: HostInsightsData["reviews"];
@@ -23,6 +24,7 @@ export function InsightsReviewsTab({
   startDate,
   endDate,
 }: InsightsReviewsTabProps) {
+  const { t } = useLanguage();
   const { overallRating, totalReviewsCount, ratingDistribution, categoryRatings, qualitySummary, trends } = data;
 
   const [reviewsList, setReviewsList] = useState<HostReviewItemDTO[]>([]);
@@ -57,7 +59,7 @@ export function InsightsReviewsTab({
 
       const res = await fetch(`/api/v1/host/insights/reviews?${params.toString()}`);
       const payload = await res.json();
-      if (!res.ok) throw new Error(payload?.error?.message || "Failed to load reviews.");
+      if (!res.ok) throw new Error(payload?.error?.message || t("host_insights_rev_err_load", "Failed to load reviews."));
 
       if (payload.data?.items) {
         setReviewsList(payload.data.items);
@@ -66,11 +68,11 @@ export function InsightsReviewsTab({
         }
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load reviews.");
+      setError(err instanceof Error ? err.message : t("host_insights_rev_err_load", "Failed to load reviews."));
     } finally {
       setIsLoading(false);
     }
-  }, [selectedListingId, selectedPeriod, startDate, endDate, searchTerm, selectedRating, selectedRepliedStatus, selectedCategory, selectedSort, currentPage]);
+  }, [selectedListingId, selectedPeriod, startDate, endDate, searchTerm, selectedRating, selectedRepliedStatus, selectedCategory, selectedSort, currentPage, t]);
 
   useEffect(() => {
     // Loading begins after mount and updates state only from the asynchronous request lifecycle.
@@ -93,28 +95,27 @@ export function InsightsReviewsTab({
         <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-[#FEF9EE] border border-[#FCDF9C] text-2xl text-amber-500">
           ★
         </div>
-        <h3 className="mt-4 text-xl font-medium text-[#1F1F1F]">No reviews yet</h3>
+        <h3 className="mt-4 text-xl font-medium text-[#1F1F1F]">{t("host_insights_rev_empty_title", "No reviews yet")}</h3>
         <p className="mx-auto mt-2 max-w-md text-sm text-[#727272]">
-          Once guests complete stays and submit reviews, your overall rating, category subratings, and guest comments
-          will appear here.
+          {t("host_insights_rev_empty_desc", "Once guests complete stays and submit reviews, your overall rating, category subratings, and guest comments will appear here.")}
         </p>
         <Link
           href="/host/today"
           className="mt-6 inline-flex rounded-full bg-[#1F1F1F] px-6 py-2.5 text-xs font-medium text-white shadow-sm transition hover:bg-[#FCDF9C] hover:text-[#1F1F1F]"
         >
-          View upcoming reservations
+          {t("host_insights_rev_empty_cta", "View upcoming reservations")}
         </Link>
       </div>
     );
   }
 
   const categoryList = [
-    { label: "Cleanliness", rating: categoryRatings.cleanliness },
-    { label: "Accuracy", rating: categoryRatings.accuracy },
-    { label: "Check-in", rating: categoryRatings.checkIn },
-    { label: "Communication", rating: categoryRatings.communication },
-    { label: "Location", rating: categoryRatings.location },
-    { label: "Value", rating: categoryRatings.value },
+    { label: t("host_dash_cat_cleanliness", "Cleanliness"), rating: categoryRatings.cleanliness },
+    { label: t("host_dash_cat_accuracy", "Accuracy"), rating: categoryRatings.accuracy },
+    { label: t("host_dash_cat_check_in", "Check-in"), rating: categoryRatings.checkIn },
+    { label: t("host_dash_cat_communication", "Communication"), rating: categoryRatings.communication },
+    { label: t("host_dash_cat_location", "Location"), rating: categoryRatings.location },
+    { label: t("host_dash_cat_value", "Value"), rating: categoryRatings.value },
   ];
 
   return (
@@ -123,14 +124,14 @@ export function InsightsReviewsTab({
       <div className="grid gap-8 lg:grid-cols-2">
         {/* Left: Overall Rating & Distribution */}
         <section className="rounded-3xl border border-[#E5E5E5] bg-white p-6 shadow-sm sm:p-8">
-          <p className="text-sm font-medium  text-[#727272]">Overall Rating</p>
+          <p className="text-sm font-medium  text-[#727272]">{t("host_insights_rev_overall_rating", "Overall Rating")}</p>
           <div className="mt-3 flex items-baseline gap-3">
             <span className="text-5xl font-medium tracking-tight text-[#1F1F1F] sm:text-6xl">
               {overallRating !== null ? overallRating.toFixed(2) : "—"}
             </span>
             <span className="text-2xl text-amber-500">★</span>
             <span className="text-sm font-medium text-[#727272]">
-              ({totalReviewsCount} {totalReviewsCount === 1 ? "review" : "reviews"})
+              ({totalReviewsCount} {totalReviewsCount === 1 ? t("host_dash_review_singular", "review") : t("host_dash_review_plural", "reviews")})
             </span>
           </div>
 
@@ -152,7 +153,7 @@ export function InsightsReviewsTab({
                     selectedRating === stars ? "bg-[#F3F4F5] font-medium text-[#1F1F1F]" : ""
                   }`}
                 >
-                  <span className="w-12 text-left text-[#727272] font-medium">{stars} stars</span>
+                  <span className="w-12 text-left text-[#727272] font-medium">{t("host_insights_rev_stars_count", { stars }, "{stars} stars")}</span>
                   <div className="h-2 flex-1 rounded-full bg-[#F3F4F5] overflow-hidden">
                     <div
                       className="h-full rounded-full bg-[#FCDF9C] transition-all duration-500"
@@ -170,10 +171,10 @@ export function InsightsReviewsTab({
         <section className="rounded-3xl border border-[#E5E5E5] bg-white p-6 shadow-sm sm:p-8">
           <div className="flex items-baseline justify-between border-b border-[#EDEDED] pb-4">
             <div>
-              <p className="text-sm font-medium  text-[#727272]">Category ratings</p>
-              <h2 className="text-xl font-medium text-[#1F1F1F]">Guest feedback by category</h2>
+              <p className="text-sm font-medium  text-[#727272]">{t("host_insights_rev_cat_eyebrow", "Category ratings")}</p>
+              <h2 className="text-xl font-medium text-[#1F1F1F]">{t("host_insights_rev_cat_title", "Guest feedback by category")}</h2>
             </div>
-            <span className="text-xs text-[#727272]">Scale 1.0 – 5.0</span>
+            <span className="text-xs text-[#727272]">{t("host_insights_rev_scale", "Scale 1.0 – 5.0")}</span>
           </div>
 
           <div className="mt-6 divide-y divide-[#EDEDED]">
@@ -202,13 +203,13 @@ export function InsightsReviewsTab({
         <div className="grid gap-8 lg:grid-cols-2">
           {/* Quality Strengths & Improvements */}
           <section className="rounded-3xl border border-[#E5E5E5] bg-white p-6 shadow-sm sm:p-8">
-            <h2 className="text-xl font-medium text-[#1F1F1F]">Review Quality Summary</h2>
-            <p className="text-sm text-[#727272] mt-0.5">Authoritative guest feedback signals across your listings</p>
+            <h2 className="text-xl font-medium text-[#1F1F1F]">{t("host_insights_rev_quality_title", "Review Quality Summary")}</h2>
+            <p className="text-sm text-[#727272] mt-0.5">{t("host_insights_rev_quality_desc", "Authoritative guest feedback signals across your listings")}</p>
 
             <div className="mt-6 space-y-4">
               {qualitySummary.strengths.length > 0 && (
                 <div>
-                  <p className="text-xs font-medium  text-emerald-800">Strengths (4.8+ ★)</p>
+                  <p className="text-xs font-medium  text-emerald-800">{t("host_insights_rev_strengths", "Strengths (4.8+ ★)")}</p>
                   <div className="mt-2 flex flex-wrap gap-2">
                     {qualitySummary.strengths.map((str) => (
                       <span
@@ -224,7 +225,7 @@ export function InsightsReviewsTab({
 
               {qualitySummary.areasForImprovement.length > 0 && (
                 <div>
-                  <p className="text-base font-medium  text-[#1f1f1f] mb-3">Areas for Improvement (&lt;4.5 ★)</p>
+                  <p className="text-base font-medium  text-[#1f1f1f] mb-3">{t("host_insights_rev_improvements", "Areas for Improvement (<4.5 ★)")}</p>
                   <div className="mt-2 flex flex-wrap gap-2">
                     {qualitySummary.areasForImprovement.map((area) => (
                       <span
@@ -243,7 +244,9 @@ export function InsightsReviewsTab({
                   <div className="flex items-center gap-2.5">
                     <span className="text-amber-600 font-medium text-sm">💬</span>
                     <span className="font-medium text-[#1F1F1F]">
-                      {qualitySummary.unansweredCount} review{qualitySummary.unansweredCount === 1 ? "" : "s"} waiting for your response
+                      {qualitySummary.unansweredCount === 1
+                        ? t("host_insights_rev_waiting_single", { count: qualitySummary.unansweredCount }, "{count} review waiting for your response")
+                        : t("host_insights_rev_waiting_plural", { count: qualitySummary.unansweredCount }, "{count} reviews waiting for your response")}
                     </span>
                   </div>
                   <button
@@ -254,7 +257,7 @@ export function InsightsReviewsTab({
                     }}
                     className="font-medium text-[#1F1F1F] underline hover:text-[#727272] cursor-pointer"
                   >
-                    View
+                    {t("host_insights_rev_view_btn", "View")}
                   </button>
                 </div>
               )}
@@ -264,18 +267,18 @@ export function InsightsReviewsTab({
           {/* 12-Month Trends */}
           {trends && trends.length > 0 && (
             <section className="rounded-3xl border border-[#E5E5E5] bg-white p-6 shadow-sm sm:p-8">
-              <h2 className="text-xl font-medium text-[#1F1F1F]">12-Month Review Trends</h2>
-              <p className="text-sm text-[#727272] mt-0.5">Average ratings and volume over the past year</p>
+              <h2 className="text-xl font-medium text-[#1F1F1F]">{t("host_insights_rev_trends_title", "12-Month Review Trends")}</h2>
+              <p className="text-sm text-[#727272] mt-0.5">{t("host_insights_rev_trends_desc", "Average ratings and volume over the past year")}</p>
 
               <div className="mt-6 grid grid-cols-3 gap-2.5 sm:grid-cols-6">
-                {trends.slice(-6).map((t) => (
-                  <div key={t.monthKey} className="rounded-2xl border border-[#E5E5E5] bg-[#F9F9F9] p-3 text-center transition hover:border-[#1F1F1F]">
-                    <p className="text-xs font-medium text-[#727272]">{t.label.split(" ")[0]}</p>
+                {trends.slice(-6).map((tItem) => (
+                  <div key={tItem.monthKey} className="rounded-2xl border border-[#E5E5E5] bg-[#F9F9F9] p-3 text-center transition hover:border-[#1F1F1F]">
+                    <p className="text-xs font-medium text-[#727272]">{tItem.label.split(" ")[0]}</p>
                     <p className="mt-2 text-base font-medium text-[#1F1F1F]">
-                      {t.averageRating !== null ? `${t.averageRating.toFixed(1)} ★` : "—"}
+                      {tItem.averageRating !== null ? `${tItem.averageRating.toFixed(1)} ★` : "—"}
                     </p>
                     <p className="mt-0.5 text-xs text-[#727272]">
-                      {t.reviewCount} {t.reviewCount === 1 ? "rev" : "revs"}
+                      {tItem.reviewCount} {tItem.reviewCount === 1 ? t("host_insights_rev_short_single", "rev") : t("host_insights_rev_short_plural", "revs")}
                     </p>
                   </div>
                 ))}
@@ -293,12 +296,14 @@ export function InsightsReviewsTab({
       >
         <div className="flex flex-col gap-4 border-b border-[#EDEDED] pb-6 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h2 className="text-xl font-medium text-[#1F1F1F]">All Guest Reviews</h2>
-            <p className="text-sm text-[#727272]">Filter, search, and respond to verified guest feedback from {periodLabel}</p>
+            <h2 className="text-xl font-medium text-[#1F1F1F]">{t("host_insights_rev_all_title", "All Guest Reviews")}</h2>
+            <p className="text-sm text-[#727272]">{t("host_insights_rev_all_desc", { periodLabel }, "Filter, search, and respond to verified guest feedback from {periodLabel}")}</p>
           </div>
           <div className="flex items-center gap-2">
             <span className="text-xs font-medium text-[#727272]">
-              {pagination.total} {pagination.total === 1 ? "review" : "reviews"} found
+              {pagination.total === 1
+                ? t("host_insights_rev_found_single", { count: pagination.total }, "{count} review found")
+                : t("host_insights_rev_found_plural", { count: pagination.total }, "{count} reviews found")}
             </span>
           </div>
         </div>
@@ -315,7 +320,7 @@ export function InsightsReviewsTab({
             </div>
             <input
               type="text"
-              placeholder="Search comments or guests..."
+              placeholder={t("host_insights_rev_search_ph", "Search comments or guests...")}
               value={searchTerm}
               onChange={(e) => {
                 setSearchTerm(e.target.value);
@@ -328,7 +333,7 @@ export function InsightsReviewsTab({
           {/* Category Filter */}
           <div className="group relative inline-flex items-center w-full">
             <select
-              aria-label="Review category filter"
+              aria-label={t("host_insights_rev_cat_filter_aria", "Review category filter")}
               value={selectedCategory}
               onChange={(e) => {
                 setSelectedCategory(e.target.value as typeof selectedCategory);
@@ -336,13 +341,13 @@ export function InsightsReviewsTab({
               }}
               className="w-full appearance-none cursor-pointer rounded-full border border-[#D7D7D7] bg-white pl-3.5 pr-8.5 py-2 text-sm font-normal text-[#1F1F1F] transition hover:border-[#1F1F1F] focus:border-[#1F1F1F] focus:outline-none"
             >
-              <option value="all">All Categories</option>
-              <option value="cleanliness">Cleanliness</option>
-              <option value="accuracy">Accuracy</option>
-              <option value="checkIn">Check-in</option>
-              <option value="communication">Communication</option>
-              <option value="location">Location</option>
-              <option value="value">Value</option>
+              <option value="all">{t("host_insights_rev_cat_all", "All Categories")}</option>
+              <option value="cleanliness">{t("host_dash_cat_cleanliness", "Cleanliness")}</option>
+              <option value="accuracy">{t("host_dash_cat_accuracy", "Accuracy")}</option>
+              <option value="checkIn">{t("host_dash_cat_check_in", "Check-in")}</option>
+              <option value="communication">{t("host_dash_cat_communication", "Communication")}</option>
+              <option value="location">{t("host_dash_cat_location", "Location")}</option>
+              <option value="value">{t("host_dash_cat_value", "Value")}</option>
             </select>
             <div className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[#727272] transition-colors group-hover:text-[#1F1F1F]">
               <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -354,7 +359,7 @@ export function InsightsReviewsTab({
           {/* Star Rating Filter */}
           <div className="group relative inline-flex items-center w-full">
             <select
-              aria-label="Filter by star rating"
+              aria-label={t("host_insights_rev_rating_filter_aria", "Filter by star rating")}
               value={selectedRating}
               onChange={(e) => {
                 setSelectedRating(e.target.value === "all" ? "all" : Number(e.target.value));
@@ -362,12 +367,12 @@ export function InsightsReviewsTab({
               }}
               className="w-full appearance-none cursor-pointer rounded-full border border-[#D7D7D7] bg-white pl-3.5 pr-8.5 py-2 text-sm font-normal text-[#1F1F1F] transition hover:border-[#1F1F1F] focus:border-[#1F1F1F] focus:outline-none"
             >
-              <option value="all">All Star Ratings</option>
-              <option value="5">5 Stars only</option>
-              <option value="4">4 Stars only</option>
-              <option value="3">3 Stars only</option>
-              <option value="2">2 Stars only</option>
-              <option value="1">1 Star only</option>
+              <option value="all">{t("host_insights_rev_stars_all", "All Star Ratings")}</option>
+              <option value="5">{t("host_insights_rev_stars_5", "5 Stars only")}</option>
+              <option value="4">{t("host_insights_rev_stars_4", "4 Stars only")}</option>
+              <option value="3">{t("host_insights_rev_stars_3", "3 Stars only")}</option>
+              <option value="2">{t("host_insights_rev_stars_2", "2 Stars only")}</option>
+              <option value="1">{t("host_insights_rev_stars_1", "1 Star only")}</option>
             </select>
             <div className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[#727272] transition-colors group-hover:text-[#1F1F1F]">
               <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -379,7 +384,7 @@ export function InsightsReviewsTab({
           {/* Response Status Filter */}
           <div className="group relative inline-flex items-center w-full">
             <select
-              aria-label="Filter by response status"
+              aria-label={t("host_insights_rev_status_filter_aria", "Filter by response status")}
               value={selectedRepliedStatus}
               onChange={(e) => {
                 setSelectedRepliedStatus(e.target.value as "all" | "replied" | "unreplied");
@@ -387,9 +392,9 @@ export function InsightsReviewsTab({
               }}
               className="w-full appearance-none cursor-pointer rounded-full border border-[#D7D7D7] bg-white pl-3.5 pr-8.5 py-2 text-sm font-normal text-[#1F1F1F] transition hover:border-[#1F1F1F] focus:border-[#1F1F1F] focus:outline-none"
             >
-              <option value="all">All Response Statuses</option>
-              <option value="unreplied">Needs response (Unreplied)</option>
-              <option value="replied">Responded</option>
+              <option value="all">{t("host_insights_rev_status_all", "All Response Statuses")}</option>
+              <option value="unreplied">{t("host_insights_rev_status_unreplied", "Needs response (Unreplied)")}</option>
+              <option value="replied">{t("host_insights_rev_status_replied", "Responded")}</option>
             </select>
             <div className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[#727272] transition-colors group-hover:text-[#1F1F1F]">
               <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -401,7 +406,7 @@ export function InsightsReviewsTab({
           {/* Sort Control */}
           <div className="group relative inline-flex items-center w-full">
             <select
-              aria-label="Sort reviews"
+              aria-label={t("host_insights_rev_sort_aria", "Sort reviews")}
               value={selectedSort}
               onChange={(e) => {
                 setSelectedSort(e.target.value as "recent" | "oldest" | "highest" | "lowest");
@@ -409,10 +414,10 @@ export function InsightsReviewsTab({
               }}
               className="w-full appearance-none cursor-pointer rounded-full border border-[#D7D7D7] bg-white pl-3.5 pr-8.5 py-2 text-sm font-normal text-[#1F1F1F] transition hover:border-[#1F1F1F] focus:border-[#1F1F1F] focus:outline-none"
             >
-              <option value="recent">Most recent</option>
-              <option value="oldest">Oldest first</option>
-              <option value="highest">Highest rating</option>
-              <option value="lowest">Lowest rating</option>
+              <option value="recent">{t("host_insights_rev_sort_recent", "Most recent")}</option>
+              <option value="oldest">{t("host_insights_rev_sort_oldest", "Oldest first")}</option>
+              <option value="highest">{t("host_insights_rev_sort_highest", "Highest rating")}</option>
+              <option value="lowest">{t("host_insights_rev_sort_lowest", "Lowest rating")}</option>
             </select>
             <div className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[#727272] transition-colors group-hover:text-[#1F1F1F]">
               <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -425,13 +430,13 @@ export function InsightsReviewsTab({
         {/* Active Filters Pill Bar */}
         {(searchTerm || selectedRating !== "all" || selectedRepliedStatus !== "all" || selectedCategory !== "all" || selectedSort !== "recent") && (
           <div className="mt-4 flex items-center justify-between rounded-2xl bg-[#F3F4F5] px-4 py-2.5 text-xs text-[#1F1F1F]">
-            <span className="text-[#1F1F1F] font-medium">Filters active</span>
+            <span className="text-[#1F1F1F] font-medium">{t("host_insights_rev_filters_active", "Filters active")}</span>
             <button
               type="button"
               onClick={handleClearFilters}
               className="font-medium text-[#1F1F1F] underline hover:text-[#727272] cursor-pointer"
             >
-              Reset all filters
+              {t("host_insights_rev_reset_all_filters", "Reset all filters")}
             </button>
           </div>
         )}
@@ -488,10 +493,10 @@ export function InsightsReviewsTab({
                       </div>
                       <Link
                         href={`/host/insights/reviews/${rev.id}?returnTo=${encodeURIComponent(`/host/insights?tab=reviews${selectedListingId ? `&propertyId=${selectedListingId}` : ""}${selectedPeriod ? `&period=${selectedPeriod}` : ""}${startDate ? `&startDate=${startDate}` : ""}${endDate ? `&endDate=${endDate}` : ""}`)}`}
-                        aria-label="View Details →"
+                        aria-label={t("host_insights_rev_view_details_aria", "View Details →")}
                         className="group inline-flex items-center gap-1.5 rounded-full border border-[#D7D7D7] bg-white hover:bg-[#1f1f1f] px-3.5 py-1.5 text-sm font-medium text-[#1F1F1F] hover:text-white hover:border-[#1F1F1F] transition-all duration-200"
                       >
-                        <span>View Details</span>
+                        <span>{t("host_insights_rev_view_details", "View Details")}</span>
                       </Link>
                     </div>
                   </div>
@@ -505,32 +510,32 @@ export function InsightsReviewsTab({
                   <div className="mt-3 flex flex-wrap gap-2 text-xs text-[#727272]">
                     {rev.cleanlinessRating && (
                       <span className="rounded-full bg-[#F3F4F5] border border-[#EDEDED] px-2.5 py-0.5 font-medium">
-                        Cleanliness: {rev.cleanlinessRating} ★
+                        {t("host_dash_cat_cleanliness", "Cleanliness")}: {rev.cleanlinessRating} ★
                       </span>
                     )}
                     {rev.accuracyRating && (
                       <span className="rounded-full bg-[#F3F4F5] border border-[#EDEDED] px-2.5 py-0.5 font-medium">
-                        Accuracy: {rev.accuracyRating} ★
+                        {t("host_dash_cat_accuracy", "Accuracy")}: {rev.accuracyRating} ★
                       </span>
                     )}
                     {rev.checkInRating && (
                       <span className="rounded-full bg-[#F3F4F5] border border-[#EDEDED] px-2.5 py-0.5 font-medium">
-                        Check-in: {rev.checkInRating} ★
+                        {t("host_dash_cat_check_in", "Check-in")}: {rev.checkInRating} ★
                       </span>
                     )}
                     {rev.communicationRating && (
                       <span className="rounded-full bg-[#F3F4F5] border border-[#EDEDED] px-2.5 py-0.5 font-medium">
-                        Communication: {rev.communicationRating} ★
+                        {t("host_dash_cat_communication", "Communication")}: {rev.communicationRating} ★
                       </span>
                     )}
                     {rev.locationRating && (
                       <span className="rounded-full bg-[#F3F4F5] border border-[#EDEDED] px-2.5 py-0.5 font-medium">
-                        Location: {rev.locationRating} ★
+                        {t("host_dash_cat_location", "Location")}: {rev.locationRating} ★
                       </span>
                     )}
                     {rev.valueRating && (
                       <span className="rounded-full bg-[#F3F4F5] border border-[#EDEDED] px-2.5 py-0.5 font-medium">
-                        Value: {rev.valueRating} ★
+                        {t("host_dash_cat_value", "Value")}: {rev.valueRating} ★
                       </span>
                     )}
                   </div>
@@ -540,7 +545,7 @@ export function InsightsReviewsTab({
                     {rev.response ? (
                       <div className="rounded-2xl border border-[#E5E5E5] bg-[#F9F9F9] p-4 text-xs">
                         <div className="flex items-center justify-between">
-                          <span className="font-medium text-[#1F1F1F] text-sm">Your response</span>
+                          <span className="font-medium text-[#1F1F1F] text-sm">{t("host_insights_rev_your_response", "Your response")}</span>
                           <span className="text-xs text-[#727272]">
                             {new Date(rev.response.createdAt).toLocaleDateString("en-US", {
                               month: "short",
@@ -553,12 +558,12 @@ export function InsightsReviewsTab({
                       </div>
                     ) : (
                       <div className="flex items-center justify-between rounded-2xl border border-dashed border-[#D7D7D7] bg-[#FAFAFA] p-3.5 text-sm">
-                        <span className="text-[#727272]">No response posted yet</span>
+                        <span className="text-[#727272]">{t("host_insights_rev_no_response", "No response posted yet")}</span>
                         <Link
                           href={`/host/insights/reviews/${rev.id}?returnTo=${encodeURIComponent(`/host/insights?tab=reviews${selectedListingId ? `&propertyId=${selectedListingId}` : ""}${selectedPeriod ? `&period=${selectedPeriod}` : ""}${startDate ? `&startDate=${startDate}` : ""}${endDate ? `&endDate=${endDate}` : ""}`)}`}
                           className="font-medium text-[#1F1F1F] underline underline-offset-2 hover:text-[#727272] transition-all duration-200"
                         >
-                          Write a response
+                          {t("host_insights_rev_write_response", "Write a response")}
                         </Link>
                       </div>
                     )}
@@ -568,14 +573,14 @@ export function InsightsReviewsTab({
             })
           ) : (
             <div className="py-12 text-center">
-              <p className="text-sm font-medium text-[#1F1F1F]">No reviews match your filters</p>
-              <p className="mt-1 text-xs text-[#727272]">Try adjusting your search query, star rating, or response status.</p>
+              <p className="text-sm font-medium text-[#1F1F1F]">{t("host_insights_rev_no_match_title", "No reviews match your filters")}</p>
+              <p className="mt-1 text-xs text-[#727272]">{t("host_insights_rev_no_match_desc", "Try adjusting your search query, star rating, or response status.")}</p>
               <button
                 type="button"
                 onClick={handleClearFilters}
                 className="mt-4 inline-flex rounded-full bg-[#1F1F1F] px-5 py-2 text-xs font-medium text-white shadow-sm transition hover:bg-[#FCDF9C] hover:text-[#1F1F1F] cursor-pointer"
               >
-                Reset filters
+                {t("host_insights_rev_reset_filters", "Reset filters")}
               </button>
             </div>
           )}
@@ -603,10 +608,10 @@ export function InsightsReviewsTab({
                 <path d="M19 12H5" />
                 <path d="m12 19-7-7 7-7" />
               </svg>
-              <span>Previous</span>
+              <span>{t("host_res_center_btn_prev", "Previous")}</span>
             </button>
             <span className=" text-[#727272]">
-              Page {pagination.page} of {pagination.totalPages}
+              {t("host_listings_page_info", { page: pagination.page, totalPages: pagination.totalPages }, "Page {page} of {totalPages}")}
             </span>
             <button
               type="button"
@@ -614,7 +619,7 @@ export function InsightsReviewsTab({
               onClick={() => setCurrentPage((p) => Math.min(pagination.totalPages, p + 1))}
               className="inline-flex items-center gap-1.5 rounded-full border border-[#D7D7D7] bg-white px-4 py-2 font-medium text-[#1F1F1F] shadow-2xs transition hover:border-[#1F1F1F] disabled:cursor-not-allowed disabled:opacity-40"
             >
-              <span>Next</span>
+              <span>{t("host_res_center_btn_next", "Next")}</span>
               <svg
                 className="size-3.5"
                 viewBox="0 0 24 24"
@@ -637,9 +642,11 @@ export function InsightsReviewsTab({
 }
 
 function ReviewCardsSkeleton() {
+  const { t } = useLanguage();
+  const loadingText = t("host_insights_rev_loading_aria", "Loading guest reviews");
   return (
-    <div aria-label="Loading guest reviews" className="animate-pulse" role="status">
-      <span className="sr-only">Loading guest reviews</span>
+    <div aria-label={loadingText} className="animate-pulse" role="status">
+      <span className="sr-only">{loadingText}</span>
       {Array.from({ length: 3 }).map((_, index) => (
         <div key={index} className="space-y-4 py-6 first:pt-0 last:pb-0">
           <div className="flex items-center justify-between gap-4">

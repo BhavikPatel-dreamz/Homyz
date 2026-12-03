@@ -4,6 +4,7 @@ import React, { useState, useEffect } from "react";
 import { TravelProfileVisibility } from "@/types/travel";
 import { updateProfileVisibilityAction, unblockUserAction, getBlockedUsersAction } from "@/actions/travel/travelPrivacy";
 import { toast } from "@/components/ui/toast";
+import { useLanguage } from "@/lib/i18n/language-context";
 
 interface TravelPrivacySettingsModalProps {
   isOpen: boolean;
@@ -18,6 +19,7 @@ export function TravelPrivacySettingsModal({
   currentVisibility,
   onVisibilityUpdated,
 }: TravelPrivacySettingsModalProps) {
+  const { t } = useLanguage();
   const [visibility, setVisibility] = useState<TravelProfileVisibility>(currentVisibility);
   const [isSaving, setIsSaving] = useState(false);
   const [blockedUsers, setBlockedUsers] = useState<{ id: string; name: string | null; image: string | null }[]>([]);
@@ -41,10 +43,10 @@ export function TravelPrivacySettingsModal({
     try {
       await updateProfileVisibilityAction(visibility);
       onVisibilityUpdated?.(visibility);
-      toast.success("Profile privacy settings updated");
+      toast.success(t("travel_privacy_updated_toast", "Profile privacy settings updated"));
       onClose();
     } catch (err: any) {
-      toast.error(err?.message || "Failed to update privacy settings");
+      toast.error(err?.message || t("travel_privacy_update_error", "Failed to update privacy settings"));
     } finally {
       setIsSaving(false);
     }
@@ -54,9 +56,9 @@ export function TravelPrivacySettingsModal({
     try {
       await unblockUserAction(blockedId);
       setBlockedUsers((prev) => prev.filter((u) => u.id !== blockedId));
-      toast.success("User unblocked");
+      toast.success(t("travel_user_unblocked_toast", "User unblocked"));
     } catch (err: any) {
-      toast.error("Failed to unblock user");
+      toast.error(t("travel_user_unblock_error", "Failed to unblock user"));
     }
   };
 
@@ -68,20 +70,20 @@ export function TravelPrivacySettingsModal({
   }[] = [
     {
       value: TravelProfileVisibility.PUBLIC,
-      title: "Public",
-      description: "Anyone can view your travel profile, photos, trips, and stamps.",
+      title: t("travel_visibility_public", "Public"),
+      description: t("travel_visibility_public_desc", "Anyone can view your travel profile, photos, trips, and stamps."),
       icon: "🌍",
     },
     {
       value: TravelProfileVisibility.FOLLOWERS_ONLY,
-      title: "Followers Only",
-      description: "Only approved followers can view your travel diary and albums.",
+      title: t("travel_visibility_followers_only", "Followers Only"),
+      description: t("travel_visibility_followers_only_desc", "Only approved followers can view your travel diary and albums."),
       icon: "👥",
     },
     {
       value: TravelProfileVisibility.PRIVATE,
-      title: "Private",
-      description: "Only you can view your travel photos, trips, and milestones.",
+      title: t("host_bathroom_private", "Private"),
+      description: t("travel_visibility_private_desc", "Only you can view your travel photos, trips, and milestones."),
       icon: "🔒",
     },
   ];
@@ -99,17 +101,17 @@ export function TravelPrivacySettingsModal({
         <button
           type="button"
           onClick={onClose}
-          aria-label="Close modal"
+          aria-label={t("travel_close_modal_aria", "Close modal")}
           className="absolute top-4 right-4 size-8 rounded-full bg-zinc-100 hover:bg-zinc-200 text-zinc-500 hover:text-zinc-800 flex items-center justify-center transition cursor-pointer"
         >
           ✕
         </button>
 
         <h3 id="privacy-modal-title" className="text-xl font-medium text-zinc-900">
-          Travel Privacy & Controls
+          {t("travel_privacy_title", "Travel Privacy & Controls")}
         </h3>
         <p className="text-xs text-zinc-500 mt-1">
-          Manage who can discover and view your travel profile and photos.
+          {t("travel_privacy_subtitle", "Manage who can discover and view your travel profile and photos.")}
         </p>
 
         {/* Tab switcher: Visibility vs Blocked Users */}
@@ -123,7 +125,7 @@ export function TravelPrivacySettingsModal({
                 : "border-transparent text-zinc-500 hover:text-zinc-800"
             }`}
           >
-            Profile Visibility
+            {t("travel_privacy_tab_visibility", "Profile Visibility")}
           </button>
           <button
             type="button"
@@ -134,7 +136,7 @@ export function TravelPrivacySettingsModal({
                 : "border-transparent text-zinc-500 hover:text-zinc-800"
             }`}
           >
-            Blocked Users ({blockedUsers.length})
+            {t("travel_privacy_tab_blocked", { count: blockedUsers.length }, `Blocked Users (${blockedUsers.length})`)}
           </button>
         </div>
 
@@ -177,7 +179,7 @@ export function TravelPrivacySettingsModal({
                 onClick={onClose}
                 className="px-4 py-2 rounded-xl text-xs font-medium text-zinc-600 hover:bg-zinc-100 transition cursor-pointer"
               >
-                Cancel
+                {t("host_cancel", "Cancel")}
               </button>
               <button
                 type="button"
@@ -185,7 +187,7 @@ export function TravelPrivacySettingsModal({
                 onClick={handleSave}
                 className="px-5 py-2 rounded-xl text-xs font-medium bg-amber-500 hover:bg-amber-600 text-white transition shadow-sm cursor-pointer"
               >
-                {isSaving ? "Saving..." : "Save Privacy"}
+                {isSaving ? t("host_saving", "Saving...") : t("travel_privacy_save_btn", "Save Privacy")}
               </button>
             </div>
           </div>
@@ -203,7 +205,7 @@ export function TravelPrivacySettingsModal({
                         {u.name ? u.name.charAt(0) : "U"}
                       </div>
                       <span className="text-xs font-medium text-zinc-800">
-                        {u.name || "User"}
+                        {u.name || t("travel_user_fallback", "User")}
                       </span>
                     </div>
                     <button
@@ -211,14 +213,14 @@ export function TravelPrivacySettingsModal({
                       onClick={() => handleUnblock(u.id)}
                       className="px-3 py-1 rounded-lg text-[11px] font-medium text-red-600 hover:bg-red-50 border border-red-200 transition cursor-pointer"
                     >
-                      Unblock
+                      {t("travel_unblock_btn", "Unblock")}
                     </button>
                   </div>
                 ))}
               </div>
             ) : (
               <div className="py-8 text-center text-xs text-zinc-500">
-                You haven&apos;t blocked any travelers.
+                {t("travel_no_blocked_users", "You haven't blocked any travelers.")}
               </div>
             )}
 
@@ -228,7 +230,7 @@ export function TravelPrivacySettingsModal({
                 onClick={onClose}
                 className="px-4 py-2 rounded-xl text-xs font-medium text-zinc-600 hover:bg-zinc-100 transition cursor-pointer"
               >
-                Close
+                {t("host_close", "Close")}
               </button>
             </div>
           </div>

@@ -240,7 +240,7 @@ test("Phase 7: Security and scheduler artifacts audit", () => {
 
   // Deployment units
   const timerCode = read("deploy/homyz-superhost-evaluation.timer");
-  assert.match(timerCode, /OnCalendar=\*-(?:01,04,07,10-01|01,4,7,10-01)/, "Quarterly schedule configured");
+  assert.match(timerCode, /OnCalendar=\*-01,04,07,10-01\.\.07 03:30:00 UTC/, "Quarterly recovery schedule configured");
   assert.match(timerCode, /Persistent=true/, "Timer is persistent");
 
   const serviceCode = read("deploy/homyz-superhost-evaluation.service");

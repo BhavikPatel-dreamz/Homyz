@@ -85,7 +85,7 @@ export function ForgotPasswordForm() {
           required
           value={emailVal}
           onChange={(e) => setEmailVal(e.target.value)}
-          placeholder="emailexample@gmail.com"
+          placeholder={t("auth_email_placeholder", "emailexample@gmail.com")}
           className={`${authInputClass} placeholder:text-[#1F1F1F]/50`}
         />
       </div>

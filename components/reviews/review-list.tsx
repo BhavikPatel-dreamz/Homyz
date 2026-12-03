@@ -74,7 +74,7 @@ export function ReviewList({
   );
   const [loading, setLoading] = useState(() => !initialReviews && resolvedInitialTotal > 0);
   const [isStatsLoading, setIsStatsLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<{ key: string; fallback: string } | null>(null);
   const [retryVersion, setRetryVersion] = useState(0);
   const [isReviewsModalOpen, setIsReviewsModalOpen] = useState(false);
   const [modalInitialMention, setModalInitialMention] = useState<string | null>(null);
@@ -171,7 +171,7 @@ export function ReviewList({
       } catch (fetchError: unknown) {
         if (fetchError instanceof Error && fetchError.name === "AbortError") return;
         if (needsReviewsFetch) {
-          setError("Unable to load reviews right now.");
+          setError({ key: "reviews_err_load", fallback: "Unable to load reviews right now." });
         }
       } finally {
         if (!controller.signal.aborted && needsReviewsFetch) {
@@ -212,7 +212,7 @@ export function ReviewList({
       callbackRef.current?.({ rating: payload.data.averageRating, count: payload.data.totalCount });
       setIsReviewsModalOpen(true);
     } catch {
-      setError("Unable to load review details right now. Please try again.");
+      setError({ key: "reviews_err_load_details", fallback: "Unable to load review details right now. Please try again." });
     } finally {
       setIsStatsLoading(false);
     }
@@ -314,7 +314,7 @@ export function ReviewList({
           />
         ) : error && reviews.length === 0 ? (
           <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950">
-            {error}
+            {t(error.key, error.fallback)}
             <button type="button" onClick={() => setRetryVersion((version) => version + 1)} className="ml-2 font-medium underline underline-offset-2">
               {t("reviews_try_again", "Try again")}
             </button>
@@ -362,7 +362,7 @@ export function ReviewList({
           </button>
         </div>
         {error && reviews.length > 0 ? (
-          <p className="mt-4 text-sm text-amber-800">{error}</p>
+          <p className="mt-4 text-sm text-amber-800">{t(error.key, error.fallback)}</p>
         ) : null}
       </div>
 
@@ -403,7 +403,7 @@ export function ReviewList({
                 ref={reviewInfoCloseRef}
                 type="button"
                 onClick={() => setIsReviewInfoOpen(false)}
-                aria-label="Close review information"
+                aria-label={t("reviews_close_info_aria", "Close review information")}
                 className="-mr-1 -mt-1 flex size-8 shrink-0 items-center justify-center rounded-full text-2xl font-medium leading-none text-[#1f1f1f] hover:text-[#727272] transition-colors hover:bg-zinc-100 duration-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-900 cursor-pointer"
               >
                 ×

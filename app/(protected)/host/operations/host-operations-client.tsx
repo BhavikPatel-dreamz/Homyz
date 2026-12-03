@@ -3,6 +3,7 @@
 import React, { useState, useTransition } from "react";
 import Link from "next/link";
 import { OperationalTaskStatus } from "@/generated/prisma/enums";
+import { useLanguage } from "@/lib/i18n/language-context";
 
 type OperationsData = Awaited<
   ReturnType<typeof import("@/services/host-operational-records.service")["hostOperationalRecordsService"]["overview"]>
@@ -23,6 +24,7 @@ export function HostOperationsClient({
   initialListingId: string;
   initialCurrency: string;
 }) {
+  const { t } = useLanguage();
   const [data, setData] = useState<OperationsData>(initialData);
   const [filterListingId, setFilterListingId] = useState(initialListingId || "");
   const [taskListingId, setTaskListingId] = useState(initialListingId || initialData.listings[0]?.id || "");
@@ -64,6 +66,23 @@ export function HostOperationsClient({
 
   const currency = data.currency || initialCurrency || "SAR";
 
+  const formatTaskStatus = (status: OperationalTaskStatus | string) => {
+    switch (status) {
+      case OperationalTaskStatus.PENDING:
+        return t("dashboard_status_pending", "Pending");
+      case OperationalTaskStatus.SCHEDULED:
+        return t("host_ops_status_scheduled", "Scheduled");
+      case OperationalTaskStatus.IN_PROGRESS:
+        return t("host_ops_status_in_progress", "In Progress");
+      case OperationalTaskStatus.COMPLETED:
+        return t("dashboard_status_completed", "Completed");
+      case OperationalTaskStatus.CANCELLED:
+        return t("host_ops_status_cancelled", "Cancelled");
+      default:
+        return status.replaceAll("_", " ");
+    }
+  };
+
   const reload = async (listingId = filterListingId) => {
     const params = new URLSearchParams();
     if (listingId) params.set("listingId", listingId);
@@ -71,7 +90,7 @@ export function HostOperationsClient({
     const query = params.toString() ? `?${params.toString()}` : "";
     const response = await fetch(`/api/v1/host/operations${query}`, { cache: "no-store" });
     const payload = await response.json();
-    if (!response.ok) throw new Error(payload?.error?.message || "Could not load operations data.");
+    if (!response.ok) throw new Error(payload?.error?.message || t("host_ops_err_load", "Could not load operations data."));
     setData(payload.data);
   };
 
@@ -98,7 +117,7 @@ export function HostOperationsClient({
       try {
         await reload(listingId);
       } catch (cause) {
-        setError(cause instanceof Error ? cause.message : "Could not filter operations.");
+        setError(cause instanceof Error ? cause.message : t("host_ops_err_filter", "Could not filter operations."));
       }
     });
   };
@@ -108,7 +127,7 @@ export function HostOperationsClient({
     const found = data.recentCheckouts.find((c) => c.bookingId === checkoutId);
     if (found) {
       setTaskListingId(found.listingId);
-      setCleaningTitle(`Turnover clean: ${found.guestName}`);
+      setCleaningTitle(t("host_ops_turnover_prefill", { guestName: found.guestName }, "Turnover clean: {guestName}"));
       setCleaningScheduledFor(`${found.checkoutDate}T11:00`);
     }
   };
@@ -116,7 +135,7 @@ export function HostOperationsClient({
   const createCleaningTask = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!taskListingId || !cleaningTitle.trim()) {
-      setError("Please choose a property and provide a task title.");
+      setError(t("host_ops_err_cleaning_req", "Please choose a property and provide a task title."));
       return;
     }
     setSaving("CLEANING");
@@ -125,7 +144,7 @@ export function HostOperationsClient({
 
     const costCents = cleaningCostSAR ? Math.round(Number.parseFloat(cleaningCostSAR) * 100) : null;
     if (costCents !== null && (Number.isNaN(costCents) || costCents < 0)) {
-      setError("Cleaning cost must be a valid non-negative number.");
+      setError(t("host_ops_err_cleaning_cost", "Cleaning cost must be a valid non-negative number."));
       setSaving(null);
       return;
     }
@@ -146,17 +165,17 @@ export function HostOperationsClient({
         }),
       });
       const payload = await response.json();
-      if (!response.ok) throw new Error(payload?.error?.message || "Could not create cleaning task.");
+      if (!response.ok) throw new Error(payload?.error?.message || t("host_ops_err_create_cleaning", "Could not create cleaning task."));
 
       setCleaningTitle("");
       setCleaningScheduledFor("");
       setCleaningCostSAR("");
       setCleaningNotes("");
       setCleaningBookingId("");
-      setSuccess("Cleaning task created successfully.");
+      setSuccess(t("host_ops_succ_create_cleaning", "Cleaning task created successfully."));
       await reload();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Could not create cleaning task.");
+      setError(cause instanceof Error ? cause.message : t("host_ops_err_create_cleaning", "Could not create cleaning task."));
     } finally {
       setSaving(null);
     }
@@ -165,7 +184,7 @@ export function HostOperationsClient({
   const createMaintenanceRecord = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!maintListingId || !maintenanceTitle.trim()) {
-      setError("Please choose a property and provide a maintenance title.");
+      setError(t("host_ops_err_maint_req", "Please choose a property and provide a maintenance title."));
       return;
     }
     setSaving("MAINTENANCE");
@@ -174,7 +193,7 @@ export function HostOperationsClient({
 
     const costCents = maintenanceCostSAR ? Math.round(Number.parseFloat(maintenanceCostSAR) * 100) : null;
     if (costCents !== null && (Number.isNaN(costCents) || costCents < 0)) {
-      setError("Maintenance cost must be a valid non-negative number.");
+      setError(t("host_ops_err_maint_cost", "Maintenance cost must be a valid non-negative number."));
       setSaving(null);
       return;
     }
@@ -200,7 +219,7 @@ export function HostOperationsClient({
         }),
       });
       const payload = await response.json();
-      if (!response.ok) throw new Error(payload?.error?.message || "Could not create maintenance record.");
+      if (!response.ok) throw new Error(payload?.error?.message || t("host_ops_err_create_maint", "Could not create maintenance record."));
 
       setMaintenanceTitle("");
       setMaintenanceEquipment("");
@@ -209,10 +228,10 @@ export function HostOperationsClient({
       setMaintenanceCostSAR("");
       setMaintenanceUsageReading("");
       setMaintenanceNotes("");
-      setSuccess("Maintenance record created successfully.");
+      setSuccess(t("host_ops_succ_create_maint", "Maintenance record created successfully."));
       await reload();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Could not create maintenance record.");
+      setError(cause instanceof Error ? cause.message : t("host_ops_err_create_maint", "Could not create maintenance record."));
     } finally {
       setSaving(null);
     }
@@ -233,28 +252,28 @@ export function HostOperationsClient({
         body: JSON.stringify(body),
       });
       const payload = await response.json();
-      if (!response.ok) throw new Error(payload?.error?.message || "Could not update cleaning task.");
-      setSuccess(`Task updated to ${status.replaceAll("_", " ")}.`);
+      if (!response.ok) throw new Error(payload?.error?.message || t("host_ops_err_update_cleaning", "Could not update cleaning task."));
+      setSuccess(t("host_ops_succ_update_cleaning", { status: formatTaskStatus(status) }, "Task updated to {status}."));
       await reload();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Could not update the cleaning task.");
+      setError(cause instanceof Error ? cause.message : t("host_ops_err_update_cleaning", "Could not update cleaning task."));
     } finally {
       setSaving(null);
     }
   };
 
   const deleteCleaningTask = async (id: string) => {
-    if (!window.confirm("Are you sure you want to delete this cleaning task?")) return;
+    if (!window.confirm(t("host_ops_confirm_delete_cleaning", "Are you sure you want to delete this cleaning task?"))) return;
     setError(null);
     setSuccess(null);
     setSaving("UPDATING");
     try {
       const response = await fetch(`/api/v1/host/operations/cleaning/${id}`, { method: "DELETE" });
-      if (!response.ok) throw new Error("Could not delete cleaning task.");
-      setSuccess("Cleaning task deleted.");
+      if (!response.ok) throw new Error(t("host_ops_err_delete_cleaning", "Could not delete cleaning task."));
+      setSuccess(t("host_ops_succ_delete_cleaning", "Cleaning task deleted."));
       await reload();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Could not delete cleaning task.");
+      setError(cause instanceof Error ? cause.message : t("host_ops_err_delete_cleaning", "Could not delete cleaning task."));
     } finally {
       setSaving(null);
     }
@@ -275,28 +294,28 @@ export function HostOperationsClient({
         body: JSON.stringify(body),
       });
       const payload = await response.json();
-      if (!response.ok) throw new Error(payload?.error?.message || "Could not update maintenance record.");
-      setSuccess(`Maintenance record updated to ${status.replaceAll("_", " ")}.`);
+      if (!response.ok) throw new Error(payload?.error?.message || t("host_ops_err_update_maint", "Could not update maintenance record."));
+      setSuccess(t("host_ops_succ_update_maint", { status: formatTaskStatus(status) }, "Maintenance record updated to {status}."));
       await reload();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Could not update maintenance record.");
+      setError(cause instanceof Error ? cause.message : t("host_ops_err_update_maint", "Could not update maintenance record."));
     } finally {
       setSaving(null);
     }
   };
 
   const deleteMaintenanceRecord = async (id: string) => {
-    if (!window.confirm("Are you sure you want to delete this maintenance record?")) return;
+    if (!window.confirm(t("host_ops_confirm_delete_maint", "Are you sure you want to delete this maintenance record?"))) return;
     setError(null);
     setSuccess(null);
     setSaving("UPDATING");
     try {
       const response = await fetch(`/api/v1/host/operations/maintenance/${id}`, { method: "DELETE" });
-      if (!response.ok) throw new Error("Could not delete maintenance record.");
-      setSuccess("Maintenance record deleted.");
+      if (!response.ok) throw new Error(t("host_ops_err_delete_maint", "Could not delete maintenance record."));
+      setSuccess(t("host_ops_succ_delete_maint", "Maintenance record deleted."));
       await reload();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Could not delete maintenance record.");
+      setError(cause instanceof Error ? cause.message : t("host_ops_err_delete_maint", "Could not delete maintenance record."));
     } finally {
       setSaving(null);
     }
@@ -307,7 +326,7 @@ export function HostOperationsClient({
     if (!completionModal) return;
     const costCents = completionModal.costSAR ? Math.round(Number.parseFloat(completionModal.costSAR) * 100) : 0;
     if (Number.isNaN(costCents) || costCents < 0) {
-      setError("Please enter a valid non-negative cost.");
+      setError(t("host_ops_err_valid_cost", "Please enter a valid non-negative cost."));
       return;
     }
 
@@ -355,15 +374,14 @@ export function HostOperationsClient({
           <div>
             <div className="flex items-center gap-2">
               <span className="text-[11px] font-medium uppercase tracking-[0.18em] text-amber-800">
-                DASHBOARD PLUS · PROPERTY OPERATIONS
+                {t("host_ops_eyebrow", "DASHBOARD PLUS · PROPERTY OPERATIONS")}
               </span>
             </div>
             <h1 className="mt-1 text-2xl sm:text-3xl font-medium tracking-tight text-zinc-950">
-              Property operations & turnover
+              {t("host_ops_title", "Property operations & turnover")}
             </h1>
             <p className="mt-1 text-xs sm:text-sm text-zinc-500 font-normal leading-relaxed max-w-2xl">
-              Manage turnover cleaning workflows, track preventative maintenance, and record operational expenses that
-              feed directly into your financial analytics.
+              {t("host_ops_subtitle", "Manage turnover cleaning workflows, track preventative maintenance, and record operational expenses that feed directly into your financial analytics.")}
             </p>
           </div>
           <div className="flex items-center gap-3">
@@ -371,28 +389,28 @@ export function HostOperationsClient({
               href="/host/earnings/analytics"
               className="text-xs font-medium text-zinc-600 hover:text-zinc-950 underline underline-offset-4 transition"
             >
-              Advanced Earnings & Profit
+              {t("host_ops_link_analytics", "Advanced Earnings & Profit")}
             </Link>
             <span className="text-zinc-300">·</span>
             <Link
               href="/host/dashboard"
               className="text-xs font-medium text-zinc-600 hover:text-zinc-950 underline underline-offset-4 transition"
             >
-              Back to dashboard
+              {t("host_ops_link_dashboard", "Back to dashboard")}
             </Link>
           </div>
         </div>
 
         <div className="mt-6 flex flex-wrap items-center gap-4">
           <label className="block text-xs font-medium text-zinc-700">
-            <span>Filter by property:</span>
+            <span>{t("host_ops_filter_by_prop", "Filter by property:")}</span>
             <select
-              aria-label="Filter operations by property"
+              aria-label={t("host_ops_filter_prop_aria", "Filter operations by property")}
               value={filterListingId}
               onChange={(event) => void changeFilter(event.target.value)}
               className="mt-1 block min-w-[260px] rounded-xl border border-zinc-300 bg-white px-3 py-2 text-xs font-normal text-zinc-900 shadow-2xs focus:border-zinc-950 focus:outline-hidden"
             >
-              <option value="">All authorized listings ({data.listings.length})</option>
+              <option value="">{t("host_ops_all_listings_count", { count: data.listings.length }, "All authorized listings ({count})")}</option>
               {data.listings.map((listing) => (
                 <option key={listing.id} value={listing.id}>
                   {listing.title}
@@ -407,7 +425,7 @@ export function HostOperationsClient({
               onClick={() => void changeFilter("")}
               className="mt-5 text-xs font-medium text-amber-800 hover:underline"
             >
-              Clear filter
+              {t("host_ops_clear_filter", "Clear filter")}
             </button>
           )}
         </div>
@@ -418,7 +436,7 @@ export function HostOperationsClient({
         <div role="alert" className="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-xs font-normal text-rose-800 flex items-center justify-between">
           <span>{error}</span>
           <button type="button" onClick={() => setError(null)} className="text-rose-600 hover:text-rose-950 font-medium ml-4">
-            Dismiss
+            {t("common_dismiss", "Dismiss")}
           </button>
         </div>
       )}
@@ -427,7 +445,7 @@ export function HostOperationsClient({
         <div role="status" className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-xs font-normal text-emerald-800 flex items-center justify-between">
           <span>{success}</span>
           <button type="button" onClick={() => setSuccess(null)} className="text-emerald-600 hover:text-emerald-950 font-medium ml-4">
-            Dismiss
+            {t("common_dismiss", "Dismiss")}
           </button>
         </div>
       )}
@@ -435,34 +453,41 @@ export function HostOperationsClient({
       {/* ── 2. Top 5 Operational KPI Cards ── */}
       <section className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
         <MetricCard
-          label="Cleaning tasks"
+          label={t("host_ops_kpi_cleaning", "Cleaning tasks")}
           value={data.cleaning.total}
-          subtitle={`${data.cleaning.inProgress} in progress`}
+          subtitle={t("host_ops_kpi_in_progress", { count: data.cleaning.inProgress }, "{count} in progress")}
         />
         <MetricCard
-          label="Completed"
+          label={t("dashboard_status_completed", "Completed")}
           value={data.cleaning.completed}
           subtitle={
             data.cleaning.averageCompletionHours !== null
-              ? `Avg ${data.cleaning.averageCompletionHours}h turnaround`
-              : "No completion records"
+              ? t("host_ops_kpi_avg_turnaround", { hours: data.cleaning.averageCompletionHours }, "Avg {hours}h turnaround")
+              : t("host_ops_kpi_no_completion", "No completion records")
           }
         />
         <MetricCard
-          label="Pending / Scheduled"
+          label={t("host_ops_kpi_pending_sched", "Pending / Scheduled")}
           value={data.cleaning.pending}
-          subtitle="Awaiting turnover"
+          subtitle={t("host_ops_kpi_awaiting_turnover", "Awaiting turnover")}
         />
         <MetricCard
-          label="Overdue cleaning"
+          label={t("host_ops_kpi_overdue", "Overdue cleaning")}
           value={data.cleaning.delayed}
           alert={data.cleaning.delayed > 0}
-          subtitle={data.cleaning.delayed > 0 ? "Action required" : "All tasks on time"}
+          subtitle={data.cleaning.delayed > 0 ? t("host_ops_kpi_action_req", "Action required") : t("host_ops_kpi_all_on_time", "All tasks on time")}
         />
         <MetricCard
-          label="Total operations cost"
+          label={t("host_ops_kpi_total_cost", "Total operations cost")}
           value={money(data.financialSummary.totalOperationsExpenseCents, currency)}
-          subtitle={`Cleaning: ${money(data.financialSummary.recordedCleaningExpensesCents, currency)} · Maint: ${money(data.financialSummary.recordedMaintenanceExpensesCents, currency)}`}
+          subtitle={t(
+            "host_ops_kpi_cost_split",
+            {
+              cleaning: money(data.financialSummary.recordedCleaningExpensesCents, currency),
+              maint: money(data.financialSummary.recordedMaintenanceExpensesCents, currency),
+            },
+            "Cleaning: {cleaning} · Maint: {maint}",
+          )}
         />
       </section>
 
@@ -472,8 +497,8 @@ export function HostOperationsClient({
         <div className="rounded-3xl border border-zinc-200 bg-white p-5 sm:p-6 shadow-2xs">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-zinc-100 pb-4">
             <div>
-              <p className="text-[11px] font-medium uppercase tracking-wider text-amber-800">Turnover workflow</p>
-              <h2 className="mt-0.5 text-lg font-medium text-zinc-950">Cleaning tasks</h2>
+              <p className="text-[11px] font-medium uppercase tracking-wider text-amber-800">{t("host_ops_cleaning_eyebrow", "Turnover workflow")}</p>
+              <h2 className="mt-0.5 text-lg font-medium text-zinc-950">{t("host_ops_kpi_cleaning", "Cleaning tasks")}</h2>
             </div>
 
             {/* Filter Tabs */}
@@ -485,7 +510,7 @@ export function HostOperationsClient({
                   cleaningTab === "ALL" ? "bg-white text-zinc-950 shadow-2xs" : "text-zinc-600 hover:text-zinc-950"
                 }`}
               >
-                All ({data.cleaning.total})
+                {t("host_ops_tab_all_count", { count: data.cleaning.total }, "All ({count})")}
               </button>
               <button
                 type="button"
@@ -494,7 +519,7 @@ export function HostOperationsClient({
                   cleaningTab === "PENDING" ? "bg-white text-zinc-950 shadow-2xs" : "text-zinc-600 hover:text-zinc-950"
                 }`}
               >
-                Pending ({data.cleaning.pending})
+                {t("host_ops_tab_pending_count", { count: data.cleaning.pending }, "Pending ({count})")}
               </button>
               <button
                 type="button"
@@ -503,7 +528,7 @@ export function HostOperationsClient({
                   cleaningTab === "IN_PROGRESS" ? "bg-white text-zinc-950 shadow-2xs" : "text-zinc-600 hover:text-zinc-950"
                 }`}
               >
-                In Progress ({data.cleaning.inProgress})
+                {t("host_ops_tab_in_prog_count", { count: data.cleaning.inProgress }, "In Progress ({count})")}
               </button>
               <button
                 type="button"
@@ -512,7 +537,7 @@ export function HostOperationsClient({
                   cleaningTab === "COMPLETED" ? "bg-white text-zinc-950 shadow-2xs" : "text-zinc-600 hover:text-zinc-950"
                 }`}
               >
-                Completed ({data.cleaning.completed})
+                {t("host_ops_tab_completed_count", { count: data.cleaning.completed }, "Completed ({count})")}
               </button>
               {data.cleaning.delayed > 0 && (
                 <button
@@ -522,7 +547,7 @@ export function HostOperationsClient({
                     cleaningTab === "OVERDUE" ? "bg-rose-50 shadow-2xs" : "hover:text-rose-900"
                   }`}
                 >
-                  Overdue ({data.cleaning.delayed})
+                  {t("host_ops_tab_overdue_count", { count: data.cleaning.delayed }, "Overdue ({count})")}
                 </button>
               )}
             </div>
@@ -558,7 +583,7 @@ export function HostOperationsClient({
                         <p className="text-sm font-medium text-zinc-950 truncate">{task.title}</p>
                         {isOverdue && (
                           <span className="rounded-md bg-rose-50 px-1.5 py-0.5 text-[10px] font-medium text-rose-700">
-                            Overdue
+                            {t("host_ops_badge_overdue", "Overdue")}
                           </span>
                         )}
                         <span
@@ -572,7 +597,7 @@ export function HostOperationsClient({
                                   : "bg-amber-50 text-amber-800"
                           }`}
                         >
-                          {task.status.replaceAll("_", " ")}
+                          {formatTaskStatus(task.status)}
                         </span>
                       </div>
 
@@ -587,13 +612,13 @@ export function HostOperationsClient({
                                 hour: "numeric",
                                 minute: "2-digit",
                               })
-                            : "No scheduled date"}
+                            : t("host_ops_no_sched_date", "No scheduled date")}
                         </span>
                         {task.actualExpenseCents !== null && task.actualExpenseCents !== undefined && (
                           <>
                             <span>·</span>
                             <span className="font-medium text-zinc-900">
-                              Cost: {money(task.actualExpenseCents, task.currency || currency)}
+                              {t("host_ops_cost_prefix", { amount: money(task.actualExpenseCents, task.currency || currency) }, "Cost: {amount}")}
                             </span>
                           </>
                         )}
@@ -601,7 +626,7 @@ export function HostOperationsClient({
 
                       {task.guestName && (
                         <p className="mt-1 text-[11px] text-zinc-500 font-normal">
-                          Linked stay: {task.guestName} ({task.bookingDates})
+                          {t("host_ops_linked_stay", { guestName: task.guestName, dates: task.bookingDates ?? "" }, "Linked stay: {guestName} ({dates})")}
                         </p>
                       )}
 
@@ -623,7 +648,7 @@ export function HostOperationsClient({
                               disabled={saving !== null}
                               className="rounded-lg border border-zinc-200 px-2.5 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 transition"
                             >
-                              Start
+                              {t("host_ops_btn_start", "Start")}
                             </button>
                           )}
                           <button
@@ -639,7 +664,7 @@ export function HostOperationsClient({
                             disabled={saving !== null}
                             className="rounded-lg bg-zinc-950 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-zinc-800 transition"
                           >
-                            Complete
+                            {t("host_ops_btn_complete", "Complete")}
                           </button>
                           <button
                             type="button"
@@ -647,7 +672,7 @@ export function HostOperationsClient({
                             disabled={saving !== null}
                             className="rounded-lg border border-zinc-200 px-2.5 py-1.5 text-xs font-medium text-zinc-500 hover:text-zinc-800 transition"
                           >
-                            Cancel
+                            {t("host_cancel", "Cancel")}
                           </button>
                         </>
                       )}
@@ -666,7 +691,7 @@ export function HostOperationsClient({
                           disabled={saving !== null}
                           className="rounded-lg border border-zinc-200 px-2.5 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 transition"
                         >
-                          Edit cost
+                          {t("host_ops_btn_edit_cost", "Edit cost")}
                         </button>
                       )}
 
@@ -675,7 +700,7 @@ export function HostOperationsClient({
                         onClick={() => void deleteCleaningTask(task.id)}
                         disabled={saving !== null}
                         className="rounded-lg p-1.5 text-xs text-zinc-400 hover:text-rose-600 transition"
-                        aria-label="Delete cleaning task"
+                        aria-label={t("host_ops_delete_cleaning_aria", "Delete cleaning task")}
                       >
                         <svg className="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
                           <polyline points="3 6 5 6 21 6" />
@@ -688,9 +713,9 @@ export function HostOperationsClient({
               })
             ) : (
               <div className="py-10 text-center text-xs text-zinc-500 font-normal">
-                <p>No cleaning tasks found in this view.</p>
+                <p>{t("host_ops_cleaning_empty", "No cleaning tasks found in this view.")}</p>
                 <p className="mt-1 text-[11px] text-zinc-400">
-                  Completed stays do not automatically complete cleaning tasks. Turnover cleaning is an explicit operational action.
+                  {t("host_ops_cleaning_empty_desc", "Completed stays do not automatically complete cleaning tasks. Turnover cleaning is an explicit operational action.")}
                 </p>
               </div>
             )}
@@ -699,14 +724,14 @@ export function HostOperationsClient({
 
         {/* Right: Add Cleaning Task Form */}
         <form onSubmit={createCleaningTask} className="rounded-3xl border border-zinc-200/80 bg-zinc-50/80 p-5 sm:p-6 shadow-2xs">
-          <p className="text-[11px] font-medium uppercase tracking-wider text-amber-800">New turnover task</p>
-          <h2 className="mt-0.5 text-lg font-medium text-zinc-950">Add cleaning task</h2>
+          <p className="text-[11px] font-medium uppercase tracking-wider text-amber-800">{t("host_ops_new_turnover_eyebrow", "New turnover task")}</p>
+          <h2 className="mt-0.5 text-lg font-medium text-zinc-950">{t("host_ops_add_cleaning_title", "Add cleaning task")}</h2>
 
           <div className="mt-4 space-y-3">
             <div>
-              <label className="block text-xs font-medium text-zinc-700">Property</label>
+              <label className="block text-xs font-medium text-zinc-700">{t("host_dash_sr_property", "Property")}</label>
               <select
-                aria-label="Select property for cleaning task"
+                aria-label={t("host_ops_select_prop_cleaning_aria", "Select property for cleaning task")}
                 value={taskListingId}
                 onChange={(e) => setTaskListingId(e.target.value)}
                 className="mt-1 w-full rounded-xl border border-zinc-300 bg-white px-3 py-2 text-xs font-normal"
@@ -722,18 +747,18 @@ export function HostOperationsClient({
             {data.recentCheckouts.length > 0 && (
               <div>
                 <label className="block text-xs font-medium text-zinc-700">
-                  Link to checkout stay (optional)
+                  {t("host_ops_link_checkout_label", "Link to checkout stay (optional)")}
                 </label>
                 <select
-                  aria-label="Link to checkout stay"
+                  aria-label={t("host_ops_link_checkout_aria", "Link to checkout stay")}
                   value={cleaningBookingId}
                   onChange={(e) => onSelectCheckout(e.target.value)}
                   className="mt-1 w-full rounded-xl border border-zinc-300 bg-white px-3 py-2 text-xs font-normal"
                 >
-                  <option value="">Select a reservation to auto-populate...</option>
+                  <option value="">{t("host_ops_select_res_autopop", "Select a reservation to auto-populate...")}</option>
                   {data.recentCheckouts.map((c) => (
                     <option key={c.bookingId} value={c.bookingId}>
-                      {c.listingTitle} · {c.guestName} (Checkout {c.checkoutDate})
+                      {c.listingTitle} · {c.guestName} ({t("host_ops_checkout_prefix", { date: c.checkoutDate }, "Checkout {date}")})
                     </option>
                   ))}
                 </select>
@@ -741,18 +766,18 @@ export function HostOperationsClient({
             )}
 
             <div>
-              <label className="block text-xs font-medium text-zinc-700">Task title *</label>
+              <label className="block text-xs font-medium text-zinc-700">{t("host_ops_task_title_label", "Task title *")}</label>
               <input
                 value={cleaningTitle}
                 onChange={(e) => setCleaningTitle(e.target.value)}
-                placeholder="e.g. Turnover clean & linen change"
+                placeholder={t("host_ops_task_title_ph", "e.g. Turnover clean & linen change")}
                 required
                 className="mt-1 w-full rounded-xl border border-zinc-300 bg-white px-3 py-2 text-xs font-normal"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-zinc-700">Scheduled date & time</label>
+              <label className="block text-xs font-medium text-zinc-700">{t("host_ops_sched_dt_label", "Scheduled date & time")}</label>
               <input
                 type="datetime-local"
                 value={cleaningScheduledFor}
@@ -763,7 +788,7 @@ export function HostOperationsClient({
 
             <div>
               <label className="block text-xs font-medium text-zinc-700">
-                Cleaning cost ({currency}) (optional)
+                {t("host_ops_cleaning_cost_label", { currency }, "Cleaning cost ({currency}) (optional)")}
               </label>
               <input
                 type="number"
@@ -771,21 +796,21 @@ export function HostOperationsClient({
                 min="0"
                 value={cleaningCostSAR}
                 onChange={(e) => setCleaningCostSAR(e.target.value)}
-                placeholder="e.g. 150"
+                placeholder={t("host_ops_cleaning_cost_ph", "e.g. 150")}
                 className="mt-1 w-full rounded-xl border border-zinc-300 bg-white px-3 py-2 text-xs font-normal"
               />
               <span className="mt-0.5 text-[10px] text-zinc-400 font-normal block">
-                Recorded cleaning costs automatically sync into Dashboard Plus operating expenses.
+                {t("host_ops_cleaning_cost_hint", "Recorded cleaning costs automatically sync into Dashboard Plus operating expenses.")}
               </span>
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-zinc-700">Notes (optional)</label>
+              <label className="block text-xs font-medium text-zinc-700">{t("host_ops_notes_label", "Notes (optional)")}</label>
               <textarea
                 value={cleaningNotes}
                 onChange={(e) => setCleaningNotes(e.target.value)}
                 rows={2}
-                placeholder="Special instructions or supplies needed..."
+                placeholder={t("host_ops_cleaning_notes_ph", "Special instructions or supplies needed...")}
                 className="mt-1 w-full rounded-xl border border-zinc-300 bg-white px-3 py-2 text-xs font-normal"
               />
             </div>
@@ -795,7 +820,9 @@ export function HostOperationsClient({
               disabled={saving !== null}
               className="mt-2 w-full rounded-xl bg-zinc-950 px-4 py-2.5 text-xs font-medium text-white hover:bg-zinc-800 disabled:opacity-50 transition"
             >
-              {saving === "CLEANING" ? "Creating task…" : "Create cleaning task"}
+              {saving === "CLEANING"
+                ? t("host_ops_creating_task", "Creating task…")
+                : t("host_ops_create_cleaning_btn", "Create cleaning task")}
             </button>
           </div>
         </form>
@@ -807,8 +834,8 @@ export function HostOperationsClient({
         <div className="rounded-3xl border border-zinc-200 bg-white p-5 sm:p-6 shadow-2xs">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-zinc-100 pb-4">
             <div>
-              <p className="text-[11px] font-medium uppercase tracking-wider text-amber-800">Asset upkeep</p>
-              <h2 className="mt-0.5 text-lg font-medium text-zinc-950">Maintenance & service records</h2>
+              <p className="text-[11px] font-medium uppercase tracking-wider text-amber-800">{t("host_ops_maint_eyebrow", "Asset upkeep")}</p>
+              <h2 className="mt-0.5 text-lg font-medium text-zinc-950">{t("host_ops_maint_title", "Maintenance & service records")}</h2>
             </div>
 
             {/* Filter Tabs */}
@@ -820,7 +847,7 @@ export function HostOperationsClient({
                   maintTab === "ALL" ? "bg-white text-zinc-950 shadow-2xs" : "text-zinc-600 hover:text-zinc-950"
                 }`}
               >
-                All ({data.maintenance.total})
+                {t("host_ops_tab_all_count", { count: data.maintenance.total }, "All ({count})")}
               </button>
               <button
                 type="button"
@@ -829,7 +856,7 @@ export function HostOperationsClient({
                   maintTab === "PENDING" ? "bg-white text-zinc-950 shadow-2xs" : "text-zinc-600 hover:text-zinc-950"
                 }`}
               >
-                Pending ({data.maintenance.pending})
+                {t("host_ops_tab_pending_count", { count: data.maintenance.pending }, "Pending ({count})")}
               </button>
               <button
                 type="button"
@@ -838,7 +865,7 @@ export function HostOperationsClient({
                   maintTab === "IN_PROGRESS" ? "bg-white text-zinc-950 shadow-2xs" : "text-zinc-600 hover:text-zinc-950"
                 }`}
               >
-                In Progress ({data.maintenance.inProgress})
+                {t("host_ops_tab_in_prog_count", { count: data.maintenance.inProgress }, "In Progress ({count})")}
               </button>
               <button
                 type="button"
@@ -847,7 +874,7 @@ export function HostOperationsClient({
                   maintTab === "COMPLETED" ? "bg-white text-zinc-950 shadow-2xs" : "text-zinc-600 hover:text-zinc-950"
                 }`}
               >
-                Completed ({data.maintenance.completed})
+                {t("host_ops_tab_completed_count", { count: data.maintenance.completed }, "Completed ({count})")}
               </button>
             </div>
           </div>
@@ -895,7 +922,7 @@ export function HostOperationsClient({
                                   : "bg-amber-50 text-amber-800"
                           }`}
                         >
-                          {record.status.replaceAll("_", " ")}
+                          {formatTaskStatus(record.status)}
                         </span>
                       </div>
 
@@ -904,14 +931,14 @@ export function HostOperationsClient({
                         <span>·</span>
                         <span>
                           {record.serviceDate
-                            ? `Service: ${new Date(record.serviceDate).toLocaleDateString()}`
-                            : "Service date not set"}
+                            ? t("host_ops_service_date_val", { date: new Date(record.serviceDate).toLocaleDateString() }, "Service: {date}")
+                            : t("host_ops_service_date_unset", "Service date not set")}
                         </span>
                         {record.nextServiceDate && (
                           <>
                             <span>·</span>
                             <span className={isOverdue ? "text-rose-700 font-medium" : ""}>
-                              Next service: {new Date(record.nextServiceDate).toLocaleDateString()}
+                              {t("host_ops_next_service_val", { date: new Date(record.nextServiceDate).toLocaleDateString() }, "Next service: {date}")}
                             </span>
                           </>
                         )}
@@ -919,7 +946,7 @@ export function HostOperationsClient({
                           <>
                             <span>·</span>
                             <span className="font-medium text-zinc-900">
-                              Cost: {money(record.actualExpenseCents, record.currency || currency)}
+                              {t("host_ops_cost_prefix", { amount: money(record.actualExpenseCents, record.currency || currency) }, "Cost: {amount}")}
                             </span>
                           </>
                         )}
@@ -927,7 +954,7 @@ export function HostOperationsClient({
                           <>
                             <span>·</span>
                             <span>
-                              Meter: {record.usageReading} {record.usageUnit || "units"}
+                              {t("host_ops_meter_val", { reading: record.usageReading, unit: record.usageUnit || t("host_ops_units_fallback", "units") }, "Meter: {reading} {unit}")}
                             </span>
                           </>
                         )}
@@ -951,7 +978,7 @@ export function HostOperationsClient({
                               disabled={saving !== null}
                               className="rounded-lg border border-zinc-200 px-2.5 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 transition"
                             >
-                              Start
+                              {t("host_ops_btn_start", "Start")}
                             </button>
                           )}
                           <button
@@ -967,7 +994,7 @@ export function HostOperationsClient({
                             disabled={saving !== null}
                             className="rounded-lg bg-zinc-950 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-zinc-800 transition"
                           >
-                            Complete
+                            {t("host_ops_btn_complete", "Complete")}
                           </button>
                           <button
                             type="button"
@@ -975,7 +1002,7 @@ export function HostOperationsClient({
                             disabled={saving !== null}
                             className="rounded-lg border border-zinc-200 px-2.5 py-1.5 text-xs font-medium text-zinc-500 hover:text-zinc-800 transition"
                           >
-                            Cancel
+                            {t("host_cancel", "Cancel")}
                           </button>
                         </>
                       )}
@@ -994,7 +1021,7 @@ export function HostOperationsClient({
                           disabled={saving !== null}
                           className="rounded-lg border border-zinc-200 px-2.5 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 transition"
                         >
-                          Edit cost
+                          {t("host_ops_btn_edit_cost", "Edit cost")}
                         </button>
                       )}
 
@@ -1003,7 +1030,7 @@ export function HostOperationsClient({
                         onClick={() => void deleteMaintenanceRecord(record.id)}
                         disabled={saving !== null}
                         className="rounded-lg p-1.5 text-xs text-zinc-400 hover:text-rose-600 transition"
-                        aria-label="Delete maintenance record"
+                        aria-label={t("host_ops_delete_maint_aria", "Delete maintenance record")}
                       >
                         <svg className="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
                           <polyline points="3 6 5 6 21 6" />
@@ -1016,7 +1043,7 @@ export function HostOperationsClient({
               })
             ) : (
               <div className="py-10 text-center text-xs text-zinc-500 font-normal">
-                <p>No maintenance records found in this view.</p>
+                <p>{t("host_ops_maint_empty", "No maintenance records found in this view.")}</p>
                 <p className="mt-1 text-[11px] text-zinc-400">
                   {data.maintenance.message}
                 </p>
@@ -1027,14 +1054,14 @@ export function HostOperationsClient({
 
         {/* Right: Add Maintenance Record Form */}
         <form onSubmit={createMaintenanceRecord} className="rounded-3xl border border-zinc-200/80 bg-zinc-50/80 p-5 sm:p-6 shadow-2xs">
-          <p className="text-[11px] font-medium uppercase tracking-wider text-amber-800">Preventative maintenance</p>
-          <h2 className="mt-0.5 text-lg font-medium text-zinc-950">Add maintenance record</h2>
+          <p className="text-[11px] font-medium uppercase tracking-wider text-amber-800">{t("host_ops_prev_maint_eyebrow", "Preventative maintenance")}</p>
+          <h2 className="mt-0.5 text-lg font-medium text-zinc-950">{t("host_ops_add_maint_title", "Add maintenance record")}</h2>
 
           <div className="mt-4 space-y-3">
             <div>
-              <label className="block text-xs font-medium text-zinc-700">Property</label>
+              <label className="block text-xs font-medium text-zinc-700">{t("host_dash_sr_property", "Property")}</label>
               <select
-                aria-label="Select property for maintenance record"
+                aria-label={t("host_ops_select_prop_maint_aria", "Select property for maintenance record")}
                 value={maintListingId}
                 onChange={(e) => setMaintListingId(e.target.value)}
                 className="mt-1 w-full rounded-xl border border-zinc-300 bg-white px-3 py-2 text-xs font-normal"
@@ -1048,29 +1075,29 @@ export function HostOperationsClient({
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-zinc-700">Service title *</label>
+              <label className="block text-xs font-medium text-zinc-700">{t("host_ops_service_title_label", "Service title *")}</label>
               <input
                 value={maintenanceTitle}
                 onChange={(e) => setMaintenanceTitle(e.target.value)}
-                placeholder="e.g. AC service & coolant refill"
+                placeholder={t("host_ops_service_title_ph", "e.g. AC service & coolant refill")}
                 required
                 className="mt-1 w-full rounded-xl border border-zinc-300 bg-white px-3 py-2 text-xs font-normal"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-zinc-700">Equipment / Asset reference</label>
+              <label className="block text-xs font-medium text-zinc-700">{t("host_ops_equip_label", "Equipment / Asset reference")}</label>
               <input
                 value={maintenanceEquipment}
                 onChange={(e) => setMaintenanceEquipment(e.target.value)}
-                placeholder="e.g. Living Room AC, Water Heater"
+                placeholder={t("host_ops_equip_ph", "e.g. Living Room AC, Water Heater")}
                 className="mt-1 w-full rounded-xl border border-zinc-300 bg-white px-3 py-2 text-xs font-normal"
               />
             </div>
 
             <div className="grid grid-cols-2 gap-2">
               <div>
-                <label className="block text-xs font-medium text-zinc-700">Service date</label>
+                <label className="block text-xs font-medium text-zinc-700">{t("host_ops_service_date_label", "Service date")}</label>
                 <input
                   type="date"
                   value={maintenanceServiceDate}
@@ -1079,7 +1106,7 @@ export function HostOperationsClient({
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-zinc-700">Next service due</label>
+                <label className="block text-xs font-medium text-zinc-700">{t("host_ops_next_service_label", "Next service due")}</label>
                 <input
                   type="date"
                   value={maintenanceNextServiceDate}
@@ -1091,7 +1118,7 @@ export function HostOperationsClient({
 
             <div>
               <label className="block text-xs font-medium text-zinc-700">
-                Service cost ({currency}) (optional)
+                {t("host_ops_maint_cost_label", { currency }, "Service cost ({currency}) (optional)")}
               </label>
               <input
                 type="number"
@@ -1099,44 +1126,44 @@ export function HostOperationsClient({
                 min="0"
                 value={maintenanceCostSAR}
                 onChange={(e) => setMaintenanceCostSAR(e.target.value)}
-                placeholder="e.g. 350"
+                placeholder={t("host_ops_maint_cost_ph", "e.g. 350")}
                 className="mt-1 w-full rounded-xl border border-zinc-300 bg-white px-3 py-2 text-xs font-normal"
               />
               <span className="mt-0.5 text-[10px] text-zinc-400 font-normal block">
-                Recorded maintenance costs automatically sync into Dashboard Plus operating expenses.
+                {t("host_ops_maint_cost_hint", "Recorded maintenance costs automatically sync into Dashboard Plus operating expenses.")}
               </span>
             </div>
 
             <div className="grid grid-cols-2 gap-2">
               <div>
-                <label className="block text-xs font-medium text-zinc-700">Meter / Usage reading</label>
+                <label className="block text-xs font-medium text-zinc-700">{t("host_ops_meter_label", "Meter / Usage reading")}</label>
                 <input
                   type="number"
                   min="0"
                   value={maintenanceUsageReading}
                   onChange={(e) => setMaintenanceUsageReading(e.target.value)}
-                  placeholder="e.g. 2400"
+                  placeholder={t("host_ops_meter_ph", "e.g. 2400")}
                   className="mt-1 w-full rounded-xl border border-zinc-300 bg-white px-3 py-2 text-xs font-normal"
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-zinc-700">Unit</label>
+                <label className="block text-xs font-medium text-zinc-700">{t("host_ops_unit_label", "Unit")}</label>
                 <input
                   value={maintenanceUsageUnit}
                   onChange={(e) => setMaintenanceUsageUnit(e.target.value)}
-                  placeholder="e.g. hours, cycles"
+                  placeholder={t("host_ops_unit_ph", "e.g. hours, cycles")}
                   className="mt-1 w-full rounded-xl border border-zinc-300 bg-white px-3 py-2 text-xs font-normal"
                 />
               </div>
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-zinc-700">Notes (optional)</label>
+              <label className="block text-xs font-medium text-zinc-700">{t("host_ops_notes_label", "Notes (optional)")}</label>
               <textarea
                 value={maintenanceNotes}
                 onChange={(e) => setMaintenanceNotes(e.target.value)}
                 rows={2}
-                placeholder="Technician details, invoice number, warranty notes..."
+                placeholder={t("host_ops_maint_notes_ph", "Technician details, invoice number, warranty notes...")}
                 className="mt-1 w-full rounded-xl border border-zinc-300 bg-white px-3 py-2 text-xs font-normal"
               />
             </div>
@@ -1146,7 +1173,9 @@ export function HostOperationsClient({
               disabled={saving !== null}
               className="mt-2 w-full rounded-xl bg-zinc-950 px-4 py-2.5 text-xs font-medium text-white hover:bg-zinc-800 disabled:opacity-50 transition"
             >
-              {saving === "MAINTENANCE" ? "Creating record…" : "Create maintenance record"}
+              {saving === "MAINTENANCE"
+                ? t("host_ops_creating_record", "Creating record…")
+                : t("host_ops_create_maint_btn", "Create maintenance record")}
             </button>
           </div>
         </form>
@@ -1161,17 +1190,19 @@ export function HostOperationsClient({
           >
             <div>
               <p className="text-[11px] font-medium uppercase tracking-wider text-amber-800">
-                {completionModal.type === "CLEANING" ? "Turnover Completion" : "Maintenance Completion"}
+                {completionModal.type === "CLEANING"
+                  ? t("host_ops_modal_turnover_comp", "Turnover Completion")
+                  : t("host_ops_modal_maint_comp", "Maintenance Completion")}
               </p>
               <h3 className="mt-1 text-base font-medium text-zinc-950">{completionModal.title}</h3>
               <p className="mt-1 text-xs text-zinc-500 font-normal">
-                Confirm completion and record the actual expense paid. This expense will flow directly into your Dashboard Plus operating costs.
+                {t("host_ops_modal_comp_desc", "Confirm completion and record the actual expense paid. This expense will flow directly into your Dashboard Plus operating costs.")}
               </p>
             </div>
 
             <div>
               <label className="block text-xs font-medium text-zinc-700">
-                Actual expense amount ({currency})
+                {t("host_ops_modal_expense_label", { currency }, "Actual expense amount ({currency})")}
               </label>
               <input
                 type="number"
@@ -1179,7 +1210,7 @@ export function HostOperationsClient({
                 min="0"
                 value={completionModal.costSAR}
                 onChange={(e) => setCompletionModal({ ...completionModal, costSAR: e.target.value })}
-                placeholder="e.g. 150 (leave empty or 0 if no direct expense)"
+                placeholder={t("host_ops_modal_expense_ph", "e.g. 150 (leave empty or 0 if no direct expense)")}
                 className="mt-1.5 w-full rounded-xl border border-zinc-300 bg-white px-3 py-2 text-sm font-normal focus:border-zinc-950 focus:outline-hidden"
               />
             </div>
@@ -1190,14 +1221,16 @@ export function HostOperationsClient({
                 onClick={() => setCompletionModal(null)}
                 className="rounded-xl border border-zinc-200 px-4 py-2 text-xs font-medium text-zinc-700 hover:bg-zinc-50 transition"
               >
-                Cancel
+                {t("host_cancel", "Cancel")}
               </button>
               <button
                 type="submit"
                 disabled={saving !== null}
                 className="rounded-xl bg-zinc-950 px-4 py-2 text-xs font-medium text-white hover:bg-zinc-800 transition disabled:opacity-50"
               >
-                {saving === "UPDATING" ? "Saving…" : "Save & Complete"}
+                {saving === "UPDATING"
+                  ? t("host_license_btn_saving", "Saving…")
+                  : t("host_ops_modal_save_complete", "Save & Complete")}
               </button>
             </div>
           </form>

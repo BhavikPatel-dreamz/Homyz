@@ -1,13 +1,17 @@
+"use client";
+
 import React from "react";
+import { useLanguage } from "@/lib/i18n/language-context";
 
 export default function BookingDetailsLoading() {
+  const { t } = useLanguage();
   return (
     // The protected shell already supplies the page container. Adding a second
     // max-width here made the fallback substantially narrower than the page it
     // replaces, which caused a visible horizontal layout shift on load.
     <div
       aria-busy="true"
-      aria-label="Loading reservation details"
+      aria-label={t("booking_details_loading_aria", "Loading reservation details")}
       className="w-full pb-16 pt-4 text-[#1F1F1F] animate-pulse"
     >
       {/* Back button skeleton */}

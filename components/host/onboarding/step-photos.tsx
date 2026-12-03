@@ -174,7 +174,7 @@ export function StepPhotos({
               <div data-aos="fade-up" data-aos-delay="200" className="w-full max-w-xl sm:h-[446px] h-[338px] rounded-3xl border-2 border-[#1F1F1F] bg-[#F3F4F5] flex flex-col items-center justify-center p-6 text-center shadow-xs">
                 {/* Cute Camera Icon Illustration */}
                 <div className="w-20 h-20 mb-4 flex items-center justify-center relative">
-                  <Image src="/images/icons/camera-icon.svg" alt="camera-icon.svg" width={90} height={90} />
+                  <Image src="/images/icons/camera-icon.svg" alt="" width={90} height={90} />
                 </div>
 
                 {/* Add Photos Action Button */}
@@ -196,7 +196,7 @@ export function StepPhotos({
                       className={`relative overflow-hidden rounded-xl border border-[#1F1F1F]/30 bg-[#F3F4F5] group aspect-square ${idx === 0 ? "col-span-2 sm:row-span-2" : ""
                         }`}
                     >
-                      <img src={url} alt={`Upload ${idx + 1}`} className="w-full h-full object-cover" />
+                      <img src={url} alt={t("host_photo_upload_alt", { num: idx + 1 }, `Upload ${idx + 1}`)} className="w-full h-full object-cover" />
                       <button
                         type="button"
                         onClick={() => handleRemovePhoto(idx)}
@@ -220,6 +220,7 @@ export function StepPhotos({
                 <button
                   type="button"
                   onClick={() => !isUploading && setIsModalOpen(false)}
+                  aria-label={t("host_close", "Close")}
                   className="absolute top-5 right-5 text-[#1F1F1F] hover:text-zinc-700 transition-colors cursor-pointer"
                 >
                   <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -251,7 +252,7 @@ export function StepPhotos({
                     /* Empty Dropzone State */
                     <div className="flex flex-col items-center">
                       <div className="w-16 h-16 rounded-full bg-[#FCDF9C] flex items-center justify-center mb-3 text-[#1F1F1F] shadow-2xs border border-[#1F1F1F]">
-                        <Image src="/images/icons/upload-icon.svg" alt="upload-icon.svg" width={24} height={24} />
+                        <Image src="/images/icons/upload-icon.svg" alt="" width={24} height={24} />
                       </div>
                       <span className="text-base font-normal text-black">{t("host_drop_files_here")}</span>
                     </div>
@@ -267,13 +268,14 @@ export function StepPhotos({
                           >
                             {url && (
                               <>
-                                <img src={url} alt={`Preview ${idx + 1}`} className="w-full h-full object-cover" />
+                                <img src={url} alt={t("host_photo_preview_alt", { num: idx + 1 }, `Preview ${idx + 1}`)} className="w-full h-full object-cover" />
                                 <button
                                   type="button"
                                   onClick={(e) => {
                                     e.stopPropagation();
                                     handleRemoveModalPreview(idx);
                                   }}
+                                  aria-label={t("host_remove_photo_title", "Remove photo")}
                                   className="absolute top-1 right-1 w-5 h-5 rounded-full bg-black/60 text-white flex items-center justify-center text-[10px] font-medium"
                                 >
                                   ✕

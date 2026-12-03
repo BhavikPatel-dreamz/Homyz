@@ -100,6 +100,19 @@ const REQUIRED_SAFETY_RESPONSES = [
   "WEAPONS",
 ] as const;
 
+// Listing state has already been committed when these notices are emitted.
+// A notification/outbox outage must not make a successful listing action look
+// like it failed to the actor.
+async function notifyListingHost(
+  input: Parameters<typeof notificationService.create>[0],
+): Promise<void> {
+  try {
+    await notificationService.create(input);
+  } catch (error) {
+    console.warn("[listing.service] Listing notification was not queued:", error);
+  }
+}
+
 // These fields are part of the listing a reviewer approves. Availability-only
 // changes deliberately do not interrupt a live listing.
 const REAPPROVAL_FIELDS = new Set<keyof UpdateListingInput>([
@@ -1659,9 +1672,13 @@ async function getEditorWorkspaceListing(id: string) {
         orderBy: { invitedAt: "desc" },
         include: { user: { select: { id: true, name: true, image: true } } },
       },
-      bookings: {
-        where: { status: BookingStatus.CONFIRMED },
-        select: { id: true },
+      // The editor only displays the number of confirmed bookings. Fetching
+      // every booking ID here made opening a mature listing increasingly
+      // expensive and delayed the entire editor shell.
+      _count: {
+        select: {
+          bookings: { where: { status: BookingStatus.CONFIRMED } },
+        },
       },
     },
   });
@@ -2454,6 +2471,18 @@ async function submitForReview(actor: AuthUser, id: string): Promise<ListingDTO>
     metadata: { listingId: id },
   });
 
+  await notifyListingHost({
+    userId: existing.hostId,
+    type: NotificationType.SYSTEM,
+    title: "Listing submitted for review",
+    message: `Your listing “${updated.title}” was submitted for review. We'll notify you when a decision is available.`,
+    entityId: id,
+    entityType: "listing_submitted",
+    link: `/host/listings/${id}`,
+    metadata: { event: "LISTING_SUBMITTED", listingId: id, role: "host" },
+    deduplicationKey: `listing-submitted-host:${id}:${updated.submittedAt?.getTime() || "v1"}`,
+  });
+
   return toListingDTO(updated);
 }
 
@@ -2573,6 +2602,18 @@ async function publishListing(actor: AuthUser, id: string): Promise<ListingDTO> 
       },
     });
 
+    await notifyListingHost({
+      userId: existing.hostId,
+      type: NotificationType.SYSTEM,
+      title: "Listing published",
+      message: `Your listing “${updated.title}” is now published and available to guests.`,
+      entityId: id,
+      entityType: "listing_published",
+      link: `/host/listings/${id}`,
+      metadata: { event: "LISTING_PUBLISHED", listingId: id, role: "host" },
+      deduplicationKey: `listing-published:${id}:${updated.approvedAt?.getTime() || "v1"}`,
+    });
+
     return toListingDTO(updated);
   }
 
@@ -2606,6 +2647,18 @@ async function unpublishListing(actor: AuthUser, id: string): Promise<ListingDTO
     resourceType: "Listing",
     resourceId: id,
     description: `Host unpublished listing "${updated.title}"`,
+  });
+
+  await notifyListingHost({
+    userId: existing.hostId,
+    type: NotificationType.SYSTEM,
+    title: "Listing unpublished",
+    message: `Your listing “${updated.title}” is no longer visible to guests.`,
+    entityId: id,
+    entityType: "listing_unpublished",
+    link: `/host/listings/${id}`,
+    metadata: { event: "LISTING_UNPUBLISHED", listingId: id, role: "host" },
+    deduplicationKey: `listing-unpublished:${id}:${updated.updatedAt.getTime()}`,
   });
 
   return toListingDTO(updated);
@@ -2670,6 +2723,18 @@ async function approveListingByAdmin(actor: AuthUser, id: string): Promise<Listi
     description: `Approved listing "${updated.title}" (${updated.id}). Status is now ACTIVE.`,
   });
 
+  await notifyListingHost({
+    userId: existing.hostId,
+    type: NotificationType.SYSTEM,
+    title: "Listing approved and published",
+    message: `Great news — “${updated.title}” was approved and is now visible to guests.`,
+    entityId: id,
+    entityType: "listing_approved",
+    link: `/host/listings/${id}`,
+    metadata: { event: "LISTING_APPROVED", listingId: id, role: "host" },
+    deduplicationKey: `listing-approved:${id}:${updated.approvedAt?.getTime() || "v1"}`,
+  });
+
   return toListingDTO(updated);
 }
 
@@ -2707,6 +2772,18 @@ async function requestChangesByAdmin(
     resourceId: id,
     description: `Requested changes on listing "${updated.title}" (${updated.id})`,
     metadata: { requestedChanges },
+  });
+
+  await notifyListingHost({
+    userId: existing.hostId,
+    type: NotificationType.SYSTEM,
+    title: "Changes requested for your listing",
+    message: `An administrator requested updates to “${updated.title}”. Review the requested changes and resubmit when ready.`,
+    entityId: id,
+    entityType: "listing_changes_requested",
+    link: `/host/listings/${id}`,
+    metadata: { event: "LISTING_CHANGES_REQUESTED", listingId: id, role: "host" },
+    deduplicationKey: `listing-changes-requested:${id}:${updated.updatedAt.getTime()}`,
   });
 
   return toListingDTO(updated);
@@ -2748,6 +2825,18 @@ async function rejectListingByAdmin(
     resourceId: id,
     description: `Rejected listing "${updated.title}" (${updated.id}): ${reason}`,
     metadata: { rejectionReason: reason },
+  });
+
+  await notifyListingHost({
+    userId: existing.hostId,
+    type: NotificationType.SYSTEM,
+    title: "Listing was not approved",
+    message: `“${updated.title}” was not approved. Review the feedback and update your listing before submitting it again.`,
+    entityId: id,
+    entityType: "listing_rejected",
+    link: `/host/listings/${id}`,
+    metadata: { event: "LISTING_REJECTED", listingId: id, role: "host" },
+    deduplicationKey: `listing-rejected:${id}:${updated.updatedAt.getTime()}`,
   });
 
   return toListingDTO(updated);

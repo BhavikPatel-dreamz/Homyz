@@ -407,6 +407,7 @@ export function CancellationPolicyView({
               </div>
               <button
                 type="button"
+                aria-label={t("host_safety_close") || "Close"}
                 onClick={() => {
                   setDraftShortPolicy(cancellationPolicy || "FLEXIBLE");
                   setIsShortTermModalOpen(false);
@@ -510,6 +511,7 @@ export function CancellationPolicyView({
               </div>
               <button
                 type="button"
+                aria-label={t("host_safety_close") || "Close"}
                 onClick={() => {
                   setDraftLongPolicy(longTermCancellationPolicy || "FIRM");
                   setIsLongTermModalOpen(false);
@@ -607,6 +609,7 @@ export function CancellationPolicyView({
               </h3>
               <button
                 type="button"
+                aria-label={t("host_safety_close") || "Close"}
                 onClick={() => setInfoModalTopic(null)}
                 className="w-8 h-8 rounded-full bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 flex items-center justify-center text-xs font-medium text-zinc-600 dark:text-zinc-300 transition-colors cursor-pointer"
               >
@@ -641,6 +644,7 @@ export function CancellationPolicyView({
               </h3>
               <button
                 type="button"
+                aria-label={t("host_safety_close") || "Close"}
                 onClick={() => setIsLearnMoreOpen(false)}
                 className="w-8 h-8 rounded-full bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 flex items-center justify-center text-xs font-medium text-zinc-600 dark:text-zinc-300 transition-colors cursor-pointer"
               >
@@ -686,6 +690,7 @@ export function CancellationPolicyView({
               </h3>
               <button
                 type="button"
+                aria-label={t("host_safety_close") || "Close"}
                 onClick={() => setIsHelpCentreOpen(false)}
                 className="w-8 h-8 rounded-full bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 flex items-center justify-center text-xs font-medium text-zinc-600 dark:text-zinc-300 transition-colors cursor-pointer"
               >

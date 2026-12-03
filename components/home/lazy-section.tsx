@@ -7,6 +7,7 @@ import { PropertyCardData } from "./property-card";
 import type { HomepageProperty, HomepageSection } from "@/services/homepage.service";
 import type { SearchContext } from "@/lib/location/search-context";
 import { buildListingDetailUrl, type PersistedSearchContext } from "@/lib/storage/client-history";
+import { useLanguage } from "@/lib/i18n/language-context";
 
 // Module-level in-memory cache to prevent refetching when scrolling back and forth
 const sectionDataCache = new Map<
@@ -179,6 +180,7 @@ function ProgressivePropertySection({
   activeContext?: SearchContext | PersistedSearchContext | null;
   canFavorite?: boolean;
 }) {
+  const { t } = useLanguage();
   const cached = sectionDataCache.get(section.id);
   const hasInitialCards = Boolean((initialCards && initialCards.length > 0) || (cached && cached.cards.length > 0));
 
@@ -326,13 +328,15 @@ function ProgressivePropertySection({
     return (
       <div ref={containerRef} className="rounded-2xl border border-zinc-200 bg-zinc-50/70 p-6 sm:p-8 text-center my-4">
         <h3 className="text-base font-medium text-[#1f1f1f]">{section.title}</h3>
-        <p className="mt-1 text-xs text-[#727272]">Unable to load properties for this collection.</p>
+        <p className="mt-1 text-xs text-[#727272]">
+          {t("home_section_load_error", "Unable to load properties for this collection.")}
+        </p>
         <button
           type="button"
           onClick={() => fetchSectionPage(1, false)}
           className="mt-3 inline-flex items-center rounded-full bg-zinc-900 px-5 py-2 text-xs font-medium text-white hover:bg-zinc-800 transition-colors cursor-pointer"
         >
-          Try again
+          {t("listing_detail_try_again", "Try again")}
         </button>
       </div>
     );

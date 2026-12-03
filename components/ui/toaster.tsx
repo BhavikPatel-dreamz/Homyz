@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState, useRef } from "react";
+import { useLanguage } from "@/lib/i18n/language-context";
 import { toastManager, ToastItem } from "./toast";
 
 export interface ToasterProps {
@@ -14,6 +15,7 @@ export interface ToasterProps {
 }
 
 export function Toaster({ position = "top-right" }: ToasterProps) {
+  const { t } = useLanguage();
   const [toasts, setToasts] = useState<ToastItem[]>([]);
 
   useEffect(() => {
@@ -33,7 +35,7 @@ export function Toaster({ position = "top-right" }: ToasterProps) {
 
   return (
     <div
-      aria-label="Notifications"
+      aria-label={t("header_notifications", "Notifications")}
       className={`fixed z-[99999] flex flex-col gap-3 max-w-sm w-full pointer-events-none px-4 sm:px-0 ${positionClasses[position]}`}
     >
       {toasts.map((item) => (
@@ -44,6 +46,7 @@ export function Toaster({ position = "top-right" }: ToasterProps) {
 }
 
 function ToastCard({ item }: { item: ToastItem }) {
+  const { t } = useLanguage();
   const [isLeaving, setIsLeaving] = useState(false);
   const [isPaused, setIsPaused] = useState(false);
   const timerRef = useRef<NodeJS.Timeout | null>(null);
@@ -151,7 +154,7 @@ function ToastCard({ item }: { item: ToastItem }) {
         <button
           type="button"
           onClick={handleDismiss}
-          aria-label="Close notification"
+          aria-label={t("ui_toast_close_aria", "Close notification")}
           className="text-[#727272] hover:text-zinc-700 dark:hover:text-zinc-200 p-1 rounded-lg transition-colors text-xs font-medium shrink-0 cursor-pointer"
         >
           ✕

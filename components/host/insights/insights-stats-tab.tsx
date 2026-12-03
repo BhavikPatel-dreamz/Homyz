@@ -4,6 +4,7 @@ import React from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import type { HostInsightsData } from "@/services/host-insights.service";
+import { useLanguage } from "@/lib/i18n/language-context";
 
 interface InsightsStatsTabProps {
   data: HostInsightsData["stats"];
@@ -19,6 +20,7 @@ const formatCurrency = (cents: number | null, currency = "SAR") =>
     : new Intl.NumberFormat("en-US", { style: "currency", currency, maximumFractionDigits: 0 }).format(cents / 100);
 
 export function InsightsStatsTab({ data, entitlements, periodLabel }: InsightsStatsTabProps) {
+  const { t } = useLanguage();
   const { performance, quality, analyticsLimitations, quickStats, chartComparison, earnings } = data;
   const searchParams = useSearchParams();
   const withFilters = (href: string) => {
@@ -34,111 +36,126 @@ export function InsightsStatsTab({ data, entitlements, periodLabel }: InsightsSt
       : {
           value: quickStats.listingViews.toLocaleString(),
           detail: analyticsLimitations.pageViews.trackingStartedAt
-            ? `Observed since ${new Date(analyticsLimitations.pageViews.trackingStartedAt).toLocaleDateString()}`
-            : "Observed listing traffic",
+            ? t("host_insights_stats_observed_since", { date: new Date(analyticsLimitations.pageViews.trackingStartedAt).toLocaleDateString() }, "Observed since {date}")
+            : t("host_insights_stats_observed_traffic", "Observed listing traffic"),
         };
   const quickStatsCards = [
     {
-      label: "Occupancy",
+      label: t("host_dash_kpi_occupancy", "Occupancy"),
       value: `${performance.occupancyRatePercentage}%`,
-      detail: `${performance.bookedNights} booked of ${performance.totalBookableNights} bookable nights`,
+      detail: t("host_insights_stats_booked_of", { booked: performance.bookedNights, total: performance.totalBookableNights }, "{booked} booked of {total} bookable nights"),
       href: "/host/insights/stats/occupancy",
     },
     {
-      label: "Bookings",
+      label: t("profile_notif_filter_bookings", "Bookings"),
       value: `${quickStats.confirmedBookingsCount}`,
-      detail: `Confirmed stays starting in ${periodLabel}`,
+      detail: t("host_insights_stats_confirmed_starting", { periodLabel }, "Confirmed stays starting in {periodLabel}"),
       href: "/host/insights/stats/bookings",
     },
     {
-      label: "Average stay",
-      value: performance.completedStaysCount ? `${performance.averageStayNights} nights` : "—",
+      label: t("host_insights_stats_avg_stay", "Average stay"),
+      value: performance.completedStaysCount
+        ? t("host_insights_stats_nights_val", { count: performance.averageStayNights }, "{count} nights")
+        : "—",
       detail: performance.completedStaysCount
-        ? `${performance.completedStaysCount} completed stays in period`
-        : "No completed stays in this period",
+        ? t("host_insights_stats_completed_stays_period", { count: performance.completedStaysCount }, "{count} completed stays in period")
+        : t("host_insights_stats_no_completed_stays", "No completed stays in this period"),
       href: "/host/insights/stats/stay-length",
     },
     {
-      label: "Response rate",
+      label: t("host_insights_stats_response_rate", "Response rate"),
       value: quickStats.responseRatePercentage === null ? "—" : `${quickStats.responseRatePercentage}%`,
       detail:
         quickStats.responseRatePercentage === null
-          ? "No qualifying inquiries for this period"
-          : `${quickStats.responseInquiryCount} qualifying inquiries`,
+          ? t("host_insights_stats_no_inquiries", "No qualifying inquiries for this period")
+          : t("host_insights_stats_qualifying_inquiries", { count: quickStats.responseInquiryCount }, "{count} qualifying inquiries"),
       href: "/host/insights/stats/response-rate",
     },
     {
-      label: "Listing views",
+      label: t("host_insights_stats_listing_views", "Listing views"),
       value: viewsTelemetry.value,
       detail: viewsTelemetry.detail,
       href: "/host/insights/listing-performance",
     },
     {
-      label: "Booking conversion",
+      label: t("host_insights_stats_booking_conversion", "Booking conversion"),
       value:
         analyticsLimitations.conversionRate.percentage === null
           ? "—"
           : `${analyticsLimitations.conversionRate.percentage}%`,
       detail:
         analyticsLimitations.conversionRate.status === "ACTIVE"
-          ? `${analyticsLimitations.conversionRate.attributedConfirmedBookings} attributed confirmed booking${
-              analyticsLimitations.conversionRate.attributedConfirmedBookings === 1 ? "" : "s"
-            } from ${analyticsLimitations.pageViews.count} listing view${
-              analyticsLimitations.pageViews.count === 1 ? "" : "s"
-            }`
+          ? t(
+              "host_insights_stats_conversion_detail",
+              {
+                bookings: analyticsLimitations.conversionRate.attributedConfirmedBookings ?? 0,
+                bookingWord:
+                  analyticsLimitations.conversionRate.attributedConfirmedBookings === 1
+                    ? t("host_insights_stats_attributed_booking_single", "attributed confirmed booking")
+                    : t("host_insights_stats_attributed_booking_plural", "attributed confirmed bookings"),
+                views: analyticsLimitations.pageViews.count ?? 0,
+                viewWord:
+                  analyticsLimitations.pageViews.count === 1
+                    ? t("host_insights_stats_listing_view_single", "listing view")
+                    : t("host_insights_stats_listing_view_plural", "listing views"),
+              },
+              "{bookings} {bookingWord} from {views} {viewWord}",
+            )
           : analyticsLimitations.conversionRate.message,
       href: "/host/insights/listing-performance",
     },
   ];
   const detailCards = [
     {
-      title: "Overall rating",
+      title: t("host_insights_stats_overall_rating", "Overall rating"),
       value: quickStats.overallRating === null ? "—" : `${quickStats.overallRating.toFixed(2)} ★`,
-      detail: quickStats.totalReviewsCount ? "Eligible published guest rating" : "No eligible reviews yet",
+      detail: quickStats.totalReviewsCount
+        ? t("host_insights_stats_eligible_rating", "Eligible published guest rating")
+        : t("host_insights_stats_no_eligible_reviews", "No eligible reviews yet"),
       href: reviewsHref,
     },
     {
-      title: "Total reviews",
+      title: t("host_insights_stats_total_reviews", "Total reviews"),
       value: `${quickStats.totalReviewsCount}`,
-      detail: "Eligible published guest reviews",
+      detail: t("host_insights_stats_eligible_reviews", "Eligible published guest reviews"),
       href: reviewsHref,
     },
     {
-      title: "Net earnings",
+      title: t("host_insights_stats_net_earnings", "Net earnings"),
       value: formatCurrency(earnings.netEarningsCents, performance.currency),
-      detail: `Realized in ${periodLabel}`,
+      detail: t("host_insights_stats_realized_in", { periodLabel }, "Realized in {periodLabel}"),
       href: "/host/insights/stats/earnings",
     },
     {
-      title: "Average nightly rate",
+      title: t("host_insights_stats_avg_nightly_rate", "Average nightly rate"),
       value: formatCurrency(performance.averageDailyRateCents, performance.currency),
-      detail: `Net realized per booked night in ${periodLabel}`,
+      detail: t("host_insights_stats_net_realized_night", { periodLabel }, "Net realized per booked night in {periodLabel}"),
       href: "/host/insights/stats/rates",
     },
     {
-      title: "Average booking value",
+      title: t("host_insights_stats_avg_booking_value", "Average booking value"),
       value: formatCurrency(performance.averageBookingValueCents, performance.currency),
-      detail: "Net payout per eligible completed stay",
+      detail: t("host_insights_stats_net_payout_stay", "Net payout per eligible completed stay"),
       href: "/host/insights/stats/rates",
     },
     {
-      title: "Host cancellation rate",
+      title: t("host_insights_stats_host_cancel_rate", "Host cancellation rate"),
       value: `${quality.hostCancellationRatePercentage}%`,
-      detail: `${quality.totalCancelledCount} host cancellations across all-time records`,
+      detail: t("host_insights_stats_total_cancelled", { count: quality.totalCancelledCount }, "{count} host cancellations across all-time records"),
       href: "/host/insights/stats/cancellations",
     },
     {
-      title: "Response time",
+      title: t("host_insights_stats_response_time", "Response time"),
       value:
         quality.averageResponseTimeMinutes === null
           ? "—"
           : quality.averageResponseTimeMinutes < 60
-            ? `${quality.averageResponseTimeMinutes} min`
-            : `${Math.round(quality.averageResponseTimeMinutes / 60)} hr`,
+            ? `${quality.averageResponseTimeMinutes} ${t("host_dash_time_min", "min")}`
+            : `${Math.round(quality.averageResponseTimeMinutes / 60)} ${t("host_insights_stats_hr_unit", "hr")}`,
       detail:
         quality.averageResponseTimeMinutes === null
-          ? "No qualifying inquiries for this period"
-          : "First response to guest inquiries",
+          ? t("host_insights_stats_no_inquiries", "No qualifying inquiries for this period")
+          : t("host_insights_stats_first_response", "First response to guest inquiries"),
       href: "/host/insights/stats/response-rate",
     },
   ];
@@ -149,8 +166,8 @@ export function InsightsStatsTab({ data, entitlements, periodLabel }: InsightsSt
       <section>
         <div className="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between border-b border-[#E5E5E5] pb-4">
           <div>
-            <p className="text-xs sm:text-sm font-normal text-[#727272]">Performance overview</p>
-            <h2 className="mt-1 text-xl sm:text-2xl font-medium tracking-tight text-[#1F1F1F]">Your hosting at a glance</h2>
+            <p className="text-xs sm:text-sm font-normal text-[#727272]">{t("host_dash_header_title", "Performance overview")}</p>
+            <h2 className="mt-1 text-xl sm:text-2xl font-medium tracking-tight text-[#1F1F1F]">{t("host_insights_stats_glance_title", "Your hosting at a glance")}</h2>
           </div>
           <span className="text-xs font-normal text-[#727272]">{periodLabel}</span>
         </div>
@@ -165,10 +182,10 @@ export function InsightsStatsTab({ data, entitlements, periodLabel }: InsightsSt
       <section>
         <div className="flex flex-col gap-2 border-b border-[#E5E5E5] pb-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <p className="text-xs sm:text-sm font-normal text-[#727272]">Performance charts</p>
-            <h2 className="mt-1 text-xl sm:text-2xl font-medium tracking-tight text-[#1F1F1F]">Hosting Performance</h2>
+            <p className="text-xs sm:text-sm font-normal text-[#727272]">{t("host_insights_stats_charts_eyebrow", "Performance charts")}</p>
+            <h2 className="mt-1 text-xl sm:text-2xl font-medium tracking-tight text-[#1F1F1F]">{t("host_insights_stats_charts_title", "Hosting Performance")}</h2>
             <p className="mt-1 text-xs text-[#727272]">
-              Current period compared with the last. Select a chart to open its detailed metric.
+              {t("host_insights_stats_charts_desc", "Current period compared with the last. Select a chart to open its detailed metric.")}
             </p>
           </div>
           <div className="inline-flex self-start sm:self-auto items-center gap-1.5 rounded-full border border-[#EDEDED] bg-white px-3 py-1 text-xs font-medium text-[#727272] shadow-2xs">
@@ -178,26 +195,26 @@ export function InsightsStatsTab({ data, entitlements, periodLabel }: InsightsSt
         </div>
         <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <ComparisonChart
-            title="Occupancy"
+            title={t("host_dash_kpi_occupancy", "Occupancy")}
             unit="%"
             current={chartComparison.occupancy.current}
             previous={chartComparison.occupancy.previous}
-            detail={`${chartComparison.occupancy.bookedNights} booked · ${chartComparison.occupancy.availableNights} available nights`}
+            detail={t("host_insights_stats_chart_occ_detail", { booked: chartComparison.occupancy.bookedNights, available: chartComparison.occupancy.availableNights }, "{booked} booked · {available} available nights")}
             href={withFilters("/host/insights/stats/occupancy")}
           />
           <ComparisonChart
-            title="Bookings"
+            title={t("profile_notif_filter_bookings", "Bookings")}
             current={chartComparison.bookings.current}
             previous={chartComparison.bookings.previous}
-            detail={`${chartComparison.bookings.completedStays} completed · ${chartComparison.bookings.cancelledBookings} cancelled`}
+            detail={t("host_insights_stats_chart_bookings_detail", { completed: chartComparison.bookings.completedStays, cancelled: chartComparison.bookings.cancelledBookings }, "{completed} completed · {cancelled} cancelled")}
             href={withFilters("/host/insights/stats/bookings")}
           />
           <ComparisonChart
-            title="Net earnings"
+            title={t("host_insights_stats_net_earnings", "Net earnings")}
             prefix={performance.currency}
             current={chartComparison.earnings.current / 100}
             previous={chartComparison.earnings.previous / 100}
-            detail="Eligible completed stays; after platform fees"
+            detail={t("host_insights_stats_chart_earnings_detail", "Eligible completed stays; after platform fees")}
             href={withFilters("/host/insights/stats/earnings")}
             className="sm:col-span-2 lg:col-span-1"
           />
@@ -214,24 +231,24 @@ export function InsightsStatsTab({ data, entitlements, periodLabel }: InsightsSt
                   <path d="M12 2l2.4 7.2h7.6l-6 4.8 2.4 7.2-6-4.8-6 4.8 2.4-7.2-6-4.8h7.6z" />
                 </svg>
                 <span className="truncate">
-                  Dashboard Plus
+                  {t("host_insights_stats_plus_badge", "Dashboard Plus")}
                   {entitlements.hasDashboardPlus
                     ? ` · ${
                         entitlements.status === "ADMIN_GRANTED"
                           ? entitlements.expiresAt
-                            ? "Complimentary (Temporary)"
-                            : "Complimentary"
+                            ? t("host_insights_stats_plus_complimentary_temp", "Complimentary (Temporary)")
+                            : t("host_insights_stats_plus_complimentary", "Complimentary")
                           : entitlements.status === "TRIAL"
-                            ? "Trial active"
-                            : "Active"
+                            ? t("host_insights_stats_plus_trial", "Trial active")
+                            : t("host_active", "Active")
                       }`
                     : ""}
                 </span>
               </span>
             </div>
-            <h2 className="mt-3 text-xl sm:text-2xl font-medium tracking-tight text-[#1F1F1F]">Advanced booking analytics</h2>
+            <h2 className="mt-3 text-xl sm:text-2xl font-medium tracking-tight text-[#1F1F1F]">{t("host_insights_stats_plus_title", "Advanced booking analytics")}</h2>
             <p className="mt-1.5 sm:mt-2 text-xs sm:text-sm font-normal leading-relaxed text-[#727272]">
-              Explore observed occupancy, booking creation times, booking windows, stay length, and completed-stay realized rates.
+              {t("host_insights_stats_plus_desc", "Explore observed occupancy, booking creation times, booking windows, stay length, and completed-stay realized rates.")}
             </p>
           </div>
 
@@ -241,7 +258,7 @@ export function InsightsStatsTab({ data, entitlements, periodLabel }: InsightsSt
                 href={withFilters("/host/insights/stats/booking-analytics")}
                 className="group inline-flex w-full sm:w-auto justify-center items-center gap-2 rounded-full bg-[#1F1F1F] px-5 py-2.5 text-xs font-medium text-white transition hover:bg-[#FCDF9C] hover:text-[#1F1F1F]"
               >
-                <span>Open booking analytics</span>
+                <span>{t("host_insights_stats_open_analytics", "Open booking analytics")}</span>
                 <svg
                   className="size-3.5 transition-transform duration-200 group-hover:translate-x-0.5"
                   viewBox="0 0 24 24"
@@ -279,9 +296,9 @@ export function InsightsStatsTab({ data, entitlements, periodLabel }: InsightsSt
                 </svg>
               </div>
               <div className="min-w-0 flex-1">
-                <p className="text-xs sm:text-sm font-medium text-[#1F1F1F]">Dashboard Plus feature</p>
+                <p className="text-xs sm:text-sm font-medium text-[#1F1F1F]">{t("host_insights_stats_plus_locked_title", "Dashboard Plus feature")}</p>
                 <p className="mt-1 text-xs font-normal leading-relaxed text-[#727272]">
-                  Unlock advanced booking intelligence, lead-time distributions, booking pacing heatmaps, and multi-property portfolio comparisons. Contact support or an administrator to activate Dashboard Plus.
+                  {t("host_insights_stats_plus_locked_desc", "Unlock advanced booking intelligence, lead-time distributions, booking pacing heatmaps, and multi-property portfolio comparisons. Contact support or an administrator to activate Dashboard Plus.")}
                 </p>
               </div>
             </div>
@@ -293,14 +310,14 @@ export function InsightsStatsTab({ data, entitlements, periodLabel }: InsightsSt
       <section>
         <div className="flex flex-col gap-2 border-b border-[#E5E5E5] pb-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <p className="text-xs sm:text-sm font-normal text-[#727272]">Detailed metrics</p>
-            <h2 className="mt-1 text-xl sm:text-2xl font-medium tracking-tight text-[#1F1F1F]">Key hosting metrics</h2>
+            <p className="text-xs sm:text-sm font-normal text-[#727272]">{t("host_insights_stats_detailed_eyebrow", "Detailed metrics")}</p>
+            <h2 className="mt-1 text-xl sm:text-2xl font-medium tracking-tight text-[#1F1F1F]">{t("host_insights_stats_detailed_title", "Key hosting metrics")}</h2>
           </div>
           <Link
             href={withFilters("/host/insights/listing-performance")}
             className="group inline-flex items-center gap-1.5 text-xs sm:text-sm font-medium text-[#1F1F1F] hover:text-[#727272] transition-colors self-start sm:self-auto"
           >
-            <span className="underline underline-offset-4">View Listing Performance</span>
+            <span className="underline underline-offset-4">{t("host_insights_stats_view_listing_perf", "View Listing Performance")}</span>
             <svg
               className="size-3.5 transition-transform duration-200 group-hover:translate-x-0.5"
               viewBox="0 0 24 24"
@@ -391,6 +408,7 @@ function ComparisonChart({
   prefix?: string;
   className?: string;
 }) {
+  const { t } = useLanguage();
   const maximum = Math.max(current, previous, 1);
   const value = (amount: number) =>
     prefix ? `${prefix} ${Math.round(amount).toLocaleString()}` : `${amount.toLocaleString()}${unit}`;
@@ -452,12 +470,12 @@ function ComparisonChart({
               </span>
             ) : (
               <span className="inline-flex shrink-0 items-center rounded-full border border-[#EDEDED] bg-[#F3F4F5] px-2.5 py-0.5 text-xs font-medium text-[#727272]">
-                Baseline
+                {t("host_insights_stats_baseline", "Baseline")}
               </span>
             )}
           </div>
           <p className="mt-1 text-xs font-normal text-[#727272]">
-            vs. {value(previous)} prior period
+            {t("host_insights_stats_vs_prior", { value: value(previous) }, "vs. {value} prior period")}
           </p>
         </div>
 
@@ -466,7 +484,7 @@ function ComparisonChart({
           {/* Current Period */}
           <div className="space-y-1.5">
             <div className="flex items-center justify-between text-xs">
-              <span className="font-normal text-[#1F1F1F]">Current</span>
+              <span className="font-normal text-[#1F1F1F]">{t("host_insights_stats_current", "Current")}</span>
               <span className="font-mono font-medium text-[#1F1F1F]">{value(current)}</span>
             </div>
             <div className="h-2 w-full overflow-hidden rounded-full bg-[#EDEDED]">
@@ -482,7 +500,7 @@ function ComparisonChart({
           {/* Prior Period */}
           <div className="space-y-1.5">
             <div className="flex items-center justify-between text-xs">
-              <span className="font-normal text-[#727272]">Prior</span>
+              <span className="font-normal text-[#727272]">{t("host_insights_stats_prior", "Prior")}</span>
               <span className="font-mono font-medium text-[#727272]">{value(previous)}</span>
             </div>
             <div className="h-2 w-full overflow-hidden rounded-full bg-[#EDEDED]">
@@ -501,7 +519,7 @@ function ComparisonChart({
       <div className="mt-4 sm:mt-5 flex items-center justify-between border-t border-[#EDEDED] pt-3 text-xs sm:text-sm font-normal text-[#727272]">
         <span className="truncate pr-2" title={detail}>{detail}</span>
         <span className="shrink-0 font-medium text-[#1F1F1F] underline underline-offset-3">
-          View details
+          {t("host_dash_view_superhost_details", "View details")}
         </span>
       </div>
     </Link>

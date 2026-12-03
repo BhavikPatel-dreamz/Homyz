@@ -185,7 +185,7 @@ export async function uploadIdentityDocumentAction(formData: FormData) {
       updated = await personalInfoService.uploadIdentityDocument(actor.id, {
         documentType,
         fileName: file.name,
-        fileUrl: `/api/v1/users/personal-info/identity-document/file/${saved.storagePath}`,
+        storagePath: saved.storagePath,
       });
     } catch (error) {
       await deletePrivateMedia({

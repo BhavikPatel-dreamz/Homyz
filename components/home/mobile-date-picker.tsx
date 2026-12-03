@@ -127,7 +127,7 @@ export function MobileDatePicker({
           desktop ? "max-w-[286px] bg-[#dedede] p-1" : "bg-white"
         }`}
         role="tablist"
-        aria-label="Date selection"
+        aria-label={t("home_date_selection_aria", "Date selection")}
       >
         {(["dates", "flexible"] as const).map((mode) => (
           <button
@@ -174,7 +174,7 @@ export function MobileDatePicker({
                     <div className="mb-4 flex items-center justify-between">
                       <button
                         type="button"
-                        aria-label="Previous month"
+                        aria-label={t("home_prev_month_aria", "Previous month")}
                         disabled={monthOffset === 0}
                         onClick={() => setMonthOffset((n) => n - 1)}
                         className={`h-7 w-7 text-xl cursor-pointer disabled:opacity-20 ${offset === 1 ? "invisible" : ""}`}
@@ -184,7 +184,7 @@ export function MobileDatePicker({
                       <h4 className="text-[16px] font-medium">{monthLabel(month)}</h4>
                       <button
                         type="button"
-                        aria-label="Next month"
+                        aria-label={t("home_next_month_aria", "Next month")}
                         onClick={() => setMonthOffset((n) => n + 1)}
                         className={`h-7 w-7 text-xl cursor-pointer ${offset === 0 ? "invisible" : ""}`}
                       >
@@ -280,7 +280,7 @@ export function MobileDatePicker({
               {desktop && (
                 <button
                   type="button"
-                  aria-label="Previous months"
+                  aria-label={t("home_prev_months_aria", "Previous months")}
                   aria-controls={`${pickerId}-months`}
                   disabled={sliderEdges.start}
                   onClick={() => slideMonths(-1)}
@@ -294,7 +294,7 @@ export function MobileDatePicker({
               <div
                 ref={monthSliderRef}
                 id={`${pickerId}-months`}
-                aria-label="Available months"
+                aria-label={t("home_available_months_aria", "Available months")}
                 className="no-scrollbar flex min-w-0 flex-1 snap-x snap-mandatory gap-2 overflow-x-auto overscroll-x-contain py-1"
               >
                 {Array.from({ length: 12 }, (_, i) => {
@@ -323,7 +323,7 @@ export function MobileDatePicker({
               {desktop && (
                 <button
                   type="button"
-                  aria-label="Next months"
+                  aria-label={t("home_next_months_aria", "Next months")}
                   aria-controls={`${pickerId}-months`}
                   disabled={sliderEdges.end}
                   onClick={() => slideMonths(1)}

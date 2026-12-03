@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { useLanguage } from "@/lib/i18n/language-context";
 
 export function SectionHeaderSkeleton() {
   return (
@@ -12,8 +13,9 @@ export function SectionHeaderSkeleton() {
 }
 
 export function SavedListingsSkeleton() {
+  const { t } = useLanguage();
   return (
-    <div aria-label="Loading saved listings" role="status" className="flex w-full min-w-0 flex-col animate-pulse">
+    <div aria-label={t("skeleton_loading_saved_aria", "Loading saved listings")} role="status" className="flex w-full min-w-0 flex-col animate-pulse">
       <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between xl:mb-8">
         <div className="h-[30px] w-32 rounded-lg bg-zinc-200 sm:h-[36px] lg:h-[40px] xl:h-[44px]" />
       </div>
@@ -32,8 +34,9 @@ export function SavedListingsSkeleton() {
 }
 
 export function NotificationsSkeleton() {
+  const { t } = useLanguage();
   return (
-    <div aria-label="Loading notifications" role="status" className="max-w-4xl space-y-6 animate-pulse">
+    <div aria-label={t("skeleton_loading_notifications_aria", "Loading notifications")} role="status" className="max-w-4xl space-y-6 animate-pulse">
       {/* Notifications Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-2 border-b border-zinc-100">
         <div className="space-y-2">
@@ -82,8 +85,9 @@ export function NotificationsSkeleton() {
 }
 
 export function LoyaltyWalletSkeleton() {
+  const { t } = useLanguage();
   return (
-    <div aria-label="Loading loyalty points" role="status" className="flex flex-col animate-pulse">
+    <div aria-label={t("skeleton_loading_loyalty_aria", "Loading loyalty points")} role="status" className="flex flex-col animate-pulse">
       <div className="mb-6 space-y-2 lg:mb-8">
         <div className="h-[30px] w-64 rounded-lg bg-zinc-200 sm:h-[36px] lg:h-[40px] xl:h-[44px]" />
         <div className="h-5 w-full max-w-2xl rounded bg-zinc-100" />
@@ -105,8 +109,9 @@ export function LoyaltyWalletSkeleton() {
 }
 
 export function InviteEarnSkeleton() {
+  const { t } = useLanguage();
   return (
-    <div aria-label="Loading invite and earn" role="status" className="flex w-full max-w-[1080px] flex-col animate-pulse">
+    <div aria-label={t("skeleton_loading_invite_aria", "Loading invite and earn")} role="status" className="flex w-full max-w-[1080px] flex-col animate-pulse">
       <div className="mb-7 space-y-2 lg:mb-9">
         <div className="h-[30px] w-52 rounded-lg bg-zinc-200 sm:h-[36px] lg:h-[40px] xl:h-[44px]" />
         <div className="h-5 w-full max-w-xl rounded bg-zinc-100" />
@@ -130,8 +135,9 @@ export function InviteEarnSkeleton() {
 
 /** Mirrors the Profile "About me" view during both route and tab transitions. */
 export function ProfileAboutSkeleton() {
+  const { t } = useLanguage();
   return (
-    <div aria-label="Loading profile" role="status" className="flex w-full flex-col animate-pulse">
+    <div aria-label={t("skeleton_loading_profile_aria", "Loading profile")} role="status" className="flex w-full flex-col animate-pulse">
       <div className="mb-3 flex items-center gap-5 lg:mb-8 xl:mb-10">
         <div className="h-7 w-32 rounded-lg bg-zinc-200 sm:w-36 lg:h-8" />
         <div className="hidden h-11 w-20 rounded-full bg-zinc-100 lg:block" />
@@ -203,8 +209,9 @@ export function ProfileAboutSkeleton() {
 }
 
 export function ProfileManagementSkeleton() {
+  const { t } = useLanguage();
   return (
-    <div aria-label="Loading profile management" role="status" className="space-y-8 animate-pulse">
+    <div aria-label={t("skeleton_loading_profile_mgmt_aria", "Loading profile management")} role="status" className="space-y-8 animate-pulse">
       <div className="flex flex-col items-start gap-7 xl:flex-row xl:items-center xl:gap-6">
         <div className="h-[264px] w-full max-w-[360px] rounded-3xl bg-zinc-200" />
         <div className="flex flex-1 items-center gap-5">
@@ -238,8 +245,9 @@ export function ProfileManagementSkeleton() {
 }
 
 export function SupportChatSkeleton() {
+  const { t } = useLanguage();
   return (
-    <div aria-label="Loading Help & Support workspace" role="status" className="flex flex-col animate-pulse space-y-6">
+    <div aria-label={t("skeleton_loading_support_aria", "Loading Help & Support workspace")} role="status" className="flex flex-col animate-pulse space-y-6">
       {/* Page Header Skeleton */}
       <div className="flex flex-col gap-4 border-b border-zinc-200 pb-5 sm:flex-row sm:items-end sm:justify-between">
         <div className="space-y-2">
@@ -350,8 +358,9 @@ export function SupportChatSkeleton() {
 }
 
 export function PersonalInfoSkeleton() {
+  const { t } = useLanguage();
   return (
-    <div aria-label="Loading personal information" role="status" className="w-full max-w-2xl space-y-6 animate-pulse">
+    <div aria-label={t("skeleton_loading_personal_info_aria", "Loading personal information")} role="status" className="w-full max-w-2xl space-y-6 animate-pulse">
       <div className="h-8 w-56 rounded-lg bg-zinc-200 skeleton-shimmer" />
       <div className="divide-y divide-zinc-200">
         {Array.from({ length: 8 }).map((_, i) => (

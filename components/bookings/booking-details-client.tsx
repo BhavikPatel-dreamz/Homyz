@@ -22,7 +22,7 @@ interface BookingDetailsClientProps {
 }
 
 export function BookingDetailsClient({ data }: BookingDetailsClientProps) {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const [isCancelOpen, setIsCancelOpen] = useState(false);
   const [isChangeOpen, setIsChangeOpen] = useState(false);
   const [isReceiptOpen, setIsReceiptOpen] = useState(false);
@@ -57,7 +57,7 @@ export function BookingDetailsClient({ data }: BookingDetailsClientProps) {
       },
       user: guest,
     } as any,
-    guest?.name || guest?.email || "Guest",
+    guest?.name || guest?.email || t("booking_details_guest_label", "Guest"),
   );
 
   return (
@@ -108,8 +108,8 @@ export function BookingDetailsClient({ data }: BookingDetailsClientProps) {
             <section className="mt-6 rounded-2xl border border-amber-200 bg-amber-50/50 p-5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <h2 className="text-base font-medium text-[#1F1F1F]">Your reservation reports</h2>
-                  <p className="mt-1 text-sm text-zinc-600">Reports you filed for this reservation and their current review status.</p>
+                  <h2 className="text-base font-medium text-[#1F1F1F]">{t("booking_details_reports_title", "Your reservation reports")}</h2>
+                  <p className="mt-1 text-sm text-zinc-600">{t("booking_details_reports_subtitle", "Reports you filed for this reservation and their current review status.")}</p>
                 </div>
                 <span className="rounded-full bg-white px-3 py-1 text-xs font-medium text-zinc-700 shadow-2xs">
                   {disputes.length} {disputes.length === 1 ? t("dispute_case_single", "case") : t("dispute_case_plural", "cases")}
@@ -126,7 +126,7 @@ export function BookingDetailsClient({ data }: BookingDetailsClientProps) {
                     </div>
                     <p className="mt-2 text-zinc-700">{dispute.category.replaceAll("_", " ")}</p>
                     <p className="mt-1 text-xs text-zinc-500">
-                      Filed {new Date(dispute.createdAt).toLocaleDateString("en-US", { dateStyle: "medium" })}
+                      {t("booking_details_filed_on", { date: new Date(dispute.createdAt).toLocaleDateString(language || "en-US", { dateStyle: "medium" }) }, "Filed {date}")}
                     </p>
                     {dispute.resolutionNotes && (
                       <p className="mt-3 border-t border-zinc-100 pt-3 text-sm text-zinc-700">{dispute.resolutionNotes}</p>
@@ -165,7 +165,7 @@ export function BookingDetailsClient({ data }: BookingDetailsClientProps) {
             <div className="mt-6 rounded-2xl border border-zinc-200 bg-zinc-50 p-5 shadow-2xs">
               <div className="flex items-center justify-between gap-3 border-b border-zinc-200 pb-3">
                 <h3 className="text-sm font-medium text-zinc-900">
-                  {t("booking_details_message_to_host", { hostName: listing.host.name || "the host" }, `Your message to ${listing.host.name || "the host"}`)}
+                  {t("booking_details_message_to_host", { hostName: listing.host.name || t("booking_details_the_host", "the host") }, `Your message to ${listing.host.name || "the host"}`)}
                 </h3>
                 {data.conversationId && (
                   <Link
@@ -289,13 +289,15 @@ export function BookingDetailsClient({ data }: BookingDetailsClientProps) {
                 <p className="mt-1 text-sm text-[#727272]">
                   {t("booking_details_concierge_desc", "Our customer care team is available around the clock to support your stay.")}
                 </p>
-                <Link
-                  href="/profile/tab/support"
-                  className="mt-4 inline-flex items-center gap-1.5 text-sm font-medium text-[#1F1F1F] underline underline-offset-4 hover:text-zinc-600"
-                >
-                  {t("booking_details_contact_support", "Contact support")}
-                </Link>
-                <FileBookingDispute bookingId={booking.id} />
+                <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">
+                  <Link
+                    href="/profile/tab/support"
+                    className="inline-flex items-center gap-1.5 text-sm font-medium text-[#1F1F1F] underline underline-offset-4 hover:text-zinc-600"
+                  >
+                    {t("booking_details_contact_support", "Contact support")}
+                  </Link>
+                  <FileBookingDispute bookingId={booking.id} />
+                </div>
               </div>
             </div>
           </section>

@@ -2,6 +2,7 @@
 
 import React from "react";
 import { Container } from "@/components/ui/container";
+import { useLanguage } from "@/lib/i18n/language-context";
 
 // ============================================================================
 // BASE SHIMMER & SKELETON PRIMITIVES
@@ -1457,8 +1458,9 @@ export function EditorSidebarSkeleton({
 }: {
   tab?: "space" | "arrival" | "preferences";
 } = {}) {
+  const { t } = useLanguage();
   return (
-    <aside className="w-full space-y-3 font-sans lg:h-full lg:overflow-y-auto lg:overflow-x-hidden lg:pl-8 lg:pt-10 lg:pr-4" aria-label="Sidebar loading skeleton">
+    <aside className="w-full space-y-3 font-sans lg:h-full lg:overflow-y-auto lg:overflow-x-hidden lg:pl-8 lg:pt-10 lg:pr-4" aria-label={t("host_sidebar_loading_aria", "Sidebar loading skeleton")}>
       {/* 1. Header Title & Back Button */}
       <div className="flex shrink-0 flex-col pb-5 lg:pb-9">
         <div className="flex items-center gap-2.5">

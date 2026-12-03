@@ -12,6 +12,7 @@ import { authFieldErrorClass, authInputClass, authLabelClass } from "@/component
 import { COUNTRY_CODES, getCountryByCallingCode } from "@/lib/auth/country-codes";
 import { isValidE164Phone, normalizePhone } from "@/lib/auth/normalization";
 import { getSafeCallbackUrl } from "@/lib/auth/redirect";
+import { useLanguage, type TranslationKey } from "@/lib/i18n/language-context";
 
 export interface FinishSigningUpProps {
   mode: "FINISH_SIGNUP" | "INCOMPLETE_PROFILE" | "LINK_ACCOUNT";
@@ -47,12 +48,18 @@ function splitPhoneForInputs(e164: string): { code: string; local: string } {
   return { code: "+39", local: clean.replace(/^\+/, "") };
 }
 
-function formatProviderDisplayName(provider?: string): string {
-  if (!provider) return "Social";
+type TranslateFn = (
+  key: TranslationKey,
+  valuesOrFallback?: Record<string, string | number | boolean> | string,
+  fallback?: string,
+) => string;
+
+function formatProviderDisplayName(t: TranslateFn, provider?: string): string {
+  if (!provider) return t("auth_finish_provider_social", "Social");
   const lower = provider.toLowerCase();
-  if (lower === "google") return "Google";
-  if (lower === "apple") return "Apple";
-  if (lower === "facebook") return "Facebook";
+  if (lower === "google") return t("auth_provider_google", "Google");
+  if (lower === "apple") return t("auth_provider_apple", "Apple");
+  if (lower === "facebook") return t("auth_provider_facebook", "Facebook");
   return provider.charAt(0).toUpperCase() + provider.slice(1);
 }
 
@@ -68,6 +75,7 @@ export function FinishSigningUpClient({
 }: FinishSigningUpProps) {
   const router = useRouter();
   const { update } = useSession();
+  const { t } = useLanguage();
   const safeCallback = getSafeCallbackUrl(callbackUrl, "/");
 
   const initialPhone = splitPhoneForInputs(prefill?.phone ?? "");
@@ -108,7 +116,10 @@ export function FinishSigningUpClient({
         redirect: false,
       });
       if (!signInRes || signInRes.error) {
-        throw new Error(signInRes?.error || "Could not finalize your session. Please log in.");
+        throw new Error(
+          signInRes?.error ||
+            t("auth_finish_err_finalize_session", "Could not finalize your session. Please log in."),
+        );
       }
     }
     const refreshed = await update();
@@ -132,33 +143,44 @@ export function FinishSigningUpClient({
     setError(null);
     const nextErrors: Record<string, string> = {};
 
-    if (!firstName.trim()) nextErrors.firstName = "First name is required.";
-    if (!lastName.trim()) nextErrors.lastName = "Last name is required.";
+    if (!firstName.trim()) nextErrors.firstName = t("auth_finish_err_first_name_req", "First name is required.");
+    if (!lastName.trim()) nextErrors.lastName = t("auth_finish_err_last_name_req", "Last name is required.");
     if (!birthDate) {
-      nextErrors.birthDate = "Date of birth is required.";
+      nextErrors.birthDate = t("auth_finish_err_dob_req", "Date of birth is required.");
     }
     if (!isEmailLocked) {
       const trimmedEmail = email.trim().toLowerCase();
       if (!trimmedEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
-        nextErrors.email = "Enter a valid email address.";
+        nextErrors.email = t("auth_finish_err_email_invalid", "Enter a valid email address.");
       }
     }
     if (!isPhoneLocked) {
       const minLen = selectedCountry?.minLength ?? 7;
       const maxLen = selectedCountry?.maxLength ?? 15;
       if (!cleanPhoneDigits) {
-        nextErrors.phone = "Mobile number is required.";
+        nextErrors.phone = t("auth_finish_err_phone_req", "Mobile number is required.");
       } else if (cleanPhoneDigits.length < minLen || cleanPhoneDigits.length > maxLen) {
-        nextErrors.phone = `Enter a valid ${selectedCountry?.name || "mobile"} number (${minLen}–${maxLen} digits).`;
+        nextErrors.phone = t(
+          "auth_finish_err_phone_range",
+          {
+            country: selectedCountry?.name || t("auth_finish_mobile_fallback", "mobile"),
+            min: minLen,
+            max: maxLen,
+          },
+          "Enter a valid {country} number ({min}–{max} digits).",
+        );
       } else if (!isValidE164Phone(normalizePhone(`${countryCode}${cleanPhoneDigits}`))) {
-        nextErrors.phone = "Enter a valid international phone number.";
+        nextErrors.phone = t("auth_finish_err_phone_e164", "Enter a valid international phone number.");
       }
     }
     if (password && password.length < 8) {
-      nextErrors.password = "Password must be at least 8 characters long.";
+      nextErrors.password = t("auth_finish_err_password_min", "Password must be at least 8 characters long.");
     }
     if (!acceptedTerms) {
-      nextErrors.acceptedTerms = "You must agree to the Terms of Service and Privacy Policy.";
+      nextErrors.acceptedTerms = t(
+        "auth_finish_err_terms_req",
+        "You must agree to the Terms of Service and Privacy Policy.",
+      );
     }
 
     if (Object.keys(nextErrors).length > 0) {
@@ -193,7 +215,9 @@ export function FinishSigningUpClient({
 
         const payload = await res.json();
         if (!res.ok || !payload.success) {
-          const msg = payload.error?.message || "Could not complete registration. Please check your details.";
+          const msg =
+            payload.error?.message ||
+            t("auth_finish_err_complete_reg", "Could not complete registration. Please check your details.");
           setError(msg);
           if (payload.error?.details && Array.isArray(payload.error.details)) {
             const mapped: Record<string, string> = {};
@@ -207,7 +231,10 @@ export function FinishSigningUpClient({
 
         await finalizeAuthenticatedRedirect(payload.data?.signInToken, payload.data?.callbackUrl);
       } catch (err: unknown) {
-        const message = err instanceof Error ? err.message : "Unable to finish signing up. Please try again.";
+        const message =
+          err instanceof Error
+            ? err.message
+            : t("auth_finish_err_generic", "Unable to finish signing up. Please try again.");
         setError(message);
       }
     });
@@ -230,18 +257,26 @@ export function FinishSigningUpClient({
         });
         const data = await res.json();
         if (!res.ok || !data.success) {
-          setError(data.error?.message || "Could not send verification code.");
+          setError(data.error?.message || t("auth_finish_err_send_otp", "Could not send verification code."));
           return;
         }
         setLinkOtpSent(true);
         const devCode = data.data?.devCode;
         setLinkOtpNotice(
           devCode
-            ? `Verification code sent to ${linkInfo.existingEmail}. Code: ${devCode}`
-            : `Verification code sent to ${linkInfo.existingEmail}.`,
+            ? t(
+                "auth_finish_otp_sent_dev",
+                { email: linkInfo.existingEmail, code: devCode },
+                "Verification code sent to {email}. Code: {code}",
+              )
+            : t(
+                "auth_finish_otp_sent",
+                { email: linkInfo.existingEmail },
+                "Verification code sent to {email}.",
+              ),
         );
       } catch {
-        setError("Unable to send verification code. Please try again.");
+        setError(t("auth_finish_err_send_otp_retry", "Unable to send verification code. Please try again."));
       }
     });
   }
@@ -263,24 +298,31 @@ export function FinishSigningUpClient({
         });
         const data = await res.json();
         if (!res.ok || !data.success) {
-          setError(data.error?.message || "Identity verification failed. Please check and try again.");
+          setError(
+            data.error?.message ||
+              t("auth_finish_err_verify_identity", "Identity verification failed. Please check and try again."),
+          );
           return;
         }
         await finalizeAuthenticatedRedirect(data.data?.signInToken, data.data?.callbackUrl);
       } catch {
-        setError("Account linking failed. Please try again.");
+        setError(t("auth_finish_err_link_account", "Account linking failed. Please try again."));
       }
     });
   }
 
   const subtitleText =
     mode === "INCOMPLETE_PROFILE"
-      ? "Just a few required details remaining before you continue."
+      ? t("auth_finish_subtitle_incomplete", "Just a few required details remaining before you continue.")
       : providerName
-        ? `Your ${formatProviderDisplayName(providerName)} account is verified. Complete your details to join Homyz.`
+        ? t(
+            "auth_finish_subtitle_provider",
+            { provider: formatProviderDisplayName(t, providerName) },
+            "Your {provider} account is verified. Complete your details to join Homyz.",
+          )
         : authMethod === "email"
-          ? "Your email is verified. Complete your details to create your Homyz account."
-          : "Your phone number is verified. Complete your details to create your Homyz account.";
+          ? t("auth_finish_subtitle_email", "Your email is verified. Complete your details to create your Homyz account.")
+          : t("auth_finish_subtitle_phone", "Your phone number is verified. Complete your details to create your Homyz account.");
 
   return (
     <div className="account-page flex min-h-screen w-full flex-col overflow-x-hidden bg-white font-sans text-[#1F1F1F]">
@@ -291,13 +333,24 @@ export function FinishSigningUpClient({
           {/* Left Column */}
           <div className="left-column mx-auto flex w-full max-w-[538px] flex-col lg:mx-0 lg:w-1/2 lg:max-w-none lg:pt-2.5 xl:w-[643px]">
             <AuthHeading
-              title={mode === "LINK_ACCOUNT" ? "Verify & link account" : "Finish signing up"}
+              title={
+                mode === "LINK_ACCOUNT"
+                  ? t("auth_finish_title_link", "Verify & link account")
+                  : t("auth_finish_title_signup", "Finish signing up")
+              }
               onBack={() => router.push("/login")}
             />
 
             <p className="mb-4 pl-0 font-['Poppins'] text-sm font-normal leading-relaxed text-[#727272] sm:mb-6 sm:pl-13.5 sm:text-base">
               {mode === "LINK_ACCOUNT" && linkInfo
-                ? `An existing Homyz account matches ${linkInfo.existingEmail}. Verify ownership before linking ${formatProviderDisplayName(linkInfo.provider)}.`
+                ? t(
+                    "auth_finish_subtitle_link",
+                    {
+                      email: linkInfo.existingEmail,
+                      provider: formatProviderDisplayName(t, linkInfo.provider),
+                    },
+                    "An existing Homyz account matches {email}. Verify ownership before linking {provider}.",
+                  )
                 : subtitleText}
             </p>
 
@@ -318,12 +371,12 @@ export function FinishSigningUpClient({
 
                   {linkMethod === "PASSWORD" ? (
                     <div className="flex flex-col gap-2">
-                      <label className={authLabelClass}>Account password *</label>
+                      <label className={authLabelClass}>{t("auth_finish_account_password", "Account password")} *</label>
                       <input
                         type="password"
                         value={linkPassword}
                         onChange={(e) => setLinkPassword(e.target.value)}
-                        placeholder="Enter your Homyz password"
+                        placeholder={t("auth_finish_password_ph", "Enter your Homyz password")}
                         required
                         className={authInputClass}
                       />
@@ -339,11 +392,15 @@ export function FinishSigningUpClient({
                           isLoading={pending}
                           className="auth-action-button"
                         >
-                          Send verification code to {linkInfo.existingEmail}
+                          {t(
+                            "auth_finish_send_code_to",
+                            { email: linkInfo.existingEmail },
+                            "Send verification code to {email}",
+                          )}
                         </Button>
                       ) : (
                         <div className="flex flex-col gap-2">
-                          <label className={authLabelClass}>Verification code *</label>
+                          <label className={authLabelClass}>{t("auth_verification_code", "Verification code")} *</label>
                           <input
                             type="text"
                             inputMode="numeric"
@@ -367,7 +424,7 @@ export function FinishSigningUpClient({
                       isLoading={pending}
                       className="auth-action-button"
                     >
-                      Verify and link account
+                      {t("auth_finish_verify_link_btn", "Verify and link account")}
                     </Button>
                   )}
 
@@ -381,8 +438,8 @@ export function FinishSigningUpClient({
                       className="text-left text-sm font-medium text-[#1F1F1F] underline underline-offset-4 hover:text-[#727272] cursor-pointer"
                     >
                       {linkMethod === "PASSWORD"
-                        ? "Verify using email code instead"
-                        : "Verify using account password instead"}
+                        ? t("auth_finish_use_email_code", "Verify using email code instead")
+                        : t("auth_finish_use_password", "Verify using account password instead")}
                     </button>
                   )}
                 </form>
@@ -392,14 +449,14 @@ export function FinishSigningUpClient({
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <div className="flex flex-col gap-1.5">
                       <label htmlFor="finish-first-name" className={authLabelClass}>
-                        First name *
+                        {t("auth_finish_first_name", "First name")} *
                       </label>
                       <input
                         id="finish-first-name"
                         type="text"
                         value={firstName}
                         onChange={(e) => setFirstName(e.target.value)}
-                        placeholder="First name on ID"
+                        placeholder={t("auth_finish_first_name_ph", "First name on ID")}
                         required
                         className={authInputClass}
                       />
@@ -408,14 +465,14 @@ export function FinishSigningUpClient({
 
                     <div className="flex flex-col gap-1.5">
                       <label htmlFor="finish-last-name" className={authLabelClass}>
-                        Last name *
+                        {t("auth_finish_last_name", "Last name")} *
                       </label>
                       <input
                         id="finish-last-name"
                         type="text"
                         value={lastName}
                         onChange={(e) => setLastName(e.target.value)}
-                        placeholder="Last name on ID"
+                        placeholder={t("auth_finish_last_name_ph", "Last name on ID")}
                         required
                         className={authInputClass}
                       />
@@ -423,14 +480,14 @@ export function FinishSigningUpClient({
                     </div>
                   </div>
                   <p className="-mt-2 text-xs font-normal text-[#727272]">
-                    Make sure this matches the name on your government ID.
+                    {t("auth_finish_legal_name_hint", "Make sure this matches the name on your government ID.")}
                   </p>
 
                   {/* Date of birth */}
                   {(missingFields.length === 0 || missingFields.includes("birthDate")) && (
                     <div className="flex flex-col gap-1.5">
                       <label htmlFor="finish-birth-date" className={authLabelClass}>
-                        Date of birth *
+                        {t("auth_finish_dob", "Date of birth")} *
                       </label>
                       <input
                         id="finish-birth-date"
@@ -441,7 +498,10 @@ export function FinishSigningUpClient({
                         className={authInputClass}
                       />
                       <p className="text-xs font-normal text-[#727272]">
-                        To sign up, you need to be at least 18. Your birthday won’t be shared with other Homyz users.
+                        {t(
+                          "auth_finish_dob_hint",
+                          "To sign up, you need to be at least 18. Your birthday won’t be shared with other Homyz users.",
+                        )}
                       </p>
                       {fieldErrors.birthDate && <p className={authFieldErrorClass}>{fieldErrors.birthDate}</p>}
                     </div>
@@ -452,11 +512,11 @@ export function FinishSigningUpClient({
                     <div className="flex flex-col gap-1.5">
                       <div className="flex items-center justify-between">
                         <label htmlFor="finish-email" className={authLabelClass}>
-                          Email *
+                          {t("auth_finish_email", "Email")} *
                         </label>
                         {isEmailLocked && (
                           <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-800 border border-emerald-200">
-                            Verified
+                            {t("auth_finish_verified", "Verified")}
                           </span>
                         )}
                       </div>
@@ -466,7 +526,7 @@ export function FinishSigningUpClient({
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
                         readOnly={isEmailLocked}
-                        placeholder="name@example.com"
+                        placeholder={t("auth_finish_email_ph", "name@example.com")}
                         required={!isEmailLocked}
                         className={`${authInputClass} ${isEmailLocked ? "bg-zinc-50 text-[#727272] cursor-not-allowed" : ""}`}
                       />
@@ -479,11 +539,11 @@ export function FinishSigningUpClient({
                     <div className="flex flex-col gap-1.5">
                       <div className="flex items-center justify-between">
                         <label htmlFor="finish-phone" className={authLabelClass}>
-                          Phone number *
+                          {t("auth_phone_number", "Phone number")} *
                         </label>
                         {isPhoneLocked && (
                           <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-800 border border-emerald-200">
-                            Verified
+                            {t("auth_finish_verified", "Verified")}
                           </span>
                         )}
                       </div>
@@ -501,7 +561,7 @@ export function FinishSigningUpClient({
                             <select
                               value={countryCode}
                               onChange={(e) => setCountryCode(e.target.value)}
-                              aria-label="Country code"
+                              aria-label={t("auth_country_code", "Country code")}
                               className="h-full w-full cursor-pointer appearance-none rounded-[8px] border border-[#727272] bg-white px-4 pr-10 font-['Poppins'] text-base text-[#1F1F1F] outline-none transition-colors focus:border-[#1F1F1F]"
                             >
                               {COUNTRY_CODES.map((c, idx) => (
@@ -531,7 +591,7 @@ export function FinishSigningUpClient({
                   {mode === "FINISH_SIGNUP" && authMethod === "email" && (
                     <div className="flex flex-col gap-1.5">
                       <label htmlFor="finish-password" className={authLabelClass}>
-                        Password (optional)
+                        {t("auth_finish_password_optional", "Password (optional)")}
                       </label>
                       <div className="relative h-[56px]">
                         <input
@@ -539,15 +599,16 @@ export function FinishSigningUpClient({
                           type={showPassword ? "text" : "password"}
                           value={password}
                           onChange={(e) => setPassword(e.target.value)}
-                          placeholder="At least 8 characters"
+                          placeholder={t("auth_finish_password_min_ph", "At least 8 characters")}
                           className={`${authInputClass} pr-16`}
                         />
                         <button
                           type="button"
                           onClick={() => setShowPassword((prev) => !prev)}
+                          aria-label={t("auth_toggle_password_visibility", "Toggle password visibility")}
                           className="absolute right-4 top-1/2 -translate-y-1/2 text-xs font-medium text-[#727272] hover:text-[#1F1F1F] cursor-pointer"
                         >
-                          {showPassword ? "Hide" : "Show"}
+                          {showPassword ? t("auth_hide", "Hide") : t("auth_show", "Show")}
                         </button>
                       </div>
                       {fieldErrors.password && <p className={authFieldErrorClass}>{fieldErrors.password}</p>}
@@ -564,10 +625,19 @@ export function FinishSigningUpClient({
                         className="mt-0.5 size-4 shrink-0 rounded border-zinc-400 accent-[#1F1F1F]"
                       />
                       <span>
-                        I agree to Homyz’s{" "}
-                        <span className="font-medium text-[#1F1F1F] underline">Terms of Service</span>,{" "}
-                        <span className="font-medium text-[#1F1F1F] underline">Payments Terms</span>, and acknowledge the{" "}
-                        <span className="font-medium text-[#1F1F1F] underline">Privacy Policy</span>.
+                        {t("auth_finish_agree_prefix", "I agree to Homyz’s")}{" "}
+                        <span className="font-medium text-[#1F1F1F] underline">
+                          {t("auth_finish_terms_service", "Terms of Service")}
+                        </span>
+                        {t("auth_finish_agree_comma", ",")}{" "}
+                        <span className="font-medium text-[#1F1F1F] underline">
+                          {t("auth_finish_payments_terms", "Payments Terms")}
+                        </span>
+                        {t("auth_finish_agree_middle", ", and acknowledge the")}{" "}
+                        <span className="font-medium text-[#1F1F1F] underline">
+                          {t("auth_privacy_policy", "Privacy Policy")}
+                        </span>
+                        .
                       </span>
                     </label>
                     {fieldErrors.acceptedTerms && (
@@ -582,7 +652,10 @@ export function FinishSigningUpClient({
                         className="mt-0.5 size-4 shrink-0 rounded border-zinc-400 accent-[#1F1F1F]"
                       />
                       <span>
-                        I want to receive promotions, stay inspiration, and product updates from Homyz (optional).
+                        {t(
+                          "auth_finish_marketing_opt_in",
+                          "I want to receive promotions, stay inspiration, and product updates from Homyz (optional).",
+                        )}
                       </span>
                     </label>
                   </div>
@@ -592,10 +665,10 @@ export function FinishSigningUpClient({
                     disabled={pending}
                     fullWidth
                     isLoading={pending}
-                    loadingText="Creating your account..."
+                    loadingText={t("auth_finish_creating_account", "Creating your account...")}
                     className="auth-action-button mt-2"
                   >
-                    Agree and continue
+                    {t("auth_finish_agree_continue", "Agree and continue")}
                   </Button>
                 </form>
               )}

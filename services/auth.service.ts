@@ -150,6 +150,24 @@ async function register(input: RegisterInput): Promise<PublicUser> {
 
     await sendEmailVerification(emailAddr);
 
+    // A welcome message is queued through the durable notification outbox.
+    // Verification remains a separate, time-limited security email above.
+    try {
+      await notificationService.create({
+        userId: user.id,
+        type: NotificationType.SYSTEM,
+        title: "Welcome to Homyz",
+        message: "Your account is ready. Verify your email address to finish setting up your profile and start planning or hosting stays.",
+        entityId: user.id,
+        entityType: "account_welcome",
+        link: role === Role.HOST ? "/host" : "/profile",
+        metadata: { event: "USER_REGISTERED", role: role.toLowerCase() },
+        deduplicationKey: `account-welcome:${user.id}`,
+      });
+    } catch (error) {
+      console.warn("[auth.service] Welcome notification was not queued:", error);
+    }
+
     if (referredById) {
       try {
         const referrer = await prisma.user.findUnique({
@@ -641,6 +659,21 @@ async function verifyEmail(rawToken: string): Promise<{ success: true }> {
   await prisma.verificationToken.delete({ where: { token } });
   // emailVerified changed → drop the cached profile (after commit, fail-open).
   await deleteCache(keys.userProfile(updated.id));
+  try {
+    await notificationService.create({
+      userId: updated.id,
+      type: NotificationType.SYSTEM,
+      title: "Email address verified",
+      message: "Your email address has been verified successfully. Your Homyz account is ready to use.",
+      entityId: updated.id,
+      entityType: "account_email_verified",
+      link: "/profile",
+      metadata: { event: "EMAIL_VERIFIED" },
+      deduplicationKey: `account-email-verified:${updated.id}`,
+    });
+  } catch (error) {
+    console.warn("[auth.service] Verification confirmation was not queued:", error);
+  }
   return { success: true };
 }
 
@@ -690,6 +723,21 @@ async function resetPassword(
       data: { revokedAt: new Date() },
     }),
   ]);
+  try {
+    await notificationService.create({
+      userId: prt.userId,
+      type: NotificationType.SYSTEM,
+      title: "Password changed successfully",
+      message: "Your Homyz password was changed and your existing sessions were signed out for security.",
+      entityId: prt.userId,
+      entityType: "account_password_changed",
+      link: "/profile",
+      metadata: { event: "PASSWORD_CHANGED" },
+      deduplicationKey: `account-password-changed:${prt.id}`,
+    });
+  } catch (error) {
+    console.warn("[auth.service] Password-change confirmation was not queued:", error);
+  }
   return { success: true };
 }
 

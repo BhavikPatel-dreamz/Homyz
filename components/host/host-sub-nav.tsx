@@ -248,7 +248,7 @@ export function HostSubNav({
       {/* Mobile Bottom Navigation */}
       {showMobileNav && (
         <nav
-          aria-label="Mobile host navigation"
+          aria-label={t("host_nav_mobile_aria", "Mobile host navigation")}
           data-host-mobile-nav=""
           className={styles.nav}
         >
@@ -262,7 +262,11 @@ export function HostSubNav({
                 onClick={() => {
                   if (menuOpen) window.dispatchEvent(new CustomEvent("homyz:toggle-menu"));
                 }}
-                aria-label={tab.id === "messages" && unreadMessageCount > 0 ? `${tab.label}, ${unreadMessageCount} unread conversations` : tab.label}
+                aria-label={
+                  tab.id === "messages" && unreadMessageCount > 0
+                    ? t("host_nav_messages_unread_aria", { label: tab.label, count: unreadMessageCount }, `${tab.label}, ${unreadMessageCount} unread conversations`)
+                    : tab.label
+                }
                 aria-current={selected ? "page" : undefined}
                 className={`${styles.tab} ${selected ? styles.active : ""}`}
               >
@@ -283,7 +287,11 @@ export function HostSubNav({
           <button
             type="button"
             onClick={handleMenuClick}
-            aria-label={unreadNotificationCount && unreadNotificationCount > 0 ? `Menu, ${unreadNotificationCount} unread notifications` : "Menu"}
+            aria-label={
+              unreadNotificationCount && unreadNotificationCount > 0
+                ? t("host_nav_menu_unread_aria", { count: unreadNotificationCount }, `Menu, ${unreadNotificationCount} unread notifications`)
+                : t("host_nav_menu", "Menu")
+            }
             aria-expanded={menuOpen}
             aria-controls="host-navigation-drawer"
             className={`${styles.tab} ${menuOpen ? styles.active : ""}`}
@@ -308,7 +316,7 @@ export function HostSubNav({
           <Container>
             <div className="mx-auto flex w-full items-center justify-between">
               {/* Left Nav Tabs */}
-              <nav aria-label="Host navigation" className="flex items-center gap-3 xl:gap-4 overflow-x-auto scrollbar-none py-1">
+              <nav aria-label={t("header_aria_host_navigation", "Host navigation")} className="flex items-center gap-3 xl:gap-4 overflow-x-auto scrollbar-none py-1">
                 {tabs.map((tab) => {
                   const isActive = activeTab === tab.id;
                   return (

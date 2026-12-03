@@ -70,7 +70,7 @@ export const POST = apiHandler(async (req) => {
     updated = await personalInfoService.uploadIdentityDocument(actor.id, {
       documentType: docType,
       fileName: file.name,
-      fileUrl: `/api/v1/users/personal-info/identity-document/file/${saved.storagePath}`,
+      storagePath: saved.storagePath,
     });
   } catch (error) {
     await deletePrivateMedia({

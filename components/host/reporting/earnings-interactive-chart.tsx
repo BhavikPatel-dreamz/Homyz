@@ -2,6 +2,7 @@
 
 import React, { useState, useMemo, useSyncExternalStore } from "react";
 import Link from "next/link";
+import { useLanguage } from "@/lib/i18n/language-context";
 import {
   ResponsiveContainer,
   BarChart,
@@ -52,14 +53,6 @@ interface FormattedChartItem {
 
 const emptySubscribe = () => () => { };
 
-const fmt = (cents: number, currency: string) =>
-  new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency: currency || "SAR",
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  }).format(cents / 100);
-
 export const fmtCompact = (cents: number, currency: string) => {
   const units = cents / 100;
   if (units >= 1_000_000) {
@@ -79,11 +72,17 @@ export function EarningsInteractiveChart({
   onSelectPoint,
   selectedPointIndex = null,
   selectedListingId = null,
-  grossLabel = "Gross Earnings",
-  emptyTitle = "No earnings recorded for this timeframe",
-  emptyMessage = "Try adjusting the property filter or selecting a different reporting period.",
+  grossLabel,
+  emptyTitle,
+  emptyMessage,
   className = "",
 }: EarningsInteractiveChartProps) {
+  const { t, language } = useLanguage();
+  const resolvedGrossLabel = grossLabel ?? t("host_earnings_th_gross", "Gross Earnings");
+  const resolvedEmptyTitle = emptyTitle ?? t("host_reporting_empty_title", "No earnings recorded for this timeframe");
+  const resolvedEmptyMessage =
+    emptyMessage ??
+    t("host_reporting_empty_message", "Try adjusting the property filter or selecting a different reporting period.");
   const [activeMetric, setActiveMetric] = useState<ChartMetric>("net");
   const isMounted = useSyncExternalStore(emptySubscribe, () => true, () => false);
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
@@ -171,6 +170,14 @@ export function EarningsInteractiveChart({
       ? chartData[selectedPointIndex]
       : null;
 
+  const formatMoney = (cents: number) =>
+    new Intl.NumberFormat(language, {
+      style: "currency",
+      currency: currency || "SAR",
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    }).format(cents / 100);
+
   // Custom Rich Recharts Tooltip
   const renderTooltip = ({ active, payload }: TooltipContentProps<TooltipValueType, string | number>) => {
     if (!active || !payload || !payload.length) return null;
@@ -182,26 +189,35 @@ export function EarningsInteractiveChart({
           {data.fullLabel}
         </p>
         <div className="mt-2 flex items-baseline justify-between gap-3">
-          <span className="text-xs font-normal text-[#727272]">Net Host Earnings:</span>
+          <span className="text-xs font-normal text-[#727272]">
+            {t("host_reporting_tooltip_net", "Net Host Earnings:")}
+          </span>
           <span className="font-medium text-[#1f1f1f] text-xs">
-            {fmt(data.netEarnings, currency)}
+            {formatMoney(data.netEarnings)}
           </span>
         </div>
         <div className="mt-1.5 space-y-1 text-xs text-[#1f1f1f]">
           <div className="flex justify-between gap-4">
-            <span className="text-xs font-normal text-[#727272]">{grossLabel}:</span>
-            <span className="text-xs font-medium text-[#1f1f1f]">{fmt(data.grossEarnings, currency)}</span>
+            <span className="text-xs font-normal text-[#727272]">{resolvedGrossLabel}:</span>
+            <span className="text-xs font-medium text-[#1f1f1f]">{formatMoney(data.grossEarnings)}</span>
           </div>
           <div className="flex justify-between gap-4">
-            <span className="text-xs font-normal text-[#727272]">Host Service Fees:</span>
+            <span className="text-xs font-normal text-[#727272]">
+              {t("host_reporting_tooltip_fees", "Host Service Fees:")}
+            </span>
             <span className="font-medium text-rose-600">
-              -{fmt(data.platformFee, currency)}
+              -{formatMoney(data.platformFee)}
             </span>
           </div>
           <div className="flex justify-between gap-4">
-            <span className="text-xs font-normal text-[#727272]">Completed Stays:</span>
+            <span className="text-xs font-normal text-[#727272]">
+              {t("host_reporting_tooltip_stays", "Completed Stays:")}
+            </span>
             <span className="text-xs font-medium text-[#1f1f1f]">
-              {data.completedStaysCount} reservation{data.completedStaysCount === 1 ? "" : "s"}
+              {data.completedStaysCount}{" "}
+              {data.completedStaysCount === 1
+                ? t("host_dash_reservation_singular", "reservation")
+                : t("host_dash_reservation_plural", "reservations")}
             </span>
           </div>
         </div>
@@ -210,11 +226,17 @@ export function EarningsInteractiveChart({
         {hasComparison && typeof data.secondaryAmount === "number" && (
           <div className="mt-2 border-t border-zinc-300 pt-1.5 text-xs">
             <div className="flex justify-between gap-4 text-[#727272]">
-              <span>Comparison ({comparisonLabel}):</span>
-              <span className="font-medium">{fmt(data.secondaryAmount, currency)}</span>
+              <span>
+                {t(
+                  "host_reporting_tooltip_comparison",
+                  { label: comparisonLabel ?? "" },
+                  "Comparison ({label}):",
+                )}
+              </span>
+              <span className="font-medium">{formatMoney(data.secondaryAmount)}</span>
             </div>
             <div className="mt-0.5 flex justify-between gap-4 font-medium">
-              <span>Difference:</span>
+              <span>{t("host_reporting_tooltip_diff", "Difference:")}</span>
               <span
                 className={
                   data.netEarnings >= data.secondaryAmount
@@ -223,7 +245,7 @@ export function EarningsInteractiveChart({
                 }
               >
                 {data.netEarnings >= data.secondaryAmount ? "+" : ""}
-                {fmt(data.netEarnings - data.secondaryAmount, currency)}
+                {formatMoney(data.netEarnings - data.secondaryAmount)}
               </span>
             </div>
           </div>
@@ -246,8 +268,8 @@ export function EarningsInteractiveChart({
               : "text-[#727272] hover:text-[#1F1F1F]"
               }`}
           >
-            <span>Net</span>
-            <span className="hidden sm:inline"> Earnings</span>
+            <span>{t("host_reporting_metric_net_short", "Net")}</span>
+            <span className="hidden sm:inline">{t("host_reporting_metric_earnings_suffix", " Earnings")}</span>
           </button>
           <button
             type="button"
@@ -257,8 +279,8 @@ export function EarningsInteractiveChart({
               : "text-[#727272] hover:text-[#1F1F1F]"
               }`}
           >
-            <span>Gross</span>
-            <span className="hidden sm:inline"> Earnings</span>
+            <span>{t("host_reporting_metric_gross_short", "Gross")}</span>
+            <span className="hidden sm:inline">{t("host_reporting_metric_earnings_suffix", " Earnings")}</span>
           </button>
           <button
             type="button"
@@ -268,19 +290,19 @@ export function EarningsInteractiveChart({
               : "text-[#727272] hover:text-[#1F1F1F]"
               }`}
           >
-            <span>Fees</span>
-            <span className="hidden sm:inline"> (Platform)</span>
+            <span>{t("host_reporting_metric_fees_short", "Fees")}</span>
+            <span className="hidden sm:inline">{t("host_reporting_metric_platform_suffix", " (Platform)")}</span>
           </button>
         </div>
 
         {/* Quick Period Summary Pills */}
         <div className="hidden md:flex items-center gap-3 text-sm text-[#727272]">
           <div className="flex items-center gap-1.5 rounded-full bg-[#FAFAFA] px-3.5 py-1 border border-[#EDEDED] shadow-2xs">
-            <span className="font-normal text-[#727272]">Peak Day:</span>
-            <span className="font-medium text-[#1F1F1F]">{fmt(periodStats.highestAmount, currency)}</span>
+            <span className="font-normal text-[#727272]">{t("host_reporting_peak_day", "Peak Day:")}</span>
+            <span className="font-medium text-[#1F1F1F]">{formatMoney(periodStats.highestAmount)}</span>
           </div>
           <div className="flex items-center gap-1.5 rounded-full bg-[#FAFAFA] px-3.5 py-1 border border-[#EDEDED] shadow-2xs">
-            <span className="font-normal text-[#727272]">Active Days:</span>
+            <span className="font-normal text-[#727272]">{t("host_reporting_active_days", "Active Days:")}</span>
             <span className="font-medium text-[#1F1F1F]">{periodStats.activeDays}</span>
           </div>
         </div>
@@ -421,7 +443,7 @@ export function EarningsInteractiveChart({
               <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-[#EDEDED] pb-3">
                 <div>
                   <p className="text-[10px] font-medium uppercase tracking-wider text-[#727272]">
-                    Period Earnings Breakdown
+                    {t("host_reporting_period_breakdown", "Period Earnings Breakdown")}
                   </p>
                   <h4 className="text-base font-medium text-[#1F1F1F] sm:text-lg">
                     {selPoint.fullLabel}
@@ -432,7 +454,7 @@ export function EarningsInteractiveChart({
                     href={`/host/earnings/paid?datePreset=custom&startDate=${selPoint.startDateKey}&endDate=${selPoint.endDateKey}&currency=${currency}${selectedListingId ? `&propertyId=${selectedListingId}` : ""}`}
                     className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 rounded-full bg-[#1F1F1F] px-4 py-2 text-xs font-medium text-white transition-all hover:bg-[#FCDF9C] hover:text-[#1F1F1F]"
                   >
-                    <span>View Transactions</span>
+                    <span>{t("host_reporting_view_transactions", "View Transactions")}</span>
                     <span aria-hidden="true">&rarr;</span>
                   </Link>
                   <button
@@ -440,7 +462,7 @@ export function EarningsInteractiveChart({
                     onClick={() => onSelectPoint && onSelectPoint(null)}
                     className="rounded-full border border-[#D7D7D7] bg-white px-3.5 py-2 text-xs font-medium text-[#727272] hover:text-[#1F1F1F] hover:bg-zinc-100 transition-colors cursor-pointer"
                   >
-                    Close
+                    {t("host_earnings_btn_close", "Close")}
                   </button>
                 </div>
               </div>
@@ -448,25 +470,31 @@ export function EarningsInteractiveChart({
               {/* Financial KPI micro cards */}
               <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-4 sm:gap-3">
                 <div className="rounded-2xl border border-[#EDEDED] bg-white p-3.5 shadow-2xs">
-                  <p className="text-[10px] font-medium uppercase tracking-wider text-[#727272]">Net Earnings</p>
+                  <p className="text-[10px] font-medium uppercase tracking-wider text-[#727272]">
+                    {t("host_settings_reports_net_earnings", "Net Earnings")}
+                  </p>
                   <p className="mt-1 text-base font-medium text-[#1F1F1F] sm:text-lg">
-                    {fmt(selPoint.netEarnings, currency)}
+                    {formatMoney(selPoint.netEarnings)}
                   </p>
                 </div>
                 <div className="rounded-2xl border border-[#EDEDED] bg-white p-3.5 shadow-2xs">
-                  <p className="text-[10px] font-medium uppercase tracking-wider text-[#727272]">{grossLabel}</p>
+                  <p className="text-[10px] font-medium uppercase tracking-wider text-[#727272]">{resolvedGrossLabel}</p>
                   <p className="mt-1 text-base font-medium text-[#1F1F1F] sm:text-lg">
-                    {fmt(selPoint.grossEarnings, currency)}
+                    {formatMoney(selPoint.grossEarnings)}
                   </p>
                 </div>
                 <div className="rounded-2xl border border-[#EDEDED] bg-white p-3.5 shadow-2xs">
-                  <p className="text-[10px] font-medium uppercase tracking-wider text-[#727272]">Host Service Fees</p>
+                  <p className="text-[10px] font-medium uppercase tracking-wider text-[#727272]">
+                    {t("host_reporting_host_service_fees", "Host Service Fees")}
+                  </p>
                   <p className="mt-1 text-base font-medium text-rose-700 sm:text-lg">
-                    -{fmt(selPoint.platformFee, currency)}
+                    -{formatMoney(selPoint.platformFee)}
                   </p>
                 </div>
                 <div className="rounded-2xl border border-[#EDEDED] bg-white p-3.5 shadow-2xs">
-                  <p className="text-[10px] font-medium uppercase tracking-wider text-[#727272]">Completed Stays</p>
+                  <p className="text-[10px] font-medium uppercase tracking-wider text-[#727272]">
+                    {t("host_reporting_completed_stays", "Completed Stays")}
+                  </p>
                   <p className="mt-1 text-base font-medium text-[#1F1F1F] sm:text-lg">
                     {selPoint.completedStaysCount}
                   </p>
@@ -476,7 +504,9 @@ export function EarningsInteractiveChart({
               {/* Property Breakdown (if present) */}
               {selPoint.propertyBreakdown && selPoint.propertyBreakdown.length > 0 && (
                 <div className="mt-4 border-t border-[#EDEDED] pt-3">
-                  <p className="text-xs font-medium text-[#1F1F1F]">Earnings by Property</p>
+                  <p className="text-xs font-medium text-[#1F1F1F]">
+                    {t("host_reporting_earnings_by_property", "Earnings by Property")}
+                  </p>
                   <div className="mt-2 divide-y divide-[#EDEDED] rounded-2xl border border-[#EDEDED] bg-white overflow-hidden text-xs">
                     {selPoint.propertyBreakdown.map((prop) => (
                       <div key={prop.listingId} className="flex items-center justify-between gap-2 p-2.5 hover:bg-[#FAFAFA] transition-colors">
@@ -485,10 +515,13 @@ export function EarningsInteractiveChart({
                         </span>
                         <div className="flex shrink-0 items-center gap-2 sm:gap-3">
                           <span className="text-[#727272] text-[11px] sm:text-xs">
-                            {prop.count} stay{prop.count === 1 ? "" : "s"}
+                            {prop.count}{" "}
+                            {prop.count === 1
+                              ? t("host_dash_stay_singular", "stay")
+                              : t("host_dash_stay_plural", "stays")}
                           </span>
                           <span className="font-medium text-[#1F1F1F]">
-                            {fmt(prop.netEarnings || prop.amount, currency)}
+                            {formatMoney(prop.netEarnings || prop.amount)}
                           </span>
                         </div>
                       </div>
@@ -508,9 +541,9 @@ export function EarningsInteractiveChart({
               <line x1="6" y1="20" x2="6" y2="14" />
             </svg>
           </span>
-          <p className="mt-2 text-base font-medium text-[#1f1f1f]">{emptyTitle}</p>
+          <p className="mt-2 text-base font-medium text-[#1f1f1f]">{resolvedEmptyTitle}</p>
           <p className="mt-1 text-sm text-[#727272] max-w-xl">
-            {emptyMessage}
+            {resolvedEmptyMessage}
           </p>
         </div>
       )}

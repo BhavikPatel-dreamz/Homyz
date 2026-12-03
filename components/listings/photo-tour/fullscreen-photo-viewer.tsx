@@ -3,6 +3,7 @@
 import React, { useEffect, useRef, useState, useCallback } from "react";
 import Image from "next/image";
 import { ReportContentModal } from "@/components/moderation/report-content-modal";
+import { useLanguage } from "@/lib/i18n/language-context";
 import type { TourPhotoItem } from "@/lib/listing/photo-tour-view-model";
 
 export type FullscreenPhotoViewerProps = {
@@ -22,6 +23,7 @@ export function FullscreenPhotoViewer({
   listingTitle,
   onShare,
 }: FullscreenPhotoViewerProps) {
+  const { t } = useLanguage();
   const [currentIndex, setCurrentIndex] = useState(() =>
     Math.max(0, Math.min(photos.length - 1, initialIndex)),
   );
@@ -147,7 +149,7 @@ export function FullscreenPhotoViewer({
     <div
       role="dialog"
       aria-modal="true"
-      aria-label={`${listingTitle || "Property"} fullscreen photo viewer`}
+      aria-label={t("photo_tour_fullscreen_aria", { title: listingTitle || t("photo_tour_property_fallback", "Property") }, "{title} fullscreen photo viewer")}
       className="fixed inset-0 z-[100] flex flex-col bg-black text-white select-none overflow-hidden"
     >
       {/* Top Header */}
@@ -157,7 +159,7 @@ export function FullscreenPhotoViewer({
             ref={closeButtonRef}
             type="button"
             onClick={onClose}
-            aria-label="Close photo viewer"
+            aria-label={t("photo_tour_close_viewer_aria", "Close photo viewer")}
             className="flex size-10 items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/20 transition cursor-pointer"
           >
             <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="size-5">
@@ -181,7 +183,7 @@ export function FullscreenPhotoViewer({
             <button
               type="button"
               onClick={onShare}
-              aria-label="Share listing"
+              aria-label={t("photo_tour_share_listing_aria", "Share listing")}
               className="inline-flex size-10 items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/20 transition cursor-pointer"
             >
               <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="size-4.5">
@@ -197,12 +199,12 @@ export function FullscreenPhotoViewer({
             type="button"
             onClick={() => setReportingPhotoUrl(currentPhoto.url)}
             className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3.5 py-2 text-xs font-medium text-white hover:bg-white/20 transition cursor-pointer"
-            aria-label="Report this photo"
+            aria-label={t("photo_tour_report_photo_aria", "Report this photo")}
           >
             <svg className="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
               <path strokeLinecap="round" strokeLinejoin="round" d="M3 21v-4m0 0V5a2 2 0 012-2h6.5l1 1H21l-3 6 3 6h-8.5l-1-1H5a2 2 0 00-2 2zm9-13.5V9" />
             </svg>
-            <span className="hidden sm:inline">Report photo</span>
+            <span className="hidden sm:inline">{t("photo_tour_report_photo", "Report photo")}</span>
           </button>
         </div>
       </header>
@@ -218,7 +220,7 @@ export function FullscreenPhotoViewer({
           type="button"
           onClick={goToPrevious}
           disabled={!canGoPrevious}
-          aria-label="Previous photo"
+          aria-label={t("listing_gallery_prev_photo", "Previous photo")}
           className="absolute left-4 z-20 hidden md:flex size-12 items-center justify-center rounded-full bg-black/50 border border-white/15 text-white backdrop-blur-md transition hover:bg-black/80 disabled:opacity-20 disabled:pointer-events-none cursor-pointer"
         >
           <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" className="size-5">
@@ -237,7 +239,7 @@ export function FullscreenPhotoViewer({
               )}
               <Image
                 src={currentPhoto.url}
-                alt={currentPhoto.caption || `${listingTitle || "Property"} — Photo ${currentIndex + 1}`}
+                alt={currentPhoto.caption || t("photo_tour_photo_alt", { title: listingTitle || t("photo_tour_property_fallback", "Property"), number: currentIndex + 1 }, "{title} — Photo {number}")}
                 fill
                 style={{ objectFit: "contain" }}
                 sizes="100vw"
@@ -259,8 +261,8 @@ export function FullscreenPhotoViewer({
                   <path d="m21 15-5-5L5 21" />
                 </svg>
               </div>
-              <p className="text-sm font-medium text-zinc-300">Photo unavailable</p>
-              <p className="text-xs text-zinc-500 mt-1 font-normal">This photo could not be loaded at full resolution.</p>
+              <p className="text-sm font-medium text-zinc-300">{t("dashboard_card_photo_unavailable", "Photo unavailable")}</p>
+              <p className="text-xs text-zinc-500 mt-1 font-normal">{t("photo_tour_photo_unavailable_desc", "This photo could not be loaded at full resolution.")}</p>
             </div>
           )}
         </div>
@@ -270,7 +272,7 @@ export function FullscreenPhotoViewer({
           type="button"
           onClick={goToNext}
           disabled={!canGoNext}
-          aria-label="Next photo"
+          aria-label={t("listing_gallery_next_photo", "Next photo")}
           className="absolute right-4 z-20 hidden md:flex size-12 items-center justify-center rounded-full bg-black/50 border border-white/15 text-white backdrop-blur-md transition hover:bg-black/80 disabled:opacity-20 disabled:pointer-events-none cursor-pointer"
         >
           <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" className="size-5">
@@ -300,7 +302,7 @@ export function FullscreenPhotoViewer({
                 type="button"
                 data-thumb-index={index}
                 onClick={() => setCurrentIndex(index)}
-                aria-label={`Jump to photo ${index + 1}`}
+                aria-label={t("photo_tour_jump_to_photo_aria", { number: index + 1 }, "Jump to photo {number}")}
                 aria-current={isActive ? "true" : undefined}
                 className={`relative shrink-0 h-13 w-20 rounded-lg overflow-hidden transition-all cursor-pointer ${
                   isActive
@@ -311,7 +313,7 @@ export function FullscreenPhotoViewer({
                 {!failed[index] ? (
                   <Image
                     src={item.url}
-                    alt={`Thumbnail ${index + 1}`}
+                    alt={t("photo_tour_thumbnail_alt", { number: index + 1 }, "Thumbnail {number}")}
                     fill
                     style={{ objectFit: "cover" }}
                     sizes="80px"
@@ -337,7 +339,7 @@ export function FullscreenPhotoViewer({
           onClose={() => setReportingPhotoUrl(null)}
           targetType="LISTING_PHOTO"
           targetId={reportingPhotoUrl}
-          targetTitle={`${listingTitle ? `${listingTitle} — ` : ""}Photo ${currentIndex + 1}`}
+          targetTitle={listingTitle ? t("photo_tour_photo_alt", { title: listingTitle, number: currentIndex + 1 }, "{title} — Photo {number}") : t("photo_tour_photo_number", { number: currentIndex + 1 }, "Photo {number}")}
         />
       )}
     </div>

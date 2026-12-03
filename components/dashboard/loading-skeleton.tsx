@@ -1,5 +1,7 @@
 "use client";
 
+import { useLanguage } from "@/lib/i18n/language-context";
+
 export function LoadingSkeleton({
   count = 4,
   tab = "upcoming",
@@ -14,10 +16,11 @@ export function LoadingSkeleton({
   /** Matches the compact card treatment used by profile trip lists. */
   compactCards?: boolean;
 }) {
+  const { t } = useLanguage();
   const isPast = tab === "past";
 
   return (
-    <div aria-label="Loading reservations" role="status" className="flex flex-col gap-8 sm:pb-12 pb-5 animate-pulse">
+    <div aria-label={t("skeleton_loading_reservations_aria", "Loading reservations")} role="status" className="flex flex-col gap-8 sm:pb-12 pb-5 animate-pulse">
       {showFilterBar && (
         <div className="flex flex-col gap-6">
           <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">

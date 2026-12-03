@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
 import test from "node:test";
 import { qualificationService } from "../services/qualification.service";
 import {
@@ -202,3 +204,18 @@ test("Phase 9: Privacy audit — no internal diagnostics exposed on public paylo
   assert.equal(dtoKeys.includes("internalNotes"), false);
 });
 
+test("Phase 9: review flow shows Guest Favorite only for an explicit persisted qualification", () => {
+  const wizardSource = fs.readFileSync(
+    path.join(process.cwd(), "components/reviews/booking-review-wizard.tsx"),
+    "utf8",
+  );
+  const pageSource = fs.readFileSync(
+    path.join(process.cwd(), "app/(protected)/bookings/[id]/review/page.tsx"),
+    "utf8",
+  );
+
+  assert.match(wizardSource, /props\.isGuestFavorite === true/);
+  assert.doesNotMatch(wizardSource, /props\.isGuestFavorite !== false/);
+  assert.match(pageSource, /isGuestFavorite=\{extraListing\?\.isGuestFavorite === true\}/);
+  assert.doesNotMatch(pageSource, /isGuestFavorite=\{extraListing\?\.isGuestFavorite \?\? true\}/);
+});

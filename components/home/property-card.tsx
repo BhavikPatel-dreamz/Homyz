@@ -10,6 +10,7 @@ import {
   type PropertyCardPricingViewModel,
 } from "@/lib/booking/property-card-pricing";
 import { SuperhostBadge } from "@/components/badges/superhost-badge";
+import { GuestFavoriteBadge } from "@/components/badges/guest-favorite-badge";
 import { getPropertyTypeLabel } from "@/lib/constants/listing-enums";
 
 export interface PropertyCardData {
@@ -103,7 +104,7 @@ function PropertyCardComponent({
 
   const displaySubtitle =
     subtitle ||
-    (city ? `${city}${country ? `, ${country}` : ""}` : country || "Location unavailable");
+    (city ? `${city}${country ? `, ${country}` : ""}` : country || t("book_location_unavailable", "Location unavailable"));
 
   const rawImage = image || imageUrl;
   const displayImage = rawImage && !imageError ? rawImage : null;
@@ -133,7 +134,7 @@ function PropertyCardComponent({
         {displayImage ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
-            alt={name || "Property photo"}
+            alt={name || t("home_property_photo_alt", "Property photo")}
             className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
             src={displayImage}
             onError={() => setImageError(true)}
@@ -145,17 +146,20 @@ function PropertyCardComponent({
         ) : (
           <div className="w-full h-full flex flex-col items-center justify-center text-[#727272] bg-zinc-50">
             <span className="text-3xl mb-1">🏡</span>
-            <span className="text-xs font-medium text-[#727272]">Photo preview</span>
+            <span className="text-xs font-medium text-[#727272]">{t("home_photo_preview", "Photo preview")}</span>
           </div>
         )}
 
         {/* Badges: Only rendered when qualified by backend formula */}
         {(showGuestFavorite || showSuperhost || showFeatured || campaignOffer) && (
-          <div className="pointer-events-none absolute left-2 top-2 z-20 flex max-w-[calc(100%-3rem)] flex-wrap items-center gap-1 sm:left-3 sm:top-3">
+          <div className="pointer-events-none absolute left-2 top-2 z-20 flex flex-wrap items-center gap-1.5 max-w-[calc(100%-4.25rem)] sm:left-3 sm:top-3">
             {showGuestFavorite && (
-              <span className="inline-flex h-7 items-center rounded-full bg-white/95 px-2.5 text-[10px] font-medium text-[#1F1F1F] shadow-xs backdrop-blur-sm sm:px-3 sm:text-xs">
-                {t("home_guest_favorite") || "Guest favorite"}
-              </span>
+              <GuestFavoriteBadge
+                active={showGuestFavorite}
+                compact
+                label={t("home_guest_favorite") || "Guest favorite"}
+                className="h-7 border-0 bg-white/95 px-2.5 text-[10px] text-[#1F1F1F] shadow-xs backdrop-blur-sm sm:px-3 sm:text-xs"
+              />
             )}
 
             {showSuperhost && (
@@ -189,7 +193,7 @@ function PropertyCardComponent({
       <div className="px-0.5 pt-2 text-[#1f1f1f] sm:px-1 sm:pt-2.5">
         {/* Clickable Property Name */}
         <h3 className="truncate text-[13px] font-medium leading-[1.25] text-[#1f1f1f] transition-colors group-hover:text-amber-950 sm:text-sm">
-          {name || "Untitled stay"}
+          {name || t("home_untitled_stay", "Untitled stay")}
         </h3>
         {alternativeDates ? (
           <p className="mt-1 inline-block truncate rounded-sm border border-amber-200/60 bg-amber-50/90 px-1.5 py-0.5 text-[10px] font-normal text-amber-800 sm:text-xs">
@@ -208,12 +212,12 @@ function PropertyCardComponent({
                 {formatPrice(cardPricing.baseDisplayPrice, currency)}
               </span>
               <span className="font-medium">{formatPrice(cardPricing.discountedDisplayPrice, currency)}</span>
-              <span className="font-normal text-[#1f1f1f] text-[10px] sm:text-xs leading-4"> / night</span>
+              <span className="font-normal text-[#1f1f1f] text-[10px] sm:text-xs leading-4"> / {t("book_night", "night")}</span>
             </span>
           ) : (
             <span className="block truncate font-normal text-[#1F1F1F]">
               <span className="font-medium">{formattedPrice}</span>
-              <span className="font-normal text-[#1f1f1f] text-[10px] sm:text-xs leading-4"> / night</span>
+              <span className="font-normal text-[#1f1f1f] text-[10px] sm:text-xs leading-4"> / {t("book_night", "night")}</span>
             </span>
           )}
 
@@ -238,7 +242,7 @@ function PropertyCardComponent({
             </span>
           ) : (
             <span className="mt-1 block truncate text-[11px] font-normal text-[#727272] sm:text-xs">
-              {guests ? t("home_up_to_guests", { count: guests }) : propertyType ? getPropertyTypeLabel(propertyType, t) : "Stay"}
+              {guests ? t("home_up_to_guests", { count: guests }) : propertyType ? getPropertyTypeLabel(propertyType, t) : t("home_badge_stay", "Stay")}
             </span>
           )}
         </div>

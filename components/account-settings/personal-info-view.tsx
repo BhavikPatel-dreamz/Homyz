@@ -32,7 +32,8 @@ const defaultData: PersonalInfoDTO = {
   preferredFirstName: "",
   email: "",
   phone: "",
-  identityStatus: "NOT_STARTED",
+  identityStatus: "NOT_SUBMITTED",
+  identitySubmissionHistory: [],
   residentialAddress: null,
   postalAddress: null,
   sameAsResidential: true,
@@ -880,8 +881,13 @@ export function PersonalInfoView({ initialData }: PersonalInfoViewProps) {
                         {t("personal_info_official_id", "Official ID:")} <span className="font-medium text-zinc-700">{data.identityDocument.fileName}</span>
                       </p>
                     )}
+                    {data.identityDocument?.reviewedAt && (
+                      <p className="text-xs text-[#727272]">
+                        {t("personal_info_verified_on", "Verified on")} {new Date(data.identityDocument.reviewedAt).toLocaleDateString()}
+                      </p>
+                    )}
                   </div>
-                ) : data.identityStatus === "PENDING" ? (
+                ) : data.identityStatus === "PENDING_REVIEW" ? (
                   <div className="space-y-1">
                     <span className="inline-flex items-center gap-1.5 text-amber-600 font-medium">
                       <svg className="w-4 h-4 animate-spin" viewBox="0 0 24 24" fill="none">
@@ -893,12 +899,35 @@ export function PersonalInfoView({ initialData }: PersonalInfoViewProps) {
                     {data.identityDocument?.fileName && (
                       <p className="text-xs text-[#727272]">
                         {t("personal_info_uploaded", "Uploaded:")} <span className="font-medium text-zinc-700">{data.identityDocument.fileName}</span>
-                        <span className="text-zinc-400"> ({t("personal_info_under_review", "Under review")})</span>
                       </p>
                     )}
+                    {data.identityDocument?.uploadedAt && (
+                      <p className="text-xs text-[#727272]">
+                        {t("personal_info_submitted_on", "Submitted on")} {new Date(data.identityDocument.uploadedAt).toLocaleDateString()}
+                      </p>
+                    )}
+                    <p className="text-xs text-[#727272] leading-relaxed">
+                      {t("personal_info_pending_review_desc", "Your identity document has been submitted successfully. Our team will review it and notify you once the verification process is complete.")}
+                    </p>
+                  </div>
+                ) : data.identityStatus === "ACTION_REQUIRED" || data.identityStatus === "REJECTED" ? (
+                  <div className="space-y-1">
+                    <span className={`inline-flex items-center gap-1.5 font-medium ${data.identityStatus === "ACTION_REQUIRED" ? "text-amber-700" : "text-rose-600"}`}>
+                      {data.identityStatus === "ACTION_REQUIRED"
+                        ? t("personal_info_status_action_required", "Action required")
+                        : t("personal_info_status_rejected", "Verification unsuccessful")}
+                    </span>
+                    <p className="text-xs text-[#727272] leading-relaxed">
+                      {data.identityStatusMessage || t("personal_info_status_update_id", "Please upload a new identity document so we can continue your verification.")}
+                    </p>
                   </div>
                 ) : (
-                  <span className="text-[#727272]">{t("personal_info_not_provided", "Not provided")}</span>
+                  <div className="space-y-1">
+                    <span className="text-[#727272]">{t("personal_info_status_not_submitted", "Not submitted")}</span>
+                    <p className="text-xs text-[#727272] leading-relaxed">
+                      {t("personal_info_not_submitted_desc", "Verify your identity to help keep the Homyz community safe and trustworthy.")}
+                    </p>
+                  </div>
                 )}
               </div>
             </div>
@@ -911,11 +940,13 @@ export function PersonalInfoView({ initialData }: PersonalInfoViewProps) {
               }}
               className="text-sm font-medium underline text-[#1F1F1F] hover:opacity-75 cursor-pointer shrink-0"
             >
-              {data.identityStatus === "NOT_STARTED"
-                ? t("personal_info_id_start", "Start")
-                : data.identityStatus === "PENDING"
-                ? t("personal_info_id_update", "Update ID")
-                : t("personal_info_id_manage", "Manage")}
+              {data.identityStatus === "NOT_SUBMITTED"
+                ? t("personal_info_id_verify", "Verify identity")
+                : data.identityStatus === "PENDING_REVIEW"
+                  ? t("personal_info_id_view", "View details")
+                  : data.identityStatus === "ACTION_REQUIRED" || data.identityStatus === "REJECTED"
+                    ? t("personal_info_id_update", "Update ID")
+                    : t("personal_info_id_manage", "Manage")}
             </button>
           </div>
         </div>
@@ -1458,24 +1489,35 @@ export function PersonalInfoView({ initialData }: PersonalInfoViewProps) {
                   )}
                 </p>
               </div>
-            ) : data.identityStatus === "PENDING" ? (
+            ) : data.identityStatus === "PENDING_REVIEW" ? (
               <div className="rounded-xl bg-amber-50 border border-amber-200 p-4 text-xs text-amber-800 space-y-1">
                 <div className="flex items-center gap-1.5 font-medium text-amber-900">
                   <svg className="w-4 h-4 animate-spin text-amber-600" viewBox="0 0 24 24" fill="none">
                     <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="3" className="opacity-25" />
                     <path fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z" className="opacity-75" />
                   </svg>
-                  {t("personal_info_modal_id_pending_title", "Pending Administrative Review")}
+                  {t("personal_info_modal_id_pending_title", "Pending review")}
                 </div>
                 <p>
-                  {t("personal_info_modal_id_pending_desc", "Your document is currently under review by our verification team.")}
+                  {t("personal_info_pending_review_desc", "Your identity document has been submitted successfully. Our team will review it and notify you once the verification process is complete.")}
                   {data.identityDocument?.fileName && (
                     <> {t("personal_info_modal_current_sub", "Current submission:")} <span className="font-medium">{data.identityDocument.fileName}</span>.</>
                   )}
                 </p>
               </div>
+            ) : data.identityStatus === "ACTION_REQUIRED" || data.identityStatus === "REJECTED" ? (
+              <div className={`rounded-xl border p-4 text-xs space-y-1 ${data.identityStatus === "ACTION_REQUIRED" ? "border-amber-200 bg-amber-50 text-amber-800" : "border-rose-200 bg-rose-50 text-rose-800"}`}>
+                <div className="font-medium">
+                  {data.identityStatus === "ACTION_REQUIRED"
+                    ? t("personal_info_status_action_required", "Action required")
+                    : t("personal_info_status_rejected", "Verification unsuccessful")}
+                </div>
+                <p>{data.identityStatusMessage || t("personal_info_status_update_id", "Please upload a new identity document so we can continue your verification.")}</p>
+              </div>
             ) : null}
 
+            {["NOT_SUBMITTED", "ACTION_REQUIRED", "REJECTED"].includes(data.identityStatus) && (
+              <>
             {/* Document Selection */}
             <div className="space-y-2 pt-1">
               <label className="block text-base font-medium text-[#1f1f1f]">
@@ -1604,6 +1646,8 @@ export function PersonalInfoView({ initialData }: PersonalInfoViewProps) {
                 {t("personal_info_modal_secure_desc", "Self-verification is not permitted. Once uploaded, your document will be submitted to the Homyz verification team for secure review. Your files are encrypted and never shared publicly.")}
               </p>
             </div>
+              </>
+            )}
 
             {/* Actions */}
             <div className="flex flex-col sm:flex-row items-center justify-end gap-2.5 pt-2">
@@ -1616,9 +1660,12 @@ export function PersonalInfoView({ initialData }: PersonalInfoViewProps) {
                 }}
                 className="w-full sm:w-auto px-4 py-2.5 rounded-full border border-[#1f1f1f] hover:border-[#FCDF9C] text-sm font-medium text-[#1f1f1f] hover:bg-[#FCDF9C] transition-colors cursor-pointer"
               >
-                {data.identityStatus === "VERIFIED" ? t("personal_info_close", "Close") : t("personal_info_cancel", "Cancel")}
+                {["VERIFIED", "PENDING_REVIEW"].includes(data.identityStatus)
+                  ? t("personal_info_close", "Close")
+                  : t("personal_info_cancel", "Cancel")}
               </button>
 
+              {["NOT_SUBMITTED", "ACTION_REQUIRED", "REJECTED"].includes(data.identityStatus) && (
               <button
                 type="button"
                 disabled={!selectedDocFile || isUploadingDoc}
@@ -1637,6 +1684,7 @@ export function PersonalInfoView({ initialData }: PersonalInfoViewProps) {
                   t("personal_info_upload_submit", "Upload and submit for review")
                 )}
               </button>
+              )}
             </div>
           </div>
         </ModalOverlay>

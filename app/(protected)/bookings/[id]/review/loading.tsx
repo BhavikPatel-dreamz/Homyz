@@ -1,13 +1,18 @@
+"use client";
+
+import { useLanguage } from "@/lib/i18n/language-context";
+
 /**
  * This child route needs its own boundary. Without it, Next.js falls back to
  * ../loading.tsx, which represents the very different reservation-details
  * page and produces a visible layout shift before the review wizard streams.
  */
 export default function BookingReviewLoading() {
+  const { t } = useLanguage();
   return (
     <div
       aria-busy="true"
-      aria-label="Loading review form"
+      aria-label={t("review_loading_aria", "Loading review form")}
       className="mx-auto flex min-h-[calc(100vh-220px)] w-full max-w-6xl animate-pulse items-center justify-center py-4 sm:py-8 lg:py-12"
     >
       {/* Desktop Skeleton */}

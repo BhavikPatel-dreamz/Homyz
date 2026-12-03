@@ -2,27 +2,13 @@
 
 import React, { useMemo, useState } from "react";
 import Link from "next/link";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
+import { useLanguage } from "@/lib/i18n/language-context";
 import type { HostMonthlyEarningsReportData } from "@/services/host-reporting.service";
 
 interface HostMonthlyReportClientProps {
   initialData: HostMonthlyEarningsReportData;
 }
-
-const formatNative = (amount: number, currency: string) =>
-  new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency: currency || "SAR",
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  }).format(amount / 100);
-
-const formatDate = (dateStr?: string | null) =>
-  dateStr
-    ? new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }).format(
-        new Date(dateStr),
-      )
-    : "—";
 
 const statusStyle = (value: string) =>
   value === "PAID"
@@ -31,21 +17,53 @@ const statusStyle = (value: string) =>
       ? "bg-violet-50 text-violet-700"
       : "bg-sky-50 text-sky-700";
 
-const statusText = (value: string) =>
-  ({
-    SCHEDULED: "Scheduled",
-    ELIGIBLE_SETTLEMENT: "Ready for settlement",
-    PROCESSING: "Processing",
-    PAID: "Paid",
-  }[value] || value.replaceAll("_", " "));
-
 export function HostMonthlyReportClient({ initialData }: HostMonthlyReportClientProps) {
-  const router = useRouter();
+  const { t, language } = useLanguage();
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const [data, setData] = useState<HostMonthlyEarningsReportData>(initialData);
+  const [data] = useState<HostMonthlyEarningsReportData>(initialData);
   const [selectedPropertyFilter, setSelectedPropertyFilter] = useState<string | null>(null);
   const [downloadingType, setDownloadingType] = useState<"csv" | "pdf" | null>(null);
+
+  const fmtMoney = (amount: number, curr: string) =>
+    new Intl.NumberFormat(language, {
+      style: "currency",
+      currency: curr || "SAR",
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    }).format(amount / 100);
+
+  const fmtDate = (dateStr?: string | null) =>
+    dateStr
+      ? new Intl.DateTimeFormat(language, { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }).format(
+          new Date(dateStr),
+        )
+      : "—";
+
+  const statusText = (value: string) => {
+    switch (value) {
+      case "SCHEDULED":
+        return t("host_tx_status_scheduled", "Scheduled");
+      case "ELIGIBLE_SETTLEMENT":
+        return t("host_tx_status_ready_settlement", "Ready for settlement");
+      case "PROCESSING":
+        return t("host_tx_status_processing", "Processing");
+      case "PAID":
+        return t("host_tx_status_paid", "Paid");
+      default:
+        return value.replaceAll("_", " ");
+    }
+  };
+
+  const localizedMonthLabel = useMemo(() => {
+    try {
+      return new Intl.DateTimeFormat(language, { month: "long", year: "numeric", timeZone: "UTC" }).format(
+        new Date(Date.UTC(data.year, data.month - 1, 1)),
+      );
+    } catch {
+      return data.monthLabel;
+    }
+  }, [data.year, data.month, data.monthLabel, language]);
 
   const query = useMemo(() => new URLSearchParams(searchParams.toString()), [searchParams]);
 
@@ -86,7 +104,7 @@ export function HostMonthlyReportClient({ initialData }: HostMonthlyReportClient
       document.body.removeChild(a);
       window.URL.revokeObjectURL(url);
     } catch {
-      alert("Failed to download report.");
+      alert(t("host_report_err_download_short", "Failed to download report."));
     } finally {
       setDownloadingType(null);
     }
@@ -107,20 +125,20 @@ export function HostMonthlyReportClient({ initialData }: HostMonthlyReportClient
           href={returnToReportsHref}
           className="inline-flex items-center gap-1.5 text-xs font-medium text-zinc-600 transition-colors hover:text-zinc-950"
         >
-          ← Back to all reports
+          {t("host_report_back_all", "← Back to all reports")}
         </Link>
 
         <div className="mt-4 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <p className="text-xs font-medium uppercase tracking-wider text-zinc-500">
-              Monthly Earnings Report
+              {t("host_report_monthly_eyebrow", "Monthly Earnings Report")}
             </p>
             <h1 className="mt-1 text-3xl font-medium tracking-tight text-zinc-950 sm:text-4xl">
-              {data.monthLabel}
+              {localizedMonthLabel}
             </h1>
             <p className="mt-1 text-sm text-zinc-600">
-              {formatDate(data.dateRange.start)} – {formatDate(data.dateRange.end)} · {currency}
-              {data.selectedListingId && " · Filtered by listing"}
+              {fmtDate(data.dateRange.start)} – {fmtDate(data.dateRange.end)} · {currency}
+              {data.selectedListingId && ` · ${t("host_report_filtered_by_listing", "Filtered by listing")}`}
             </p>
           </div>
 
@@ -131,7 +149,9 @@ export function HostMonthlyReportClient({ initialData }: HostMonthlyReportClient
               onClick={() => handleDownload("csv")}
               className="inline-flex items-center gap-1.5 rounded-full border border-zinc-300 px-4 py-2 text-xs font-medium text-zinc-800 transition-colors hover:border-zinc-900 disabled:opacity-50"
             >
-              {downloadingType === "csv" ? "Exporting…" : "Download CSV"}
+              {downloadingType === "csv"
+                ? t("host_report_exporting", "Exporting…")
+                : t("host_report_download_csv", "Download CSV")}
             </button>
             <button
               type="button"
@@ -139,7 +159,9 @@ export function HostMonthlyReportClient({ initialData }: HostMonthlyReportClient
               onClick={() => handleDownload("pdf")}
               className="inline-flex items-center gap-1.5 rounded-full bg-zinc-950 px-4 py-2 text-xs font-medium text-white shadow-xs transition-colors hover:bg-zinc-800 disabled:opacity-50"
             >
-              {downloadingType === "pdf" ? "Exporting…" : "Download PDF"}
+              {downloadingType === "pdf"
+                ? t("host_report_exporting", "Exporting…")
+                : t("host_report_download_pdf", "Download PDF")}
             </button>
           </div>
         </div>
@@ -148,61 +170,75 @@ export function HostMonthlyReportClient({ initialData }: HostMonthlyReportClient
       {/* Financial Summary */}
       <section className="rounded-3xl border border-zinc-200 bg-white p-6 shadow-xs sm:p-8">
         <h2 className="text-sm font-medium uppercase tracking-wider text-zinc-500">
-          Financial Summary
+          {t("host_report_financial_summary", "Financial Summary")}
         </h2>
 
         <div className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-4">
           <div className="rounded-2xl border border-zinc-100 bg-zinc-50/70 p-4">
-            <p className="text-xs text-zinc-500">Gross earnings</p>
+            <p className="text-xs text-zinc-500">{t("host_report_field_gross", "Gross earnings")}</p>
             <p className="mt-1 text-xl font-medium text-zinc-900">
-              {formatNative(summary.grossEarnings, currency)}
+              {fmtMoney(summary.grossEarnings, currency)}
             </p>
-            <p className="mt-0.5 text-[11px] text-zinc-400">Before deductions</p>
+            <p className="mt-0.5 text-[11px] text-zinc-400">
+              {t("host_report_before_deductions", "Before deductions")}
+            </p>
           </div>
 
           <div className="rounded-2xl border border-zinc-100 bg-zinc-50/70 p-4">
-            <p className="text-xs text-zinc-500">Host service fee</p>
+            <p className="text-xs text-zinc-500">{t("host_dash_fee_service", "Host service fee")}</p>
             <p className="mt-1 text-xl font-medium text-zinc-700">
-              −{formatNative(summary.platformFee, currency)}
+              −{fmtMoney(summary.platformFee, currency)}
             </p>
-            <p className="mt-0.5 text-[11px] text-zinc-400">Platform commission</p>
+            <p className="mt-0.5 text-[11px] text-zinc-400">
+              {t("host_report_platform_commission", "Platform commission")}
+            </p>
           </div>
 
           <div className="rounded-2xl border border-zinc-100 bg-zinc-50/70 p-4">
-            <p className="text-xs text-zinc-500">Adjustments</p>
+            <p className="text-xs text-zinc-500">{t("host_report_adjustments", "Adjustments")}</p>
             <p className="mt-1 text-xl font-medium text-zinc-700">
               {summary.adjustments < 0 ? "−" : ""}
-              {formatNative(Math.abs(summary.adjustments), currency)}
+              {fmtMoney(Math.abs(summary.adjustments), currency)}
             </p>
-            <p className="mt-0.5 text-[11px] text-zinc-400">Refunds, credits, disputes</p>
+            <p className="mt-0.5 text-[11px] text-zinc-400">
+              {t("host_report_adjustments_desc", "Refunds, credits, disputes")}
+            </p>
           </div>
 
           <div className="rounded-2xl border border-zinc-900 bg-zinc-950 p-4 text-white">
-            <p className="text-xs text-zinc-400">Net earnings</p>
+            <p className="text-xs text-zinc-400">{t("host_report_field_net", "Net earnings")}</p>
             <p className="mt-1 text-xl font-medium text-white">
-              {formatNative(summary.netEarnings, currency)}
+              {fmtMoney(summary.netEarnings, currency)}
             </p>
-            <p className="mt-0.5 text-[11px] text-zinc-400">Recognized host payout</p>
+            <p className="mt-0.5 text-[11px] text-zinc-400">
+              {t("host_report_recognized_payout", "Recognized host payout")}
+            </p>
           </div>
         </div>
 
         <div className="mt-6 flex flex-wrap gap-8 border-t border-zinc-200 pt-6">
           <div>
-            <p className="text-xs text-zinc-500">Paid disbursements</p>
+            <p className="text-xs text-zinc-500">
+              {t("host_report_paid_disbursements", "Paid disbursements")}
+            </p>
             <p className="mt-1 text-base font-medium text-emerald-700">
-              {formatNative(summary.paidPayouts, currency)}
+              {fmtMoney(summary.paidPayouts, currency)}
             </p>
           </div>
           <div>
-            <p className="text-xs text-zinc-500">Upcoming payouts</p>
+            <p className="text-xs text-zinc-500">
+              {t("host_dash_kpi_upcoming_payouts", "Upcoming payouts")}
+            </p>
             <p className="mt-1 text-base font-medium text-zinc-900">
-              {formatNative(summary.upcomingPayouts, currency)}
+              {fmtMoney(summary.upcomingPayouts, currency)}
             </p>
           </div>
           <div>
-            <p className="text-xs text-zinc-500">Taxes withheld</p>
+            <p className="text-xs text-zinc-500">
+              {t("host_report_field_taxes", "Taxes withheld")}
+            </p>
             <p className="mt-1 text-base font-medium text-zinc-700">
-              {formatNative(summary.taxesWithheld, currency)}
+              {fmtMoney(summary.taxesWithheld, currency)}
             </p>
           </div>
         </div>
@@ -213,19 +249,21 @@ export function HostMonthlyReportClient({ initialData }: HostMonthlyReportClient
         {/* Earnings by Property */}
         <section className="rounded-3xl border border-zinc-200 bg-white p-6 shadow-xs">
           <div className="flex items-center justify-between">
-            <h2 className="text-lg font-medium text-zinc-950">Earnings by property</h2>
+            <h2 className="text-lg font-medium text-zinc-950">
+              {t("host_report_earnings_by_property", "Earnings by property")}
+            </h2>
             {selectedPropertyFilter && (
               <button
                 type="button"
                 onClick={() => setSelectedPropertyFilter(null)}
                 className="text-xs font-medium text-zinc-600 underline hover:text-zinc-950"
               >
-                Clear filter
+                {t("host_report_clear_filter", "Clear filter")}
               </button>
             )}
           </div>
           <p className="mt-1 text-xs text-zinc-500">
-            Click a property to filter matching transactions below
+            {t("host_report_click_prop_filter", "Click a property to filter matching transactions below")}
           </p>
 
           <div className="mt-4 divide-y divide-zinc-100">
@@ -244,23 +282,30 @@ export function HostMonthlyReportClient({ initialData }: HostMonthlyReportClient
                     <div>
                       <p className="text-sm font-medium text-zinc-900">{p.listingTitle}</p>
                       <p className="text-xs text-zinc-500">
-                        {p.transactionsCount} {p.transactionsCount === 1 ? "booking" : "bookings"} · Gross:{" "}
-                        {formatNative(p.grossEarnings, currency)}
+                        {p.transactionsCount}{" "}
+                        {p.transactionsCount === 1
+                          ? t("host_earnings_perf_booking_singular", "booking")
+                          : t("host_earnings_perf_booking_plural", "bookings")}{" "}
+                        · {t("host_report_gross_colon", "Gross:")} {fmtMoney(p.grossEarnings, currency)}
                       </p>
                     </div>
                     <div className="text-right">
                       <p className="text-sm font-medium text-zinc-950">
-                        {formatNative(p.netEarnings, currency)}
+                        {fmtMoney(p.netEarnings, currency)}
                       </p>
                       <span className="text-[11px] text-zinc-400">
-                        {isSelected ? "Filtered ✓" : "Filter →"}
+                        {isSelected
+                          ? t("host_report_filtered_check", "Filtered ✓")
+                          : t("host_report_filter_arrow", "Filter →")}
                       </span>
                     </div>
                   </button>
                 );
               })
             ) : (
-              <p className="py-4 text-xs text-zinc-400">No property earnings recorded.</p>
+              <p className="py-4 text-xs text-zinc-400">
+                {t("host_report_no_prop_earnings", "No property earnings recorded.")}
+              </p>
             )}
           </div>
         </section>
@@ -269,37 +314,45 @@ export function HostMonthlyReportClient({ initialData }: HostMonthlyReportClient
         <section className="space-y-6">
           {/* Earnings by Type */}
           <div className="rounded-3xl border border-zinc-200 bg-white p-6 shadow-xs">
-            <h2 className="text-lg font-medium text-zinc-950">Earnings by category</h2>
+            <h2 className="text-lg font-medium text-zinc-950">
+              {t("host_report_earnings_by_category", "Earnings by category")}
+            </h2>
             <div className="mt-4 divide-y divide-zinc-100 text-sm">
               <div className="flex justify-between py-2.5">
-                <span className="text-zinc-600">Nightly accommodation</span>
+                <span className="text-zinc-600">
+                  {t("host_tx_nightly_accommodation", "Nightly accommodation")}
+                </span>
                 <span className="font-medium text-zinc-900">
-                  {formatNative(data.earningsTypeBreakdown.accommodation, currency)}
+                  {fmtMoney(data.earningsTypeBreakdown.accommodation, currency)}
                 </span>
               </div>
               <div className="flex justify-between py-2.5">
-                <span className="text-zinc-600">Cleaning fees</span>
+                <span className="text-zinc-600">{t("host_dash_fee_cleaning", "Cleaning fees")}</span>
                 <span className="font-medium text-zinc-900">
-                  {formatNative(data.earningsTypeBreakdown.cleaningFee, currency)}
+                  {fmtMoney(data.earningsTypeBreakdown.cleaningFee, currency)}
                 </span>
               </div>
               <div className="flex justify-between py-2.5">
-                <span className="text-zinc-600">Additional guest fees</span>
+                <span className="text-zinc-600">
+                  {t("host_report_additional_guest_fees", "Additional guest fees")}
+                </span>
                 <span className="font-medium text-zinc-900">
-                  {formatNative(data.earningsTypeBreakdown.extraGuestFee, currency)}
+                  {fmtMoney(data.earningsTypeBreakdown.extraGuestFee, currency)}
                 </span>
               </div>
               <div className="flex justify-between py-2.5">
-                <span className="text-zinc-600">Pet fees</span>
+                <span className="text-zinc-600">{t("host_dash_fee_pet", "Pet fees")}</span>
                 <span className="font-medium text-zinc-900">
-                  {formatNative(data.earningsTypeBreakdown.petFee, currency)}
+                  {fmtMoney(data.earningsTypeBreakdown.petFee, currency)}
                 </span>
               </div>
               {data.earningsTypeBreakdown.adjustments !== 0 && (
                 <div className="flex justify-between py-2.5">
-                  <span className="text-zinc-600">Recorded adjustments</span>
+                  <span className="text-zinc-600">
+                    {t("host_report_field_adjustments", "Recorded adjustments")}
+                  </span>
                   <span className="font-medium text-zinc-900">
-                    {formatNative(data.earningsTypeBreakdown.adjustments, currency)}
+                    {fmtMoney(data.earningsTypeBreakdown.adjustments, currency)}
                   </span>
                 </div>
               )}
@@ -308,7 +361,9 @@ export function HostMonthlyReportClient({ initialData }: HostMonthlyReportClient
 
           {/* Payout Methods Used */}
           <div className="rounded-3xl border border-zinc-200 bg-white p-6 shadow-xs">
-            <h2 className="text-lg font-medium text-zinc-950">Payout destination</h2>
+            <h2 className="text-lg font-medium text-zinc-950">
+              {t("host_report_payout_destination", "Payout destination")}
+            </h2>
             <div className="mt-3 divide-y divide-zinc-100">
               {data.payoutMethodBreakdown.length > 0 ? (
                 data.payoutMethodBreakdown.map((m, idx) => (
@@ -318,14 +373,19 @@ export function HostMonthlyReportClient({ initialData }: HostMonthlyReportClient
                       <p className="font-mono text-xs text-zinc-500">{m.ibanMasked}</p>
                     </div>
                     <div className="text-right">
-                      <p className="font-medium text-zinc-900">{formatNative(m.amount, currency)}</p>
-                      <p className="text-xs text-zinc-400">{m.count} payouts</p>
+                      <p className="font-medium text-zinc-900">{fmtMoney(m.amount, currency)}</p>
+                      <p className="text-xs text-zinc-400">
+                        {t("host_report_payouts_count", { count: m.count }, "{count} payouts")}
+                      </p>
                     </div>
                   </div>
                 ))
               ) : (
                 <p className="py-2 text-xs text-zinc-500">
-                  Disbursements are routed to verified bank payout methods upon completed stay.
+                  {t(
+                    "host_report_payout_dest_empty",
+                    "Disbursements are routed to verified bank payout methods upon completed stay.",
+                  )}
                 </p>
               )}
             </div>
@@ -337,11 +397,23 @@ export function HostMonthlyReportClient({ initialData }: HostMonthlyReportClient
       <section className="rounded-3xl border border-zinc-200 bg-white p-6 shadow-xs sm:p-8">
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h2 className="text-xl font-medium text-zinc-950">Reservation transactions</h2>
+            <h2 className="text-xl font-medium text-zinc-950">
+              {t("host_report_res_transactions", "Reservation transactions")}
+            </h2>
             <p className="text-xs text-zinc-500">
-              {filteredTransactions.length} transaction
-              {filteredTransactions.length === 1 ? "" : "s"} in this reporting scope
-              {selectedPropertyFilter && " (filtered by property)"}
+              {filteredTransactions.length === 1
+                ? t(
+                    "host_report_tx_scope_singular",
+                    { count: 1 },
+                    "1 transaction in this reporting scope",
+                  )
+                : t(
+                    "host_report_tx_scope_plural",
+                    { count: filteredTransactions.length },
+                    "{count} transactions in this reporting scope",
+                  )}
+              {selectedPropertyFilter &&
+                ` ${t("host_report_filtered_by_prop_paren", "(filtered by property)")}`}
             </p>
           </div>
           {selectedPropertyFilter && (
@@ -350,7 +422,7 @@ export function HostMonthlyReportClient({ initialData }: HostMonthlyReportClient
               onClick={() => setSelectedPropertyFilter(null)}
               className="text-xs font-medium text-zinc-600 underline hover:text-zinc-950"
             >
-              Show all properties
+              {t("host_report_show_all_props", "Show all properties")}
             </button>
           )}
         </div>
@@ -359,13 +431,13 @@ export function HostMonthlyReportClient({ initialData }: HostMonthlyReportClient
           <table className="w-full text-left text-sm">
             <thead className="border-b border-zinc-200 text-xs font-medium uppercase text-zinc-500">
               <tr>
-                <th className="pb-3">Reference / Property</th>
-                <th className="pb-3">Guest & Dates</th>
-                <th className="pb-3">Status</th>
-                <th className="pb-3 text-right">Gross</th>
-                <th className="pb-3 text-right">Fee</th>
-                <th className="pb-3 text-right">Net Payout</th>
-                <th className="pb-3 text-right">Action</th>
+                <th className="pb-3">{t("host_report_th_ref_prop", "Reference / Property")}</th>
+                <th className="pb-3">{t("host_report_th_guest_dates", "Guest & Dates")}</th>
+                <th className="pb-3">{t("host_earnings_th_status", "Status")}</th>
+                <th className="pb-3 text-right">{t("host_report_th_gross", "Gross")}</th>
+                <th className="pb-3 text-right">{t("host_report_th_fee", "Fee")}</th>
+                <th className="pb-3 text-right">{t("host_earnings_th_net", "Net Payout")}</th>
+                <th className="pb-3 text-right">{t("host_report_th_action", "Action")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-zinc-100">
@@ -388,7 +460,7 @@ export function HostMonthlyReportClient({ initialData }: HostMonthlyReportClient
                       <td className="py-3.5 pr-4">
                         <p className="font-medium text-zinc-800">{tx.guestName}</p>
                         <p className="text-xs text-zinc-500">
-                          {formatDate(tx.startDate)} – {formatDate(tx.endDate)}
+                          {fmtDate(tx.startDate)} – {fmtDate(tx.endDate)}
                         </p>
                       </td>
                       <td className="py-3.5 pr-4">
@@ -401,20 +473,20 @@ export function HostMonthlyReportClient({ initialData }: HostMonthlyReportClient
                         </span>
                       </td>
                       <td className="py-3.5 pr-4 text-right text-zinc-600">
-                        {formatNative(tx.grossEarnings, tx.currency)}
+                        {fmtMoney(tx.grossEarnings, tx.currency)}
                       </td>
                       <td className="py-3.5 pr-4 text-right text-zinc-600">
-                        −{formatNative(tx.platformFee, tx.currency)}
+                        −{fmtMoney(tx.platformFee, tx.currency)}
                       </td>
                       <td className="py-3.5 pr-4 text-right font-medium text-zinc-950">
-                        {formatNative(tx.netPayout, tx.currency)}
+                        {fmtMoney(tx.netPayout, tx.currency)}
                       </td>
                       <td className="py-3.5 text-right">
                         <Link
                           href={txDetailHref}
                           className="text-xs font-medium text-zinc-900 underline underline-offset-2 hover:text-zinc-600"
                         >
-                          Details →
+                          {t("host_report_details_arrow", "Details →")}
                         </Link>
                       </td>
                     </tr>
@@ -423,7 +495,7 @@ export function HostMonthlyReportClient({ initialData }: HostMonthlyReportClient
               ) : (
                 <tr>
                   <td colSpan={7} className="py-8 text-center text-sm text-zinc-500">
-                    No transactions recorded for this period.
+                    {t("host_report_no_tx_period", "No transactions recorded for this period.")}
                   </td>
                 </tr>
               )}
@@ -435,9 +507,14 @@ export function HostMonthlyReportClient({ initialData }: HostMonthlyReportClient
       {/* Refunds and Adjustments (if any) */}
       {data.adjustmentsList.length > 0 && (
         <section className="rounded-3xl border border-zinc-200 bg-white p-6 shadow-xs sm:p-8">
-          <h2 className="text-xl font-medium text-zinc-950">Recorded adjustments</h2>
+          <h2 className="text-xl font-medium text-zinc-950">
+            {t("host_report_field_adjustments", "Recorded adjustments")}
+          </h2>
           <p className="mt-1 text-xs text-zinc-500">
-            Deductions, dispute offsets or compensation credits applied this month
+            {t(
+              "host_report_recorded_adj_desc",
+              "Deductions, dispute offsets or compensation credits applied this month",
+            )}
           </p>
 
           <div className="mt-4 divide-y divide-zinc-100">
@@ -445,13 +522,13 @@ export function HostMonthlyReportClient({ initialData }: HostMonthlyReportClient
               <div key={adj.id} className="flex justify-between py-3 text-sm">
                 <div>
                   <p className="font-medium text-zinc-900">{adj.type.replaceAll("_", " ")}</p>
-                  <p className="text-xs text-zinc-500">{adj.reason} · {formatDate(adj.createdAt)}</p>
+                  <p className="text-xs text-zinc-500">{adj.reason} · {fmtDate(adj.createdAt)}</p>
                 </div>
                 <div className="text-right">
                   <p className="font-medium text-zinc-900">
-                    {formatNative(adj.amount, adj.currency)}
+                    {fmtMoney(adj.amount, adj.currency)}
                   </p>
-                  <span className="text-xs text-zinc-400">{adj.status}</span>
+                  <span className="text-xs text-zinc-400">{statusText(adj.status)}</span>
                 </div>
               </div>
             ))}

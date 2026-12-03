@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
+import { useLanguage } from "@/lib/i18n/language-context";
 
 export interface PropertyComparisonItem {
   listingId: string;
@@ -70,6 +71,7 @@ function PropertyMobileCard({
   currency: string;
   analyticsQuery?: string;
 }) {
+  const { t } = useLanguage();
   const href = propertyAnalyticsHref(property.listingId, analyticsQuery);
   return (
     <article className="rounded-2xl border border-zinc-200 bg-white p-4 shadow-2xs">
@@ -85,18 +87,24 @@ function PropertyMobileCard({
           <Link href={href} className="block truncate text-sm font-medium text-zinc-950 hover:text-amber-800" title={property.title}>
             {property.title}
           </Link>
-          <p className="mt-0.5 truncate text-xs text-zinc-500">{property.location || "Location not recorded"}</p>
+          <p className="mt-0.5 truncate text-xs text-zinc-500">
+            {property.location || t("host_analytics_loc_not_recorded", "Location not recorded")}
+          </p>
         </div>
-        <Link href={href} aria-label={`View analytics for ${property.title}`} className="shrink-0 rounded-lg px-2 py-1 text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900">
+        <Link
+          href={href}
+          aria-label={t("host_analytics_view_for_aria", { title: property.title }, "View analytics for {title}")}
+          className="shrink-0 rounded-lg px-2 py-1 text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900"
+        >
           •••
         </Link>
       </div>
       <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 border-t border-zinc-100 pt-3 text-xs">
-        <div><dt className="text-zinc-500">Revenue</dt><dd className="mt-0.5 font-medium text-zinc-950">{fmt(property.eligibleAccommodationRevenueCents, currency)}</dd></div>
-        <div><dt className="text-zinc-500">Net earnings</dt><dd className="mt-0.5 font-medium text-zinc-950">{fmt(property.netHostEarningsCents, currency)}</dd></div>
-        <div><dt className="text-zinc-500">RevPAN</dt><dd className="mt-0.5 font-medium text-zinc-950">{fmt(property.revpanCents, currency)}</dd></div>
-        <div><dt className="text-zinc-500">Occupancy</dt><dd className="mt-0.5 font-medium text-zinc-950">{property.occupancyRatePercentage}%</dd></div>
-        <div><dt className="text-zinc-500">Bookings</dt><dd className="mt-0.5 font-medium text-zinc-950">{property.qualifyingBookingsCount}</dd></div>
+        <div><dt className="text-zinc-500">{t("host_analytics_col_revenue", "Revenue")}</dt><dd className="mt-0.5 font-medium text-zinc-950">{fmt(property.eligibleAccommodationRevenueCents, currency)}</dd></div>
+        <div><dt className="text-zinc-500">{t("host_settings_reports_net_earnings", "Net Earnings")}</dt><dd className="mt-0.5 font-medium text-zinc-950">{fmt(property.netHostEarningsCents, currency)}</dd></div>
+        <div><dt className="text-zinc-500">{t("host_analytics_col_revpan", "RevPAN")}</dt><dd className="mt-0.5 font-medium text-zinc-950">{fmt(property.revpanCents, currency)}</dd></div>
+        <div><dt className="text-zinc-500">{t("host_dash_kpi_occupancy", "Occupancy")}</dt><dd className="mt-0.5 font-medium text-zinc-950">{property.occupancyRatePercentage}%</dd></div>
+        <div><dt className="text-zinc-500">{t("host_analytics_col_bookings", "Bookings")}</dt><dd className="mt-0.5 font-medium text-zinc-950">{property.qualifyingBookingsCount}</dd></div>
       </dl>
     </article>
   );
@@ -114,6 +122,7 @@ export function PropertyComparisonTable({
   onFilterChange,
   className = "",
 }: PropertyComparisonTableProps) {
+  const { t } = useLanguage();
   const [localSearch, setLocalSearch] = useState(searchQuery);
 
   const maxRevenue = Math.max(
@@ -157,11 +166,11 @@ export function PropertyComparisonTable({
               </svg>
             </div>
             <h2 className="text-base sm:text-lg font-medium text-zinc-950">
-              Your listings, compared
+              {t("host_analytics_compare_title", "Your listings, compared")}
             </h2>
           </div>
           <p className="mt-1 text-xs text-zinc-500 font-normal">
-            No external or competitor data. Calculated strictly from authorized completed stays.
+            {t("host_analytics_compare_subtitle", "No external or competitor data. Calculated strictly from authorized completed stays.")}
           </p>
         </div>
 
@@ -181,7 +190,7 @@ export function PropertyComparisonTable({
                 {summary.eligibleListingsCount}
               </p>
               <p className="text-[10px] text-zinc-500 font-normal mt-0.5">
-                Eligible listings
+                {t("host_analytics_eligible_listings", "Eligible listings")}
               </p>
             </div>
           </div>
@@ -198,7 +207,7 @@ export function PropertyComparisonTable({
                 {summary.listingsWithEarningsCount}
               </p>
               <p className="text-[10px] text-zinc-500 font-normal mt-0.5">
-                Listings with earnings
+                {t("host_analytics_listings_with_earnings", "Listings with earnings")}
               </p>
             </div>
           </div>
@@ -216,7 +225,7 @@ export function PropertyComparisonTable({
                   : "—"}
               </p>
               <p className="text-[10px] text-zinc-500 font-normal mt-0.5 truncate" title={summary.highestEarningProperty?.title}>
-                {summary.highestEarningProperty?.title || "Highest net earnings"}
+                {summary.highestEarningProperty?.title || t("host_analytics_highest_net", "Highest net earnings")}
               </p>
             </div>
           </div>
@@ -233,7 +242,7 @@ export function PropertyComparisonTable({
             </span>
             <input
               type="text"
-              placeholder="Search properties..."
+              placeholder={t("host_analytics_search_props", "Search properties...")}
               value={localSearch}
               onChange={(e) => setLocalSearch(e.target.value)}
               className="w-full rounded-xl border border-zinc-300 bg-white pl-8 pr-3 py-1.5 text-xs text-zinc-800 outline-none focus:border-amber-400 focus:ring-1 focus:ring-amber-300 transition"
@@ -243,7 +252,7 @@ export function PropertyComparisonTable({
             type="submit"
             className="rounded-xl border border-zinc-300 bg-white px-3.5 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 transition cursor-pointer"
           >
-            Search
+            {t("host_analytics_search_btn", "Search")}
           </button>
         </form>
 
@@ -255,11 +264,12 @@ export function PropertyComparisonTable({
             onChange={(e) =>
               onFilterChange({ propertyStatus: e.target.value, propertyPage: "1" })
             }
+            aria-label={t("host_analytics_filter_status_aria", "Filter by earnings status")}
             className="rounded-xl border border-zinc-300 bg-white px-3 py-1.5 text-xs text-zinc-800 outline-none focus:border-amber-400 font-medium cursor-pointer"
           >
-            <option value="all">All properties</option>
-            <option value="with_earnings">With earnings</option>
-            <option value="without_earnings">Without earnings</option>
+            <option value="all">{t("host_dash_all_properties", "All properties")}</option>
+            <option value="with_earnings">{t("host_analytics_with_earnings", "With earnings")}</option>
+            <option value="without_earnings">{t("host_analytics_without_earnings", "Without earnings")}</option>
           </select>
 
           {/* Sort dropdown */}
@@ -268,14 +278,15 @@ export function PropertyComparisonTable({
             onChange={(e) =>
               onFilterChange({ propertySort: e.target.value, propertyPage: "1" })
             }
+            aria-label={t("host_analytics_sort_aria", "Sort properties")}
             className="rounded-xl border border-zinc-300 bg-white px-3 py-1.5 text-xs text-zinc-800 outline-none focus:border-amber-400 font-medium cursor-pointer"
           >
-            <option value="net">Sort by: Net earnings</option>
-            <option value="gross">Sort by: Revenue</option>
-            <option value="revpan">Sort by: RevPAN</option>
-            <option value="occupancy">Sort by: Occupancy</option>
-            <option value="bookings">Sort by: Bookings</option>
-            <option value="nightly_rate">Sort by: Nightly rate</option>
+            <option value="net">{t("host_analytics_sort_net", "Sort by: Net earnings")}</option>
+            <option value="gross">{t("host_analytics_sort_gross", "Sort by: Revenue")}</option>
+            <option value="revpan">{t("host_analytics_sort_revpan", "Sort by: RevPAN")}</option>
+            <option value="occupancy">{t("host_analytics_sort_occupancy", "Sort by: Occupancy")}</option>
+            <option value="bookings">{t("host_analytics_sort_bookings", "Sort by: Bookings")}</option>
+            <option value="nightly_rate">{t("host_analytics_sort_nightly", "Sort by: Nightly rate")}</option>
           </select>
         </div>
       </div>
@@ -286,7 +297,7 @@ export function PropertyComparisonTable({
           <PropertyMobileCard key={property.listingId} property={property} currency={currency} analyticsQuery={analyticsQuery} />
         )) : (
           <div className="rounded-2xl border border-dashed border-zinc-300 px-4 py-10 text-center text-xs text-zinc-500">
-            No properties match your filter criteria.
+            {t("host_analytics_no_props_match", "No properties match your filter criteria.")}
           </div>
         )}
       </div>
@@ -296,13 +307,13 @@ export function PropertyComparisonTable({
         <table className="w-full min-w-[760px] text-left text-xs">
           <thead className="bg-zinc-50/80 text-[11px] font-medium uppercase tracking-wider text-zinc-500 border-b border-zinc-200">
             <tr>
-              <th className="py-3 px-4 font-medium">Listing</th>
-              <th className="py-3 px-4 font-medium">Revenue</th>
-              <th className="py-3 px-4 font-medium">Net Earnings</th>
-              <th className="py-3 px-4 font-medium">RevPAN</th>
-              <th className="py-3 px-4 font-medium">Occupancy</th>
-              <th className="py-3 px-4 font-medium">Bookings</th>
-              <th className="py-3 px-4 text-right font-medium">Actions</th>
+              <th className="py-3 px-4 font-medium">{t("host_nav_listing", "Listing")}</th>
+              <th className="py-3 px-4 font-medium">{t("host_analytics_col_revenue", "Revenue")}</th>
+              <th className="py-3 px-4 font-medium">{t("host_settings_reports_net_earnings", "Net Earnings")}</th>
+              <th className="py-3 px-4 font-medium">{t("host_analytics_col_revpan", "RevPAN")}</th>
+              <th className="py-3 px-4 font-medium">{t("host_dash_kpi_occupancy", "Occupancy")}</th>
+              <th className="py-3 px-4 font-medium">{t("host_analytics_col_bookings", "Bookings")}</th>
+              <th className="py-3 px-4 text-right font-medium">{t("host_settings_reports_th_actions", "Actions")}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-zinc-100">
@@ -421,7 +432,8 @@ export function PropertyComparisonTable({
                       <Link
                         href={propertyAnalyticsHref(p.listingId, analyticsQuery)}
                         className="inline-flex size-7 items-center justify-center rounded-lg text-zinc-400 hover:text-zinc-900 hover:bg-zinc-100 transition cursor-pointer"
-                        title="View property analytics"
+                        title={t("host_analytics_view_prop_title", "View property analytics")}
+                        aria-label={t("host_analytics_view_for_aria", { title: p.title }, "View analytics for {title}")}
                       >
                         •••
                       </Link>
@@ -435,7 +447,7 @@ export function PropertyComparisonTable({
                   colSpan={7}
                   className="py-12 text-center text-xs text-zinc-500 font-normal"
                 >
-                  No properties match your filter criteria.
+                  {t("host_analytics_no_props_match", "No properties match your filter criteria.")}
                 </td>
               </tr>
             )}
@@ -446,11 +458,17 @@ export function PropertyComparisonTable({
       {/* ── 4. Pagination Controls ── */}
       <div className="mt-4 flex flex-col gap-3 text-xs font-normal text-zinc-500 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
         <span>
-          {pagination.total} result{pagination.total === 1 ? "" : "s"} · Page{" "}
-          <span className="font-medium text-zinc-900">
-            {pagination.page}
-          </span>{" "}
-          of {pagination.totalPages}
+          {pagination.total === 1
+            ? t(
+                "host_analytics_pag_summary_singular",
+                { page: pagination.page, totalPages: pagination.totalPages },
+                "1 result · Page {page} of {totalPages}",
+              )
+            : t(
+                "host_analytics_pag_summary_plural",
+                { total: pagination.total, page: pagination.page, totalPages: pagination.totalPages },
+                "{total} results · Page {page} of {totalPages}",
+              )}
         </span>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -463,11 +481,12 @@ export function PropertyComparisonTable({
                 propertyPage: "1",
               })
             }
+            aria-label={t("host_analytics_rows_per_page_aria", "Rows per page")}
             className="rounded-lg border border-zinc-300 bg-white px-2 py-1 text-xs text-zinc-700 outline-none font-medium cursor-pointer"
           >
-            <option value="10">10 rows</option>
-            <option value="25">25 rows</option>
-            <option value="50">50 rows</option>
+            <option value="10">{t("host_analytics_rows_count", { count: 10 }, "{count} rows")}</option>
+            <option value="25">{t("host_analytics_rows_count", { count: 25 }, "{count} rows")}</option>
+            <option value="50">{t("host_analytics_rows_count", { count: 50 }, "{count} rows")}</option>
           </select>
 
           {/* Prev */}
@@ -479,7 +498,7 @@ export function PropertyComparisonTable({
             }
             className="rounded-lg border border-zinc-300 bg-white px-2.5 py-1 text-xs font-medium text-zinc-700 hover:bg-zinc-50 transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
           >
-            ‹ Previous
+            {t("host_analytics_prev_btn", "‹ Previous")}
           </button>
 
           {/* Page numbers (up to 5 pages shown) */}
@@ -530,7 +549,7 @@ export function PropertyComparisonTable({
             }
             className="rounded-lg border border-zinc-300 bg-white px-2.5 py-1 text-xs font-medium text-zinc-700 hover:bg-zinc-50 transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
           >
-            Next ›
+            {t("host_analytics_next_btn", "Next ›")}
           </button>
         </div>
       </div>

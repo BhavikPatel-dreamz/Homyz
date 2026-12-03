@@ -6,6 +6,7 @@ import { useState, useTransition } from "react";
 import { updateUserRoleAction } from "@/actions/admin/updateUserRole";
 
 import { inputClass, secondaryButtonClass } from "../ui";
+import { useLanguage } from "@/lib/i18n/language-context";
 
 const ROLES = ["USER", "HOST", "ADMIN"] as const;
 
@@ -20,6 +21,7 @@ export function RoleForm({
   currentRole: string;
 }) {
   const router = useRouter();
+  const { t } = useLanguage();
   const [role, setRole] = useState(currentRole);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
@@ -43,11 +45,15 @@ export function RoleForm({
         value={role}
         onChange={(e) => setRole(e.target.value)}
         className={`${inputClass} w-auto py-1`}
-        aria-label="Role"
+        aria-label={t("form_role_aria", "Role")}
       >
         {ROLES.map((r) => (
           <option key={r} value={r}>
-            {r}
+            {r === "USER"
+              ? t("form_role_user", "USER")
+              : r === "HOST"
+                ? t("form_role_host", "HOST")
+                : t("form_role_admin", "ADMIN")}
           </option>
         ))}
       </select>
@@ -57,7 +63,7 @@ export function RoleForm({
         disabled={pending || role === currentRole}
         className={secondaryButtonClass}
       >
-        {pending ? "Saving…" : "Save"}
+        {pending ? t("profile_mgmt_saving", "Saving...") : t("profile_mgmt_save", "Save")}
       </button>
       {error ? <span className="text-xs text-red-600">{error}</span> : null}
     </div>

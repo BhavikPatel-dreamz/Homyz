@@ -33,7 +33,7 @@ export function ResetPasswordClient({ token }: { token: string }) {
             <div className="relative aspect-[4/5] w-full max-w-[520px] rounded-3xl overflow-hidden shadow-xs border border-zinc-200">
               <Image
                 src="/images/auth-traveler-street.jpg"
-                alt="Homyz Traveler"
+                alt={t("auth_hero_traveler_alt", "Homyz Traveler")}
                 fill
                 priority
                 sizes="(min-width: 1024px) 500px, 100vw"
@@ -41,10 +41,10 @@ export function ResetPasswordClient({ token }: { token: string }) {
               />
               <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent flex flex-col justify-end p-8 text-white">
                 <span className="text-[11px] font-medium uppercase tracking-widest text-amber-300 mb-1">
-                  Account Protection
+                  {t("auth_reset_badge", "Account Protection")}
                 </span>
                 <h2 className="text-xl font-medium">
-                  Enhanced Credential Encryption
+                  {t("auth_reset_hero_heading", "Enhanced Credential Encryption")}
                 </h2>
               </div>
             </div>

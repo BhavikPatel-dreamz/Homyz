@@ -52,11 +52,15 @@ interface StepLicenseApprovalProps {
   isSavingDraft?: boolean;
 }
 
-export function getVerificationState(result: LicenseResult | null): {
+export function getVerificationState(
+  result: LicenseResult | null,
+  t?: (key: string, fallback?: string) => string,
+): {
   status: LicenseVerificationStatus;
   errorMessage: string | null;
   canPublish: boolean;
 } {
+  const tr = (key: string, fallback: string) => (t ? t(key, fallback) : fallback);
   if (!result) {
     return { status: "idle", errorMessage: null, canPublish: false };
   }
@@ -69,7 +73,7 @@ export function getVerificationState(result: LicenseResult | null): {
       status: "expired",
       errorMessage:
         result.error ||
-        "Your property license has expired. Please update your registration details.",
+        tr("host_license_err_expired", "Your property license has expired. Please update your registration details."),
       canPublish: false,
     };
   }
@@ -82,7 +86,7 @@ export function getVerificationState(result: LicenseResult | null): {
       status: "error",
       errorMessage:
         result.error ||
-        "Unable to verify your license right now. Please try again.",
+        tr("host_license_err_unavailable_short", "Unable to verify your license right now. Please try again."),
       canPublish: false,
     };
   }
@@ -99,7 +103,7 @@ export function getVerificationState(result: LicenseResult | null): {
     status: "invalid",
     errorMessage:
       result.error ||
-      "License is not valid. Please check your registration details.",
+      tr("host_license_err_invalid", "License is not valid. Please check your registration details."),
     canPublish: false,
   };
 }
@@ -167,7 +171,7 @@ export function StepLicenseApproval({
     try {
       const next = await onVerify();
       if (requestId !== verificationRequestRef.current) return;
-      const state = getVerificationState(next);
+      const state = getVerificationState(next, t);
       setVerificationStatus(state.status);
       setInlineError(state.errorMessage);
     } catch (error) {
@@ -371,7 +375,7 @@ export function StepLicenseApproval({
               <div className="flex flex-col items-center justify-center">
                 <div className="relative mb-5 flex h-14 w-14 items-center justify-center">
                   <div className="h-12 w-12 animate-spin rounded-full border-3 border-zinc-200 border-t-zinc-900" />
-                  <span className="sr-only">Checking license status…</span>
+                  <span className="sr-only">{t("host_license_checking_sr", "Checking license status…")}</span>
                 </div>
                 <h2 className="text-base font-medium text-zinc-900">
                   {t(
@@ -421,7 +425,7 @@ export function StepLicenseApproval({
                 </div>
                 <div className="p-5 space-y-2">
                   <div className="text-xs font-medium uppercase tracking-wider text-zinc-500">
-                    {placeType ? `${placeType} · ${category || "Home"}` : (category || "Home")}
+                    {placeType ? `${placeType} · ${category || t("host_home", "Home")}` : (category || t("host_home", "Home"))}
                   </div>
                   <h3 className="truncate text-base font-medium text-zinc-900">
                     {title?.trim() || t("host_license_preview_default_title", "Your new place")}
@@ -434,7 +438,7 @@ export function StepLicenseApproval({
                     <span className="truncate">{formatLocationDisplay(city, country)}</span>
                   </div>
                   <div className="pt-2 text-xs text-zinc-600 border-t border-zinc-100">
-                    {guests} {guests === 1 ? "guest" : "guests"} · {bedrooms} {bedrooms === 1 ? "bedroom" : "bedrooms"} · {beds} {beds === 1 ? "bed" : "beds"}
+                    {guests} {guests === 1 ? t("host_guest_singular", "guest") : t("host_guests_plural", "guests")} · {bedrooms} {bedrooms === 1 ? t("host_bedroom_singular", "bedroom") : t("host_bedrooms_plural", "bedrooms")} · {beds} {beds === 1 ? t("host_bed_singular", "bed") : t("host_beds_plural", "beds")}
                   </div>
                   {price > 0 && (
                     <div className="pt-1 text-sm font-medium text-zinc-900">
@@ -545,7 +549,7 @@ export function StepLicenseApproval({
                 </div>
                 <div className="p-5 space-y-2">
                   <div className="text-xs font-medium uppercase tracking-wider text-zinc-500">
-                    {placeType ? `${placeType} · ${category || "Home"}` : (category || "Home")}
+                    {placeType ? `${placeType} · ${category || t("host_home", "Home")}` : (category || t("host_home", "Home"))}
                   </div>
                   <h3 className="truncate text-base font-medium text-zinc-900">
                     {title?.trim() || t("host_license_preview_default_title", "Your new place")}
@@ -558,7 +562,7 @@ export function StepLicenseApproval({
                     <span className="truncate">{formatLocationDisplay(city, country)}</span>
                   </div>
                   <div className="pt-2 text-xs text-zinc-600 border-t border-zinc-100">
-                    {guests} guests · {bedrooms} bedrooms · {beds} beds
+                    {guests} {guests === 1 ? t("host_guest_singular", "guest") : t("host_guests_plural", "guests")} · {bedrooms} {bedrooms === 1 ? t("host_bedroom_singular", "bedroom") : t("host_bedrooms_plural", "bedrooms")} · {beds} {beds === 1 ? t("host_bed_singular", "bed") : t("host_beds_plural", "beds")}
                   </div>
                   {price > 0 && (
                     <div className="pt-1 text-sm font-medium text-zinc-900">
@@ -654,7 +658,7 @@ export function StepLicenseApproval({
 
                 <div className="p-5 space-y-2.5">
                   <div className="text-xs font-medium uppercase tracking-wider text-zinc-500">
-                    {placeType ? `${placeType} · ${category || "Home"}` : (category || "Home")}
+                    {placeType ? `${placeType} · ${category || t("host_home", "Home")}` : (category || t("host_home", "Home"))}
                   </div>
 
                   <h3 className="truncate text-base font-medium text-zinc-900">

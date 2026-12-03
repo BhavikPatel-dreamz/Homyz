@@ -4,11 +4,13 @@ import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition, type FormEvent } from "react";
 
 import { createListingAction } from "@/actions/host/listings";
+import { useLanguage } from "@/lib/i18n/language-context";
 
 import { Alert, buttonClass, inputClass, labelClass } from "../ui";
 
 export function CreateListingForm() {
   const router = useRouter();
+  const { t } = useLanguage();
   const formRef = useRef<HTMLFormElement>(null);
   const [msg, setMsg] = useState<{
     tone: "success" | "error";
@@ -33,7 +35,7 @@ export function CreateListingForm() {
         setMsg({ tone: "error", text: res.error });
         return;
       }
-      setMsg({ tone: "success", text: "Listing created." });
+      setMsg({ tone: "success", text: t("host_listing_created_msg", "Listing created.") });
       formRef.current?.reset();
       router.refresh();
     });
@@ -44,13 +46,13 @@ export function CreateListingForm() {
       {msg ? <Alert tone={msg.tone}>{msg.text}</Alert> : null}
       <div className="flex flex-col gap-1.5">
         <label htmlFor="title" className={labelClass}>
-          Title
+          {t("host_create_listing_title_label", "Title")}
         </label>
         <input id="title" name="title" type="text" required className={inputClass} />
       </div>
       <div className="flex flex-col gap-1.5">
         <label htmlFor="description" className={labelClass}>
-          Description
+          {t("host_create_listing_desc_label", "Description")}
         </label>
         <textarea
           id="description"
@@ -62,7 +64,7 @@ export function CreateListingForm() {
       </div>
       <div className="flex flex-col gap-1.5">
         <label htmlFor="price" className={labelClass}>
-          Price per night (minor currency units)
+          {t("host_create_listing_price_label", "Price per night (minor currency units)")}
         </label>
         <input
           id="price"
@@ -75,10 +77,10 @@ export function CreateListingForm() {
       </div>
       <label className="flex items-center gap-2 text-sm text-zinc-700 ">
         <input name="published" type="checkbox" className="h-4 w-4" />
-        Publish immediately
+        {t("host_create_listing_publish_immediately", "Publish immediately")}
       </label>
       <button type="submit" disabled={pending} className={buttonClass}>
-        {pending ? "Creating…" : "Create listing"}
+        {pending ? t("host_create_listing_creating", "Creating…") : t("host_create_listing_submit", "Create listing")}
       </button>
     </form>
   );

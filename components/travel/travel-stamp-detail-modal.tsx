@@ -3,6 +3,7 @@
 import React, { useEffect } from "react";
 import Image from "next/image";
 import type { UserTravelStampDTO } from "@/types/travel";
+import { useLanguage } from "@/lib/i18n/language-context";
 
 interface TravelStampDetailModalProps {
   userStamp: UserTravelStampDTO | null;
@@ -19,6 +20,7 @@ export function TravelStampDetailModal({
   onTogglePin,
   isPinning = false,
 }: TravelStampDetailModalProps) {
+  const { t } = useLanguage();
   useEffect(() => {
     if (!isOpen) return;
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -52,7 +54,7 @@ export function TravelStampDetailModal({
         <button
           type="button"
           onClick={onClose}
-          aria-label="Close modal"
+          aria-label={t("travel_close_modal_aria", "Close modal")}
           className="absolute top-4 right-4 size-8 rounded-full bg-zinc-100 hover:bg-zinc-200 text-zinc-500 hover:text-zinc-800 flex items-center justify-center transition cursor-pointer"
         >
           ✕
@@ -75,7 +77,7 @@ export function TravelStampDetailModal({
 
           {userStamp.isPinned && (
             <span
-              title="Pinned Featured Stamp"
+              title={t("travel_stamp_pinned_title", "Pinned Featured Stamp")}
               className="absolute -top-1 -right-1 size-7 rounded-full bg-amber-400 text-white flex items-center justify-center shadow text-xs font-medium"
             >
               ★
@@ -85,7 +87,7 @@ export function TravelStampDetailModal({
 
         {/* Category Pill */}
         <span className="mt-3 inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-amber-100 text-amber-800 uppercase tracking-wider">
-          {stamp.category} Stamp
+          {t("travel_stamp_category_badge", { category: stamp.category }, `${stamp.category} Stamp`)}
         </span>
 
         {/* Stamp Title */}
@@ -103,25 +105,31 @@ export function TravelStampDetailModal({
 
         {/* Description */}
         <p className="mt-2 text-sm text-zinc-600 leading-relaxed px-2">
-          {stamp.description || "Awarded for exploring unique destinations with Homyz."}
+          {stamp.description || t("travel_stamp_default_desc", "Awarded for exploring unique destinations with Homyz.")}
         </p>
 
         {/* Verification & Award Metadata */}
         <div className="w-full mt-5 pt-4 border-t border-zinc-100 flex flex-col gap-1.5 text-xs text-zinc-500">
           <div className="flex items-center justify-between">
-            <span className="text-zinc-400">Awarded</span>
+            <span className="text-zinc-400">{t("travel_stamp_awarded_label", "Awarded")}</span>
             <span className="font-medium text-zinc-700">{awardDateStr}</span>
           </div>
           <div className="flex items-center justify-between">
-            <span className="text-zinc-400">Stamp Origin</span>
+            <span className="text-zinc-400">{t("travel_stamp_origin_label", "Stamp Origin")}</span>
             <span className="font-medium text-zinc-700 flex items-center gap-1">
-              {userStamp.isSystemAwarded ? "Verified completed stay" : userStamp.isManual ? "Personal declaration" : "Traveler selection"}
+              {userStamp.isSystemAwarded
+                ? t("travel_stamp_origin_verified", "Verified completed stay")
+                : userStamp.isManual
+                  ? t("travel_stamp_origin_personal", "Personal declaration")
+                  : t("travel_stamp_origin_selected", "Traveler selection")}
             </span>
           </div>
           <div className="flex items-center justify-between">
-            <span className="text-zinc-400">Profile Status</span>
+            <span className="text-zinc-400">{t("travel_stamp_status_label", "Profile Status")}</span>
             <span className="font-medium text-zinc-700">
-              {userStamp.isPinned ? "Featured on Profile" : "In Passport"}
+              {userStamp.isPinned
+                ? t("travel_stamp_status_featured", "Featured on Profile")
+                : t("travel_stamp_status_passport", "In Passport")}
             </span>
           </div>
         </div>
@@ -139,7 +147,9 @@ export function TravelStampDetailModal({
                   : "bg-amber-500 hover:bg-amber-600 text-white shadow-sm"
               }`}
             >
-              {userStamp.isPinned ? "Unpin from Featured" : "★ Pin as Featured Stamp"}
+              {userStamp.isPinned
+                ? t("travel_stamp_unpin_btn", "Unpin from Featured")
+                : t("travel_stamp_pin_btn", "★ Pin as Featured Stamp")}
             </button>
           )}
 
@@ -148,7 +158,7 @@ export function TravelStampDetailModal({
             onClick={onClose}
             className="w-full py-2 text-xs font-medium text-zinc-500 hover:text-zinc-800 transition cursor-pointer"
           >
-            Close
+            {t("host_close", "Close")}
           </button>
         </div>
       </div>

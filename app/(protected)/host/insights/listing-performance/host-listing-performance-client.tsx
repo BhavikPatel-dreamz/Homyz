@@ -5,8 +5,19 @@ import Link from "next/link";
 import Image from "next/image";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import type { ListingPerformanceData } from "@/services/host-listing-performance.service";
+import { useLanguage } from "@/lib/i18n/language-context";
+
+export function HostListingPerformanceEmpty() {
+  const { t } = useLanguage();
+  return (
+    <p className="rounded-2xl border border-zinc-200 bg-white p-6 text-sm text-zinc-600">
+      {t("host_insights_lp_empty", "Add a listing to view listing performance.")}
+    </p>
+  );
+}
 
 export function HostListingPerformanceClient({ initialData }: { initialData: ListingPerformanceData }) {
+  const { t } = useLanguage();
   const [data, setData] = useState(initialData);
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
@@ -39,10 +50,10 @@ export function HostListingPerformanceClient({ initialData }: { initialData: Lis
           cache: "no-store",
         });
         const payload = await response.json();
-        if (!response.ok) throw new Error(payload?.error?.message || "Could not refresh listing performance.");
+        if (!response.ok) throw new Error(payload?.error?.message || t("host_insights_lp_err_refresh", "Could not refresh listing performance."));
         setData(payload.data);
       } catch (cause) {
-        setError(cause instanceof Error ? cause.message : "Could not refresh listing performance.");
+        setError(cause instanceof Error ? cause.message : t("host_insights_lp_err_refresh", "Could not refresh listing performance."));
       }
     });
   };
@@ -51,8 +62,8 @@ export function HostListingPerformanceClient({ initialData }: { initialData: Lis
     data.searchRanking.status === "OBSERVED"
       ? `#${data.searchRanking.position}`
       : data.searchRanking.status === "NOT_FOUND"
-        ? "Not found"
-        : "Unavailable";
+        ? t("host_insights_lp_not_found", "Not found")
+        : t("host_dash_status_unavailable", "Unavailable");
 
   const difference =
     data.priceComparison.differenceCents === null
@@ -69,12 +80,12 @@ export function HostListingPerformanceClient({ initialData }: { initialData: Lis
           href={statsHref}
           className="text-sm font-medium text-zinc-600 transition-colors hover:text-zinc-950 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-950"
         >
-          ← Insights · Stats
+          {t("host_insights_lp_back_stats", "← Insights · Stats")}
         </Link>
         <div className="flex flex-wrap items-center gap-2">
           {data.availableListings && data.availableListings.length > 1 && (
             <select
-              aria-label="Select property"
+              aria-label={t("host_insights_lp_select_property_aria", "Select property")}
               value={data.listing.id}
               onChange={(event) => refresh({ propertyId: event.target.value })}
               className="rounded-full border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-900 shadow-2xs focus:outline-hidden"
@@ -87,21 +98,21 @@ export function HostListingPerformanceClient({ initialData }: { initialData: Lis
             </select>
           )}
           <input
-            aria-label="Search check-in date"
+            aria-label={t("host_insights_lp_checkin_aria", "Search check-in date")}
             type="date"
             defaultValue={data.context.checkIn}
             onBlur={(event) => event.target.value && refresh({ checkIn: event.target.value })}
             className="rounded-full border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-900 shadow-2xs focus:outline-hidden"
           />
           <input
-            aria-label="Search check-out date"
+            aria-label={t("host_insights_lp_checkout_aria", "Search check-out date")}
             type="date"
             defaultValue={data.context.checkOut}
             onBlur={(event) => event.target.value && refresh({ checkOut: event.target.value })}
             className="rounded-full border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-900 shadow-2xs focus:outline-hidden"
           />
           <input
-            aria-label="Guest count"
+            aria-label={t("host_insights_lp_guests_aria", "Guest count")}
             type="number"
             min="1"
             defaultValue={data.context.guests}
@@ -118,7 +129,7 @@ export function HostListingPerformanceClient({ initialData }: { initialData: Lis
 
       {/* Hero Header */}
       <section className="rounded-3xl border border-zinc-200 bg-white p-6 shadow-xs sm:p-8">
-        <p className="text-xs font-medium uppercase tracking-wider text-zinc-400">Listing Performance</p>
+        <p className="text-xs font-medium uppercase tracking-wider text-zinc-400">{t("host_insights_lp_eyebrow", "Listing Performance")}</p>
         <div className="mt-2 flex items-center gap-4">
           {data.listing.photo && (
             <Image
@@ -132,7 +143,20 @@ export function HostListingPerformanceClient({ initialData }: { initialData: Lis
           <div>
             <h1 className="text-2xl font-medium text-zinc-950">{data.listing.title}</h1>
             <p className="mt-1 text-xs font-normal text-zinc-500">
-              {data.listing.city || "Location unavailable"} · Context stay: {data.context.checkIn} to {data.context.checkOut} · {data.context.guests} guest{data.context.guests === 1 ? "" : "s"}
+              {t(
+                "host_insights_lp_context_summary",
+                {
+                  location: data.listing.city || t("host_insights_lp_loc_unavailable", "Location unavailable"),
+                  checkIn: data.context.checkIn,
+                  checkOut: data.context.checkOut,
+                  guests: data.context.guests,
+                  guestWord:
+                    data.context.guests === 1
+                      ? t("host_dash_guest_singular", "guest")
+                      : t("host_dash_guest_plural", "guests"),
+                },
+                "{location} · Context stay: {checkIn} to {checkOut} · {guests} {guestWord}",
+              )}
             </p>
           </div>
         </div>
@@ -142,8 +166,8 @@ export function HostListingPerformanceClient({ initialData }: { initialData: Lis
       <section className="grid gap-5 lg:grid-cols-3">
         {/* Selected Stay Availability */}
         <div className="rounded-3xl border border-zinc-200 bg-white p-6 shadow-xs">
-          <p className="text-xs font-medium uppercase tracking-wider text-zinc-400">Selected Stay Evaluation</p>
-          <h2 className="mt-1 text-xl font-medium text-zinc-950">Stay Availability</h2>
+          <p className="text-xs font-medium uppercase tracking-wider text-zinc-400">{t("host_insights_lp_stay_eval_eyebrow", "Selected Stay Evaluation")}</p>
+          <h2 className="mt-1 text-xl font-medium text-zinc-950">{t("host_insights_lp_stay_avail_title", "Stay Availability")}</h2>
           {stayAvail ? (
             <>
               <div className="mt-4 flex items-center gap-2">
@@ -154,64 +178,104 @@ export function HostListingPerformanceClient({ initialData }: { initialData: Lis
                       : "bg-rose-50 text-rose-700 border border-rose-200"
                   }`}
                 >
-                  {stayAvail.available ? "Open for Booking" : "Unavailable"}
+                  {stayAvail.available
+                    ? t("host_insights_lp_open_for_booking", "Open for Booking")
+                    : t("host_dash_status_unavailable", "Unavailable")}
                 </span>
                 <span className="text-xs text-zinc-500">
-                  {stayAvail.nights} night{stayAvail.nights === 1 ? "" : "s"}
+                  {stayAvail.nights}{" "}
+                  {stayAvail.nights === 1
+                    ? t("host_dash_night_singular", "night")
+                    : t("host_dash_night_plural", "nights")}
                 </span>
               </div>
               <p className="mt-2 text-sm font-normal text-zinc-600">{stayAvail.reason}</p>
               <p className="mt-4 text-[11px] text-zinc-500">
-                Evaluated for {data.context.guests} guest{data.context.guests === 1 ? "" : "s"} from {data.context.checkIn} to {data.context.checkOut}.
+                {t(
+                  "host_insights_lp_evaluated_for",
+                  {
+                    guests: data.context.guests,
+                    guestWord:
+                      data.context.guests === 1
+                        ? t("host_dash_guest_singular", "guest")
+                        : t("host_dash_guest_plural", "guests"),
+                    checkIn: data.context.checkIn,
+                    checkOut: data.context.checkOut,
+                  },
+                  "Evaluated for {guests} {guestWord} from {checkIn} to {checkOut}.",
+                )}
               </p>
             </>
           ) : (
-            <p className="mt-4 text-sm font-normal text-zinc-600">Select valid stay dates to evaluate availability.</p>
+            <p className="mt-4 text-sm font-normal text-zinc-600">
+              {t("host_insights_lp_select_valid_dates", "Select valid stay dates to evaluate availability.")}
+            </p>
           )}
         </div>
 
         {/* 90-Day Calendar Horizon */}
         <div className="rounded-3xl border border-zinc-200 bg-white p-6 shadow-xs">
-          <p className="text-xs font-medium uppercase tracking-wider text-zinc-400">90-Day Forward Horizon</p>
-          <h2 className="mt-1 text-xl font-medium text-zinc-950">Open Inventory</h2>
+          <p className="text-xs font-medium uppercase tracking-wider text-zinc-400">{t("host_insights_lp_horizon_eyebrow", "90-Day Forward Horizon")}</p>
+          <h2 className="mt-1 text-xl font-medium text-zinc-950">{t("host_insights_lp_open_inv_title", "Open Inventory")}</h2>
           {data.pricingObservations.extendedEmptyNights ? (
             <>
               <p className="mt-4 text-3xl font-medium text-zinc-950">
-                {data.pricingObservations.extendedEmptyNights.consecutiveNights} nights
+                {t("host_insights_stats_nights_val", { count: data.pricingObservations.extendedEmptyNights.consecutiveNights }, "{count} nights")}
               </p>
               <p className="mt-2 text-sm font-normal text-zinc-600">
-                Longest continuous open run: {data.pricingObservations.extendedEmptyNights.startDate} to {data.pricingObservations.extendedEmptyNights.endDate}.
+                {t(
+                  "host_insights_lp_longest_open_run",
+                  {
+                    startDate: data.pricingObservations.extendedEmptyNights.startDate,
+                    endDate: data.pricingObservations.extendedEmptyNights.endDate,
+                  },
+                  "Longest continuous open run: {startDate} to {endDate}.",
+                )}
               </p>
               <Link
                 href={`/host/calendar?listingId=${data.listing.id}`}
                 className="mt-4 inline-block text-xs font-medium underline underline-offset-4"
               >
-                Review calendar
+                {t("host_insights_lp_review_calendar", "Review calendar")}
               </Link>
             </>
           ) : (
             <p className="mt-4 text-sm font-normal text-zinc-600">
-              No run of seven or more consecutive available nights was observed in the next 90 days.
+              {t("host_insights_lp_no_7_nights", "No run of seven or more consecutive available nights was observed in the next 90 days.")}
             </p>
           )}
           {data.pricingObservations.approachingAvailableWeekend && (
             <p className="mt-4 rounded-xl bg-amber-50 p-2.5 text-xs font-normal text-amber-900 border border-amber-200">
-              Next available weekend: {data.pricingObservations.approachingAvailableWeekend.startDate} to {data.pricingObservations.approachingAvailableWeekend.endDate}.
+              {t(
+                "host_insights_lp_next_weekend",
+                {
+                  startDate: data.pricingObservations.approachingAvailableWeekend.startDate,
+                  endDate: data.pricingObservations.approachingAvailableWeekend.endDate,
+                },
+                "Next available weekend: {startDate} to {endDate}.",
+              )}
             </p>
           )}
         </div>
 
         {/* Lead-Time Observation */}
         <div className="rounded-3xl border border-zinc-200 bg-white p-6 shadow-xs">
-          <p className="text-xs font-medium uppercase tracking-wider text-zinc-400">Lead-Time Observation</p>
-          <h2 className="mt-1 text-xl font-medium text-zinc-950">When Guests Book</h2>
+          <p className="text-xs font-medium uppercase tracking-wider text-zinc-400">{t("host_insights_lp_lead_eyebrow", "Lead-Time Observation")}</p>
+          <h2 className="mt-1 text-xl font-medium text-zinc-950">{t("host_insights_lp_when_guests_book", "When Guests Book")}</h2>
           {data.pricingObservations.leadTime.typicalRange ? (
             <>
               <p className="mt-4 text-3xl font-medium text-zinc-950">
                 {data.pricingObservations.leadTime.typicalRange}
               </p>
               <p className="mt-2 text-sm font-normal text-zinc-600">
-                Median {data.pricingObservations.leadTime.medianDays} days across {data.pricingObservations.leadTime.sampleSize} confirmed bookings.
+                {t(
+                  "host_insights_lp_median_lead",
+                  {
+                    medianDays: data.pricingObservations.leadTime.medianDays ?? 0,
+                    sampleSize: data.pricingObservations.leadTime.sampleSize ?? 0,
+                  },
+                  "Median {medianDays} days across {sampleSize} confirmed bookings.",
+                )}
               </p>
             </>
           ) : (
@@ -223,19 +287,19 @@ export function HostListingPerformanceClient({ initialData }: { initialData: Lis
       {/* Observed Traffic & Search Performance Funnel */}
       <section className="rounded-3xl border border-zinc-200 bg-white p-6 shadow-xs sm:p-8">
         <div className="border-b border-zinc-100 pb-5">
-          <p className="text-xs font-medium uppercase tracking-wider text-zinc-400">Observed traffic · Last 30 Days</p>
-          <h2 className="mt-1 text-xl font-medium text-zinc-950">Search Performance & Funnel</h2>
+          <p className="text-xs font-medium uppercase tracking-wider text-zinc-400">{t("host_insights_lp_traffic_eyebrow", "Observed traffic · Last 30 Days")}</p>
+          <h2 className="mt-1 text-xl font-medium text-zinc-950">{t("host_insights_lp_funnel_title", "Search Performance & Funnel")}</h2>
           <p className="mt-1 text-xs font-normal text-zinc-500">{data.searchPerformance.message}</p>
         </div>
         {data.searchPerformance.status === "ACTIVE" ? (
           <>
             <div className="mt-5 grid gap-3 sm:grid-cols-6">
-              <Metric label="Search impressions" value={String(data.searchPerformance.impressions)} />
-              <Metric label="Listing views" value={String(data.searchPerformance.listingViews)} />
-              <Metric label="Guest inquiries" value={String(data.searchPerformance.inquiries)} />
-              <Metric label="Inquiry to booking" value={String(data.searchPerformance.attributedInquiryToBookingCount)} />
+              <Metric label={t("host_insights_lp_m_impressions", "Search impressions")} value={String(data.searchPerformance.impressions)} />
+              <Metric label={t("host_insights_stats_listing_views", "Listing views")} value={String(data.searchPerformance.listingViews)} />
+              <Metric label={t("host_insights_lp_m_inquiries", "Guest inquiries")} value={String(data.searchPerformance.inquiries)} />
+              <Metric label={t("host_insights_lp_m_inq_to_book", "Inquiry to booking")} value={String(data.searchPerformance.attributedInquiryToBookingCount)} />
               <Metric
-                label="View to inquiry"
+                label={t("host_insights_lp_m_view_to_inq", "View to inquiry")}
                 value={
                   data.searchPerformance.viewToInquiryRatePercentage === null
                     ? "—"
@@ -243,7 +307,7 @@ export function HostListingPerformanceClient({ initialData }: { initialData: Lis
                 }
               />
               <Metric
-                label="Attributed conversion"
+                label={t("host_insights_lp_m_attr_conv", "Attributed conversion")}
                 value={
                   data.searchPerformance.attributedBookingConversionPercentage === null
                     ? "—"
@@ -253,27 +317,37 @@ export function HostListingPerformanceClient({ initialData }: { initialData: Lis
             </div>
             <p className="mt-4 text-[11px] font-normal text-zinc-500">
               {data.searchPerformance.trackingStartedAt
-                ? `Tracking coverage begins ${new Date(data.searchPerformance.trackingStartedAt).toLocaleDateString()}. `
-                : "Data appears after eligible first-party events are recorded. "}
+                ? t("host_insights_lp_tracking_begins", { date: new Date(data.searchPerformance.trackingStartedAt).toLocaleDateString() }, "Tracking coverage begins {date}. ")
+                : t("host_insights_lp_data_after_events", "Data appears after eligible first-party events are recorded. ")}
               {data.searchPerformance.attributedConfirmedBookingsCount !== undefined &&
               data.searchPerformance.convertedSessionsCount !== undefined
-                ? `Attributed conversion reflects a true session cohort conversion rate: ${data.searchPerformance.convertedSessionsCount} converted visitor session${
-                    data.searchPerformance.convertedSessionsCount === 1 ? "" : "s"
-                  } generated ${data.searchPerformance.attributedConfirmedBookingsCount} confirmed reservation${
-                    data.searchPerformance.attributedConfirmedBookingsCount === 1 ? "" : "s"
-                  } out of ${
-                    data.searchPerformance.uniqueViewingSessionsCount || data.searchPerformance.listingViews
-                  } total viewing session${
-                    (data.searchPerformance.uniqueViewingSessionsCount || data.searchPerformance.listingViews) === 1
-                      ? ""
-                      : "s"
-                  }. `
-                : "Booking conversion is session-attributed. "}
-              Inquiry-to-booking is tracked when a pre-booking conversation leads to a confirmed reservation.
+                ? t(
+                    "host_insights_lp_session_cohort_note",
+                    {
+                      converted: data.searchPerformance.convertedSessionsCount,
+                      sessionWord:
+                        data.searchPerformance.convertedSessionsCount === 1
+                          ? t("host_insights_lp_session_single", "session")
+                          : t("host_insights_lp_session_plural", "sessions"),
+                      bookings: data.searchPerformance.attributedConfirmedBookingsCount,
+                      resWord:
+                        data.searchPerformance.attributedConfirmedBookingsCount === 1
+                          ? t("host_dash_reservation_singular", "reservation")
+                          : t("host_dash_reservation_plural", "reservations"),
+                      total: data.searchPerformance.uniqueViewingSessionsCount || data.searchPerformance.listingViews,
+                      totalSessionWord:
+                        (data.searchPerformance.uniqueViewingSessionsCount || data.searchPerformance.listingViews) === 1
+                          ? t("host_insights_lp_session_single", "session")
+                          : t("host_insights_lp_session_plural", "sessions"),
+                    },
+                    "Attributed conversion reflects a true session cohort conversion rate: {converted} converted visitor {sessionWord} generated {bookings} confirmed {resWord} out of {total} total viewing {totalSessionWord}. ",
+                  )
+                : t("host_insights_lp_session_attr", "Booking conversion is session-attributed. ")}
+              {t("host_insights_lp_inq_to_book_note", "Inquiry-to-booking is tracked when a pre-booking conversation leads to a confirmed reservation.")}
             </p>
           </>
         ) : (
-          <p className="mt-5 text-sm font-normal text-zinc-600">Search telemetry storage is unavailable in this deployment.</p>
+          <p className="mt-5 text-sm font-normal text-zinc-600">{t("host_insights_lp_telemetry_unavailable", "Search telemetry storage is unavailable in this deployment.")}</p>
         )}
       </section>
 
@@ -281,26 +355,26 @@ export function HostListingPerformanceClient({ initialData }: { initialData: Lis
       <section className="rounded-3xl border border-zinc-200 bg-white p-6 shadow-xs sm:p-8">
         <div className="flex items-start justify-between gap-4 border-b border-zinc-100 pb-5">
           <div>
-            <p className="text-xs font-medium uppercase tracking-wider text-zinc-400">Search Visibility</p>
-            <h2 className="mt-1 text-xl font-medium text-zinc-950">Search Ranking</h2>
+            <p className="text-xs font-medium uppercase tracking-wider text-zinc-400">{t("host_insights_lp_visibility_eyebrow", "Search Visibility")}</p>
+            <h2 className="mt-1 text-xl font-medium text-zinc-950">{t("host_insights_lp_ranking_title", "Search Ranking")}</h2>
             <p className="mt-1 text-xs font-normal text-zinc-500">
-              Ordered placement in public search results for this stay context.
+              {t("host_insights_lp_ranking_desc", "Ordered placement in public search results for this stay context.")}
             </p>
           </div>
           <span className="text-3xl font-medium text-zinc-950">{rankingLabel}</span>
         </div>
         <p className="mt-4 text-sm font-normal text-zinc-700">{data.searchRanking.message}</p>
         <div className="mt-4 grid gap-3 text-xs sm:grid-cols-3">
-          <Metric label="Location" value={data.listing.city || "—"} />
-          <Metric label="Sort" value="Recommended" />
+          <Metric label={t("host_dash_cat_location", "Location")} value={data.listing.city || "—"} />
+          <Metric label={t("host_insights_lp_m_sort", "Sort")} value={t("host_insights_lp_sort_recommended", "Recommended")} />
           <Metric
-            label="Observed"
+            label={t("host_insights_lp_m_observed", "Observed")}
             value={data.searchRanking.observedAt ? new Date(data.searchRanking.observedAt).toLocaleString() : "—"}
           />
         </div>
         {data.searchRanking.history.length > 1 && (
           <div className="mt-6">
-            <p className="text-xs font-medium text-zinc-700">Observed ranking history</p>
+            <p className="text-xs font-medium text-zinc-700">{t("host_insights_lp_ranking_history", "Observed ranking history")}</p>
             <div className="mt-2 flex gap-2 overflow-x-auto">
               {data.searchRanking.history.map((item) => (
                 <div key={item.observedAt} className="min-w-20 rounded-xl bg-zinc-50 p-2 text-center text-xs">
@@ -317,18 +391,18 @@ export function HostListingPerformanceClient({ initialData }: { initialData: Lis
 
       {/* Price Comparison */}
       <section className="rounded-3xl border border-zinc-200 bg-white p-6 shadow-xs sm:p-8">
-        <p className="text-xs font-medium uppercase tracking-wider text-zinc-400">Similar Homyz Listings</p>
-        <h2 className="mt-1 text-xl font-medium text-zinc-950">Price Comparison</h2>
+        <p className="text-xs font-medium uppercase tracking-wider text-zinc-400">{t("host_insights_lp_similar_eyebrow", "Similar Homyz Listings")}</p>
+        <h2 className="mt-1 text-xl font-medium text-zinc-950">{t("host_insights_lp_price_comp_title", "Price Comparison")}</h2>
         <p className="mt-1 text-xs font-normal text-zinc-500">{data.priceComparison.message}</p>
         {data.priceComparison.status === "AVAILABLE" ? (
           <>
             <div className="mt-6 grid gap-3 sm:grid-cols-3">
-              <Metric label="Your nightly price" value={formatMoney(data.priceComparison.yourNightlyPriceCents)} />
+              <Metric label={t("host_insights_lp_your_nightly", "Your nightly price")} value={formatMoney(data.priceComparison.yourNightlyPriceCents)} />
               <Metric
-                label="Similar listings average"
+                label={t("host_insights_lp_similar_avg", "Similar listings average")}
                 value={formatMoney(data.priceComparison.comparableAverageNightlyPriceCents)}
               />
-              <Metric label="Difference" value={difference} />
+              <Metric label={t("host_insights_lp_difference", "Difference")} value={difference} />
             </div>
             <div className="mt-6">
               <div className="flex h-5 overflow-hidden rounded-full bg-zinc-100">
@@ -362,17 +436,30 @@ export function HostListingPerformanceClient({ initialData }: { initialData: Lis
                 />
               </div>
               <p className="mt-2 text-[11px] font-normal text-zinc-500">
-                {data.priceComparison.comparableCount} comparable listing{data.priceComparison.comparableCount === 1 ? "" : "s"} · Median {formatMoney(data.priceComparison.comparableMedianNightlyPriceCents)} · Range {formatMoney(data.priceComparison.comparableLowestNightlyPriceCents)}–{formatMoney(data.priceComparison.comparableHighestNightlyPriceCents)}
+                {t(
+                  "host_insights_lp_comp_summary",
+                  {
+                    count: data.priceComparison.comparableCount,
+                    listingWord:
+                      data.priceComparison.comparableCount === 1
+                        ? t("host_listings_count_single", "listing")
+                        : t("host_listings_count_multiple", "listings"),
+                    median: formatMoney(data.priceComparison.comparableMedianNightlyPriceCents),
+                    low: formatMoney(data.priceComparison.comparableLowestNightlyPriceCents),
+                    high: formatMoney(data.priceComparison.comparableHighestNightlyPriceCents),
+                  },
+                  "{count} comparable {listingWord} · Median {median} · Range {low}–{high}",
+                )}
               </p>
             </div>
           </>
         ) : (
           <div className="mt-6 rounded-2xl bg-zinc-50 p-5 text-sm font-normal text-zinc-600">
-            Not enough comparable listings available in this market for the selected stay dates.
+            {t("host_insights_lp_not_enough_comp", "Not enough comparable listings available in this market for the selected stay dates.")}
           </div>
         )}
         <p className="mt-5 text-[11px] font-normal text-zinc-500">
-          Criteria: {data.priceComparison.criteria.join(" · ")}
+          {t("host_insights_lp_criteria_label", { criteria: data.priceComparison.criteria.join(" · ") }, "Criteria: {criteria}")}
         </p>
       </section>
 
@@ -380,14 +467,14 @@ export function HostListingPerformanceClient({ initialData }: { initialData: Lis
       <section className="rounded-3xl border border-zinc-200 bg-white p-6 shadow-xs sm:p-8">
         <div className="flex flex-col gap-2 border-b border-zinc-100 pb-5 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <p className="text-xs font-medium uppercase tracking-wider text-zinc-400">Comparable Coverage</p>
-            <h2 className="mt-1 text-xl font-medium text-zinc-950">Similar Listings</h2>
+            <p className="text-xs font-medium uppercase tracking-wider text-zinc-400">{t("host_insights_lp_comp_coverage_eyebrow", "Comparable Coverage")}</p>
+            <h2 className="mt-1 text-xl font-medium text-zinc-950">{t("host_insights_lp_similar_listings_title", "Similar Listings")}</h2>
             <p className="mt-1 text-xs font-normal text-zinc-500">
-              Qualifying published Homyz listings for this exact stay context.
+              {t("host_insights_lp_similar_listings_desc", "Qualifying published Homyz listings for this exact stay context.")}
             </p>
           </div>
           <Link href={`/host/listings/${data.listing.id}/pricing`} className="text-xs font-medium underline underline-offset-4">
-            Review pricing
+            {t("host_insights_lp_review_pricing", "Review pricing")}
           </Link>
         </div>
         {data.comparableListings.length ? (
@@ -402,7 +489,14 @@ export function HostListingPerformanceClient({ initialData }: { initialData: Lis
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-medium text-zinc-950">{listing.title}</p>
                   <p className="mt-1 text-[11px] font-normal text-zinc-500">
-                    {listing.amenities.length} amenities · {listing.cancellationPolicy || "Policy not specified"}
+                    {t(
+                      "host_insights_lp_listing_meta",
+                      {
+                        count: listing.amenities.length,
+                        policy: listing.cancellationPolicy || t("host_insights_lp_policy_unspecified", "Policy not specified"),
+                      },
+                      "{count} amenities · {policy}",
+                    )}
                   </p>
                 </div>
                 <p className="text-sm font-medium text-zinc-950">{formatMoney(listing.nightlyPriceCents)}</p>
@@ -413,17 +507,24 @@ export function HostListingPerformanceClient({ initialData }: { initialData: Lis
           <p className="mt-5 text-sm font-normal text-zinc-600">
             {data.advancedComparison.status === "LOCKED"
               ? data.advancedComparison.message
-              : "No eligible comparable listings were observed for this stay."}
+              : t("host_insights_lp_no_comp_observed", "No eligible comparable listings were observed for this stay.")}
           </p>
         )}
         <div className="mt-5 rounded-2xl bg-zinc-50 p-4">
-          <p className="text-xs font-medium text-zinc-900">Cancellation terms</p>
+          <p className="text-xs font-medium text-zinc-900">{t("host_insights_lp_cancel_terms", "Cancellation terms")}</p>
           <p className="mt-1 text-xs font-normal text-zinc-600">
-            Your policy: {data.cancellationComparison.yourPolicy || "Not specified"}. {data.cancellationComparison.message}
+            {t(
+              "host_insights_lp_your_policy_line",
+              {
+                policy: data.cancellationComparison.yourPolicy || t("host_insights_lp_not_specified", "Not specified"),
+                message: data.cancellationComparison.message,
+              },
+              "Your policy: {policy}. {message}",
+            )}
           </p>
           {data.cancellationComparison.comparablePolicies.length > 0 && (
             <p className="mt-2 text-xs font-normal text-zinc-600">
-              Similar listings:{" "}
+              {t("host_insights_lp_similar_policies_prefix", "Similar listings:")}{" "}
               {data.cancellationComparison.comparablePolicies.map((item) => `${item.policy} (${item.count})`).join(" · ")}
             </p>
           )}

@@ -111,13 +111,14 @@ function FilterPill({ active, children, ...props }: ComponentPropsWithoutRef<"bu
 }
 
 function CounterRow({ label, value, onChange, anyLabel = "Any" }: { label: string; value: number; onChange: (value: number) => void; anyLabel?: string }) {
+  const { t } = useLanguage();
   return (
     <div className="flex min-h-10 items-center justify-between gap-4">
       <span className="text-sm text-[#1f1f1f] font-normal">{label}</span>
       <div className="flex items-center gap-4">
-        <button type="button" onClick={() => onChange(Math.max(0, value - 1))} disabled={value === 0} aria-label={`Decrease ${label}`} className="flex size-7 items-center justify-center rounded-full bg-zinc-100 text-lg font-light text-zinc-700 transition hover:bg-zinc-200 disabled:text-zinc-300">−</button>
+        <button type="button" onClick={() => onChange(Math.max(0, value - 1))} disabled={value === 0} aria-label={t("header_search_decrease_aria", { label }, "Decrease {label}")} className="flex size-7 items-center justify-center rounded-full bg-zinc-100 text-lg font-light text-zinc-700 transition hover:bg-zinc-200 disabled:text-zinc-300">−</button>
         <span className="min-w-7 text-center text-sm text-[#1f1f1f] font-normal">{value === 0 ? anyLabel : value >= 8 ? "8+" : value}</span>
-        <button type="button" onClick={() => onChange(Math.min(8, value + 1))} disabled={value >= 8} aria-label={`Increase ${label}`} className="flex size-7 items-center justify-center rounded-full bg-zinc-100 text-lg font-light text-zinc-700 transition hover:bg-zinc-200 disabled:text-zinc-300">+</button>
+        <button type="button" onClick={() => onChange(Math.min(8, value + 1))} disabled={value >= 8} aria-label={t("header_search_increase_aria", { label }, "Increase {label}")} className="flex size-7 items-center justify-center rounded-full bg-zinc-100 text-lg font-light text-zinc-700 transition hover:bg-zinc-200 disabled:text-zinc-300">+</button>
       </div>
     </div>
   );
@@ -513,23 +514,6 @@ export function ListingFilterModal({ open, onClose, onApply, initialFilters, ava
   }
   if (normalisedDraft.listingType) selectedFilters.push({ id: "listingType", label: getListingTypeLabel(normalisedDraft.listingType, t), clear: () => setDraft((previous) => ({ ...previous, listingType: "" })) });
   normalisedDraft.propertyTypes.forEach((type) => selectedFilters.push({ id: `type-${type}`, label: getFilterTypeDisplayLabel(type), clear: () => setDraft((previous) => ({ ...previous, propertyTypes: previous.propertyTypes.filter((item) => item !== type) })) }));
-  (["bedrooms", "beds", "bathrooms"] as const).forEach((key) => {
-    const value = normalisedDraft[key];
-    if (value > 0) selectedFilters.push({ id: key, label: `${value >= 8 ? "8+" : value}+ ${key}`, clear: () => setDraft((previous) => ({ ...previous, [key]: 0 })) });
-  });
-  const getAmenityLabel = (amenityId: string, fallback: string) => {
-    const key = getAmenityTranslationKey(amenityId) as keyof typeof import("@/messages/en.json");
-    const translated = t(key);
-    return translated && translated !== key ? translated : fallback;
-  };
-
-  normalisedDraft.amenities.forEach((amenityId) => selectedFilters.push({ id: `amenity-${amenityId}`, label: getAmenityLabel(amenityId, amenityById.get(amenityId)?.label ?? amenityId), clear: () => setDraft((previous) => ({ ...previous, amenities: previous.amenities.filter((item) => item !== amenityId) })) }));
-  normalisedDraft.accessibility.forEach((featureId) => selectedFilters.push({ id: `accessibility-${featureId}`, label: amenityById.get(featureId)?.label ?? featureId, clear: () => setDraft((previous) => ({ ...previous, accessibility: previous.accessibility.filter((item) => item !== featureId) })) }));
-  normalisedDraft.languages.forEach((languageId) => selectedFilters.push({ id: `language-${languageId}`, label: languageLabels.get(languageId) ?? languageId, clear: () => setDraft((previous) => ({ ...previous, languages: previous.languages.filter((item) => item !== languageId) })) }));
-  if (normalisedDraft.instantBook) selectedFilters.push({ id: "instantBook", label: t("listings_instant_book", "Instant Book"), clear: () => setDraft((previous) => ({ ...previous, instantBook: false })) });
-  if (normalisedDraft.pets) selectedFilters.push({ id: "pets", label: t("listings_allows_pets", "Allows pets"), clear: () => setDraft((previous) => ({ ...previous, pets: false })) });
-  if (normalisedDraft.featured) selectedFilters.push({ id: "featured", label: t("listings_guest_favourite", "Guest favourite"), clear: () => setDraft((previous) => ({ ...previous, featured: false })) });
-
   const getAccessibilityLabel = (amenityId: string, fallback: string) => {
     switch (amenityId) {
       case "elevator": return t("listings_elevator", "Elevator");
@@ -547,21 +531,43 @@ export function ListingFilterModal({ open, onClose, onApply, initialFilters, ava
     }
   };
 
+  (["bedrooms", "beds", "bathrooms"] as const).forEach((key) => {
+    const value = normalisedDraft[key];
+    const roomLabel = key === "bedrooms"
+      ? t("listings_bedrooms", "Bedrooms")
+      : key === "beds"
+        ? t("listings_beds", "Beds")
+        : t("listings_bathrooms", "Bathrooms");
+    if (value > 0) selectedFilters.push({ id: key, label: `${value >= 8 ? "8" : value}+ ${roomLabel.toLowerCase()}`, clear: () => setDraft((previous) => ({ ...previous, [key]: 0 })) });
+  });
+  const getAmenityLabel = (amenityId: string, fallback: string) => {
+    const key = getAmenityTranslationKey(amenityId) as keyof typeof import("@/messages/en.json");
+    const translated = t(key);
+    return translated && translated !== key ? translated : fallback;
+  };
+
+  normalisedDraft.amenities.forEach((amenityId) => selectedFilters.push({ id: `amenity-${amenityId}`, label: getAmenityLabel(amenityId, amenityById.get(amenityId)?.label ?? amenityId), clear: () => setDraft((previous) => ({ ...previous, amenities: previous.amenities.filter((item) => item !== amenityId) })) }));
+  normalisedDraft.accessibility.forEach((featureId) => selectedFilters.push({ id: `accessibility-${featureId}`, label: getAccessibilityLabel(featureId, amenityById.get(featureId)?.label ?? featureId), clear: () => setDraft((previous) => ({ ...previous, accessibility: previous.accessibility.filter((item) => item !== featureId) })) }));
+  normalisedDraft.languages.forEach((languageId) => selectedFilters.push({ id: `language-${languageId}`, label: languageLabels.get(languageId) ?? languageId, clear: () => setDraft((previous) => ({ ...previous, languages: previous.languages.filter((item) => item !== languageId) })) }));
+  if (normalisedDraft.instantBook) selectedFilters.push({ id: "instantBook", label: t("listings_instant_book", "Instant Book"), clear: () => setDraft((previous) => ({ ...previous, instantBook: false })) });
+  if (normalisedDraft.pets) selectedFilters.push({ id: "pets", label: t("listings_allows_pets", "Allows pets"), clear: () => setDraft((previous) => ({ ...previous, pets: false })) });
+  if (normalisedDraft.featured) selectedFilters.push({ id: "featured", label: t("listings_guest_favourite", "Guest favourite"), clear: () => setDraft((previous) => ({ ...previous, featured: false })) });
+
   return (
     <ModalOverlay className="fixed inset-0 z-9999 flex items-end justify-center bg-black/45 sm:items-center sm:px-4" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
       <section ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="listing-filter-title" className="flex max-h-[100dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-[28px] bg-white shadow-2xl sm:max-h-[88dvh] sm:rounded-[28px]">
         <header className="flex shrink-0 items-center justify-between border-b border-zinc-200 px-5 py-4 sm:px-6">
           <h2 id="listing-filter-title" className="md:text-2xl text-xl font-medium text-[#1f1f1f]">{t("listings_filters", "Filters")}</h2>
-          <button ref={closeRef} type="button" onClick={onClose} aria-label="Close filters" className="cursor-pointer p-1 text-lg font-medium text-[#1f1f1f] hover:text-[#727272] focus-visible:outline-none focus-visible:outline-[#1f1f1f]">✕</button>
+          <button ref={closeRef} type="button" onClick={onClose} aria-label={t("listings_close_filters_aria", "Close filters")} className="cursor-pointer p-1 text-lg font-medium text-[#1f1f1f] hover:text-[#727272] focus-visible:outline-none focus-visible:outline-[#1f1f1f]">✕</button>
         </header>
         {selectedFilters.length > 0 && (
-          <section aria-label="Selected filters" className="shrink-0 border-b border-zinc-200 px-5 py-4 sm:px-6">
+          <section aria-label={t("listings_selected_filters_aria", "Selected filters")} className="shrink-0 border-b border-zinc-200 px-5 py-4 sm:px-6">
             <div className="mb-3 flex items-center justify-between gap-4">
               <h3 className="text-base font-medium text-[#1F1F1F]">{t("listings_selected", "Selected")}</h3>
               <button type="button" onClick={clearAll} className="text-sm font-medium underline underline-offset-2 hover:text-[#727272] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-none">{t("listings_clear_all", "Clear all")}</button>
             </div>
             <div className="flex max-h-28 flex-wrap gap-2 overflow-y-auto pr-1">
-              {selectedFilters.map((filter) => <button key={filter.id} type="button" onClick={filter.clear} aria-label={`Remove ${filter.label} filter`} className="inline-flex min-h-9 items-center gap-2 rounded-full border border-[#727272] px-3 text-sm font-medium text-[#1F1F1F] transition hover:bg-zinc-50 focus-visible:outline-none"><span>{filter.label}</span><span aria-hidden="true">×</span></button>)}
+              {selectedFilters.map((filter) => <button key={filter.id} type="button" onClick={filter.clear} aria-label={t("listings_remove_filter_aria", { label: filter.label }, "Remove {label} filter")} className="inline-flex min-h-9 items-center gap-2 rounded-full border border-[#727272] px-3 text-sm font-medium text-[#1F1F1F] transition hover:bg-zinc-50 focus-visible:outline-none"><span>{filter.label}</span><span aria-hidden="true">×</span></button>)}
             </div>
           </section>
         )}
@@ -569,7 +575,7 @@ export function ListingFilterModal({ open, onClose, onApply, initialFilters, ava
         <div ref={scrollAreaRef} className="min-h-0 flex-1 overflow-y-auto scroll-smooth px-5 pb-8 sm:px-6">
           <div className="border-b border-zinc-200 py-7">
             <h3 className="mb-4 text-lg font-medium text-[#1F1F1F]">{t("listings_type_of_place", "Type of place")}</h3>
-            <div className="grid grid-cols-2 sm:grid-cols-4 rounded-xl border border-zinc-300 p-1 gap-1" role="radiogroup" aria-label="Type of place">
+            <div className="grid grid-cols-2 sm:grid-cols-4 rounded-xl border border-zinc-300 p-1 gap-1" role="radiogroup" aria-label={t("listings_type_of_place", "Type of place")}>
               {([
                 ["", t("listings_any_type", "Any type")],
                 ...LISTING_TYPE_DEFINITIONS.map((lt) => [lt.code, getListingTypeLabel(lt.code, t)] as const),
@@ -611,7 +617,7 @@ export function ListingFilterModal({ open, onClose, onApply, initialFilters, ava
                   value={sliderMinVal}
                   onPointerDown={() => { setActiveThumb("min"); setIsDraggingRange(true); }}
                   onChange={(event) => updateSliderPrice("minPrice", event.target.value)}
-                  aria-label="Minimum price"
+                  aria-label={t("listings_min_price_aria", "Minimum price")}
                   className={`pointer-events-none absolute inset-0 ${minZIndex} h-9 w-full appearance-none bg-transparent [&::-webkit-slider-runnable-track]:h-1 [&::-webkit-slider-runnable-track]:bg-transparent [&::-webkit-slider-thumb]:pointer-events-auto [&::-webkit-slider-thumb]:mt-[-6px] [&::-webkit-slider-thumb]:size-5 [&::-webkit-slider-thumb]:cursor-grab [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:border [&::-webkit-slider-thumb]:border-zinc-300 [&::-webkit-slider-thumb]:bg-white [&::-webkit-slider-thumb]:shadow-md [&::-moz-range-track]:h-1 [&::-moz-range-track]:bg-transparent [&::-moz-range-thumb]:pointer-events-auto [&::-moz-range-thumb]:size-5 [&::-moz-range-thumb]:cursor-grab [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border [&::-moz-range-thumb]:border-zinc-300 [&::-moz-range-thumb]:bg-white`}
                 />
                 <input
@@ -622,7 +628,7 @@ export function ListingFilterModal({ open, onClose, onApply, initialFilters, ava
                   value={sliderMaxVal}
                   onPointerDown={() => { setActiveThumb("max"); setIsDraggingRange(true); }}
                   onChange={(event) => updateSliderPrice("maxPrice", event.target.value)}
-                  aria-label="Maximum price"
+                  aria-label={t("listings_max_price_aria", "Maximum price")}
                   className={`pointer-events-none absolute inset-0 ${maxZIndex} h-9 w-full appearance-none bg-transparent [&::-webkit-slider-runnable-track]:h-1 [&::-webkit-slider-runnable-track]:bg-transparent [&::-webkit-slider-thumb]:pointer-events-auto [&::-webkit-slider-thumb]:mt-[-6px] [&::-webkit-slider-thumb]:size-5 [&::-webkit-slider-thumb]:cursor-grab [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:border [&::-webkit-slider-thumb]:border-zinc-300 [&::-webkit-slider-thumb]:bg-white [&::-webkit-slider-thumb]:shadow-md [&::-moz-range-track]:h-1 [&::-moz-range-track]:bg-transparent [&::-moz-range-thumb]:pointer-events-auto [&::-moz-range-thumb]:size-5 [&::-moz-range-thumb]:cursor-grab [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border [&::-moz-range-thumb]:border-zinc-300 [&::-moz-range-thumb]:bg-white`}
                 />
               </div>

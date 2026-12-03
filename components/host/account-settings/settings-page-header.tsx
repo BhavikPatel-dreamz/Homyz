@@ -1,5 +1,8 @@
+"use client";
+
 import React from "react";
 import Link from "next/link";
+import { useLanguage } from "@/lib/i18n/language-context";
 import { ArrowLeftIcon, ChevronRightIcon } from "./icons";
 import { SettingsStatusBadge, type BadgeVariant } from "./settings-status-badge";
 
@@ -24,22 +27,25 @@ export function SettingsPageHeader({
   title,
   subtitle,
   backHref = "/host/account-settings",
-  backLabel = "Host Account Settings",
+  backLabel,
   breadcrumbs,
   badge,
   badgeVariant = "neutral",
   actions,
   className = "",
 }: SettingsPageHeaderProps) {
+  const { t } = useLanguage();
+  const resolvedBackLabel = backLabel || t("host_settings_page_title", "Host Account Settings");
+
   return (
     <header className={`mb-8 border-b border-zinc-200/80 pb-6 ${className}`}>
       {/* Breadcrumb Navigation */}
-      <nav aria-label="Breadcrumbs" className="mb-4 flex items-center gap-1.5 text-xs text-zinc-500">
+      <nav aria-label={t("host_settings_breadcrumbs_aria", "Breadcrumbs")} className="mb-4 flex items-center gap-1.5 text-xs text-zinc-500">
         <Link
           href="/host/account-settings"
           className="hover:text-zinc-900 transition-colors focus-visible:outline-none focus-visible:underline"
         >
-          Host Account Settings
+          {t("host_settings_page_title", "Host Account Settings")}
         </Link>
         {breadcrumbs &&
           breadcrumbs.map((crumb, idx) => (
@@ -69,7 +75,7 @@ export function SettingsPageHeader({
             className="inline-flex items-center gap-2 text-sm font-medium text-zinc-700 hover:text-zinc-950 transition-colors"
           >
             <ArrowLeftIcon size={16} />
-            <span>{backLabel}</span>
+            <span>{resolvedBackLabel}</span>
           </Link>
         </div>
       )}

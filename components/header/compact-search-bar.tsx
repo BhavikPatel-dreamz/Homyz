@@ -3,8 +3,10 @@
 import React from "react";
 import Image from "next/image";
 import { useHeaderSearch } from "./header-search-context";
+import { useLanguage } from "@/lib/i18n/language-context";
 
 export function CompactSearchBar() {
+  const { t } = useLanguage();
   const {
     compactDestination,
     compactDates,
@@ -74,7 +76,7 @@ export function CompactSearchBar() {
         {/* Search Icon Circle Button */}
         <button
           type="button"
-          aria-label="Search"
+          aria-label={t("header_search_btn", "Search")}
           onClick={(e) => {
             e.stopPropagation();
             handleOpenDesktop("where");

@@ -55,6 +55,16 @@ export async function updateListingAction(id: string, input: unknown) {
   });
 }
 
+/** Loads the review summary used only by the editor's About host section. */
+export async function getHostAboutForListingAction(listingId: string) {
+  return runAction(async () => {
+    const actor = await getSessionUser();
+    if (!actor) throw AppError.unauthorized();
+    const listing = await listingService.getForOwner(actor, listingId);
+    return listingService.getHostAboutProfileData(listing.hostId);
+  });
+}
+
 export async function deleteListingAction(
   id: string,
   feedback?: {

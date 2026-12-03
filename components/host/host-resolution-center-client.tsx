@@ -130,13 +130,13 @@ export function HostResolutionCenterClient({ data, listings }: Props) {
             href="/host/support"
             className="inline-flex min-h-11 items-center justify-center rounded-full bg-[#1F1F1F] px-5 text-sm font-medium text-white hover:bg-black transition-colors"
           >
-            Help &amp; Resolution Center
+            {t("host_res_center_help_link", "Help & Resolution Center")}
           </Link>
           <Link
             href="/host/support?view=direct"
             className="inline-flex min-h-11 items-center justify-center rounded-full border border-zinc-300 bg-white px-4 text-sm font-medium text-[#1F1F1F] hover:border-zinc-900"
           >
-            Direct resolutions
+            {t("host_res_center_direct_link", "Direct resolutions")}
           </Link>
         </div>
       </div>
@@ -201,7 +201,7 @@ export function HostResolutionCenterClient({ data, listings }: Props) {
       <div className="grid gap-3.5 sm:rounded-[20px] rounded-[10px] border border-zinc-200 bg-zinc-50/80 p-5 md:grid-cols-6 text-sm">
         <label className="md:col-span-2">
           <span className="sr-only">
-            Search disputes
+            {t("host_res_center_search_sr", "Search disputes")}
           </span>
           <input
             value={search}
@@ -216,7 +216,7 @@ export function HostResolutionCenterClient({ data, listings }: Props) {
 
         <div className="relative">
           <label htmlFor="filter-property-select" className="sr-only">
-            Filter by property
+            {t("host_res_center_filter_property_sr", "Filter by property")}
           </label>
           <select
             id="filter-property-select"
@@ -253,7 +253,7 @@ export function HostResolutionCenterClient({ data, listings }: Props) {
 
         <div className="relative">
           <label htmlFor="filter-status-select" className="sr-only">
-            Filter by status
+            {t("host_res_center_filter_status_sr", "Filter by status")}
           </label>
           <select
             id="filter-status-select"

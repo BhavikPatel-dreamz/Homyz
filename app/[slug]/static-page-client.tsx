@@ -5,6 +5,7 @@ import Link from "next/link";
 import { AppHeader } from "@/components/dashboard/app-header";
 import { Footer } from "@/components/dashboard/footer";
 import { Container } from "@/components/ui/container";
+import { useLanguage } from "@/lib/i18n/language-context";
 import type { StaticPagePayload } from "@/lib/cms/content-types";
 
 interface StaticPageClientProps {
@@ -22,6 +23,7 @@ export function StaticPageClient({
   publishedAt,
   isPreview,
 }: StaticPageClientProps) {
+  const { t, language } = useLanguage();
   const [activeSection, setActiveSection] = useState<string>(
     payload.sections[0]?.id || "section-0"
   );
@@ -50,7 +52,7 @@ export function StaticPageClient({
 
       {isPreview && (
         <div className="bg-amber-500 text-white text-xs font-medium py-2 px-4 text-center tracking-wide">
-          PREVIEW MODE — Viewing unpublished draft revision for /{slug}
+          {t("cms_static_preview_banner", { slug }, "PREVIEW MODE — Viewing unpublished draft revision for /{slug}")}
         </div>
       )}
 
@@ -61,7 +63,7 @@ export function StaticPageClient({
             {/* Breadcrumb */}
             <nav className="flex items-center gap-2 text-xs text-zinc-500">
               <Link href="/" className="hover:text-zinc-900 transition">
-                Home
+                {t("nav_home", "Home")}
               </Link>
               <span>/</span>
               <span className="text-zinc-900 font-medium">
@@ -87,7 +89,8 @@ export function StaticPageClient({
 
             {(payload.lastUpdated || publishedAt) && (
               <div className="pt-2 text-xs text-zinc-400">
-                Last updated: {payload.lastUpdated || (publishedAt ? new Date(publishedAt).toLocaleDateString() : "Recently")}
+                {t("cms_static_last_updated", "Last updated:")}{" "}
+                {payload.lastUpdated || (publishedAt ? new Date(publishedAt).toLocaleDateString(language || "en") : t("cms_static_recently", "Recently"))}
               </div>
             )}
           </div>
@@ -103,7 +106,7 @@ export function StaticPageClient({
               <aside className="hidden lg:block lg:col-span-4">
                 <div className="sticky top-24 space-y-4 p-5 rounded-2xl bg-zinc-50 border border-zinc-200">
                   <h3 className="text-xs font-medium uppercase tracking-wider text-zinc-500">
-                    On this page
+                    {t("cms_static_on_this_page", "On this page")}
                   </h3>
                   <ul className="space-y-1.5 text-sm">
                     {payload.sections.map((section, idx) => {
@@ -120,7 +123,7 @@ export function StaticPageClient({
                                 : "text-zinc-600 hover:bg-zinc-200 hover:text-zinc-900"
                             }`}
                           >
-                            {section.title || `Section ${idx + 1}`}
+                            {section.title || t("cms_static_section_number", { count: idx + 1 }, "Section {count}")}
                           </button>
                         </li>
                       );
@@ -132,7 +135,7 @@ export function StaticPageClient({
                       href="/help"
                       className="text-xs font-medium text-zinc-700 hover:text-zinc-900 underline flex items-center gap-1"
                     >
-                      Need help? Visit Help Centre →
+                      {t("cms_static_need_help_cta", "Need help? Visit Help Centre →")}
                     </Link>
                   </div>
                 </div>

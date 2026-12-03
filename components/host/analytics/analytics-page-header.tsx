@@ -2,6 +2,7 @@
 
 import React from "react";
 import Link from "next/link";
+import { useLanguage } from "@/lib/i18n/language-context";
 import { DatePeriodPicker, type DatePeriodPickerState } from "@/components/host/reporting/date-period-picker";
 
 interface AnalyticsPageHeaderProps {
@@ -22,9 +23,9 @@ interface AnalyticsPageHeaderProps {
 }
 
 export function AnalyticsPageHeader({
-  eyebrow = "DASHBOARD PLUS",
-  title = "Advanced Earnings Analytics",
-  subtitle = "Understand your revenue, profitability, and financial performance across your listings.",
+  eyebrow,
+  title,
+  subtitle,
   listings,
   selectedListingId,
   onListingChange,
@@ -37,21 +38,31 @@ export function AnalyticsPageHeader({
   loading = false,
   className = "",
 }: AnalyticsPageHeaderProps) {
+  const { t } = useLanguage();
+  const resolvedEyebrow = eyebrow || t("host_analytics_eyebrow", "DASHBOARD PLUS");
+  const resolvedTitle = title || t("host_analytics_header_title", "Advanced Earnings Analytics");
+  const resolvedSubtitle =
+    subtitle ||
+    t(
+      "host_analytics_header_subtitle",
+      "Understand your revenue, profitability, and financial performance across your listings.",
+    );
+
   return (
     <header className={`border-b border-zinc-200/80 pb-6 ${className}`}>
       {/* Eyebrow */}
       <span className="text-[11px] font-medium uppercase tracking-[0.18em] text-amber-800">
-        {eyebrow}
+        {resolvedEyebrow}
       </span>
 
       {/* Main Title Row */}
       <div className="mt-1 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div className="min-w-0">
           <h1 className="text-2xl sm:text-3xl font-medium tracking-tight text-zinc-950">
-            {title}
+            {resolvedTitle}
           </h1>
           <p className="mt-1 text-xs sm:text-sm text-zinc-500 font-normal">
-            {subtitle}
+            {resolvedSubtitle}
           </p>
         </div>
 
@@ -62,14 +73,14 @@ export function AnalyticsPageHeader({
             className="inline-flex items-center gap-1.5 hover:text-zinc-950 underline underline-offset-4 transition"
           >
             <span aria-hidden="true">🏢</span>
-            <span>Property operations</span>
+            <span>{t("host_analytics_link_ops", "Property operations")}</span>
           </Link>
           <Link
             href="/host/earnings"
             className="inline-flex items-center gap-1.5 hover:text-zinc-950 underline underline-offset-4 transition"
           >
             <span aria-hidden="true">↩</span>
-            <span>Back to earnings</span>
+            <span>{t("host_analytics_link_back_earnings", "Back to earnings")}</span>
           </Link>
         </div>
       </div>
@@ -79,13 +90,13 @@ export function AnalyticsPageHeader({
         {/* Listing Selector Dropdown */}
         <div className="relative w-full sm:w-auto">
           <select
-            aria-label="Filter analytics by property"
+            aria-label={t("host_analytics_aria_filter_property", "Filter analytics by property")}
             value={selectedListingId ?? ""}
             onChange={(e) => onListingChange(e.target.value || null)}
             className="w-full rounded-full border border-zinc-300 bg-white px-4 py-2 text-xs font-medium text-zinc-800 outline-none transition hover:border-zinc-400 focus:border-amber-400 focus:ring-2 focus:ring-amber-200 sm:w-auto sm:max-w-[280px] sm:text-sm"
           >
             <option value="">
-              All listings · {listings.length} properties total
+              {t("host_analytics_all_listings_total", { count: listings.length }, "All listings · {count} properties total")}
             </option>
             {listings.map((listing) => (
               <option key={listing.id} value={listing.id}>
@@ -118,7 +129,7 @@ export function AnalyticsPageHeader({
             }`}
           >
             <span aria-hidden="true">📊</span>
-            <span>Compare periods</span>
+            <span>{t("host_analytics_compare_periods", "Compare periods")}</span>
           </button>
 
           {hasActiveComparison && onClearComparison && (
@@ -127,7 +138,7 @@ export function AnalyticsPageHeader({
               onClick={onClearComparison}
               className="text-xs text-zinc-500 hover:text-rose-600 underline underline-offset-2 transition cursor-pointer"
             >
-              Clear
+              {t("host_analytics_clear", "Clear")}
             </button>
           )}
         </div>

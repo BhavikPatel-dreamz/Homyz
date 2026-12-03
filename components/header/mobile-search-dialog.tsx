@@ -207,25 +207,25 @@ export function MobileSearchDialog() {
   const minAdults = guests.children > 0 || guests.infants > 0 ? 1 : 0;
 
   const toleranceOptions = [
-    { label: "Exact dates", value: 0 },
-    { label: "± 1 day", value: 1 },
-    { label: "± 2 days", value: 2 },
-    { label: "± 3 days", value: 3 },
+    { label: t("home_when_exact_dates", "Exact dates"), value: 0 },
+    { label: t("home_when_plus_minus_day", { count: 1 }, "± {count} day"), value: 1 },
+    { label: t("home_when_plus_minus_days", { count: 2 }, "± {count} days"), value: 2 },
+    { label: t("home_when_plus_minus_days", { count: 3 }, "± {count} days"), value: 3 },
   ];
 
   // Dynamic formatted labels from draft state
   const displayedDateSummary = checkIn && checkOut
-    ? `${formatShortDate(checkIn)} - ${formatShortDate(checkOut)}`
+    ? `${formatShortDate(checkIn, locale)} - ${formatShortDate(checkOut, locale)}`
     : checkIn
-    ? `From ${formatShortDate(checkIn)}`
-    : compactDates || "Add dates";
+    ? t("header_from_date", { date: formatShortDate(checkIn, locale) }, "From {date}")
+    : compactDates || t("header_search_add_dates", "Add dates");
 
   const totalGuests = guests.adults + guests.children;
   const displayedGuestSummary = totalGuests > 0
-    ? `${totalGuests} ${totalGuests === 1 ? "guest" : "guests"}${
-        guests.infants > 0 ? `, ${guests.infants} inf` : ""
-      }${guests.pets > 0 ? `, ${guests.pets} pet` : ""}`
-    : compactGuests || "Add guests";
+    ? `${totalGuests} ${totalGuests === 1 ? t("header_search_who_single", "guest") : t("header_search_who_plural", "guests")}${
+        guests.infants > 0 ? `, ${guests.infants} ${t("header_guest_inf_short", "inf")}` : ""
+      }${guests.pets > 0 ? `, ${guests.pets} ${t("header_guest_pet_short", "pet")}` : ""}`
+    : compactGuests || t("header_search_add_guests", "Add guests");
 
   return (
     <ModalOverlay
@@ -238,13 +238,13 @@ export function MobileSearchDialog() {
         className="flex h-[100dvh] w-full max-w-none flex-col overflow-hidden bg-[#F7F7F7] shadow-2xl animate-in zoom-in-95 duration-200 sm:h-[min(86dvh,720px)] sm:max-w-[700px] sm:rounded-[32px]"
         role="dialog"
         aria-modal="true"
-        aria-label="Search places"
+        aria-label={t("header_search_places_aria", "Search places")}
       >
         {/* ── Top Bar: Circular Close Button Only (Category tabs removed per user requirement) ── */}
         <div className="flex shrink-0 items-center justify-end px-4 pb-2 pt-[max(0.875rem,env(safe-area-inset-top))] sm:pt-3.5">
           <button
             type="button"
-            aria-label="Close search"
+            aria-label={t("home_close_search_aria", "Close search")}
             onClick={() => setIsMobileSearchOpen(false)}
             className="size-8.5 rounded-full bg-white border border-zinc-200/90 shadow-2xs flex items-center justify-center text-zinc-700 hover:bg-zinc-100 transition-colors cursor-pointer shrink-0"
           >
@@ -310,7 +310,7 @@ export function MobileSearchDialog() {
                       setIsTyping(false);
                       inputRef.current?.focus();
                     }}
-                    aria-label="Clear destination"
+                    aria-label={t("home_clear_destination_aria", "Clear destination")}
                     className="size-5 rounded-full bg-zinc-200 hover:bg-zinc-300 text-zinc-600 flex items-center justify-center shrink-0 cursor-pointer transition-colors"
                   >
                     <span className="text-xs font-medium leading-none">✕</span>
@@ -348,7 +348,7 @@ export function MobileSearchDialog() {
                         <p className="text-xs font-medium text-[#1F1F1F] truncate">
                           {suggestions.primaryCity.fullLabel || suggestions.primaryCity.name}
                         </p>
-                        <p className="text-[10px] text-zinc-500">City</p>
+                        <p className="text-[10px] text-zinc-500">{t("home_badge_city", "City")}</p>
                       </div>
                     </button>
                   )}
@@ -405,7 +405,7 @@ export function MobileSearchDialog() {
                             <p className="truncate text-sm font-medium text-[#1F1F1F]">{recent.displayName || recent.city}</p>
                             <p className="truncate text-xs text-zinc-500">
                               {recent.checkIn && recent.checkOut
-                                ? `${formatShortDate(recent.checkIn)} - ${formatShortDate(recent.checkOut)}${recent.guests ? ` · ${recent.guests} ${recent.guests === 1 ? "guest" : "guests"}` : ""}`
+                                ? `${formatShortDate(recent.checkIn, locale)} - ${formatShortDate(recent.checkOut, locale)}${recent.guests ? ` · ${recent.guests} ${recent.guests === 1 ? t("header_search_who_single", "guest") : t("header_search_who_plural", "guests")}` : ""}`
                                 : recent.city || ""}
                             </p>
                           </div>
@@ -451,7 +451,7 @@ export function MobileSearchDialog() {
                             </svg>
                           </div>
                           <span className="text-xs font-medium text-[#1F1F1F]">
-                            {isLocating ? "Detecting location..." : t("header_use_current_location", "Use current location")}
+                            {isLocating ? t("header_detecting_location", "Detecting location...") : t("header_use_current_location", "Use current location")}
                           </span>
                         </button>
 
@@ -542,7 +542,7 @@ export function MobileSearchDialog() {
                   <div className="flex items-center justify-between h-8 px-1">
                     <button
                       type="button"
-                      aria-label="Previous month"
+                      aria-label={t("home_prev_month_aria", "Previous month")}
                       disabled={monthOffset <= 0}
                       onClick={() => setMonthOffset((prev) => Math.max(0, prev - 1))}
                       className="size-7 rounded-full hover:bg-zinc-100 flex items-center justify-center text-zinc-700 disabled:opacity-20 disabled:cursor-not-allowed transition-colors cursor-pointer"
@@ -556,7 +556,7 @@ export function MobileSearchDialog() {
 
                     <button
                       type="button"
-                      aria-label="Next month"
+                      aria-label={t("home_next_month_aria", "Next month")}
                       onClick={() => setMonthOffset((prev) => prev + 1)}
                       className="size-7 rounded-full hover:bg-zinc-100 flex items-center justify-center text-zinc-700 transition-colors cursor-pointer"
                     >
@@ -651,7 +651,7 @@ export function MobileSearchDialog() {
               ) : (
                 /* Flexible mode duration */
                 <div className="space-y-3 pt-1">
-                  <p className="text-xs font-medium text-zinc-500">Stay length</p>
+                  <p className="text-xs font-medium text-zinc-500">{t("header_stay_length", "Stay length")}</p>
                   <div className="flex items-center gap-2">
                     {(["Weekend", "Week", "Month"] as const).map((stay) => (
                       <button
@@ -664,7 +664,7 @@ export function MobileSearchDialog() {
                             : "border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50 font-normal"
                         }`}
                       >
-                        {stay}
+                        {t(`home_when_stay_${stay.toLowerCase()}` as Parameters<typeof t>[0], stay)}
                       </button>
                     ))}
                   </div>
@@ -853,7 +853,7 @@ export function MobileSearchDialog() {
               }}
               className="text-sm font-medium text-[#1F1F1F] underline underline-offset-4 hover:opacity-75 transition-opacity cursor-pointer"
             >
-              Reset
+              {t("header_search_reset", "Reset")}
             </button>
           ) : (
             <button
@@ -872,7 +872,7 @@ export function MobileSearchDialog() {
               onClick={() => setActiveStep("who")}
               className="rounded-xl bg-[#222222] hover:bg-black text-white px-8 py-3 text-sm font-medium transition-colors cursor-pointer shadow-2xs"
             >
-              Next
+              {t("home_next", "Next")}
             </button>
           ) : (
             <button
@@ -887,7 +887,7 @@ export function MobileSearchDialog() {
                 <circle cx="11" cy="11" r="7" />
                 <path d="m21 21-4.35-4.35" />
               </svg>
-              <span>Search</span>
+              <span>{t("header_search_btn", "Search")}</span>
             </button>
           )}
         </div>

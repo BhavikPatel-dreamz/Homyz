@@ -341,8 +341,8 @@ export function ReservationDetails({
     !hasSubmittedReview;
   const submittedReviewLabel =
     reviewStatus === "PUBLISHED"
-      ? "Review submitted"
-      : "Review submitted · awaiting guest";
+      ? t("host_today_review_submitted", "Review submitted")
+      : t("host_today_review_submitted_awaiting", "Review submitted · awaiting guest");
   const statusClasses =
     status === "CONFIRMED"
       ? {
@@ -565,13 +565,13 @@ export function ReservationDetails({
             </section>
 
             {/* 3. Primary & Secondary Actions */}
-            <section aria-label="Reservation actions" className="space-y-3">
+            <section aria-label={t("host_cal_res_aria_actions", "Reservation actions")} className="space-y-3">
               <div className="grid gap-3 sm:grid-cols-2">
                 <Link
                   href={`/host/bookings/${booking.id}`}
                   className="flex min-h-11 min-w-0 items-center justify-center rounded-full bg-[#FCDF9C] px-3 py-3 text-center text-sm font-medium text-[#1f1f1f] transition-colors duration-300 hover:bg-black hover:text-white dark:bg-zinc-100 dark:text-[#1F1F1F] dark:hover:bg-white"
                 >
-                  View booking
+                  {t("host_cal_res_btn_view_booking", "View booking")}
                 </Link>
                 <Link
                   href={messageHref}
@@ -597,7 +597,7 @@ export function ReservationDetails({
                     <path d="M12 20h9" />
                     <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" />
                   </svg>
-                  Review guest
+                  {t("host_cal_res_btn_review_guest", "Review guest")}
                 </Link>
               ) : null}
 
@@ -617,29 +617,37 @@ export function ReservationDetails({
                 <div className="mb-3 flex items-center justify-between gap-3">
                   <div>
                     <h3 id="reservation-reviews-heading" className="text-base font-medium text-[#1F1F1F] dark:text-zinc-100">
-                      Reviews
+                      {t("host_about_stat_reviews", "Reviews")}
                     </h3>
                     <p className="mt-0.5 text-sm text-[#727272]">
-                      Ratings shared for this reservation
+                      {t("host_cal_res_reviews_desc", "Ratings shared for this reservation")}
                     </p>
                   </div>
                   <span className="rounded-full bg-zinc-100 px-2.5 py-1 text-[10px] font-medium  text-[#727272] dark:bg-zinc-800 dark:text-zinc-300">
-                    {[booking.hostReview, booking.guestReview].filter(Boolean).length} of 2
+                    {t(
+                      "host_cal_res_reviews_count_of",
+                      { count: [booking.hostReview, booking.guestReview].filter(Boolean).length },
+                      `${[booking.hostReview, booking.guestReview].filter(Boolean).length} of 2`,
+                    )}
                   </span>
                 </div>
                 <div className="space-y-3">
                   {booking.hostReview && (
                     <ReviewRatingSummary
                       review={booking.hostReview}
-                      title="Your review of this guest"
-                      detail={booking.hostReview.status === "PRIVATE" ? "Private until the guest also submits a review" : "Published review"}
+                      title={t("host_cal_res_your_review_title", "Your review of this guest")}
+                      detail={
+                        booking.hostReview.status === "PRIVATE"
+                          ? t("host_cal_res_review_private_detail", "Private until the guest also submits a review")
+                          : t("host_cal_res_review_published_detail", "Published review")
+                      }
                     />
                   )}
                   {booking.guestReview && (
                     <ReviewRatingSummary
                       review={booking.guestReview}
-                      title="Guest’s review of your property"
-                      detail="Published review"
+                      title={t("host_cal_res_guest_review_title", "Guest’s review of your property")}
+                      detail={t("host_cal_res_review_published_detail", "Published review")}
                     />
                   )}
                 </div>
@@ -900,7 +908,7 @@ export function ReservationDetails({
                   onClick={() => setShowInvoice(true)}
                   className="flex min-h-11 w-full items-center justify-between rounded-full border border-[#1f1f1f] py-3 px-4 text-white bg-[#1f1f1f] hover:bg-[#FCDF9C] hover:text-[#1f1f1f] duration-300 transition-colors group"
                 >
-                  <span className="text-base font-medium">View VAT invoice</span>
+                  <span className="text-base font-medium">{t("host_cal_res_view_vat_invoice", "View VAT invoice")}</span>
                   <svg aria-hidden="true" className="size-6 shrink-0" viewBox="0 0 24 24" fill="none">
                     <path d="m9 18 6-6-6-6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
                   </svg>
@@ -957,14 +965,15 @@ function ReviewRatingSummary({
   title: string;
   detail: string;
 }) {
+  const { t } = useLanguage();
   const categoryRatings = [
-    ["Cleanliness", review.cleanlinessRating],
-    ["Accuracy", review.accuracyRating],
-    ["Check-in", review.checkInRating],
-    ["Communication", review.communicationRating],
-    ["Location", review.locationRating],
-    ["Value", review.valueRating],
-    ["House rules", review.houseRulesRating],
+    [t("host_dash_cat_cleanliness", "Cleanliness"), review.cleanlinessRating],
+    [t("host_dash_cat_accuracy", "Accuracy"), review.accuracyRating],
+    [t("host_dash_cat_check_in", "Check-in"), review.checkInRating],
+    [t("host_dash_cat_communication", "Communication"), review.communicationRating],
+    [t("host_dash_cat_location", "Location"), review.locationRating],
+    [t("host_dash_cat_value", "Value"), review.valueRating],
+    [t("host_house_rules", "House rules"), review.houseRulesRating],
   ].filter(([, value]) => typeof value === "number") as Array<[string, number]>;
 
   return (
@@ -974,7 +983,7 @@ function ReviewRatingSummary({
           <h4 className="text-sm font-medium text-[#1F1F1F] dark:text-zinc-100">{title}</h4>
           <p className="mt-0.5 text-sm text-[#727272]">{detail}</p>
         </div>
-        <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-300" aria-label={`${review.rating} out of 5 stars`}>
+        <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-300" aria-label={t("public_host_review_rating_aria", { rating: review.rating }, `${review.rating} out of 5 stars`)}>
           <span aria-hidden="true">★</span>
           {review.rating}/5
         </span>
@@ -995,7 +1004,9 @@ function ReviewRatingSummary({
 
       {review.recommendGuest !== null && (
         <p className={`mt-3 text-sm font-medium ${review.recommendGuest ? "text-emerald-700 dark:text-emerald-400" : "text-rose-700 dark:text-rose-400"}`}>
-          {review.recommendGuest ? "Recommends this guest" : "Does not recommend this guest"}
+          {review.recommendGuest
+            ? t("host_cal_res_recommends_guest", "Recommends this guest")
+            : t("host_cal_res_does_not_recommend_guest", "Does not recommend this guest")}
         </p>
       )}
 

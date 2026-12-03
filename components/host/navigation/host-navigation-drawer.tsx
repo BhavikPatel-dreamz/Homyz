@@ -13,6 +13,7 @@ import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
 import { signOut } from "next-auth/react";
 import { lockBodyScroll } from "@/lib/ui/body-scroll-lock";
+import { useLanguage } from "@/lib/i18n/language-context";
 import { HostDrawerNotifications } from "./host-drawer-notifications";
 
 export type HostDrawerView = "MENU" | "NOTIFICATIONS";
@@ -64,6 +65,7 @@ export function DrawerHeader({
   view = "MENU",
   onBackToMenu,
 }: DrawerHeaderProps) {
+  const { t } = useLanguage();
   if (view === "NOTIFICATIONS") {
     return (
       <div className="flex items-center justify-between px-6 sm:px-7 pt-6 sm:pt-7 pb-4 shrink-0 border-b border-zinc-100 dark:border-zinc-800">
@@ -73,8 +75,8 @@ export function DrawerHeader({
             type="button"
             onClick={onBackToMenu}
             className="size-10 rounded-full hover:bg-zinc-100 dark:hover:bg-zinc-800 flex items-center justify-center text-zinc-700 dark:text-zinc-300 transition cursor-pointer -ml-2 shrink-0"
-            aria-label="Back to host menu"
-            title="Back to menu"
+            aria-label={t("host_drawer_back_to_menu_aria", "Back to host menu")}
+            title={t("host_drawer_back_to_menu_title", "Back to menu")}
           >
             <svg
               className="size-5"
@@ -96,7 +98,7 @@ export function DrawerHeader({
             id="host-drawer-heading"
             className="text-2xl sm:text-3xl font-medium tracking-tight text-zinc-900 dark:text-zinc-100 truncate"
           >
-            Notifications
+            {t("header_notifications", "Notifications")}
           </h2>
 
           {unreadCount !== null && unreadCount !== undefined && unreadCount > 0 && (
@@ -114,8 +116,8 @@ export function DrawerHeader({
           type="button"
           onClick={onClose}
           className="size-10 rounded-full bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 flex items-center justify-center text-zinc-700 dark:text-zinc-300 transition cursor-pointer shrink-0 ml-2"
-          aria-label="Close menu"
-          title="Close menu"
+          aria-label={t("host_drawer_close_menu", "Close menu")}
+          title={t("host_drawer_close_menu", "Close menu")}
         >
           <svg
             className="size-4.5 pointer-events-none"
@@ -142,7 +144,7 @@ export function DrawerHeader({
         id="host-drawer-heading"
         className="text-2xl sm:text-3xl font-medium tracking-tight text-zinc-900 dark:text-zinc-100"
       >
-        Menu
+        {t("host_nav_menu", "Menu")}
       </h2>
 
       <div className="flex items-center gap-2">
@@ -153,10 +155,10 @@ export function DrawerHeader({
           className="relative size-10 rounded-full hover:bg-zinc-100 dark:hover:bg-zinc-800 flex items-center justify-center text-zinc-700 dark:text-zinc-300 transition cursor-pointer"
           aria-label={
             unreadCount && unreadCount > 0
-              ? `${unreadCount} unread notifications`
-              : "Notifications"
+              ? t("host_drawer_unread_notifs_aria", { count: unreadCount }, `${unreadCount} unread notifications`)
+              : t("header_notifications", "Notifications")
           }
-          title="Notifications"
+          title={t("header_notifications", "Notifications")}
         >
           <svg
             className="size-5"
@@ -187,8 +189,8 @@ export function DrawerHeader({
           type="button"
           onClick={onClose}
           className="size-10 rounded-full bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 flex items-center justify-center text-zinc-700 dark:text-zinc-300 transition cursor-pointer"
-          aria-label="Close menu"
-          title="Close menu"
+          aria-label={t("host_drawer_close_menu", "Close menu")}
+          title={t("host_drawer_close_menu", "Close menu")}
         >
           <svg
             className="size-4.5 pointer-events-none"
@@ -224,10 +226,17 @@ export interface DrawerProfileProps {
 }
 
 export function DrawerProfile({ user, onClick }: DrawerProfileProps) {
+  const { t } = useLanguage();
   const [avatarError, setAvatarError] = useState(false);
-  const displayName = user?.name || user?.email || "Host";
+  const displayName = user?.name || user?.email || t("host_drawer_default_host", "Host");
   const displayEmail = user?.email || "";
-  const roleName = user?.role || "HOST";
+  const rawRole = user?.role || "HOST";
+  const roleName =
+    rawRole === "HOST"
+      ? t("host_drawer_role_host", "HOST")
+      : rawRole === "ADMIN"
+        ? t("header_admin", "Admin")
+        : rawRole;
 
   return (
     <div
@@ -241,7 +250,7 @@ export function DrawerProfile({ user, onClick }: DrawerProfileProps) {
         }
       }}
       className="rounded-2xl border border-zinc-200/80 dark:border-zinc-700/80 bg-zinc-50 dark:bg-zinc-800/60 p-4 flex items-center justify-between gap-3 hover:bg-zinc-100/70 dark:hover:bg-zinc-800 transition cursor-pointer group"
-      aria-label={`View profile for ${displayName}`}
+      aria-label={t("host_drawer_view_profile_aria", { name: displayName }, `View profile for ${displayName}`)}
     >
       <div className="flex items-center gap-3.5 min-w-0">
         {/* Avatar */}
@@ -292,6 +301,7 @@ export interface HostResourcesCardProps {
 }
 
 export function HostResourcesCard({ onGetStarted, onSwitchTraveling }: HostResourcesCardProps) {
+  const { t } = useLanguage();
   // Get started link to /host/onboarding for new hosts
   const handleSwitchTraveling = onSwitchTraveling ?? onGetStarted;
 
@@ -334,10 +344,10 @@ export function HostResourcesCard({ onGetStarted, onSwitchTraveling }: HostResou
 
       <div className="text-center">
         <p className="text-[18px] font-medium leading-6 tracking-[-0.02em] text-zinc-900">
-          New to hosting?
+          {t("host_drawer_new_to_hosting", "New to hosting?")}
         </p>
         <p className="mx-auto mt-1 max-w-[245px] text-[14px] font-normal leading-5 text-zinc-600">
-          Discover helpful tips and best practices to welcome your first guests.
+          {t("host_drawer_new_to_hosting_desc", "Discover helpful tips and best practices to welcome your first guests.")}
         </p>
       </div>
 
@@ -357,7 +367,7 @@ export function HostResourcesCard({ onGetStarted, onSwitchTraveling }: HostResou
           >
             <path strokeLinecap="round" strokeLinejoin="round" d="M16 3l4 4-4 4M20 7H9a5 5 0 0 0-5 5v1m-4 8 4-4-4-4m4 4h11a5 5 0 0 0 5-5v-1" />
           </svg>
-          <span>Switch to Travelling</span>
+          <span>{t("header_switch_traveling", "Switch to traveling")}</span>
         </button>
       </div>
     </div>
@@ -382,6 +392,7 @@ export function DrawerNavigation({
   unreadCount,
   isAdmin = false,
 }: DrawerNavigationProps) {
+  const { t } = useLanguage();
   const isDashboardActive = currentPath === "/host/dashboard";
   const isEarningsActive = currentPath.startsWith("/host/earnings");
   const isInsightsActive = currentPath.startsWith("/host/insights");
@@ -401,7 +412,7 @@ export function DrawerNavigation({
   const isMessagesActive = currentPath === "/host/messages" || currentPath.startsWith("/host/messages/");
 
   return (
-    <nav className="space-y-1 py-1" aria-label="Host navigation items">
+    <nav className="space-y-1 py-1" aria-label={t("host_drawer_nav_aria", "Host navigation items")}>
       {/* <button type="button" onClick={() => onNavigate("/host/today")} className={drawerNavigationItemClass(isTodayActive)}>
         <div className={drawerNavigationContentClass}>
           <svg className={drawerNavigationIconClass} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8} aria-hidden="true">
@@ -452,7 +463,7 @@ export function DrawerNavigation({
           <svg className={drawerNavigationIconClass} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
             <path strokeLinecap="round" strokeLinejoin="round" d="M4 19V9m6 10V5m6 14v-7m4 7H2" />
           </svg>
-          <span className="min-w-0">Dashboard</span>
+          <span className="min-w-0">{t("header_dashboard", "Dashboard")}</span>
         </div>
       </button>
 
@@ -467,7 +478,7 @@ export function DrawerNavigation({
             <rect width="20" height="14" x="2" y="5" rx="2" strokeLinecap="round" strokeLinejoin="round" />
             <line x1="2" x2="22" y1="10" y2="10" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
-          <span className="min-w-0">Earnings</span>
+          <span className="min-w-0">{t("host_nav_earnings", "Earnings")}</span>
         </div>
       </button>
 
@@ -482,7 +493,7 @@ export function DrawerNavigation({
             <path strokeLinecap="round" strokeLinejoin="round" d="M3 3v18h18" />
             <path strokeLinecap="round" strokeLinejoin="round" d="m19 9-5 5-4-4-3 3" />
           </svg>
-          <span className="min-w-0">Insights</span>
+          <span className="min-w-0">{t("host_nav_insights", "Insights")}</span>
         </div>
       </button>
 
@@ -496,7 +507,7 @@ export function DrawerNavigation({
           <svg className={drawerNavigationIconClass} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
             <path strokeLinecap="round" strokeLinejoin="round" d="M11 5.882V19.24a1.76 1.76 0 01-3.417.592l-2.147-6.15M18 13a3 3 0 100-6M5.436 13.683A4.001 4.001 0 017 6h1.832c4.1 0 7.625-1.234 9.168-3v14c-1.543-1.766-5.067-3-9.168-3H7a3.988 3.988 0 01-1.564-.317z" />
           </svg>
-          <span className="min-w-0">Promotions</span>
+          <span className="min-w-0">{t("host_promotions", "Promotions")}</span>
         </div>
       </button>
 
@@ -510,7 +521,7 @@ export function DrawerNavigation({
           <svg className={drawerNavigationIconClass} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
             <path strokeLinecap="round" strokeLinejoin="round" d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
           </svg>
-          <span className="min-w-0">Help &amp; Resolution Center</span>
+          <span className="min-w-0">{t("host_drawer_help_resolution", "Help & Resolution Center")}</span>
         </div>
       </button>
 
@@ -566,7 +577,7 @@ export function DrawerNavigation({
             <path strokeLinecap="round" strokeLinejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
             <path strokeLinecap="round" strokeLinejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
           </svg>
-          <span className="min-w-0">Account settings</span>
+          <span className="min-w-0">{t("header_account_settings", "Account settings")}</span>
         </div>
       </button>
 
@@ -582,7 +593,7 @@ export function DrawerNavigation({
             <line x1="2" y1="12" x2="22" y2="12" strokeLinecap="round" strokeLinejoin="round" />
             <path strokeLinecap="round" strokeLinejoin="round" d="M12 2a15.3 15.3 0 014 10 15.3 15.3 0 01-4 10 15.3 15.3 0 01-4-10 15.3 15.3 0 014-10z" />
           </svg>
-          <span className="min-w-0">Languages &amp; currency</span>
+          <span className="min-w-0">{t("header_languages_currency", "Languages & currency")}</span>
         </div>
       </button>
 
@@ -599,7 +610,7 @@ export function DrawerNavigation({
           <svg className={drawerNavigationIconClass} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
             <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
           </svg>
-          <span className="min-w-0">Create a new listing</span>
+          <span className="min-w-0">{t("host_create_new", "Create a new listing")}</span>
         </div>
       </button>
 
@@ -631,7 +642,7 @@ export function DrawerNavigation({
           <svg className={drawerNavigationIconClass} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
             <path strokeLinecap="round" strokeLinejoin="round" d="M12 8v13m0-13V6a2 2 0 112 2h-2zm0 0V5.5A2.5 2.5 0 109.5 8H12zm-7 4h14M5 12a2 2 0 110-4h14a2 2 0 110 4M5 12v7a2 2 0 002 2h10a2 2 0 002-2v-7" />
           </svg>
-          <span className="min-w-0">Refer a host</span>
+          <span className="min-w-0">{t("header_refer_a_host", "Refer a host")}</span>
         </div>
       </button>
 
@@ -649,7 +660,7 @@ export function DrawerNavigation({
               <rect x="14" y="14" width="7" height="7" rx="1.5" />
               <rect x="3" y="14" width="7" height="7" rx="1.5" />
             </svg>
-            <span className="min-w-0">Admin</span>
+            <span className="min-w-0">{t("header_admin", "Admin")}</span>
           </div>
         </button>
       )}
@@ -665,6 +676,7 @@ export interface DrawerFooterProps {
 }
 
 export function DrawerFooter({ onLogout }: DrawerFooterProps) {
+  const { t } = useLanguage();
   return (
     <div className="border-t border-zinc-100 dark:border-zinc-800 p-4 sm:p-5 shrink-0 bg-white/95 dark:bg-zinc-900/95 backdrop-blur-xs">
       <button
@@ -686,7 +698,7 @@ export function DrawerFooter({ onLogout }: DrawerFooterProps) {
             d="M15.75 9V5.25A2.25 2.25 0 0013.5 3h-6a2.25 2.25 0 00-2.25 2.25v13.5A2.25 2.25 0 007.5 21h6a2.25 2.25 0 002.25-2.25V15M12 9l-3 3m0 0l3 3m-3-3h12.75"
           />
         </svg>
-        <span>Log out</span>
+        <span>{t("profile_mobile_log_out", "Log out")}</span>
       </button>
     </div>
   );

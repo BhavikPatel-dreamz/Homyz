@@ -24,6 +24,7 @@ function GuestRow({
   max,
   onUpdate,
 }: GuestRowProps) {
+  const { t } = useLanguage();
   const isMin = value <= min;
   const isMax = value >= max;
 
@@ -38,7 +39,7 @@ function GuestRow({
         <button
           type="button"
           disabled={isMin}
-          aria-label={`Decrease ${title}`}
+          aria-label={t("header_decrease_guest_aria", { title }, "Decrease {title}")}
           onClick={() => onUpdate(category, -1)}
           className="size-8 rounded-full border border-zinc-300 flex items-center justify-center text-zinc-600 hover:border-zinc-800 hover:text-zinc-900 disabled:opacity-20 disabled:hover:border-zinc-300 disabled:cursor-not-allowed transition-colors cursor-pointer"
         >
@@ -54,7 +55,7 @@ function GuestRow({
         <button
           type="button"
           disabled={isMax}
-          aria-label={`Increase ${title}`}
+          aria-label={t("header_increase_guest_aria", { title }, "Increase {title}")}
           onClick={() => onUpdate(category, 1)}
           className="size-8 rounded-full border border-zinc-300 flex items-center justify-center text-zinc-600 hover:border-zinc-800 hover:text-zinc-900 disabled:opacity-20 disabled:hover:border-zinc-300 disabled:cursor-not-allowed transition-colors cursor-pointer"
         >
@@ -78,7 +79,7 @@ export function GuestPopover() {
   return (
     <div
       role="dialog"
-      aria-label="Guests selector"
+      aria-label={t("header_guests_selector_aria", "Guests selector")}
       className="w-[380px] max-w-[calc(100vw-2rem)] rounded-[32px] bg-white p-6 shadow-[0_16px_40px_rgba(0,0,0,0.12)] border border-zinc-100 animate-in fade-in zoom-in-95 duration-200"
     >
       <div className="divide-y divide-zinc-100">

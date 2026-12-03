@@ -5,6 +5,7 @@ import { ModalOverlay } from "@/components/ui/modal-overlay";
 import { CloseIcon } from "@/components/ui/close-icon";
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { updateListingAction, deleteListingAction, publishListingAction, unpublishListingAction } from "@/actions/host/listings";
 import { RealMap } from "@/components/ui/real-map";
@@ -15,11 +16,10 @@ import { GuestsSafetyView } from "./components/GuestsSafetyView";
 import { PropertyDetailsViews } from "./components/PropertyDetailsViews";
 import { PricingAndBookingViews } from "./components/PricingAndBookingViews";
 import { HostAndLocationViews } from "./components/HostAndLocationViews";
-import { HouseRulesAndArrivalViews } from "./components/HouseRulesAndArrivalViews";
 import { PhotoTourManager } from "./components/PhotoTourManager";
 import { RemoveListingModal } from "./components/RemoveListingModal";
 import { ListingStatusView, computeMissingRequirements, getListingDisplayState } from "./components/ListingStatusView";
-import { AdminListingReviewView, type ListingAuditItem } from "@/app/(protected)/admin/listings/[id]/admin-listing-review-view";
+import type { ListingAuditItem } from "@/app/(protected)/admin/listings/[id]/admin-listing-review-view";
 import { isSaudiArabia } from "@/lib/location/address-countries";
 import type { OrgStaysConfig } from "./components/AirbnbOrgStaysView";
 import { useLanguage } from "@/lib/i18n/language-context";
@@ -122,6 +122,19 @@ function getDiscountDaysInAdvance(discounts: Record<string, unknown> | null | un
 
 export type { HostListingData };
 
+// Regulations imports the licence, tax, guidebook and organization-stay
+// workspaces. Keep that sizeable section bundle out of the initial editor
+// route; it is only needed after the host opens one of those sections.
+const HouseRulesAndArrivalViews = dynamic(() =>
+  import("./components/HouseRulesAndArrivalViews").then((module) => module.HouseRulesAndArrivalViews),
+);
+
+// This is only rendered from the admin listing route. Keeping the moderation
+// actions out of the host editor's initial graph prevents every host opening
+// from compiling the entire admin workspace.
+const AdminListingReviewView = dynamic(() =>
+  import("@/app/(protected)/admin/listings/[id]/admin-listing-review-view").then((module) => module.AdminListingReviewView),
+);
 
 interface AccessibilityFeature {
   id: string;
@@ -197,6 +210,7 @@ export function HostListingEditorClient({
   adminCapabilities,
   initialAuditLogs = [],
   initialAuditLogTotal = 0,
+  onReady,
 }: {
   listing: HostListingData;
   initialSection?: SectionKey;
@@ -209,6 +223,8 @@ export function HostListingEditorClient({
   adminCapabilities?: { canApprove: boolean; canSuspend: boolean; canEdit: boolean };
   initialAuditLogs?: ListingAuditItem[];
   initialAuditLogTotal?: number;
+  /** Signals that the editor's client bundle has mounted successfully. */
+  onReady?: () => void;
 }) {
   const router = useRouter();
   const { t } = useLanguage();
@@ -223,6 +239,13 @@ export function HostListingEditorClient({
   );
   // Mobile navigation drawer state; starts closed so desktop renders the static sidebar immediately
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
+
+  useEffect(() => {
+    // Delay the notification until after the first paint so the route-level
+    // loading shell remains available while this large editor initializes.
+    const frame = window.requestAnimationFrame(() => onReady?.());
+    return () => window.cancelAnimationFrame(frame);
+  }, [onReady]);
 
   useEffect(() => {
     if (presentation === "host" && !initialSection && window.matchMedia("(max-width: 767px)").matches) {
@@ -246,6 +269,23 @@ export function HostListingEditorClient({
       window.scrollTo({ top: 0, left: 0, behavior: "auto" });
     });
   }, []);
+
+  const isHouseRulesOrRegulationsSection =
+    ARRIVAL_SECTIONS.includes(activeSection) ||
+    [
+      "language",
+      "languages",
+      "guest-requirements",
+      "guestrequirements",
+      "local-laws",
+      "regulations",
+      "taxes",
+      "homyz-stays",
+      "homyzstays",
+      "homyz-org-stays",
+      "airbnb-org-stays",
+      "airbnb-stays",
+    ].includes(activeSection);
 
   const applySectionNavigation = useCallback(
     (newSection: SectionKey, updateHistory = true) => {
@@ -1704,7 +1744,7 @@ export function HostListingEditorClient({
       <div className="flex justify-end px-8 sm:pt-10 pt-5 lg:hidden">
         <button
           type="button"
-          aria-label="Open listing editor"
+          aria-label={t("host_editor_open_aria", "Open listing editor")}
           onClick={() => setIsMobileSidebarOpen(true)}
           className="flex h-8 w-8 items-center justify-center text-[#1F1F1F]"
         >
@@ -1756,7 +1796,7 @@ export function HostListingEditorClient({
                           <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-amber-200/80 text-amber-900 uppercase">{t("host_editor_under_review", "Under Review")}</span>
                         </div>
                         <p className="text-amber-900 mt-1 leading-relaxed">
-                          This listing has already been submitted for approval. You can continue reviewing your listing details, but the property will not become publicly available until the admin approves it.
+                          {t("host_editor_pending_approval_desc", "This listing has already been submitted for approval. You can continue reviewing your listing details, but the property will not become publicly available until the admin approves it.")}
                         </p>
                       </div>
                     </div>
@@ -1765,7 +1805,7 @@ export function HostListingEditorClient({
                       onClick={() => setActiveSection("listing-status")}
                       className="shrink-0 px-4 py-2 rounded-xl bg-white border border-amber-300 hover:bg-amber-100/60 font-medium text-amber-950 transition-all cursor-pointer text-xs"
                     >
-                      View Status →
+                      {t("host_editor_view_status_link", "View Status →")}
                     </button>
                   </div>
                 )}
@@ -1780,8 +1820,8 @@ export function HostListingEditorClient({
                           <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-rose-200 text-rose-900 uppercase">{t("host_editor_action_needed", "Action Needed")}</span>
                         </div>
                         <p className="text-rose-900 mt-1 leading-relaxed line-clamp-2">
-                          The admin requested updates before this listing can be approved:{" "}
-                          <span className="font-medium">{listing.rejectionReason || "Please review feedback and update details."}</span>
+                          {t("host_editor_rejected_prefix", "The admin requested updates before this listing can be approved:")}{" "}
+                          <span className="font-medium">{listing.rejectionReason || t("host_editor_rejected_fallback", "Please review feedback and update details.")}</span>
                         </p>
                       </div>
                     </div>
@@ -1790,7 +1830,7 @@ export function HostListingEditorClient({
                       onClick={() => setActiveSection("listing-status")}
                       className="shrink-0 px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-medium transition-all cursor-pointer text-xs"
                     >
-                      View Feedback & Resubmit →
+                      {t("host_editor_view_feedback_resubmit", "View Feedback & Resubmit →")}
                     </button>
                   </div>
                 )}
@@ -1799,15 +1839,15 @@ export function HostListingEditorClient({
                   <div className="flex items-center justify-between rounded-lg border border-emerald-200 bg-emerald-50/70 px-4 py-2.5 text-xs text-emerald-700 animate-in fade-in">
                     <div className="flex items-center gap-2">
                       <span className="w-2 h-2 rounded-full bg-emerald-500" />
-                      <span className="font-medium">Listing Status: Published (Live)</span>
-                      <span className="text-emerald-700 font-normal hidden sm:inline">— Guests can find and book your property</span>
+                      <span className="font-medium">{t("host_editor_status_published_live_banner", "Listing Status: Published (Live)")}</span>
+                      <span className="text-emerald-700 font-normal hidden sm:inline">{t("host_editor_status_published_sub", "— Guests can find and book your property")}</span>
                     </div>
                     <button
                       type="button"
                       onClick={() => setActiveSection("listing-status")}
                       className="font-medium text-emerald-800 hover:underline cursor-pointer"
                     >
-                      Manage Status →
+                      {t("host_editor_manage_status_link", "Manage Status →")}
                     </button>
                   </div>
                 )}
@@ -1817,9 +1857,11 @@ export function HostListingEditorClient({
                   <div className="flex items-center justify-between rounded-2xl border border-zinc-200 bg-zinc-50 px-4 py-2.5 text-xs text-zinc-700 animate-in fade-in">
                     <div className="flex items-center gap-2">
                       <span className="w-2 h-2 rounded-full bg-zinc-400" />
-                      <span className="font-medium">Listing Status: Draft (Incomplete)</span>
+                      <span className="font-medium">{t("host_editor_status_draft_banner", "Listing Status: Draft (Incomplete)")}</span>
                       <span className="text-[#727272] font-normal hidden sm:inline">
-                        — {missingRequirements.length} required {missingRequirements.length === 1 ? "section" : "sections"} remaining
+                        {missingRequirements.length === 1
+                          ? t("host_editor_required_section_one", { count: missingRequirements.length }, `— ${missingRequirements.length} required section remaining`)
+                          : t("host_editor_required_section_many", { count: missingRequirements.length }, `— ${missingRequirements.length} required sections remaining`)}
                       </span>
                     </div>
                     <button
@@ -1827,7 +1869,7 @@ export function HostListingEditorClient({
                       onClick={() => setActiveSection("listing-status")}
                       className="font-medium text-[#1F1F1F] hover:underline cursor-pointer"
                     >
-                      View Checklist →
+                      {t("host_editor_view_checklist_link", "View Checklist →")}
                     </button>
                   </div>
                 )}
@@ -2090,7 +2132,7 @@ export function HostListingEditorClient({
               }))}
             />
 
-          <HouseRulesAndArrivalViews
+          {isHouseRulesOrRegulationsSection && <HouseRulesAndArrivalViews
             listing={listing}
             onUpdateListing={(updated) => setListing((prev) => ({ ...prev, ...updated }))}
             listingId={listing.id}
@@ -2189,7 +2231,7 @@ export function HostListingEditorClient({
             onRegulationsDirtyChange={setHasExternalPreferenceDraft}
             listingStatusSetting={listingStatusSetting}
             setListingStatusSetting={setListingStatusSetting}
-          />
+          />}
 
             <GuestsSafetyView
               activeSection={activeSection}

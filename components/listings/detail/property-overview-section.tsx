@@ -28,17 +28,29 @@ type SleepingRoomCard = {
   bedSummary: string;
 };
 
-function formatRoomBedLabel(type: string, count: number): string {
+type TranslateFn = ReturnType<typeof useLanguage>["t"];
+
+function formatRoomBedLabel(type: string, count: number, t?: TranslateFn): string {
   const cleanType = type
     .replace(/_/g, " ")
     .toLowerCase()
     .replace(/\bbed\b/g, "")
     .trim();
-  const suffix = count === 1 ? "bed" : "beds";
-  return cleanType ? `${count} ${cleanType} ${suffix}` : `${count} ${suffix}`;
+  if (!t) {
+    const suffix = count === 1 ? "bed" : "beds";
+    return cleanType ? `${count} ${cleanType} ${suffix}` : `${count} ${suffix}`;
+  }
+  if (!cleanType) {
+    return count === 1
+      ? t("listing_detail_bed_one", { count }, "{count} bed")
+      : t("listing_detail_bed_many", { count }, "{count} beds");
+  }
+  return count === 1
+    ? t("listing_detail_typed_bed_one", { count, type: cleanType }, "{count} {type} bed")
+    : t("listing_detail_typed_bed_many", { count, type: cleanType }, "{count} {type} beds");
 }
 
-export function extractSleepingRooms(rooms: unknown): SleepingRoomCard[] {
+export function extractSleepingRooms(rooms: unknown, t?: TranslateFn): SleepingRoomCard[] {
   if (!Array.isArray(rooms)) return [];
   const cards: SleepingRoomCard[] = [];
   rooms.forEach((raw, index) => {
@@ -57,17 +69,17 @@ export function extractSleepingRooms(rooms: unknown): SleepingRoomCard[] {
     const title =
       (typeof room.name === "string" && room.name.trim()) ||
       (roomType.includes("PRIMARY")
-        ? "Primary bedroom"
+        ? (t ? t("listing_detail_primary_bedroom", "Primary bedroom") : "Primary bedroom")
         : roomType.includes("BEDROOM")
-          ? `Bedroom ${cards.length + 1}`
+          ? (t ? t("listing_detail_bedroom_number", { number: cards.length + 1 }, "Bedroom {number}") : `Bedroom ${cards.length + 1}`)
           : roomType
             ? roomType
                 .replace(/_/g, " ")
                 .toLowerCase()
                 .replace(/\b\w/g, (char) => char.toUpperCase())
-            : `Space ${index + 1}`);
+            : (t ? t("listing_detail_space_number", { number: index + 1 }, "Space {number}") : `Space ${index + 1}`));
 
-    const bedSummary = beds.map((bed) => formatRoomBedLabel(bed.type, bed.count)).join(", ");
+    const bedSummary = beds.map((bed) => formatRoomBedLabel(bed.type, bed.count, t)).join(", ");
     cards.push({
       id: typeof room.id === "string" && room.id ? room.id : `room-${index}`,
       title,
@@ -177,25 +189,27 @@ export const PropertyOverviewSection = React.memo(function PropertyOverviewSecti
   onOpenAllAmenitiesModal,
 }: PropertyOverviewSectionProps) {
   const { t } = useLanguage();
-  const sleepingRooms = React.useMemo(() => extractSleepingRooms(rooms), [rooms]);
+  const sleepingRooms = React.useMemo(() => extractSleepingRooms(rooms, t), [rooms, t]);
 
   const guestCount = guests || 1;
   const bedroomCount = bedrooms || 1;
   const bedCount = beds || 1;
   const bathCount = bathrooms || 1;
+  const classificationLabel = formatListingClassificationLabel({
+    listingType,
+    propertyType,
+    placeCategory,
+    t,
+  });
 
   return (
     <>
       {/* 1. Property Heading + Key Capacity Specs */}
       <section className="pb-6 border-b border-zinc-200/80">
         <h2 className="text-[20px] font-medium leading-7 text-[#1f1f1f] sm:text-[22px]">
-          {formatListingClassificationLabel({
-            listingType,
-            propertyType,
-            placeCategory,
-            t,
-          })}
-          {locationString ? ` in ${locationString}` : ""}
+          {locationString
+            ? t("listing_detail_place_in_location", { classification: classificationLabel, location: locationString }, "{classification} in {location}")
+            : classificationLabel}
         </h2>
         <p className="mt-1 text-sm font-normal text-[#1f1f1f] sm:text-[15px]">
           {guestCount === 1
@@ -216,10 +230,10 @@ export const PropertyOverviewSection = React.memo(function PropertyOverviewSecti
         </p>
 
         {/* Compact Guest Favourite Rating Summary */}
-        {isGuestFavorite && reviewRating !== null && reviewCount > 0 && (
+        {isGuestFavorite === true && reviewRating !== null && reviewCount > 0 && (
           <div
             className="mt-5 grid grid-cols-1 items-center gap-4 rounded-2xl border border-zinc-200 bg-white px-5 py-4 sm:grid-cols-[auto_1fr_auto_auto]"
-            aria-label="Guest favourite rating summary"
+            aria-label={t("listing_detail_guest_favourite_summary_aria", "Guest favourite rating summary")}
           >
             <div className="flex items-center justify-center gap-1.5 sm:justify-start">
               <Image src="/images/icons/leaves-left.svg" alt="" width={24} height={42} aria-hidden="true" className="h-9 w-5 shrink-0" />
@@ -238,7 +252,7 @@ export const PropertyOverviewSection = React.memo(function PropertyOverviewSecti
                 <p className="text-lg font-medium leading-none text-[#1f1f1f] tabular-nums sm:text-xl">
                   {reviewRating.toFixed(2)}
                 </p>
-                <p className="mt-1 text-[11px] leading-none tracking-wider text-[#e9a400]" aria-label={`${reviewRating.toFixed(2)} out of 5 stars`}>
+                <p className="mt-1 text-[11px] leading-none tracking-wider text-[#e9a400]" aria-label={t("listing_detail_stars_out_of_5_aria", { rating: reviewRating.toFixed(2) }, "{rating} out of 5 stars")}>
                   ★★★★★
                 </p>
               </div>
@@ -247,7 +261,9 @@ export const PropertyOverviewSection = React.memo(function PropertyOverviewSecti
                 type="button"
                 onClick={onScrollToReviews}
                 className="rounded-md text-center transition-colors hover:text-[#727272] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1f1f1f] cursor-pointer"
-                aria-label={`Read ${reviewCount} ${reviewCount === 1 ? "review" : "reviews"}`}
+                aria-label={reviewCount === 1
+                  ? t("listing_detail_read_review_one_aria", { count: reviewCount }, "Read {count} review")
+                  : t("listing_detail_read_review_many_aria", { count: reviewCount }, "Read {count} reviews")}
               >
                 <p className="text-lg font-medium leading-none text-[#1f1f1f] tabular-nums sm:text-xl">
                   {reviewCount}
@@ -268,7 +284,7 @@ export const PropertyOverviewSection = React.memo(function PropertyOverviewSecti
         {hostProfileHref ? (
           <Link
             href={hostProfileHref}
-            aria-label={`View ${host?.name || "host"}'s profile`}
+            aria-label={t("listing_detail_view_named_host_profile_aria", { name: host?.name || t("listing_detail_host_lower", "host") }, "View {name}'s profile")}
             onClick={() => {
               trackListingEvent({
                 eventType: "host_profile_clicked",
@@ -281,7 +297,7 @@ export const PropertyOverviewSection = React.memo(function PropertyOverviewSecti
             {host?.image && !hostImageFailed ? (
               <img
                 src={host.image}
-                alt={host.name || "Host"}
+                alt={host.name || t("book_host", "Host")}
                 onError={onHostImageError}
                 className="size-11 shrink-0 rounded-full border border-zinc-200 object-cover sm:size-12"
               />
@@ -294,7 +310,7 @@ export const PropertyOverviewSection = React.memo(function PropertyOverviewSecti
         ) : host?.image && !hostImageFailed ? (
           <img
             src={host.image}
-            alt={host.name || "Host"}
+            alt={host.name || t("book_host", "Host")}
             onError={onHostImageError}
             className="size-11 shrink-0 rounded-full border border-zinc-200 object-cover sm:size-12"
           />
@@ -318,22 +334,22 @@ export const PropertyOverviewSection = React.memo(function PropertyOverviewSecti
                 }}
                 className="cursor-pointer underline-offset-2 hover:underline"
               >
-                {t("listing_detail_hosted_by", "Hosted by {name}").replace("{name}", host?.name || "Homyz host")}
+                {t("listing_detail_hosted_by", { name: host?.name || t("listing_detail_homyz_host", "Homyz host") }, "Hosted by {name}")}
               </Link>
             ) : (
-              t("listing_detail_hosted_by", "Hosted by {name}").replace("{name}", host?.name || "Homyz host")
+              t("listing_detail_hosted_by", { name: host?.name || t("listing_detail_homyz_host", "Homyz host") }, "Hosted by {name}")
             )}
           </h3>
           <p className="mt-0.5 text-sm font-normal text-[#727272]">
-            {host?.isSuperhost ? t("home_superhost", "Superhost") : "Homyz host"}
-            {hostSince ? ` · ${t("listing_detail_hosting_since", "Hosting since {date}").replace("{date}", hostSince)}` : ""}
+            {host?.isSuperhost ? t("home_superhost", "Superhost") : t("listing_detail_homyz_host", "Homyz host")}
+            {hostSince ? ` · ${t("listing_detail_hosting_since", { date: hostSince }, "Hosting since {date}")}` : ""}
           </p>
         </div>
       </section>
 
       {/* 3. Property Highlights (Clean borderless icons) */}
       {trustHighlights.length > 0 && (
-        <section className="space-y-4 border-b border-zinc-200/80 py-6" aria-label="Property highlights">
+        <section className="space-y-4 border-b border-zinc-200/80 py-6" aria-label={t("listing_detail_property_highlights_aria", "Property highlights")}>
           {trustHighlights.map((highlight) => (
             <div key={highlight.title} className="flex items-start gap-4">
               <span aria-hidden="true" className="mt-0.5 flex size-6 shrink-0 items-center justify-center">
@@ -376,7 +392,7 @@ export const PropertyOverviewSection = React.memo(function PropertyOverviewSecti
       {sleepingRooms.length > 0 && (
         <section className="border-b border-zinc-200/80 py-7" aria-labelledby="where-you-sleep-heading">
           <h3 id="where-you-sleep-heading" className="text-[22px] font-medium leading-7 text-[#1f1f1f]">
-            Where you&apos;ll sleep
+            {t("listing_detail_where_youll_sleep", "Where you'll sleep")}
           </h3>
           <div className="mt-4 grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
             {sleepingRooms.map((room) => (
@@ -428,7 +444,7 @@ export const PropertyOverviewSection = React.memo(function PropertyOverviewSecti
               className="mt-6 rounded-lg border border-[#1f1f1f] bg-white px-5 py-2.5 text-sm font-medium text-[#1f1f1f] transition-colors hover:bg-zinc-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1f1f1f] cursor-pointer"
             >
               {categorizedAmenities.length > 8
-                ? `Show all ${categorizedAmenities.length} amenities`
+                ? t("listing_detail_show_all_n_amenities", { count: categorizedAmenities.length }, "Show all {count} amenities")
                 : t("listing_detail_show_all_amenities", "Show all amenities")}
             </button>
           </>

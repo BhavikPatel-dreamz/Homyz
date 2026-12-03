@@ -58,7 +58,7 @@ export function MobileBottomNav() {
 
   return (
     <nav
-      aria-label="Mobile navigation"
+      aria-label={t("home_mobile_nav_aria", "Mobile navigation")}
       className="fixed inset-x-0 bottom-0 z-40 flex h-[calc(65px+env(safe-area-inset-bottom))] border-t border-zinc-200/90 bg-white px-2 pb-[env(safe-area-inset-bottom)] shadow-[0_-2px_10px_rgba(0,0,0,0.04)] lg:hidden"
     >
       {items.map((item) => {

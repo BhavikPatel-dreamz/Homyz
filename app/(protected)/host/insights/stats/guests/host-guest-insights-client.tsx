@@ -5,22 +5,24 @@ import Link from "next/link";
 import { useRouter, usePathname, useSearchParams } from "next/navigation";
 import type { GuestInsightsOverviewData } from "@/services/host-guest-insights.service";
 import type { DateRangePreset } from "@/lib/dashboard/reporting-filter";
+import { useLanguage } from "@/lib/i18n/language-context";
 
 interface HostGuestInsightsClientProps {
   initialData: GuestInsightsOverviewData;
 }
 
-const PERIOD_OPTIONS: Array<{ value: DateRangePreset; label: string }> = [
-  { value: "this_month", label: "This Month" },
-  { value: "last_month", label: "Last Month" },
-  { value: "last_30_days", label: "Last 30 Days" },
-  { value: "last_3_months", label: "Last 3 Months" },
-  { value: "last_6_months", label: "Last 6 Months" },
-  { value: "last_12_months", label: "Last 12 Months" },
-  { value: "year_to_date", label: "Year to Date" },
+const PERIOD_OPTIONS: Array<{ value: DateRangePreset; key: string; fallback: string }> = [
+  { value: "this_month", key: "host_insights_stat_period_this_month", fallback: "This Month" },
+  { value: "last_month", key: "host_insights_stat_period_last_month", fallback: "Last Month" },
+  { value: "last_30_days", key: "host_insights_stat_period_last_30_days", fallback: "Last 30 Days" },
+  { value: "last_3_months", key: "host_insights_stat_period_last_3_months", fallback: "Last 3 Months" },
+  { value: "last_6_months", key: "host_insights_stat_period_last_6_months", fallback: "Last 6 Months" },
+  { value: "last_12_months", key: "host_insights_stat_period_last_12_months", fallback: "Last 12 Months" },
+  { value: "year_to_date", key: "host_insights_stat_period_ytd", fallback: "Year to Date" },
 ];
 
 export function HostGuestInsightsClient({ initialData }: HostGuestInsightsClientProps) {
+  const { t } = useLanguage();
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -49,12 +51,12 @@ export function HostGuestInsightsClient({ initialData }: HostGuestInsightsClient
       try {
         const res = await fetch(`/api/v1/host/insights/guests?${next.toString()}`);
         const payload = await res.json();
-        if (!res.ok) throw new Error(payload?.error?.message || "Failed to update guest data.");
+        if (!res.ok) throw new Error(payload?.error?.message || t("host_insights_guest_err_update", "Failed to update guest data."));
         if (payload.data) {
           setData(payload.data);
         }
       } catch (err) {
-        setError(err instanceof Error ? err.message : "Failed to load guest data.");
+        setError(err instanceof Error ? err.message : t("host_insights_guest_err_load", "Failed to load guest data."));
       }
     });
   };
@@ -71,7 +73,7 @@ export function HostGuestInsightsClient({ initialData }: HostGuestInsightsClient
           className="inline-flex items-center gap-2 text-sm font-medium text-zinc-600 transition-colors hover:text-zinc-950"
         >
           <span className="text-base">←</span>
-          <span>Back to Stats</span>
+          <span>{t("host_insights_stat_back_stats", "Back to Stats")}</span>
         </Link>
 
         {/* Filters */}
@@ -83,7 +85,7 @@ export function HostGuestInsightsClient({ initialData }: HostGuestInsightsClient
               className="rounded-full border border-zinc-200 bg-white px-3.5 py-1.5 text-xs font-medium text-zinc-800 shadow-2xs focus:border-zinc-900 focus:outline-hidden"
               disabled={isPending}
             >
-              <option value="all">All properties</option>
+              <option value="all">{t("host_dash_all_properties", "All properties")}</option>
               {data.listings.map((l) => (
                 <option key={l.id} value={l.id}>
                   {l.title}
@@ -100,7 +102,7 @@ export function HostGuestInsightsClient({ initialData }: HostGuestInsightsClient
           >
             {PERIOD_OPTIONS.map((p) => (
               <option key={p.value} value={p.value}>
-                {p.label}
+                {t(p.key, p.fallback)}
               </option>
             ))}
           </select>
@@ -116,10 +118,10 @@ export function HostGuestInsightsClient({ initialData }: HostGuestInsightsClient
       {/* Header Banner */}
       <section className="rounded-3xl border border-zinc-200 bg-white p-6 shadow-xs sm:p-8">
         <div className="border-b border-zinc-100 pb-6">
-          <p className="text-xs font-medium uppercase tracking-wider text-zinc-400">Audience & Demographics</p>
-          <h1 className="mt-1 text-2xl font-medium tracking-tight text-zinc-950 sm:text-3xl">Guest Insights</h1>
+          <p className="text-xs font-medium uppercase tracking-wider text-zinc-400">{t("host_insights_guest_eyebrow", "Audience & Demographics")}</p>
+          <h1 className="mt-1 text-2xl font-medium tracking-tight text-zinc-950 sm:text-3xl">{t("host_insights_guest_title", "Guest Insights")}</h1>
           <p className="mt-1 text-xs text-zinc-500 max-w-xl">
-            Understand where your guests come from, how often they return, and how they engage with your listings.
+            {t("host_insights_guest_subtitle", "Understand where your guests come from, how often they return, and how they engage with your listings.")}
           </p>
         </div>
 
@@ -127,9 +129,9 @@ export function HostGuestInsightsClient({ initialData }: HostGuestInsightsClient
         <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
           {/* 1. Total Unique Guests */}
           <div className="rounded-2xl border border-zinc-100 bg-zinc-50/70 p-4">
-            <p className="text-xs text-zinc-500">Total Unique Guests</p>
+            <p className="text-xs text-zinc-500">{t("host_insights_guest_unique_card", "Total Unique Guests")}</p>
             <p className="mt-1 text-2xl font-medium tracking-tight text-zinc-950">{summary.uniqueGuestsCount}</p>
-            <p className="mt-2 text-[11px] text-zinc-500">{summary.completedGuestStaysCount} stays completed</p>
+            <p className="mt-2 text-[11px] text-zinc-500">{t("host_insights_guest_stays_completed", { count: summary.completedGuestStaysCount }, "{count} stays completed")}</p>
           </div>
 
           {/* 2. Origin Countries */}
@@ -138,11 +140,11 @@ export function HostGuestInsightsClient({ initialData }: HostGuestInsightsClient
             className="group rounded-2xl border border-zinc-100 bg-zinc-50/70 p-4 transition-all hover:border-zinc-300 hover:bg-white"
           >
             <div className="flex items-center justify-between">
-              <p className="text-xs text-zinc-500 group-hover:text-zinc-900">Origin Countries</p>
+              <p className="text-xs text-zinc-500 group-hover:text-zinc-900">{t("host_insights_guest_origins_card", "Origin Countries")}</p>
               <span className="text-[10px] text-zinc-400 group-hover:text-zinc-950">→</span>
             </div>
             <p className="mt-1 text-2xl font-medium tracking-tight text-zinc-950">{summary.originCountriesCount}</p>
-            <p className="mt-2 text-[11px] text-zinc-500">View country origins</p>
+            <p className="mt-2 text-[11px] text-zinc-500">{t("host_insights_guest_view_origins", "View country origins")}</p>
           </Link>
 
           {/* 3. Returning Guests % */}
@@ -151,11 +153,11 @@ export function HostGuestInsightsClient({ initialData }: HostGuestInsightsClient
             className="group rounded-2xl border border-zinc-100 bg-zinc-50/70 p-4 transition-all hover:border-zinc-300 hover:bg-white"
           >
             <div className="flex items-center justify-between">
-              <p className="text-xs text-zinc-500 group-hover:text-zinc-900">Returning Guests</p>
+              <p className="text-xs text-zinc-500 group-hover:text-zinc-900">{t("host_insights_guest_returning_card", "Returning Guests")}</p>
               <span className="text-[10px] text-zinc-400 group-hover:text-zinc-950">→</span>
             </div>
             <p className="mt-1 text-2xl font-medium tracking-tight text-zinc-950">{summary.returningGuestsPercentage}%</p>
-            <p className="mt-2 text-[11px] text-zinc-500">{summary.returningGuestsCount} repeat guests</p>
+            <p className="mt-2 text-[11px] text-zinc-500">{t("host_insights_guest_repeat_count", { count: summary.returningGuestsCount }, "{count} repeat guests")}</p>
           </Link>
 
           {/* 4. Guest Rating Indicator */}
@@ -164,7 +166,7 @@ export function HostGuestInsightsClient({ initialData }: HostGuestInsightsClient
             className="group rounded-2xl border border-zinc-100 bg-zinc-50/70 p-4 transition-all hover:border-zinc-300 hover:bg-white"
           >
             <div className="flex items-center justify-between">
-              <p className="text-xs text-zinc-500 group-hover:text-zinc-900">Average Rating</p>
+              <p className="text-xs text-zinc-500 group-hover:text-zinc-900">{t("host_insights_guest_avg_rating_card", "Average Rating")}</p>
               <span className="text-[10px] text-zinc-400 group-hover:text-zinc-950">→</span>
             </div>
             <div className="mt-1 flex items-baseline gap-1">
@@ -173,7 +175,7 @@ export function HostGuestInsightsClient({ initialData }: HostGuestInsightsClient
               </span>
               <span className="text-amber-500 text-sm">★</span>
             </div>
-            <p className="mt-2 text-[11px] text-zinc-500">{summary.totalReviewsCount} guest reviews</p>
+            <p className="mt-2 text-[11px] text-zinc-500">{t("host_insights_guest_reviews_count", { count: summary.totalReviewsCount }, "{count} guest reviews")}</p>
           </Link>
 
           {/* 5. Check-In Instructions Viewed */}
@@ -182,15 +184,15 @@ export function HostGuestInsightsClient({ initialData }: HostGuestInsightsClient
             className="group rounded-2xl border border-zinc-100 bg-zinc-50/70 p-4 transition-all hover:border-zinc-300 hover:bg-white"
           >
             <div className="flex items-center justify-between">
-              <p className="text-xs text-zinc-500 group-hover:text-zinc-900">Check-in Viewed</p>
+              <p className="text-xs text-zinc-500 group-hover:text-zinc-900">{t("host_insights_guest_checkin_card", "Check-in Viewed")}</p>
               <span className="text-[10px] text-zinc-400 group-hover:text-zinc-950">→</span>
             </div>
             <p className="mt-1 text-2xl font-medium tracking-tight text-zinc-950">
               {summary.checkInInstructionsViewedPercentage !== null
                 ? `${summary.checkInInstructionsViewedPercentage}%`
-                : "Active"}
+                : t("host_active", "Active")}
             </p>
-            <p className="mt-2 text-[11px] text-zinc-500">Verified arrival views</p>
+            <p className="mt-2 text-[11px] text-zinc-500">{t("host_insights_guest_verified_arrival", "Verified arrival views")}</p>
           </Link>
         </div>
       </section>
@@ -199,14 +201,14 @@ export function HostGuestInsightsClient({ initialData }: HostGuestInsightsClient
       <section className="rounded-3xl border border-zinc-200 bg-white p-6 shadow-xs sm:p-8">
         <div className="flex items-baseline justify-between border-b border-zinc-100 pb-4">
           <div>
-            <h2 className="text-lg font-medium text-zinc-950">Guest Origins (Last 6 Months)</h2>
-            <p className="text-xs text-zinc-500">Distribution of distinct guests with verified stays</p>
+            <h2 className="text-lg font-medium text-zinc-950">{t("host_insights_guest_origins_6m_title", "Guest Origins (Last 6 Months)")}</h2>
+            <p className="text-xs text-zinc-500">{t("host_insights_guest_origins_6m_desc", "Distribution of distinct guests with verified stays")}</p>
           </div>
           <Link
             href={withCurrentFilters("/host/insights/stats/guests/origins")}
             className="text-xs font-medium text-zinc-900 underline underline-offset-4 hover:text-zinc-600"
           >
-            See full origin details →
+            {t("host_insights_guest_see_origins", "See full origin details →")}
           </Link>
         </div>
 
@@ -224,7 +226,7 @@ export function HostGuestInsightsClient({ initialData }: HostGuestInsightsClient
                     )}
                   </span>
                   <span className="font-mono">
-                    {country.sharePercentage}% ({country.guestCount} {country.guestCount === 1 ? "guest" : "guests"})
+                    {country.sharePercentage}% ({country.guestCount} {country.guestCount === 1 ? t("host_dash_guest_singular", "guest") : t("host_dash_guest_plural", "guests")})
                   </span>
                 </div>
                 <div className="h-2 w-full rounded-full bg-zinc-100 overflow-hidden">
@@ -238,7 +240,7 @@ export function HostGuestInsightsClient({ initialData }: HostGuestInsightsClient
           </div>
         ) : (
           <div className="py-8 text-center text-xs text-zinc-500">
-            No guest origin records recorded yet for this period.
+            {t("host_insights_guest_origins_empty", "No guest origin records recorded yet for this period.")}
           </div>
         )}
       </section>
@@ -249,14 +251,14 @@ export function HostGuestInsightsClient({ initialData }: HostGuestInsightsClient
         <section className="rounded-3xl border border-zinc-200 bg-white p-6 shadow-xs sm:p-8">
           <div className="flex items-baseline justify-between border-b border-zinc-100 pb-4">
             <div>
-              <h2 className="text-lg font-medium text-zinc-950">Returning Guests</h2>
-              <p className="text-xs text-zinc-500">Guests with 2+ completed reservations</p>
+              <h2 className="text-lg font-medium text-zinc-950">{t("host_insights_guest_returning_card", "Returning Guests")}</h2>
+              <p className="text-xs text-zinc-500">{t("host_insights_guest_returning_desc", "Guests with 2+ completed reservations")}</p>
             </div>
             <Link
               href={withCurrentFilters("/host/insights/stats/guests/returning")}
               className="text-xs font-medium text-zinc-900 underline underline-offset-4 hover:text-zinc-600"
             >
-              Cohort details →
+              {t("host_insights_guest_cohort_details", "Cohort details →")}
             </Link>
           </div>
 
@@ -265,7 +267,7 @@ export function HostGuestInsightsClient({ initialData }: HostGuestInsightsClient
               {returning.returningPercentage}%
             </span>
             <span className="text-xs text-zinc-500">
-              ({returning.returningGuests} of {returning.totalGuests} guests)
+              {t("host_insights_guest_of_total_guests", { returning: returning.returningGuests, total: returning.totalGuests }, "({returning} of {total} guests)")}
             </span>
           </div>
 
@@ -280,8 +282,8 @@ export function HostGuestInsightsClient({ initialData }: HostGuestInsightsClient
             ))}
           </div>
           <div className="mt-5 grid grid-cols-2 gap-3 border-t border-zinc-100 pt-5 text-xs">
-            <div className="rounded-xl bg-zinc-50 p-3"><p className="text-zinc-500">Repeat bookings</p><p className="mt-1 font-medium text-zinc-950">{returning.repeatBookingCount}</p></div>
-            <div className="rounded-xl bg-zinc-50 p-3"><p className="text-zinc-500">Observed repeat value</p><p className="mt-1 font-medium text-zinc-950">{formatMoney(returning.realizedRepeatGuestRevenueCents, returning.currency)}</p></div>
+            <div className="rounded-xl bg-zinc-50 p-3"><p className="text-zinc-500">{t("host_insights_guest_repeat_bookings", "Repeat bookings")}</p><p className="mt-1 font-medium text-zinc-950">{returning.repeatBookingCount}</p></div>
+            <div className="rounded-xl bg-zinc-50 p-3"><p className="text-zinc-500">{t("host_insights_guest_repeat_value", "Observed repeat value")}</p><p className="mt-1 font-medium text-zinc-950">{formatMoney(returning.realizedRepeatGuestRevenueCents, returning.currency)}</p></div>
           </div>
         </section>
 
@@ -289,20 +291,20 @@ export function HostGuestInsightsClient({ initialData }: HostGuestInsightsClient
         <section className="rounded-3xl border border-zinc-200 bg-white p-6 shadow-xs sm:p-8">
           <div className="flex items-baseline justify-between border-b border-zinc-100 pb-4">
             <div>
-              <h2 className="text-lg font-medium text-zinc-950">Check-In Instructions Engagement</h2>
-              <p className="text-xs text-zinc-500">Verified arrival instructions viewing status</p>
+              <h2 className="text-lg font-medium text-zinc-950">{t("host_insights_guest_checkin_eng_title", "Check-In Instructions Engagement")}</h2>
+              <p className="text-xs text-zinc-500">{t("host_insights_guest_checkin_eng_desc", "Verified arrival instructions viewing status")}</p>
             </div>
             <Link
               href={withCurrentFilters("/host/insights/stats/guests/check-in")}
               className="text-xs font-medium text-zinc-900 underline underline-offset-4 hover:text-zinc-600"
             >
-              Engagement details →
+              {t("host_insights_guest_eng_details", "Engagement details →")}
             </Link>
           </div>
 
           <div className="mt-6">
             <div className="flex items-baseline justify-between">
-              <span className="text-xs font-medium text-zinc-700">Viewed by guests</span>
+              <span className="text-xs font-medium text-zinc-700">{t("host_insights_guest_viewed_by", "Viewed by guests")}</span>
               <span className="text-xl font-medium text-zinc-950 font-mono">
                 {checkInEngagement.viewedPercentage}%
               </span>
@@ -315,12 +317,12 @@ export function HostGuestInsightsClient({ initialData }: HostGuestInsightsClient
             </div>
             <div className="mt-4 grid grid-cols-2 gap-3 text-xs">
               <div className="rounded-xl border border-zinc-100 bg-zinc-50/60 p-3">
-                <p className="text-zinc-500">Viewed before arrival</p>
-                <p className="mt-1 font-medium text-zinc-950">{checkInEngagement.viewedCount} stays</p>
+                <p className="text-zinc-500">{t("host_insights_guest_viewed_before", "Viewed before arrival")}</p>
+                <p className="mt-1 font-medium text-zinc-950">{t("host_insights_guest_stays_count", { count: checkInEngagement.viewedCount }, "{count} stays")}</p>
               </div>
               <div className="rounded-xl border border-zinc-100 bg-zinc-50/60 p-3">
-                <p className="text-zinc-500">Not yet opened</p>
-                <p className="mt-1 font-medium text-zinc-950">{checkInEngagement.notViewedCount} stays</p>
+                <p className="text-zinc-500">{t("host_insights_guest_not_opened", "Not yet opened")}</p>
+                <p className="mt-1 font-medium text-zinc-950">{t("host_insights_guest_stays_count", { count: checkInEngagement.notViewedCount }, "{count} stays")}</p>
               </div>
             </div>
           </div>
@@ -328,9 +330,9 @@ export function HostGuestInsightsClient({ initialData }: HostGuestInsightsClient
       </div>
 
       <section className="rounded-3xl border border-zinc-200 bg-white p-6 shadow-xs sm:p-8">
-        <div className="border-b border-zinc-100 pb-4"><h2 className="text-lg font-medium text-zinc-950">Trip purpose</h2><p className="mt-1 text-xs text-zinc-500">{data.tripPurpose.message}</p></div>
+        <div className="border-b border-zinc-100 pb-4"><h2 className="text-lg font-medium text-zinc-950">{t("host_insights_guest_trip_purpose", "Trip purpose")}</h2><p className="mt-1 text-xs text-zinc-500">{data.tripPurpose.message}</p></div>
         <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {data.tripPurpose.items.map((item) => <div key={item.purpose} className="rounded-2xl border border-zinc-100 bg-zinc-50/70 p-4"><div className="flex justify-between gap-3"><p className="text-sm font-medium text-zinc-900">{item.label}</p><p className="text-sm font-medium text-zinc-950">{item.percentage}%</p></div><p className="mt-3 text-2xl font-medium tracking-tight text-zinc-950">{item.bookingCount}</p><p className="mt-1 text-[11px] text-zinc-500">{item.averageStayNights === null ? "No completed stays" : `${item.averageStayNights} avg. nights`} · {formatMoney(item.eligibleRevenueCents, data.tripPurpose.currency)} eligible revenue</p></div>)}
+          {data.tripPurpose.items.map((item) => <div key={item.purpose} className="rounded-2xl border border-zinc-100 bg-zinc-50/70 p-4"><div className="flex justify-between gap-3"><p className="text-sm font-medium text-zinc-900">{item.label}</p><p className="text-sm font-medium text-zinc-950">{item.percentage}%</p></div><p className="mt-3 text-2xl font-medium tracking-tight text-zinc-950">{item.bookingCount}</p><p className="mt-1 text-[11px] text-zinc-500">{item.averageStayNights === null ? t("host_dash_no_completed_stays", "No completed stays") : t("host_insights_guest_avg_nights", { count: item.averageStayNights }, "{count} avg. nights")} · {t("host_insights_guest_eligible_rev", { amount: formatMoney(item.eligibleRevenueCents, data.tripPurpose.currency) }, "{amount} eligible revenue")}</p></div>)}
         </div>
       </section>
     </div>

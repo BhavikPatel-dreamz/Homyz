@@ -3,6 +3,7 @@
 import React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useLanguage, type TranslationKey } from "@/lib/i18n/language-context";
 import {
   CreditCardIcon,
   ReceiptTaxIcon,
@@ -13,9 +14,11 @@ import {
 export interface NavItemConfig {
   id: string;
   label: string;
+  labelKey: TranslationKey;
   href: string;
   icon: React.ReactNode;
   description?: string;
+  descriptionKey?: TranslationKey;
   exact?: boolean;
 }
 
@@ -23,23 +26,29 @@ export const HOST_SETTINGS_NAV_ITEMS: NavItemConfig[] = [
   {
     id: "payouts",
     label: "Payout Settings",
+    labelKey: "host_settings_nav_payouts",
     href: "/host/account-settings/payouts",
     icon: <CreditCardIcon size={18} />,
     description: "Bank accounts & payout routing",
+    descriptionKey: "host_settings_nav_payouts_desc",
   },
   {
     id: "taxes",
     label: "Tax Information",
+    labelKey: "host_settings_nav_taxes",
     href: "/host/account-settings/taxes",
     icon: <ReceiptTaxIcon size={18} />,
     description: "Taxpayers & VAT documents",
+    descriptionKey: "host_settings_nav_taxes_desc",
   },
   {
     id: "reports",
     label: "Earnings Reports",
+    labelKey: "host_settings_nav_reports",
     href: "/host/account-settings/earnings-reports",
     icon: <BarChartReportsIcon size={18} />,
     description: "Monthly & annual statements",
+    descriptionKey: "host_settings_nav_reports_desc",
   },
 ];
 
@@ -55,6 +64,7 @@ export function HostSettingsNavigation({
   desktopOnly = false,
 }: HostSettingsNavigationProps) {
   const pathname = usePathname();
+  const { t } = useLanguage();
 
   const isItemActive = (item: NavItemConfig) => {
     if (item.exact) {
@@ -68,7 +78,7 @@ export function HostSettingsNavigation({
       {/* Mobile Horizontal Pill Navigation (Visible below sm breakpoint) */}
       {!desktopOnly && (
         <nav
-          aria-label="Host settings tabs"
+          aria-label={t("host_settings_nav_tabs_aria", "Host settings tabs")}
           className={`flex sm:hidden overflow-x-auto pb-2 pt-1 scrollbar-none gap-2 px-1 -mx-4 ${className}`}
         >
           {HOST_SETTINGS_NAV_ITEMS.map((item) => {
@@ -85,7 +95,7 @@ export function HostSettingsNavigation({
                 aria-current={active ? "page" : undefined}
               >
                 <span className="shrink-0">{item.icon}</span>
-                <span>{item.label}</span>
+                <span>{t(item.labelKey, item.label)}</span>
               </Link>
             );
           })}
@@ -95,11 +105,11 @@ export function HostSettingsNavigation({
       {/* Desktop Vertical Sidebar Navigation */}
       {!mobileOnly && (
         <nav
-          aria-label="Host settings menu"
+          aria-label={t("host_settings_nav_menu_aria", "Host settings menu")}
           className={`hidden sm:flex flex-col gap-1 rounded-3xl border border-zinc-200/80 bg-white p-3 shadow-xs ${className}`}
         >
           <div className="px-3 py-2 text-xs font-medium uppercase tracking-wider text-zinc-500">
-            Account Navigation
+            {t("host_settings_nav_account_heading", "Account Navigation")}
           </div>
           {HOST_SETTINGS_NAV_ITEMS.map((item) => {
             const active = isItemActive(item);
@@ -125,10 +135,10 @@ export function HostSettingsNavigation({
                     {item.icon}
                   </div>
                   <div className="min-w-0 truncate">
-                    <p className="truncate text-sm leading-tight">{item.label}</p>
+                    <p className="truncate text-sm leading-tight">{t(item.labelKey, item.label)}</p>
                     {item.description && (
                       <p className="truncate text-[11px] text-zinc-500 mt-0.5 font-normal">
-                        {item.description}
+                        {item.descriptionKey ? t(item.descriptionKey, item.description) : item.description}
                       </p>
                     )}
                   </div>

@@ -92,27 +92,32 @@ const NotificationsView = dynamic(
   { loading: () => <NotificationsSkeleton /> },
 );
 
+function ReviewsLoadingSkeleton() {
+  const { t } = useLanguage();
+  return (
+    <div aria-label={t("profile_loading_reviews_aria", "Loading reviews")} role="status" className="w-full animate-pulse">
+      <div className="mb-5 h-6 w-28 rounded bg-zinc-200" />
+      <div className="grid grid-cols-1 gap-x-8 gap-y-10 md:grid-cols-2 xl:grid-cols-3">
+        {Array.from({ length: 3 }).map((_, index) => (
+          <div key={index} className="space-y-3">
+            <div className="h-15 w-15 rounded-full bg-zinc-200" />
+            <div className="h-4 w-24 rounded bg-zinc-100" />
+            <div className="h-12 w-full rounded bg-zinc-100" />
+            <div className="h-4 w-2/3 rounded bg-zinc-200" />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 const MyReviewsSection = dynamic(
   () =>
     import("@/components/profile/my-reviews-section").then(
       (m) => m.MyReviewsSection,
     ),
   {
-    loading: () => (
-      <div aria-label="Loading reviews" role="status" className="w-full animate-pulse">
-        <div className="mb-5 h-6 w-28 rounded bg-zinc-200" />
-        <div className="grid grid-cols-1 gap-x-8 gap-y-10 md:grid-cols-2 xl:grid-cols-3">
-          {Array.from({ length: 3 }).map((_, index) => (
-            <div key={index} className="space-y-3">
-              <div className="h-15 w-15 rounded-full bg-zinc-200" />
-              <div className="h-4 w-24 rounded bg-zinc-100" />
-              <div className="h-12 w-full rounded bg-zinc-100" />
-              <div className="h-4 w-2/3 rounded bg-zinc-200" />
-            </div>
-          ))}
-        </div>
-      </div>
-    ),
+    loading: () => <ReviewsLoadingSkeleton />,
   },
 );
 
@@ -356,7 +361,7 @@ export function ProfileClient({
               history.back();
             }
           }}
-          aria-label="Go back"
+          aria-label={t("common_go_back", "Go back")}
           className="back-btn flex h-8 w-8 items-center justify-center rounded-full border border-[#D7D7D7] text-[#727272]"
         />
 
@@ -401,7 +406,7 @@ export function ProfileClient({
                       {profileImage && profileImage !== failedProfileImageUrl ? (
                         <Image
                           src={profileImage}
-                          alt={currentUser.name || "User profile image"}
+                          alt={currentUser.name || t("profile_user_image_alt", "User profile image")}
                           fill
                           className="object-cover"
                           sizes="(max-width: 639px) 124px, 233px"
@@ -421,7 +426,7 @@ export function ProfileClient({
                     <div className="flex min-h-[124px] min-w-0 flex-1 flex-col justify-center gap-3 sm:min-h-[151px] sm:w-[195px] sm:flex-none sm:gap-4">
                       <div className="flex flex-col gap-1 sm:gap-2">
                         <h3 className="truncate text-sm leading-5 font-medium text-[#1F1F1F] sm:text-base sm:leading-6">
-                          {currentUser.name || "Name"}
+                          {currentUser.name || t("profile_default_name", "Name")}
                         </h3>
                         <p className="truncate text-xs leading-[18px] font-normal text-[#727272] sm:text-sm sm:leading-[21px]">
                           {pub.whereILive || (isOwner ? t("profile_add_location", "Add your location") : "")}

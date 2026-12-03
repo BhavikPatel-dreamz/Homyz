@@ -789,13 +789,13 @@ export function HostAboutHostView({
             <div className="space-y-4">
               <div className="flex items-center justify-between">
                 <h2 className="text-xl font-medium text-[#1f1f1f] dark:text-white">
-                  {hostName}&apos;s reviews
+                  {t("host_about_reviews_heading", { name: hostName }, `${hostName}'s reviews`)}
                 </h2>
                 {/* Carousel Arrows */}
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
-                    aria-label="Previous reviews"
+                    aria-label={t("host_about_prev_reviews_aria", "Previous reviews")}
                     onClick={() => scrollReviews("left")}
                     className="size-8 rounded-full border border-[#727272] bg-white flex items-center justify-center text-[#727272] hover:text-white hover:bg-[#1f1f1f] dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300 transition-colors duration-300 cursor-pointer select-none"
                   >
@@ -803,7 +803,7 @@ export function HostAboutHostView({
                   </button>
                   <button
                     type="button"
-                    aria-label="Next reviews"
+                    aria-label={t("host_about_next_reviews_aria", "Next reviews")}
                     onClick={() => scrollReviews("right")}
                     className="size-8 rounded-full border border-[#727272] bg-white flex items-center justify-center text-[#727272] hover:text-white hover:bg-[#1f1f1f] dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300 transition-colors duration-300 cursor-pointer select-none"
                   >
@@ -826,19 +826,19 @@ export function HostAboutHostView({
                       <div className="flex items-center gap-3">
                         {rev.author.image ? (
                           // eslint-disable-next-line @next/next/no-img-element
-                          <img src={rev.author.image} alt={rev.author.name || "Guest"} className="size-10 rounded-full object-cover" />
+                          <img src={rev.author.image} alt={rev.author.name || t("common_guest", "Guest")} className="size-10 rounded-full object-cover" />
                         ) : (
                           <span className="size-10 rounded-full bg-pink-100 text-pink-700 dark:bg-pink-950/60 dark:text-pink-300 flex items-center justify-center font-medium text-sm">
-                            {getInitials(rev.author.name || "Guest")}
+                            {getInitials(rev.author.name || t("common_guest", "Guest"))}
                           </span>
                         )}
                         <div>
-                          <h4 className="text-sm font-medium text-[#1f1f1f] dark:text-white leading-tight">{rev.author.name || "Guest"}</h4>
+                          <h4 className="text-sm font-medium text-[#1f1f1f] dark:text-white leading-tight">{rev.author.name || t("common_guest", "Guest")}</h4>
                           <p className="text-xs text-[#727272] mt-0.5">{"★".repeat(rev.rating)} · {formatReviewDate(rev.createdAt)}</p>
                         </div>
                       </div>
                       <p className="mt-3.5 text-sm text-[#1f1f1f] dark:text-zinc-300 leading-relaxed line-clamp-4">
-                        {rev.comment || "No written review."}
+                        {rev.comment || t("host_about_no_written_review", "No written review.")}
                       </p>
                     </div>
                   </div>
@@ -852,7 +852,7 @@ export function HostAboutHostView({
             <div className="border-b border-zinc-200 dark:border-zinc-800" />
             <div className="space-y-4">
               <h2 className="text-xl font-medium text-[#1f1f1f] dark:text-white">
-                Ask {hostName} about
+                {t("host_about_ask_about", { name: hostName }, `Ask ${hostName} about`)}
               </h2>
 
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-y-4 gap-x-6 pt-1">
@@ -876,13 +876,13 @@ export function HostAboutHostView({
             <div className="space-y-4">
               <div className="flex items-center justify-between">
                 <h2 className="text-xl font-medium text-[#1f1f1f] dark:text-white">
-                  {hostName}&apos;s listings
+                  {t("host_about_listings_heading", { name: hostName }, `${hostName}'s listings`)}
                 </h2>
                 {/* Carousel Arrows */}
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
-                    aria-label="Previous listings"
+                    aria-label={t("host_about_prev_listings_aria", "Previous listings")}
                     onClick={() => scrollListings("left")}
                     className="size-8 rounded-full border border-[#727272] bg-white flex items-center justify-center text-[#727272] hover:text-white hover:bg-[#1f1f1f] dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300 transition-colors duration-300 cursor-pointer select-none"
                   >
@@ -890,7 +890,7 @@ export function HostAboutHostView({
                   </button>
                   <button
                     type="button"
-                    aria-label="Next listings"
+                    aria-label={t("host_about_next_listings_aria", "Next listings")}
                     onClick={() => scrollListings("right")}
                     className="size-8 rounded-full border border-[#727272] bg-white flex items-center justify-center text-[#727272] hover:text-white hover:bg-[#1f1f1f] dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300 transition-colors duration-300 cursor-pointer select-none"
                   >
@@ -1174,7 +1174,7 @@ export function HostAboutHostView({
                 <button
                   type="button"
                   onClick={() => setModalType(null)}
-                  aria-label="Close dialog"
+                  aria-label={t("common_close_dialog", "Close dialog")}
                   className="size-8 rounded-full hover:bg-zinc-100 dark:hover:bg-zinc-800 flex items-center justify-center transition-colors cursor-pointer -mr-2 text-zinc-700 dark:text-zinc-300"
                 >
                   <CloseIcon className="size-4" />
@@ -1238,7 +1238,7 @@ export function HostAboutHostView({
                 <button
                   type="button"
                   onClick={() => setModalType(null)}
-                  aria-label="Close dialog"
+                  aria-label={t("common_close_dialog", "Close dialog")}
                   className="size-8 rounded-full hover:bg-zinc-100 dark:hover:bg-zinc-800 flex items-center justify-center transition-colors cursor-pointer -mr-2 text-zinc-700 dark:text-zinc-300"
                 >
                   <CloseIcon className="size-4" />

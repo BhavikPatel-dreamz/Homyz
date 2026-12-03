@@ -1,5 +1,8 @@
+"use client";
+
 import React from "react";
 import Link from "next/link";
+import { useLanguage } from "@/lib/i18n/language-context";
 import { AlertTriangleIcon } from "./icons";
 
 export interface SettingsErrorStateProps {
@@ -11,12 +14,21 @@ export interface SettingsErrorStateProps {
 }
 
 export function SettingsErrorState({
-  title = "Unable to load settings",
-  message = "An error occurred while loading this section. Please try again or return to settings.",
+  title,
+  message,
   onRetry,
   backHref = "/host/account-settings",
   className = "",
 }: SettingsErrorStateProps) {
+  const { t } = useLanguage();
+  const resolvedTitle = title || t("host_settings_err_default_title", "Unable to load settings");
+  const resolvedMessage =
+    message ||
+    t(
+      "host_settings_err_default_message",
+      "An error occurred while loading this section. Please try again or return to settings.",
+    );
+
   return (
     <div
       role="alert"
@@ -26,10 +38,10 @@ export function SettingsErrorState({
         <AlertTriangleIcon size={24} />
       </div>
       <h3 className="mt-4 text-base font-medium text-rose-950 sm:text-lg">
-        {title}
+        {resolvedTitle}
       </h3>
       <p className="mx-auto mt-1.5 max-w-md text-xs sm:text-sm text-rose-800 leading-relaxed">
-        {message}
+        {resolvedMessage}
       </p>
 
       <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
@@ -39,7 +51,7 @@ export function SettingsErrorState({
             onClick={onRetry}
             className="rounded-full bg-rose-900 px-5 py-2.5 text-xs sm:text-sm font-medium text-white hover:bg-rose-950 transition-colors"
           >
-            Try again
+            {t("host_today_error_try_again", "Try again")}
           </button>
         )}
         {backHref && (
@@ -47,7 +59,7 @@ export function SettingsErrorState({
             href={backHref}
             className="rounded-full border border-rose-300 bg-white px-5 py-2.5 text-xs sm:text-sm font-medium text-rose-900 hover:bg-rose-50 transition-colors"
           >
-            Return to settings
+            {t("host_settings_err_return_btn", "Return to settings")}
           </Link>
         )}
       </div>

@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useRef, useCallback } from "react";
+import { useLanguage } from "@/lib/i18n/language-context";
 import {
   searchAddressAutocomplete,
   type StructuredAddress,
@@ -21,12 +22,14 @@ export function AddressAutocomplete({
   value,
   onChange,
   onSelect,
-  placeholder = "Search for a street address, landmark, or city...",
+  placeholder,
   disabled = false,
   className = "",
   inputClassName = "",
   onClear,
 }: AddressAutocompleteProps) {
+  const { t } = useLanguage();
+  const resolvedPlaceholder = placeholder ?? t("ui_address_placeholder", "Search for a street address, landmark, or city...");
   const [isOpen, setIsOpen] = useState(false);
   const [suggestions, setSuggestions] = useState<StructuredAddress[]>([]);
   const [isLoading, setIsLoading] = useState(false);
@@ -197,7 +200,7 @@ export function AddressAutocomplete({
             if (suggestions.length > 0) setIsOpen(true);
           }}
           onKeyDown={handleKeyDown}
-          placeholder={placeholder}
+          placeholder={resolvedPlaceholder}
           disabled={disabled}
           role="combobox"
           aria-expanded={isOpen}
@@ -217,7 +220,7 @@ export function AddressAutocomplete({
           {isLoading && (
             <span
               className="w-4 h-4 rounded-full border-2 border-amber-500 border-t-transparent animate-spin shrink-0"
-              aria-label="Searching locations..."
+              aria-label={t("ui_address_searching_aria", "Searching locations...")}
             />
           )}
 
@@ -226,8 +229,8 @@ export function AddressAutocomplete({
               type="button"
               onClick={handleClear}
               className="w-5 h-5 flex items-center justify-center rounded-full text-[#727272] hover:text-zinc-700 dark:hover:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-700 transition-colors cursor-pointer"
-              title="Clear search"
-              aria-label="Clear location search"
+              title={t("home_clear_search", "Clear search")}
+              aria-label={t("ui_address_clear_aria", "Clear location search")}
             >
               <svg
                 className="w-3.5 h-3.5"
@@ -319,8 +322,7 @@ export function AddressAutocomplete({
           ) : (
             !isLoading && (
               <div className="px-3 py-4 text-center text-xs text-[#727272] dark:text-[#727272]">
-                No matching locations found. Try searching by city, district, or
-                coordinates.
+                {t("ui_address_no_matches", "No matching locations found. Try searching by city, district, or coordinates.")}
               </div>
             )
           )}

@@ -36,13 +36,13 @@ export const initialDatePreferences: DatePreferences = {
   months: [],
 };
 
-export function formatShortDate(dateStr?: string | null): string {
+export function formatShortDate(dateStr?: string | null, locale = "en-US"): string {
   if (!dateStr) return "";
   const parts = dateStr.split("-");
   if (parts.length === 3) {
     const d = new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10));
     if (!isNaN(d.getTime())) {
-      return d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+      return d.toLocaleDateString(locale, { month: "short", day: "numeric" });
     }
   }
   return dateStr;
@@ -145,7 +145,8 @@ function HeaderSearchInnerProvider({ children }: { children: ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
+  const locale = language === "ar" ? "ar-EG" : language === "hi" ? "hi-IN" : language || "en-US";
 
   // Extract initial parameters from URL
   const urlDestination =
@@ -443,7 +444,7 @@ function HeaderSearchInnerProvider({ children }: { children: ReactNode }) {
             if (res.ok) {
               const response = await res.json();
               const data = response.data || response;
-              const locName = data.city || data.name || "Current Location";
+              const locName = data.city || data.name || t("header_current_location", "Current Location");
               setDestination(locName);
               setSelectedLocation({
                 name: locName,
@@ -465,7 +466,7 @@ function HeaderSearchInnerProvider({ children }: { children: ReactNode }) {
               setActiveField("when");
             }
           } catch {
-            setDestination("Current Location");
+            setDestination(t("header_current_location", "Current Location"));
             setActiveField("when");
           } finally {
             isLocatingRef.current = false;
@@ -481,7 +482,7 @@ function HeaderSearchInnerProvider({ children }: { children: ReactNode }) {
         { timeout: 8000, maximumAge: 60000 }
       );
     });
-  }, []);
+  }, [t]);
 
   // Compute total guests
   const totalGuests = guests.adults + guests.children;
@@ -490,7 +491,7 @@ function HeaderSearchInnerProvider({ children }: { children: ReactNode }) {
   const compactDestination = useMemo(() => {
     const dest = destination.trim() || urlDestination;
     if (dest) {
-      return `Homes in ${dest}`;
+      return t("home_section_homes_in", { location: dest }, "Homes in {location}");
     }
     return t("header_search_anywhere") || "Anywhere";
   }, [destination, urlDestination, t]);
@@ -499,13 +500,13 @@ function HeaderSearchInnerProvider({ children }: { children: ReactNode }) {
     const inDate = checkIn || urlCheckIn;
     const outDate = checkOut || urlCheckOut;
     if (inDate && outDate) {
-      return `${formatShortDate(inDate)} - ${formatShortDate(outDate)}`;
+      return `${formatShortDate(inDate, locale)} - ${formatShortDate(outDate, locale)}`;
     }
     if (inDate) {
-      return `From ${formatShortDate(inDate)}`;
+      return t("header_from_date", { date: formatShortDate(inDate, locale) }, "From {date}");
     }
     return t("home_when_anytime", "Anytime");
-  }, [checkIn, checkOut, urlCheckIn, urlCheckOut, t]);
+  }, [checkIn, checkOut, urlCheckIn, urlCheckOut, locale, t]);
 
   const compactGuests = useMemo(() => {
     const total = (guests.adults || urlAdults || 0) + (guests.children || urlChildren || 0);
@@ -514,8 +515,8 @@ function HeaderSearchInnerProvider({ children }: { children: ReactNode }) {
       const parts: string[] = [
         `${count} ${count === 1 ? t("header_search_who_single", "guest") : t("header_search_who_plural", "guests")}`,
       ];
-      if (guests.infants > 0) parts.push(`${guests.infants} inf`);
-      if (guests.pets > 0) parts.push(`${guests.pets} pet`);
+      if (guests.infants > 0) parts.push(`${guests.infants} ${t("header_guest_inf_short", "inf")}`);
+      if (guests.pets > 0) parts.push(`${guests.pets} ${t("header_guest_pet_short", "pet")}`);
       return parts.join(", ");
     }
     return t("home_search_add_guests", "Add guests");

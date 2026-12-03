@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useRef, useEffect, useMemo } from "react";
+import { useLanguage, type TranslationKey } from "@/lib/i18n/language-context";
 import { ModalOverlay } from "@/components/ui/modal-overlay";
 import type { TimeframeGranularity } from "@/lib/dashboard/reporting-filter";
 
@@ -24,21 +25,60 @@ interface DatePeriodPickerProps {
   align?: "left" | "right";
 }
 
-const MONTHS_FULL = [
-  "January", "February", "March", "April", "May", "June",
-  "July", "August", "September", "October", "November", "December"
+const MONTHS_FULL_KEYS: ReadonlyArray<{ key: TranslationKey; fallback: string }> = [
+  { key: "host_reporting_month_full_1", fallback: "January" },
+  { key: "host_reporting_month_full_2", fallback: "February" },
+  { key: "host_reporting_month_full_3", fallback: "March" },
+  { key: "host_reporting_month_full_4", fallback: "April" },
+  { key: "host_reporting_month_full_5", fallback: "May" },
+  { key: "host_reporting_month_full_6", fallback: "June" },
+  { key: "host_reporting_month_full_7", fallback: "July" },
+  { key: "host_reporting_month_full_8", fallback: "August" },
+  { key: "host_reporting_month_full_9", fallback: "September" },
+  { key: "host_reporting_month_full_10", fallback: "October" },
+  { key: "host_reporting_month_full_11", fallback: "November" },
+  { key: "host_reporting_month_full_12", fallback: "December" },
 ];
 
-const MONTHS_SHORT = [
-  "Jan", "Feb", "Mar", "Apr", "May", "Jun",
-  "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"
+const MONTHS_SHORT_KEYS: ReadonlyArray<{ key: TranslationKey; fallback: string }> = [
+  { key: "host_reporting_month_short_1", fallback: "Jan" },
+  { key: "host_reporting_month_short_2", fallback: "Feb" },
+  { key: "host_reporting_month_short_3", fallback: "Mar" },
+  { key: "host_reporting_month_short_4", fallback: "Apr" },
+  { key: "host_reporting_month_short_5", fallback: "May" },
+  { key: "host_reporting_month_short_6", fallback: "Jun" },
+  { key: "host_reporting_month_short_7", fallback: "Jul" },
+  { key: "host_reporting_month_short_8", fallback: "Aug" },
+  { key: "host_reporting_month_short_9", fallback: "Sep" },
+  { key: "host_reporting_month_short_10", fallback: "Oct" },
+  { key: "host_reporting_month_short_11", fallback: "Nov" },
+  { key: "host_reporting_month_short_12", fallback: "Dec" },
 ];
 
-const QUARTERS = [
-  { q: 1, label: "Q1", range: "Jan – Mar" },
-  { q: 2, label: "Q2", range: "Apr – Jun" },
-  { q: 3, label: "Q3", range: "Jul – Sep" },
-  { q: 4, label: "Q4", range: "Oct – Dec" },
+const QUARTERS: ReadonlyArray<{ q: number; labelKey: TranslationKey; labelFallback: string; rangeKey: TranslationKey; rangeFallback: string }> = [
+  { q: 1, labelKey: "host_reporting_q1_label", labelFallback: "Q1", rangeKey: "host_reporting_q1_range", rangeFallback: "Jan – Mar" },
+  { q: 2, labelKey: "host_reporting_q2_label", labelFallback: "Q2", rangeKey: "host_reporting_q2_range", rangeFallback: "Apr – Jun" },
+  { q: 3, labelKey: "host_reporting_q3_label", labelFallback: "Q3", rangeKey: "host_reporting_q3_range", rangeFallback: "Jul – Sep" },
+  { q: 4, labelKey: "host_reporting_q4_label", labelFallback: "Q4", rangeKey: "host_reporting_q4_range", rangeFallback: "Oct – Dec" },
+];
+
+const TIMEFRAME_TABS: ReadonlyArray<{ id: TimeframeGranularity; key: TranslationKey; fallback: string }> = [
+  { id: "daily", key: "host_reporting_tf_daily", fallback: "Daily" },
+  { id: "weekly", key: "host_reporting_tf_weekly", fallback: "Weekly" },
+  { id: "monthly", key: "host_reporting_tf_monthly", fallback: "Monthly" },
+  { id: "quarterly", key: "host_reporting_tf_quarterly", fallback: "Quarterly" },
+  { id: "yearly", key: "host_reporting_tf_yearly", fallback: "Yearly" },
+  { id: "custom", key: "host_reporting_tf_custom", fallback: "Custom" },
+];
+
+const WEEKDAY_HEADERS: ReadonlyArray<{ key: TranslationKey; fallback: string }> = [
+  { key: "host_reporting_day_mo", fallback: "Mo" },
+  { key: "host_reporting_day_tu", fallback: "Tu" },
+  { key: "host_reporting_day_we", fallback: "We" },
+  { key: "host_reporting_day_th", fallback: "Th" },
+  { key: "host_reporting_day_fr", fallback: "Fr" },
+  { key: "host_reporting_day_sa", fallback: "Sa" },
+  { key: "host_reporting_day_su", fallback: "Su" },
 ];
 
 export function DatePeriodPicker({
@@ -49,6 +89,7 @@ export function DatePeriodPicker({
   className = "",
   align = "right",
 }: DatePeriodPickerProps) {
+  const { t } = useLanguage();
   const [isOpen, setIsOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
   const popoverAlignClass = align === "left" ? "left-0 sm:left-0 sm:right-auto" : "right-0 sm:right-0 sm:left-auto";
@@ -199,11 +240,11 @@ export function DatePeriodPicker({
       onChange({ timeframe: "yearly", year: selectedYear });
     } else if (activeTab === "custom") {
       if (!customStart || !customEnd) {
-        setCustomError("Please select both start and end dates.");
+        setCustomError(t("host_reporting_err_both_dates", "Please select both start and end dates."));
         return;
       }
       if (customStart > customEnd) {
-        setCustomError("Start date cannot be after end date.");
+        setCustomError(t("host_reporting_err_date_order", "Start date cannot be after end date."));
         return;
       }
       onChange({ timeframe: "custom", startDate: customStart, endDate: customEnd });
@@ -211,18 +252,27 @@ export function DatePeriodPicker({
     setIsOpen(false);
   };
 
+  const monthMeta = MONTHS_FULL_KEYS[(value.month || curMonth) - 1];
   const labelText = displayLabel || (
     value.timeframe === "daily"
-      ? `Daily: ${value.date || curDayStr}`
+      ? t("host_reporting_label_daily", { date: value.date || curDayStr }, "Daily: {date}")
       : value.timeframe === "weekly"
-        ? `Weekly: ${value.weekStart || value.date || "Selected week"}`
+        ? t(
+            "host_reporting_label_weekly",
+            { week: value.weekStart || value.date || t("host_reporting_selected_week", "Selected week") },
+            "Weekly: {week}",
+          )
         : value.timeframe === "quarterly"
-          ? `Q${value.quarter || Math.ceil(curMonth / 3)} ${value.year || curYear}`
+          ? t(
+              "host_reporting_label_quarter",
+              { quarter: value.quarter || Math.ceil(curMonth / 3), year: value.year || curYear },
+              "Q{quarter} {year}",
+            )
           : value.timeframe === "yearly"
             ? `${value.year || curYear}`
             : value.timeframe === "custom" && value.startDate && value.endDate
               ? `${value.startDate} – ${value.endDate}`
-              : `${MONTHS_FULL[(value.month || curMonth) - 1]} ${value.year || curYear}`
+              : `${t(monthMeta.key, monthMeta.fallback)} ${value.year || curYear}`
   );
 
   return (
@@ -239,7 +289,8 @@ export function DatePeriodPicker({
         type="button"
         disabled={disabled}
         onClick={() => stepPeriod(-1)}
-        title="Previous period"
+        title={t("host_reporting_prev_period", "Previous period")}
+        aria-label={t("host_reporting_prev_period", "Previous period")}
         className="flex h-full w-9 sm:w-10 shrink-0 items-center justify-center rounded-l-full text-[#727272] transition-colors hover:bg-[#F3F4F5] hover:text-[#1F1F1F] focus:outline-hidden disabled:opacity-50 cursor-pointer"
       >
         <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
@@ -278,7 +329,8 @@ export function DatePeriodPicker({
         type="button"
         disabled={disabled}
         onClick={() => stepPeriod(1)}
-        title="Next period"
+        title={t("host_reporting_next_period", "Next period")}
+        aria-label={t("host_reporting_next_period", "Next period")}
         className="flex h-full w-9 sm:w-10 shrink-0 items-center justify-center rounded-r-full text-[#727272] transition-colors hover:bg-[#F3F4F5] hover:text-[#1F1F1F] focus:outline-hidden disabled:opacity-50 cursor-pointer"
       >
         <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
@@ -293,18 +345,18 @@ export function DatePeriodPicker({
         >
           {/* Timeframe Granularity Tabs */}
           <div className="grid grid-cols-6 gap-1 rounded-full bg-[#F3F4F5] p-1 text-[11px] font-medium text-[#727272]">
-            {(["daily", "weekly", "monthly", "quarterly", "yearly", "custom"] as TimeframeGranularity[]).map((tf) => (
+            {TIMEFRAME_TABS.map((tf) => (
               <button
-                key={tf}
+                key={tf.id}
                 type="button"
-                onClick={() => setActiveTab(tf)}
-                className={`capitalize rounded-full transition-all cursor-pointer ${
-                  activeTab === tf
+                onClick={() => setActiveTab(tf.id)}
+                className={`rounded-full transition-all cursor-pointer ${
+                  activeTab === tf.id
                     ? "bg-[#1F1F1F] font-medium text-white shadow-2xs"
                     : "hover:text-[#1F1F1F]"
                 }`}
               >
-                {tf}
+                {t(tf.key, tf.fallback)}
               </button>
             ))}
           </div>
@@ -317,6 +369,7 @@ export function DatePeriodPicker({
                   <div className="flex items-center gap-1 font-medium text-xs text-[#1F1F1F]">
                     <button
                       type="button"
+                      aria-label={t("host_reporting_prev_month_aria", "Previous month")}
                       onClick={() => {
                         if (calendarViewMonth === 0) {
                           setCalendarViewMonth(11);
@@ -332,10 +385,11 @@ export function DatePeriodPicker({
                       </svg>
                     </button>
                     <span>
-                      {MONTHS_FULL[calendarViewMonth]} {calendarViewYear}
+                      {t(MONTHS_FULL_KEYS[calendarViewMonth].key, MONTHS_FULL_KEYS[calendarViewMonth].fallback)} {calendarViewYear}
                     </span>
                     <button
                       type="button"
+                      aria-label={t("host_reporting_next_month_aria", "Next month")}
                       onClick={() => {
                         if (calendarViewMonth === 11) {
                           setCalendarViewMonth(0);
@@ -360,19 +414,15 @@ export function DatePeriodPicker({
                     }}
                     className="text-[11px] font-medium text-[#1F1F1F] hover:underline cursor-pointer"
                   >
-                    Today
+                    {t("host_calendar_today", "Today")}
                   </button>
                 </div>
 
                 {/* Day headers */}
                 <div className="grid grid-cols-7 text-center text-[10px] font-medium text-[#727272]">
-                  <span>Mo</span>
-                  <span>Tu</span>
-                  <span>We</span>
-                  <span>Th</span>
-                  <span>Fr</span>
-                  <span>Sa</span>
-                  <span>Su</span>
+                  {WEEKDAY_HEADERS.map((wd) => (
+                    <span key={wd.key}>{t(wd.key, wd.fallback)}</span>
+                  ))}
                 </div>
 
                 {/* Day cells */}
@@ -402,8 +452,8 @@ export function DatePeriodPicker({
                 </div>
                 <p className="mt-3 text-[11px] text-[#727272] text-center">
                   {activeTab === "daily"
-                    ? `Selected: ${selectedDate}`
-                    : `Week containing: ${selectedDate}`}
+                    ? t("host_reporting_selected_date", { date: selectedDate }, "Selected: {date}")
+                    : t("host_reporting_week_containing", { date: selectedDate }, "Week containing: {date}")}
                 </p>
               </div>
             )}
@@ -412,10 +462,13 @@ export function DatePeriodPicker({
             {activeTab === "monthly" && (
               <div>
                 <div className="flex items-center justify-between pb-3">
-                  <span className="text-sm font-medium text-[#1f1f1f]">Select Month</span>
+                  <span className="text-sm font-medium text-[#1f1f1f]">
+                    {t("host_reporting_select_month", "Select Month")}
+                  </span>
                   <div className="flex items-center gap-2">
                     <button
                       type="button"
+                      aria-label={t("host_reporting_prev_year_aria", "Previous year")}
                       onClick={() => setSelectedYear((y) => y - 1)}
                       className="rounded-lg p-1 text-[#727272] hover:bg-zinc-100 cursor-pointer"
                     >
@@ -426,6 +479,7 @@ export function DatePeriodPicker({
                     <span className="text-xs font-medium text-[#1F1F1F]">{selectedYear}</span>
                     <button
                       type="button"
+                      aria-label={t("host_reporting_next_year_aria", "Next year")}
                       onClick={() => setSelectedYear((y) => y + 1)}
                       className="rounded-lg p-1 text-[#727272] hover:bg-zinc-100 cursor-pointer"
                     >
@@ -437,13 +491,13 @@ export function DatePeriodPicker({
                 </div>
 
                 <div className="grid grid-cols-3 gap-2">
-                  {MONTHS_SHORT.map((mName, idx) => {
+                  {MONTHS_SHORT_KEYS.map((mMeta, idx) => {
                     const mNum = idx + 1;
                     const isSelected = selectedMonth === mNum;
                     const isCurrent = curMonth === mNum && curYear === selectedYear;
                     return (
                       <button
-                        key={mName}
+                        key={mMeta.key}
                         type="button"
                         onClick={() => setSelectedMonth(mNum)}
                         className={`rounded-lg py-2 text-xs font-medium transition-all cursor-pointer ${
@@ -454,7 +508,7 @@ export function DatePeriodPicker({
                             : "border border-[#EDEDED] bg-[#F3F4F5] hover:border-[#FCDF9C] text-[#3F3F3F] hover:bg-[#FCDF9C]"
                         }`}
                       >
-                        {mName}
+                        {t(mMeta.key, mMeta.fallback)}
                       </button>
                     );
                   })}
@@ -466,10 +520,13 @@ export function DatePeriodPicker({
             {activeTab === "quarterly" && (
               <div>
                 <div className="flex items-center justify-between pb-3">
-                  <span className="text-xs font-medium text-[#727272] uppercase tracking-wider">Select Quarter</span>
+                  <span className="text-xs font-medium text-[#727272] uppercase tracking-wider">
+                    {t("host_reporting_select_quarter", "Select Quarter")}
+                  </span>
                   <div className="flex items-center gap-2">
                     <button
                       type="button"
+                      aria-label={t("host_reporting_prev_year_aria", "Previous year")}
                       onClick={() => setSelectedYear((y) => y - 1)}
                       className="rounded-lg p-1 text-[#727272] hover:bg-zinc-100 cursor-pointer"
                     >
@@ -480,6 +537,7 @@ export function DatePeriodPicker({
                     <span className="text-xs font-medium text-[#1F1F1F]">{selectedYear}</span>
                     <button
                       type="button"
+                      aria-label={t("host_reporting_next_year_aria", "Next year")}
                       onClick={() => setSelectedYear((y) => y + 1)}
                       className="rounded-lg p-1 text-[#727272] hover:bg-zinc-100 cursor-pointer"
                     >
@@ -505,10 +563,10 @@ export function DatePeriodPicker({
                         }`}
                       >
                         <p className={`text-base font-medium ${isSelected ? "text-white" : "text-[#1F1F1F]"}`}>
-                          {q.label}
+                          {t(q.labelKey, q.labelFallback)}
                         </p>
                         <p className={`text-[11px] ${isSelected ? "text-zinc-300" : "text-[#727272]"}`}>
-                          {q.range}
+                          {t(q.rangeKey, q.rangeFallback)}
                         </p>
                       </button>
                     );
@@ -520,7 +578,9 @@ export function DatePeriodPicker({
             {/* 4. YEARLY VIEW */}
             {activeTab === "yearly" && (
               <div>
-                <p className="pb-3 text-xs font-medium text-[#727272] uppercase tracking-wider">Select Year</p>
+                <p className="pb-3 text-xs font-medium text-[#727272] uppercase tracking-wider">
+                  {t("host_reporting_select_year", "Select Year")}
+                </p>
                 <div className="grid grid-cols-3 gap-2.5">
                   {[curYear - 3, curYear - 2, curYear - 1, curYear, curYear + 1, curYear + 2].map((yr) => {
                     const isSelected = selectedYear === yr;
@@ -548,10 +608,14 @@ export function DatePeriodPicker({
             {/* 5. CUSTOM RANGE VIEW */}
             {activeTab === "custom" && (
               <div className="space-y-3">
-                <p className="text-xs font-medium text-[#727272] uppercase tracking-wider">Custom Date Range</p>
+                <p className="text-xs font-medium text-[#727272] uppercase tracking-wider">
+                  {t("host_reporting_custom_range_heading", "Custom Date Range")}
+                </p>
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="text-[11px] font-medium text-[#727272]">Start Date</label>
+                    <label className="text-[11px] font-medium text-[#727272]">
+                      {t("host_report_start_date", "Start Date")}
+                    </label>
                     <input
                       type="date"
                       value={customStart}
@@ -563,7 +627,9 @@ export function DatePeriodPicker({
                     />
                   </div>
                   <div>
-                    <label className="text-[11px] font-medium text-[#727272]">End Date</label>
+                    <label className="text-[11px] font-medium text-[#727272]">
+                      {t("host_report_end_date", "End Date")}
+                    </label>
                     <input
                       type="date"
                       value={customEnd}
@@ -592,14 +658,14 @@ export function DatePeriodPicker({
               onClick={() => setIsOpen(false)}
               className="text-sm font-medium text-[#727272] hover:text-[#1F1F1F] cursor-pointer underline underline-offset-2"
             >
-              Cancel
+              {t("host_earnings_btn_cancel", "Cancel")}
             </button>
             <button
               type="button"
               onClick={handleApply}
               className="rounded-full bg-[#FCDF9C] px-5 py-2 text-sm font-medium hover:text-white hover:bg-[#1f1f1f] text-[#1F1F1F] transition-all cursor-pointer"
             >
-              Apply Filter
+              {t("host_reporting_apply_filter", "Apply Filter")}
             </button>
           </div>
         </div>
@@ -616,9 +682,12 @@ export function DatePeriodPicker({
             className="fixed inset-x-0 bottom-0 z-50 flex max-h-[85vh] flex-col rounded-t-3xl border-t border-[#E5E5E5] bg-white p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-2xl animate-in slide-in-from-bottom"
           >
             <div className="flex items-center justify-between pb-3">
-              <h3 className="text-base font-medium text-[#1F1F1F]">Reporting period</h3>
+              <h3 className="text-base font-medium text-[#1F1F1F]">
+                {t("host_report_label_period", "Reporting period")}
+              </h3>
               <button
                 type="button"
+                aria-label={t("host_earnings_btn_close", "Close")}
                 onClick={() => setIsOpen(false)}
                 className="flex h-8 w-8 items-center justify-center rounded-full text-[#727272] hover:bg-[#F3F4F5] hover:text-[#1F1F1F] transition-colors cursor-pointer"
               >
@@ -631,18 +700,18 @@ export function DatePeriodPicker({
 
             {/* Timeframe Granularity Tabs */}
             <div className="grid grid-cols-3 gap-1.5 rounded-2xl bg-[#F3F4F5] p-1.5 text-xs font-medium text-[#727272]">
-              {(["daily", "weekly", "monthly", "quarterly", "yearly", "custom"] as TimeframeGranularity[]).map((tf) => (
+              {TIMEFRAME_TABS.map((tf) => (
                 <button
-                  key={tf}
+                  key={tf.id}
                   type="button"
-                  onClick={() => setActiveTab(tf)}
-                  className={`capitalize rounded-lg py-2 transition-all cursor-pointer ${
-                    activeTab === tf
+                  onClick={() => setActiveTab(tf.id)}
+                  className={`rounded-lg py-2 transition-all cursor-pointer ${
+                    activeTab === tf.id
                       ? "bg-[#1F1F1F] font-medium text-white shadow-2xs"
                       : "hover:text-[#1F1F1F]"
                   }`}
                 >
-                  {tf}
+                  {t(tf.key, tf.fallback)}
                 </button>
               ))}
             </div>
@@ -653,7 +722,7 @@ export function DatePeriodPicker({
                 <div>
                   <div className="flex items-center justify-between pb-3">
                     <span className="text-sm font-medium text-[#1F1F1F]">
-                      {MONTHS_FULL[calendarViewMonth]} {calendarViewYear}
+                      {t(MONTHS_FULL_KEYS[calendarViewMonth].key, MONTHS_FULL_KEYS[calendarViewMonth].fallback)} {calendarViewYear}
                     </span>
                     <button
                       type="button"
@@ -664,7 +733,7 @@ export function DatePeriodPicker({
                       }}
                       className="text-xs font-medium text-[#1F1F1F] underline cursor-pointer"
                     >
-                      Today
+                      {t("host_calendar_today", "Today")}
                     </button>
                   </div>
                   <div className="grid grid-cols-7 gap-1 text-center">
@@ -693,6 +762,7 @@ export function DatePeriodPicker({
                   <div className="flex items-center justify-center gap-4 py-2 font-medium text-[#1F1F1F] text-sm">
                     <button
                       type="button"
+                      aria-label={t("host_reporting_prev_year_aria", "Previous year")}
                       onClick={() => setSelectedYear((y) => y - 1)}
                       className="flex h-7 w-7 items-center justify-center rounded-full hover:bg-[#F3F4F5] text-[#727272] hover:text-[#1F1F1F] cursor-pointer"
                     >
@@ -703,6 +773,7 @@ export function DatePeriodPicker({
                     <span className="text-sm font-medium">{selectedYear}</span>
                     <button
                       type="button"
+                      aria-label={t("host_reporting_next_year_aria", "Next year")}
                       onClick={() => setSelectedYear((y) => y + 1)}
                       className="flex h-7 w-7 items-center justify-center rounded-full hover:bg-[#F3F4F5] text-[#727272] hover:text-[#1F1F1F] cursor-pointer"
                     >
@@ -712,9 +783,9 @@ export function DatePeriodPicker({
                     </button>
                   </div>
                   <div className="grid grid-cols-3 gap-2">
-                    {MONTHS_SHORT.map((mName, idx) => (
+                    {MONTHS_SHORT_KEYS.map((mMeta, idx) => (
                       <button
-                        key={mName}
+                        key={mMeta.key}
                         type="button"
                         onClick={() => setSelectedMonth(idx + 1)}
                         className={`rounded-lg py-3 text-xs font-medium transition-all cursor-pointer ${
@@ -723,7 +794,7 @@ export function DatePeriodPicker({
                             : "border border-[#EDEDED] bg-white text-[#1F1F1F] hover:border-[#1F1F1F]"
                         }`}
                       >
-                        {mName}
+                        {t(mMeta.key, mMeta.fallback)}
                       </button>
                     ))}
                   </div>
@@ -743,8 +814,8 @@ export function DatePeriodPicker({
                           : "border border-[#EDEDED] bg-white hover:border-[#1F1F1F]"
                       }`}
                     >
-                      <p className="text-base font-medium">{q.label}</p>
-                      <p className="text-xs opacity-80">{q.range}</p>
+                      <p className="text-base font-medium">{t(q.labelKey, q.labelFallback)}</p>
+                      <p className="text-xs opacity-80">{t(q.rangeKey, q.rangeFallback)}</p>
                     </button>
                   ))}
                 </div>
@@ -772,7 +843,9 @@ export function DatePeriodPicker({
               {activeTab === "custom" && (
                 <div className="space-y-3">
                   <div>
-                    <label className="text-xs font-medium text-[#727272]">Start Date</label>
+                    <label className="text-xs font-medium text-[#727272]">
+                      {t("host_report_start_date", "Start Date")}
+                    </label>
                     <input
                       type="date"
                       value={customStart}
@@ -781,7 +854,9 @@ export function DatePeriodPicker({
                     />
                   </div>
                   <div>
-                    <label className="text-xs font-medium text-[#727272]">End Date</label>
+                    <label className="text-xs font-medium text-[#727272]">
+                      {t("host_report_end_date", "End Date")}
+                    </label>
                     <input
                       type="date"
                       value={customEnd}
@@ -802,14 +877,14 @@ export function DatePeriodPicker({
                 onClick={() => setIsOpen(false)}
                 className="text-xs font-medium hover:text-[#727272] text-[#1F1F1F] cursor-pointer underline underline-offset-2"
               >
-                Cancel
+                {t("host_earnings_btn_cancel", "Cancel")}
               </button>
               <button
                 type="button"
                 onClick={handleApply}
                 className="rounded-full bg-[#1F1F1F] px-6 py-2.5 text-sm font-medium text-white hover:bg-[#FCDF9C] hover:text-[#1F1F1F] transition-all cursor-pointer"
               >
-                Apply
+                {t("host_calendar_apply", "Apply")}
               </button>
             </div>
           </div>

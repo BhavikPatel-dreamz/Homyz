@@ -5,67 +5,78 @@
 import { useMemo, useState } from "react";
 import { ModalOverlay } from "@/components/ui/modal-overlay";
 import type { HostInvitationSummaryItem } from "@/services/campaign-eligibility.service";
+import { useLanguage } from "@/lib/i18n/language-context";
 
-export function formatCampaignDateRange(startAt: string | null, endAt: string | null): string {
+type TranslateFn = ReturnType<typeof useLanguage>["t"];
+
+export function formatCampaignDateRange(
+  startAt: string | null,
+  endAt: string | null,
+  t: TranslateFn,
+): string {
   const fmt = (val: string) => {
     const d = new Date(val);
     if (Number.isNaN(d.getTime())) return val;
     return d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
   };
   if (startAt && endAt) return `${fmt(startAt)} – ${fmt(endAt)}`;
-  if (startAt) return `Starts ${fmt(startAt)} · Ongoing`;
-  if (endAt) return `Ends ${fmt(endAt)}`;
-  return "Ongoing campaign";
+  if (startAt) return t("host_promo_starts_ongoing", { date: fmt(startAt) }, "Starts {date} · Ongoing");
+  if (endAt) return t("host_promo_ends_date", { date: fmt(endAt) }, "Ends {date}");
+  return t("host_promo_ongoing_campaign", "Ongoing campaign");
 }
 
-export function getCampaignStatusMeta(inv: HostInvitationSummaryItem): {
+export function getCampaignStatusMeta(
+  inv: HostInvitationSummaryItem,
+  t: TranslateFn,
+): {
   label: string;
   badgeClass: string;
 } {
   if (inv.effectiveStatus === "EXPIRED") {
-    return { label: "Expired", badgeClass: "bg-zinc-100 text-zinc-700 border-zinc-200" };
+    return { label: t("host_promo_status_expired", "Expired"), badgeClass: "bg-zinc-100 text-zinc-700 border-zinc-200" };
   }
   if (inv.effectiveStatus === "PAUSED") {
-    return { label: "Paused", badgeClass: "bg-amber-50 text-amber-800 border-amber-200" };
+    return { label: t("host_promo_status_paused", "Paused"), badgeClass: "bg-amber-50 text-amber-800 border-amber-200" };
   }
   if (inv.effectiveStatus === "UNPUBLISHED") {
-    return { label: "Ended", badgeClass: "bg-zinc-100 text-zinc-700 border-zinc-200" };
+    return { label: t("host_promo_status_ended", "Ended"), badgeClass: "bg-zinc-100 text-zinc-700 border-zinc-200" };
   }
   if (!inv.requiresHostAuthorization || inv.status === "NOT_REQUIRED") {
-    return { label: "Platform-funded", badgeClass: "bg-emerald-50 text-emerald-800 border-emerald-200" };
+    return { label: t("host_promo_status_platform_funded", "Platform-funded"), badgeClass: "bg-emerald-50 text-emerald-800 border-emerald-200" };
   }
   switch (inv.authorizationStatus) {
     case "RENEWAL_REQUIRED":
-      return { label: "Renewal Required", badgeClass: "bg-amber-50 text-amber-800 border-amber-200" };
+      return { label: t("host_promo_status_renewal_req", "Renewal Required"), badgeClass: "bg-amber-50 text-amber-800 border-amber-200" };
     case "PARTIALLY_ACCEPTED":
-      return { label: "Partially Accepted", badgeClass: "bg-blue-50 text-blue-800 border-blue-200" };
+      return { label: t("host_promo_status_partial", "Partially Accepted"), badgeClass: "bg-blue-50 text-blue-800 border-blue-200" };
     case "ACCEPTED":
-      return { label: "Accepted", badgeClass: "bg-emerald-50 text-emerald-800 border-emerald-200" };
+      return { label: t("host_promo_status_accepted", "Accepted"), badgeClass: "bg-emerald-50 text-emerald-800 border-emerald-200" };
     case "DECLINED":
-      return { label: "Declined", badgeClass: "bg-rose-50 text-rose-800 border-rose-200" };
+      return { label: t("host_promo_status_declined", "Declined"), badgeClass: "bg-rose-50 text-rose-800 border-rose-200" };
     case "WITHDRAWN":
-      return { label: "Withdrawn", badgeClass: "bg-zinc-100 text-zinc-700 border-zinc-200" };
+      return { label: t("host_promo_status_withdrawn", "Withdrawn"), badgeClass: "bg-zinc-100 text-zinc-700 border-zinc-200" };
     case "PENDING":
     default:
-      return { label: "Pending Invitation", badgeClass: "bg-amber-50 text-amber-800 border-amber-200" };
+      return { label: t("host_promo_status_pending_inv", "Pending Invitation"), badgeClass: "bg-amber-50 text-amber-800 border-amber-200" };
   }
 }
 
 export function getPropertyAuthBadge(
   authStatus: HostInvitationSummaryItem["eligibleProperties"][number]["authorizationStatus"],
+  t: TranslateFn,
 ): { label: string; badgeClass: string } {
   switch (authStatus) {
     case "ACCEPTED":
-      return { label: "Authorized", badgeClass: "bg-emerald-50 text-emerald-800" };
+      return { label: t("host_promo_prop_authorized", "Authorized"), badgeClass: "bg-emerald-50 text-emerald-800" };
     case "PLATFORM_FUNDED":
-      return { label: "Included", badgeClass: "bg-emerald-50 text-emerald-800" };
+      return { label: t("host_promo_prop_included", "Included"), badgeClass: "bg-emerald-50 text-emerald-800" };
     case "DECLINED":
-      return { label: "Declined", badgeClass: "bg-rose-50 text-rose-800" };
+      return { label: t("host_promo_status_declined", "Declined"), badgeClass: "bg-rose-50 text-rose-800" };
     case "WITHDRAWN":
-      return { label: "Withdrawn", badgeClass: "bg-zinc-100 text-zinc-600" };
+      return { label: t("host_promo_status_withdrawn", "Withdrawn"), badgeClass: "bg-zinc-100 text-zinc-600" };
     case "PENDING":
     default:
-      return { label: "Pending", badgeClass: "bg-amber-50 text-amber-800" };
+      return { label: t("dashboard_status_pending", "Pending"), badgeClass: "bg-amber-50 text-amber-800" };
   }
 }
 
@@ -80,9 +91,10 @@ export function CampaignDetailsModal({
   onClose,
   onOpenAllProperties,
 }: CampaignDetailsModalProps) {
+  const { t } = useLanguage();
   if (!invitation) return null;
 
-  const statusMeta = getCampaignStatusMeta(invitation);
+  const statusMeta = getCampaignStatusMeta(invitation, t);
   const { earningsPreview, financialConditions } = invitation;
 
   return (
@@ -108,13 +120,13 @@ export function CampaignDetailsModal({
             />
           ) : (
             <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-zinc-100 to-zinc-200 text-sm font-medium text-zinc-500">
-              Promotional Campaign
+              {t("host_promo_modal_banner_fallback", "Promotional Campaign")}
             </div>
           )}
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close campaign details"
+            aria-label={t("host_promo_modal_close_details_aria", "Close campaign details")}
             className="absolute right-4 top-4 flex size-9 items-center justify-center rounded-full bg-white/95 text-sm font-medium text-zinc-800 shadow-sm hover:bg-white cursor-pointer"
           >
             ✕
@@ -129,7 +141,9 @@ export function CampaignDetailsModal({
                 {statusMeta.label}
               </span>
               <span className="inline-flex items-center rounded-full bg-zinc-100 px-3 py-1 text-xs font-medium text-zinc-700">
-                {invitation.campaignType === "COUPON" ? "Coupon Campaign" : "Auto Discount"}
+                {invitation.campaignType === "COUPON"
+                  ? t("host_promo_type_coupon_campaign", "Coupon Campaign")
+                  : t("host_promo_type_auto_discount", "Auto Discount")}
               </span>
               {invitation.promotionalLabel && (
                 <span className="inline-flex items-center rounded-full bg-zinc-100 px-3 py-1 text-xs font-medium text-zinc-700">
@@ -157,69 +171,75 @@ export function CampaignDetailsModal({
           {/* Key Terms Summary */}
           <div className="grid grid-cols-1 gap-3 rounded-2xl border border-zinc-200 bg-zinc-50/70 p-4 sm:grid-cols-2">
             <div>
-              <p className="text-xs font-normal text-zinc-500">Guest Offer</p>
+              <p className="text-xs font-normal text-zinc-500">{t("host_promo_modal_guest_offer", "Guest Offer")}</p>
               <p className="mt-0.5 text-sm font-medium text-zinc-900">{invitation.discountSummary}</p>
             </div>
             <div>
-              <p className="text-xs font-normal text-zinc-500">Campaign Dates</p>
+              <p className="text-xs font-normal text-zinc-500">{t("host_promo_modal_campaign_dates", "Campaign Dates")}</p>
               <p className="mt-0.5 text-sm font-medium text-zinc-900">
-                {formatCampaignDateRange(invitation.startAt, invitation.endAt)}
+                {formatCampaignDateRange(invitation.startAt, invitation.endAt, t)}
               </p>
             </div>
             <div>
-              <p className="text-xs font-normal text-zinc-500">Funding Source</p>
+              <p className="text-xs font-normal text-zinc-500">{t("host_promo_modal_funding_source", "Funding Source")}</p>
               <p className="mt-0.5 text-sm font-medium text-zinc-900">
                 {invitation.fundingSource === "HOMYZ"
-                  ? "100% Homyz-funded"
+                  ? t("host_promo_funding_100_homyz", "100% Homyz-funded")
                   : invitation.fundingSource === "HOST"
-                  ? "100% Host-funded"
-                  : `Shared (${invitation.platformSharePercent}% Homyz · ${invitation.hostSharePercent}% Host)`}
+                  ? t("host_promo_funding_100_host", "100% Host-funded")
+                  : t(
+                      "host_promo_funding_shared_pct",
+                      { platform: invitation.platformSharePercent, host: invitation.hostSharePercent },
+                      "Shared ({platform}% Homyz · {host}% Host)",
+                    )}
               </p>
             </div>
             <div>
-              <p className="text-xs font-normal text-zinc-500">Eligible Properties</p>
+              <p className="text-xs font-normal text-zinc-500">{t("host_promo_modal_eligible_props", "Eligible Properties")}</p>
               <p className="mt-0.5 text-sm font-medium text-zinc-900">
                 {invitation.eligibleProperties.length}{" "}
-                {invitation.eligibleProperties.length === 1 ? "property" : "properties"}
+                {invitation.eligibleProperties.length === 1
+                  ? t("host_promo_property_singular", "property")
+                  : t("host_promo_property_plural", "properties")}
               </p>
             </div>
           </div>
 
           {/* Financial Conditions & Earnings Preview */}
           <div className="space-y-3 rounded-2xl border border-zinc-200 p-4">
-            <h3 className="text-sm font-medium text-zinc-900">Funding &amp; Earnings Impact</h3>
+            <h3 className="text-sm font-medium text-zinc-900">{t("host_promo_modal_funding_impact", "Funding & Earnings Impact")}</h3>
             {invitation.fundingSource === "HOMYZ" ? (
               <p className="text-sm font-normal text-emerald-800">
-                100% funded by Homyz. Your contractual earnings are protected.
+                {t("host_promo_homyz_funded_protected", "100% funded by Homyz. Your contractual earnings are protected.")}
               </p>
             ) : (
               <div className="space-y-2 text-sm font-normal text-zinc-700">
                 <div className="flex items-center justify-between">
-                  <span>Sample Accommodation Subtotal</span>
+                  <span>{t("host_promo_modal_sample_subtotal", "Sample Accommodation Subtotal")}</span>
                   <span className="font-medium text-zinc-900">
                     {earningsPreview.currency} {earningsPreview.sampleBookingAmount.toLocaleString()}
                   </span>
                 </div>
                 <div className="flex items-center justify-between">
-                  <span>Total Guest Discount ({invitation.discountSummary})</span>
+                  <span>{t("host_promo_modal_total_discount", { summary: invitation.discountSummary }, "Total Guest Discount ({summary})")}</span>
                   <span className="font-medium text-zinc-900">
                     −{earningsPreview.currency} {earningsPreview.totalDiscountAmount.toLocaleString()}
                   </span>
                 </div>
                 <div className="flex items-center justify-between">
-                  <span>Homyz Contribution ({invitation.platformSharePercent}%)</span>
+                  <span>{t("host_promo_modal_homyz_contrib", { pct: invitation.platformSharePercent }, "Homyz Contribution ({pct}%)")}</span>
                   <span className="font-medium text-emerald-700">
                     {earningsPreview.currency} {earningsPreview.homyzContributionAmount.toLocaleString()}
                   </span>
                 </div>
                 <div className="flex items-center justify-between">
-                  <span>Your Contribution ({invitation.hostSharePercent}%)</span>
+                  <span>{t("host_promo_modal_your_contrib", { pct: invitation.hostSharePercent }, "Your Contribution ({pct}%)")}</span>
                   <span className="font-medium text-zinc-900">
                     {earningsPreview.currency} {earningsPreview.hostContributionAmount.toLocaleString()}
                   </span>
                 </div>
                 <div className="flex items-center justify-between border-t border-zinc-200 pt-2">
-                  <span className="font-medium text-zinc-900">Estimated Accommodation Base</span>
+                  <span className="font-medium text-zinc-900">{t("host_promo_modal_est_base", "Estimated Accommodation Base")}</span>
                   <span className="font-medium text-zinc-900">
                     {earningsPreview.currency} {earningsPreview.estimatedNetAccommodationBase.toLocaleString()}
                   </span>
@@ -230,23 +250,23 @@ export function CampaignDetailsModal({
             <div className="flex flex-wrap gap-2 pt-2">
               {financialConditions.minStayNights && (
                 <span className="rounded-full bg-zinc-100 px-3 py-1 text-xs font-normal text-zinc-700">
-                  Min. {financialConditions.minStayNights} nights
+                  {t("host_promo_min_nights_pill", { nights: financialConditions.minStayNights }, "Min. {nights} nights")}
                 </span>
               )}
               {financialConditions.minBookingAmount && (
                 <span className="rounded-full bg-zinc-100 px-3 py-1 text-xs font-normal text-zinc-700">
-                  Min. booking {financialConditions.currency} {financialConditions.minBookingAmount.toLocaleString()}
+                  {t("host_promo_min_booking_pill", { currency: financialConditions.currency, amount: financialConditions.minBookingAmount.toLocaleString() }, "Min. booking {currency} {amount}")}
                 </span>
               )}
               {financialConditions.maxDiscountPerBooking && (
                 <span className="rounded-full bg-zinc-100 px-3 py-1 text-xs font-normal text-zinc-700">
-                  Max discount {financialConditions.currency} {financialConditions.maxDiscountPerBooking.toLocaleString()}
+                  {t("host_promo_max_discount_pill", { currency: financialConditions.currency, amount: financialConditions.maxDiscountPerBooking.toLocaleString() }, "Max discount {currency} {amount}")}
                 </span>
               )}
               <span className="rounded-full bg-zinc-100 px-3 py-1 text-xs font-normal text-zinc-700">
                 {financialConditions.allowHostDiscountCombinations
-                  ? "Can combine with your listing discounts"
-                  : "Does not stack with your listing discounts"}
+                  ? t("host_promo_can_combine", "Can combine with your listing discounts")
+                  : t("host_promo_no_stack", "Does not stack with your listing discounts")}
               </span>
             </div>
           </div>
@@ -262,14 +282,14 @@ export function CampaignDetailsModal({
             }}
             className="rounded-full border border-zinc-300 bg-white px-4 py-2 text-sm font-medium text-zinc-800 hover:bg-zinc-100 cursor-pointer"
           >
-            View All {invitation.eligibleProperties.length} Properties
+            {t("host_promo_view_all_props", { count: invitation.eligibleProperties.length }, "View All {count} Properties")}
           </button>
           <button
             type="button"
             onClick={onClose}
             className="rounded-full bg-zinc-900 px-5 py-2 text-sm font-medium text-white hover:bg-zinc-800 cursor-pointer"
           >
-            Close
+            {t("host_close", "Close")}
           </button>
         </div>
       </div>
@@ -294,6 +314,7 @@ export function AllPropertiesModal({
   onToggleSelectAll,
   onClose,
 }: AllPropertiesModalProps) {
+  const { t } = useLanguage();
   const [search, setSearch] = useState("");
 
   const filteredProperties = useMemo(() => {
@@ -332,14 +353,14 @@ export function AllPropertiesModal({
         <div className="flex items-start justify-between gap-4 border-b border-zinc-200 px-6 py-5">
           <div>
             <h2 id="all-properties-modal-title" className="text-lg font-medium text-zinc-900">
-              Participating Properties ({invitation.eligibleProperties.length})
+              {t("host_promo_modal_part_props", { count: invitation.eligibleProperties.length }, "Participating Properties ({count})")}
             </h2>
             <p className="mt-0.5 text-sm font-normal text-zinc-500">{invitation.publicHeading}</p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close properties modal"
+            aria-label={t("host_promo_modal_close_props_aria", "Close properties modal")}
             className="flex size-9 shrink-0 items-center justify-center rounded-full text-zinc-600 hover:bg-zinc-100 cursor-pointer"
           >
             ✕
@@ -351,7 +372,7 @@ export function AllPropertiesModal({
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search your properties by name or city..."
+            placeholder={t("host_promo_modal_search_props_ph", "Search your properties by name or city...")}
             className="w-full rounded-full border border-zinc-300 bg-white px-4 py-2 text-sm font-normal text-zinc-900 placeholder:text-zinc-400 focus:border-zinc-900 focus:outline-hidden sm:max-w-xs"
           />
           {canEditSelection && (
@@ -360,7 +381,9 @@ export function AllPropertiesModal({
               onClick={() => onToggleSelectAll(invitation.campaignId, allIds)}
               className="self-start text-sm font-medium text-zinc-900 underline hover:text-zinc-700 sm:self-auto cursor-pointer"
             >
-              {allSelected ? "Deselect All" : "Select All Properties"}
+              {allSelected
+                ? t("host_promo_deselect_all", "Deselect All")
+                : t("host_promo_select_all_props", "Select All Properties")}
             </button>
           )}
         </div>
@@ -368,7 +391,7 @@ export function AllPropertiesModal({
         <div className="flex-1 space-y-2.5 overflow-y-auto p-6">
           {filteredProperties.length === 0 ? (
             <p className="py-8 text-center text-sm font-normal text-zinc-500">
-              No properties match your search.
+              {t("host_promo_modal_no_match", "No properties match your search.")}
             </p>
           ) : (
             filteredProperties.map((property) => {
@@ -377,7 +400,7 @@ export function AllPropertiesModal({
                 property.authorizationStatus === "ACCEPTED";
               const isRowEditable = canEditSelection && !isAlreadyAuthorized;
               const isSelected = isAlreadyAuthorized || selectedListingIds.includes(property.id);
-              const propBadge = getPropertyAuthBadge(property.authorizationStatus);
+              const propBadge = getPropertyAuthBadge(property.authorizationStatus, t);
               return (
                 <label
                   key={property.id}
@@ -411,8 +434,8 @@ export function AllPropertiesModal({
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-medium text-zinc-900">{property.title}</p>
                     <p className="text-xs font-normal text-zinc-500">
-                      {[property.city, property.country].filter(Boolean).join(", ") || "Location unlisted"} ·{" "}
-                      {invitation.financialConditions.currency} {property.price.toLocaleString()}/night
+                      {[property.city, property.country].filter(Boolean).join(", ") || t("host_promo_location_unlisted", "Location unlisted")} ·{" "}
+                      {t("host_promo_price_per_night", { currency: invitation.financialConditions.currency, price: property.price.toLocaleString() }, "{currency} {price}/night")}
                     </p>
                   </div>
                   <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-medium ${propBadge.badgeClass}`}>
@@ -427,15 +450,15 @@ export function AllPropertiesModal({
         <div className="flex items-center justify-between border-t border-zinc-200 bg-zinc-50 px-6 py-4">
           <span className="text-sm font-normal text-zinc-600">
             {canEditSelection
-              ? `${selectedListingIds.length} of ${invitation.eligibleProperties.length} selected`
-              : `${invitation.eligibleProperties.length} ${invitation.eligibleProperties.length === 1 ? "property" : "properties"}`}
+              ? t("host_promo_selected_of_total", { selected: selectedListingIds.length, total: invitation.eligibleProperties.length }, "{selected} of {total} selected")
+              : `${invitation.eligibleProperties.length} ${invitation.eligibleProperties.length === 1 ? t("host_promo_property_singular", "property") : t("host_promo_property_plural", "properties")}`}
           </span>
           <button
             type="button"
             onClick={onClose}
             className="rounded-full bg-zinc-900 px-5 py-2 text-sm font-medium text-white hover:bg-zinc-800 cursor-pointer"
           >
-            Done
+            {t("host_promo_done", "Done")}
           </button>
         </div>
       </div>
@@ -459,6 +482,7 @@ export function ConfirmCampaignActionModal({
   onCancel,
   onConfirm,
 }: ConfirmCampaignActionModalProps) {
+  const { t } = useLanguage();
   if (!pendingAction) return null;
 
   const isDecline = pendingAction.action === "DECLINE";
@@ -466,20 +490,37 @@ export function ConfirmCampaignActionModal({
     isDecline && pendingAction.invitation.authorizationStatus === "PARTIALLY_ACCEPTED";
   const isRenewalDecline =
     isDecline && pendingAction.invitation.authorizationStatus === "RENEWAL_REQUIRED";
+  const heading = pendingAction.invitation.publicHeading;
   const title = isPartialDecline
-    ? "Decline Pending Properties?"
+    ? t("host_promo_confirm_decline_pending_title", "Decline Pending Properties?")
     : isRenewalDecline
-      ? "Decline Updated Terms?"
+      ? t("host_promo_confirm_decline_terms_title", "Decline Updated Terms?")
       : isDecline
-        ? "Decline Campaign Invitation?"
-        : "Withdraw Participation?";
+        ? t("host_promo_confirm_decline_inv_title", "Decline Campaign Invitation?")
+        : t("host_promo_confirm_withdraw_title", "Withdraw Participation?");
   const description = isPartialDecline
-    ? `Declining the newly added pending properties keeps your already authorized properties active in "${pendingAction.invitation.publicHeading}" while excluding the unapproved ones.`
+    ? t(
+        "host_promo_confirm_decline_pending_desc",
+        { heading },
+        "Declining the newly added pending properties keeps your already authorized properties active in \"{heading}\" while excluding the unapproved ones.",
+      )
     : isRenewalDecline
-      ? `Declining the updated terms for "${pendingAction.invitation.publicHeading}" removes your properties from this campaign until terms are accepted.`
+      ? t(
+          "host_promo_confirm_decline_terms_desc",
+          { heading },
+          "Declining the updated terms for \"{heading}\" removes your properties from this campaign until terms are accepted.",
+        )
       : isDecline
-        ? `Declining "${pendingAction.invitation.publicHeading}" means your properties will not participate in this promotional offer. You can still review or join later while the campaign remains open.`
-        : `Withdrawing from "${pendingAction.invitation.publicHeading}" will immediately remove your properties from future campaign discounts. Existing confirmed bookings remain unaffected.`;
+        ? t(
+            "host_promo_confirm_decline_inv_desc",
+            { heading },
+            "Declining \"{heading}\" means your properties will not participate in this promotional offer. You can still review or join later while the campaign remains open.",
+          )
+        : t(
+            "host_promo_confirm_withdraw_desc",
+            { heading },
+            "Withdrawing from \"{heading}\" will immediately remove your properties from future campaign discounts. Existing confirmed bookings remain unaffected.",
+          );
 
   return (
     <ModalOverlay
@@ -506,7 +547,7 @@ export function ConfirmCampaignActionModal({
             disabled={submitting}
             className="rounded-full border border-zinc-300 bg-white px-4 py-2 text-sm font-medium text-zinc-800 hover:bg-zinc-50 disabled:opacity-50 cursor-pointer"
           >
-            Cancel
+            {t("host_cancel", "Cancel")}
           </button>
           <button
             type="button"
@@ -516,15 +557,15 @@ export function ConfirmCampaignActionModal({
           >
             {submitting
               ? isDecline
-                ? "Declining..."
-                : "Withdrawing..."
+                ? t("host_promo_declining", "Declining...")
+                : t("host_promo_withdrawing", "Withdrawing...")
               : isPartialDecline
-              ? "Decline Pending"
+              ? t("host_promo_btn_decline_pending", "Decline Pending")
               : isRenewalDecline
-              ? "Decline Terms"
+              ? t("host_promo_btn_decline_terms", "Decline Terms")
               : isDecline
-              ? "Decline Invitation"
-              : "Withdraw Participation"}
+              ? t("host_promo_btn_decline_inv", "Decline Invitation")
+              : t("host_promo_btn_withdraw", "Withdraw Participation")}
           </button>
         </div>
       </div>

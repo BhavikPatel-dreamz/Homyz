@@ -460,7 +460,7 @@ export function TaxesManager({
           <BackButton
             onClick={() => setActiveSection("propertyType")}
             className="mb-4"
-            aria-label="Back to listing editor"
+            aria-label={t("host_taxes_back_editor_aria", "Back to listing editor")}
           />
           <div>
             <h1>{t("host_taxes_heading")}</h1>
@@ -913,7 +913,7 @@ export function TaxesManager({
                 type="button"
                 onClick={() => setLearnMoreTopic(null)}
                 className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[#727272] transition-colors hover:bg-zinc-100 hover:text-zinc-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900 focus-visible:ring-offset-2 dark:text-[#727272] dark:hover:bg-zinc-800 dark:hover:text-white dark:focus-visible:ring-zinc-100 dark:focus-visible:ring-offset-zinc-900"
-                aria-label="Close modal"
+                aria-label={t("host_close_modal_aria", "Close modal")}
               >
                 <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round">
                   <path d="M6 6l12 12M18 6 6 18" />
@@ -1011,7 +1011,7 @@ export function TaxesManager({
                 type="button"
                 onClick={() => setViewingRegistration(null)}
                 className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[#727272] transition-colors hover:bg-zinc-100 hover:text-zinc-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900 focus-visible:ring-offset-2 dark:text-[#727272] dark:hover:bg-zinc-800 dark:hover:text-white dark:focus-visible:ring-zinc-100 dark:focus-visible:ring-offset-zinc-900"
-                aria-label="Close registration details"
+                aria-label={t("host_taxes_close_reg_aria", "Close registration details")}
               >
                 <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round">
                   <path d="M6 6l12 12M18 6 6 18" />
@@ -1054,7 +1054,7 @@ export function TaxesManager({
                 type="button"
                 onClick={() => setViewingInvoiceModal(false)}
                 className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[#727272] transition-colors hover:bg-zinc-100 hover:text-zinc-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900 focus-visible:ring-offset-2 dark:text-[#727272] dark:hover:bg-zinc-800 dark:hover:text-white dark:focus-visible:ring-zinc-100 dark:focus-visible:ring-offset-zinc-900"
-                aria-label="Close tax statement"
+                aria-label={t("host_taxes_close_statement_aria", "Close tax statement")}
               >
                 <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round">
                   <path d="M6 6l12 12M18 6 6 18" />

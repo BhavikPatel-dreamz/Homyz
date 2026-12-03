@@ -346,7 +346,7 @@ function LanguageMultiSelect({
                     removeLanguage(item);
                   }}
                   className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-white/20 hover:bg-white/40 text-white transition-colors cursor-pointer"
-                  aria-label={`Remove ${displayName}`}
+                  aria-label={t("profile_info_remove_lang_aria", { name: displayName }, `Remove ${displayName}`)}
                 >
                   <svg viewBox="0 0 10 10" className="w-2.5 h-2.5" fill="none" stroke="currentColor" strokeWidth="1">
                     <path d="M2 2l6 6M8 2l-6 6" />
@@ -393,10 +393,12 @@ function LanguageMultiSelect({
           {/* Header */}
           <div className="flex items-center justify-between px-3.5 py-2 border-b border-zinc-100 bg-zinc-50/70">
             <span className="text-xs font-medium text-[#727272] uppercase tracking-wider">
-              {filtered.length} {filtered.length === 1 ? "Language" : "Languages"} Available
+              {filtered.length === 1
+                ? t("profile_info_lang_available_one", { count: filtered.length }, `${filtered.length} Language Available`)
+                : t("profile_info_lang_available_many", { count: filtered.length }, `${filtered.length} Languages Available`)}
             </span>
             <span className="text-xs text-[#727272]">
-              Press Enter to add · Esc to close
+              {t("profile_info_lang_hint", "Press Enter to add · Esc to close")}
             </span>
           </div>
 
@@ -428,11 +430,13 @@ function LanguageMultiSelect({
             {filtered.length === 0 ? (
               <div className="px-4 py-6 text-center">
                 <p className="text-sm font-medium text-zinc-600 mb-1">
-                  {query ? `No languages match "${query}"` : "All languages have been selected"}
+                  {query
+                    ? t("profile_info_lang_no_match", { query }, `No languages match "${query}"`)
+                    : t("profile_info_lang_all_selected", "All languages have been selected")}
                 </p>
                 {query && (
                   <p className="text-xs text-[#727272]">
-                    Try typing the English name or native spelling (e.g. Français, Español).
+                    {t("profile_info_lang_try_typing", "Try typing the English name or native spelling (e.g. Français, Español).")}
                   </p>
                 )}
               </div>
@@ -476,7 +480,7 @@ function LanguageMultiSelect({
           {/* Footer bar */}
           <div className="border-t border-zinc-100 bg-zinc-50/70 px-3.5 py-2 flex items-center justify-between text-xs">
             <span className="text-xs text-[#727272]">
-              {uniqueSelected.length} selected
+              {uniqueSelected.length} {t("profile_info_languages_selected", "selected")}
             </span>
             {uniqueSelected.length > 0 && (
               <button
@@ -487,7 +491,7 @@ function LanguageMultiSelect({
                 }}
                 className="text-xs hover:underline text-red-500 hover:text-red-700 font-medium transition-colors cursor-pointer"
               >
-                Clear all
+                {t("profile_info_clear_all", "Clear all")}
               </button>
             )}
           </div>
@@ -645,8 +649,8 @@ function InlineLocationSearch({
               handleClear();
             }}
             className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-zinc-100 hover:bg-zinc-200 text-[#727272] transition-colors cursor-pointer"
-            title="Clear location"
-            aria-label="Clear location"
+            title={t("profile_info_clear_location", "Clear location")}
+            aria-label={t("profile_info_clear_location", "Clear location")}
           >
             <svg viewBox="0 0 10 10" className="w-2.5 h-2.5" fill="none" stroke="currentColor" strokeWidth="1.5">
               <path d="M2 2l6 6M8 2l-6 6" />
@@ -660,10 +664,12 @@ function InlineLocationSearch({
         <div className="absolute left-0 right-0 top-full mt-1.5 z-9999 rounded-2xl bg-white border border-zinc-200 shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-100">
           <div className="flex items-center justify-between px-3.5 py-2 border-b border-zinc-100 bg-zinc-50/70">
             <span className="text-[11px] font-medium text-[#727272] uppercase tracking-wider">
-              {query.trim().length >= 2 ? "Search Results" : "Popular Destinations"}
+              {query.trim().length >= 2
+                ? t("profile_info_loc_search_results", "Search Results")
+                : t("profile_info_loc_popular_destinations", "Popular Destinations")}
             </span>
             <span className="text-xs text-[#727272]">
-              Select one to apply
+              {t("profile_info_loc_select_apply", "Select one to apply")}
             </span>
           </div>
 
@@ -678,10 +684,10 @@ function InlineLocationSearch({
           ) : suggestions.length === 0 ? (
             <div className="px-4 py-6 text-center">
               <p className="text-sm font-medium text-zinc-600 mb-1">
-                No places found for &ldquo;{query}&rdquo;
+                {t("profile_info_loc_no_places", { query }, `No places found for “${query}”`)}
               </p>
               <p className="text-xs text-[#727272]">
-                Try searching for a city, district, or country name.
+                {t("profile_info_loc_try_searching", "Try searching for a city, district, or country name.")}
               </p>
             </div>
           ) : (
@@ -736,7 +742,7 @@ function InlineLocationSearch({
 
           {/* Footer note */}
           <div className="border-t border-zinc-100 bg-zinc-50/70 px-3.5 py-1.5 text-xs text-[#727272]">
-            Click a suggestion to set your location
+            {t("profile_info_loc_click_suggestion", "Click a suggestion to set your location")}
           </div>
         </div>
       )}
@@ -942,7 +948,7 @@ export function ProfileManagementClient({
         publicProfile: nextPublicProfile,
       });
       if (!res.ok) {
-        toast.error(res.error || "Failed to update settings.");
+        toast.error(res.error || t("profile_mgmt_err_update_settings", "Failed to update settings."));
         return;
       }
       if (res.data) {
@@ -953,7 +959,7 @@ export function ProfileManagementClient({
           window.dispatchEvent(new CustomEvent("homyz:profile-updated", { detail: updated }));
         }
       }
-      toast.success("Settings updated successfully.");
+      toast.success(t("profile_mgmt_toast_settings_updated", "Settings updated successfully."));
       router.refresh();
     });
   };
@@ -996,13 +1002,13 @@ export function ProfileManagementClient({
         const res = await updateProfileAction(payload);
         if (!res.ok) {
           setSaveStatus("error");
-          toast.error(res.error || "Failed to update profile.");
+          toast.error(res.error || t("profile_mgmt_err_update_profile", "Failed to update profile."));
           return;
         }
         const updated = res.data as ProfileData;
         setProfileData(updated);
         setSaveStatus("saved");
-        toast.success("Profile changes saved successfully!");
+        toast.success(t("profile_mgmt_toast_profile_saved", "Profile changes saved successfully!"));
 
         onProfileUpdated?.(updated);
         if (typeof window !== "undefined") {
@@ -1016,7 +1022,7 @@ export function ProfileManagementClient({
         router.refresh();
       } catch (err) {
         setSaveStatus("error");
-        toast.error(err instanceof Error ? err.message : "Failed to update profile.");
+        toast.error(err instanceof Error ? err.message : t("profile_mgmt_err_update_profile", "Failed to update profile."));
       }
     });
   };
@@ -1028,7 +1034,7 @@ export function ProfileManagementClient({
     e.target.value = "";
 
     if (!ACCEPTED_AVATAR_TYPES.has(file.type) || file.size <= 0 || file.size > MAX_AVATAR_FILE_SIZE) {
-      const message = "Use a JPEG, PNG, WebP, or AVIF image up to 10 MB.";
+      const message = t("profile_mgmt_err_avatar_format", "Use a JPEG, PNG, WebP, or AVIF image up to 10 MB.");
       setAvatarUploadError(message);
       toast.error(message);
       return;
@@ -1046,7 +1052,7 @@ export function ProfileManagementClient({
         body: fd,
       });
       const data = await res.json().catch(() => null) as { error?: string; url?: string } | null;
-      if (!res.ok || !data?.url) throw new Error(data?.error || "Upload failed");
+      if (!res.ok || !data?.url) throw new Error(data?.error || t("profile_mgmt_err_upload_failed", "Upload failed"));
       setAvatarUploadStage("saving");
 
       const saveRes = await updateProfileAction({
@@ -1057,7 +1063,7 @@ export function ProfileManagementClient({
       });
 
       if (!saveRes.ok) {
-        throw new Error(saveRes.error || "Failed to save updated avatar.");
+        throw new Error(saveRes.error || t("profile_mgmt_err_save_avatar", "Failed to save updated avatar."));
       }
 
       // Do not replace the visible image until both storage and profile save
@@ -1076,10 +1082,10 @@ export function ProfileManagementClient({
         await updateSession({ user: { ...session.user, image: data.url } });
       }
 
-      toast.success("Profile image updated and saved.");
+      toast.success(t("profile_mgmt_toast_avatar_saved", "Profile image updated and saved."));
       router.refresh();
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : "Upload error";
+      const message = err instanceof Error ? err.message : t("profile_mgmt_err_upload_error", "Upload error");
       setAvatarUploadError(message);
       toast.error(message);
     } finally {
@@ -1094,7 +1100,7 @@ export function ProfileManagementClient({
           <button
             type="button"
             onClick={() => (onCancel ? onCancel() : router.back())}
-            aria-label="Go back"
+            aria-label={t("common_go_back", "Go back")}
             className="flex h-9 w-9 shrink-0 items-center justify-center self-start rounded-full border border-[#aaa] bg-[#f5f5f5] text-[#727272] transition-colors hover:bg-zinc-200 sm:hidden"
           >
             <svg
@@ -1120,7 +1126,7 @@ export function ProfileManagementClient({
             {imageUrl && imageUrl !== failedAvatarPreviewUrl ? (
               <Image
                 src={imageUrl}
-                alt="Profile photo"
+                alt={t("profile_mgmt_avatar_alt", "Profile photo")}
                 fill
                 className="object-cover"
                 sizes="(max-width: 639px) 220px, 362px"
@@ -1141,7 +1147,11 @@ export function ProfileManagementClient({
             {uploading && (
               <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 bg-black/55 px-4 text-center text-sm font-medium text-white" aria-live="polite">
                 <span className="size-7 animate-spin rounded-full border-2 border-white/35 border-t-white" aria-hidden="true" />
-                <span>{avatarUploadStage === "saving" ? "Saving your profile image…" : "Uploading your profile image…"}</span>
+                <span>
+                  {avatarUploadStage === "saving"
+                    ? t("profile_mgmt_avatar_saving", "Saving your profile image…")
+                    : t("profile_mgmt_avatar_uploading", "Uploading your profile image…")}
+                </span>
               </div>
             )}
           </div>
@@ -1151,7 +1161,7 @@ export function ProfileManagementClient({
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
                 disabled={uploading}
-                aria-label={uploading ? "Profile image upload in progress" : t("profile_mgmt_edit", "Edit")}
+                aria-label={uploading ? t("profile_mgmt_avatar_upload_in_progress", "Profile image upload in progress") : t("profile_mgmt_edit", "Edit")}
                 className={`absolute -bottom-8 left-1/2 z-10 flex h-[52px] -translate-x-1/2 cursor-pointer items-center justify-center rounded-full bg-[#FCDF9C] text-base font-normal text-[#1F1F1F] transition-transform hover:bg-[#F7D37D] disabled:cursor-wait sm:bottom-auto sm:left-auto sm:-right-12 sm:top-1/2 sm:h-24 sm:translate-x-0 sm:-translate-y-1/2 gap-3 ${uploading ? "w-[52px] sm:w-24" : "w-[110px] sm:w-24"}`}
               >
                 {uploading ? (
@@ -1673,7 +1683,7 @@ export function ProfileManagementClient({
                     onClick={() => setIsCreatingTrip(true)}
                     className="flex items-center gap-2 bg-[#FCDF9C] hover:bg-[#F3F4F5] text-[#1F1F1F] border border-transparent hover:border-[#1F1F1F] hover:text-[#1F1F1F] font-medium text-sm px-6 py-2.5 rounded-full transition-colors cursor-pointer shadow-2xs"
                   >
-                    <span>+ {(t as any)("travel_create_trip_btn", "Create Trip")}</span>
+                    <span>+ {t("travel_create_trip_btn", "Create Trip")}</span>
                   </button>
                 )}
               </div>
@@ -1693,7 +1703,7 @@ export function ProfileManagementClient({
                   : "bg-zinc-100 text-zinc-600 hover:bg-zinc-200"
               }`}
             >
-              {(t as any)("travel_photos_subtab", "Photos")} ({tripPhotos.length})
+              {t("travel_photos_subtab", "Photos")} ({tripPhotos.length})
             </button>
             <button
               type="button"
@@ -1706,7 +1716,7 @@ export function ProfileManagementClient({
                   : "bg-zinc-100 text-zinc-600 hover:bg-zinc-200"
               }`}
             >
-              {(t as any)("travel_trips_subtab", "Trips")} ({trips.length})
+              {t("travel_trips_subtab", "Trips")} ({trips.length})
             </button>
           </div>
 
@@ -1763,7 +1773,7 @@ export function ProfileManagementClient({
                       ) : (
                         <Image
                           src={photo.url}
-                          alt={photo.caption || "Trip photo"}
+                          alt={photo.caption || t("trip_photos_alt", "Trip photo")}
                           fill
                           unoptimized
                           className="object-cover transition-transform duration-300 group-hover:scale-105 cursor-pointer"
@@ -1841,7 +1851,7 @@ export function ProfileManagementClient({
                       <div className="h-4 bg-zinc-200 rounded w-1/3" />
                     </div>
                   ))}
-                  <p className="sr-only">{(t as any)("travel_trips_loading", "Loading trips")}</p>
+                  <p className="sr-only">{t("travel_trips_loading", "Loading trips")}</p>
                 </div>
               ) : trips.length === 0 ? (
                 <div className="border-2 border-dashed border-zinc-200 rounded-3xl p-12 text-center flex flex-col items-center justify-center bg-zinc-50/50">
@@ -1851,10 +1861,10 @@ export function ProfileManagementClient({
                     </svg>
                   </div>
                   <p className="text-base font-medium text-[#1F1F1F]">
-                    {(t as any)("travel_no_trips_title", "No trip albums yet")}
+                    {t("travel_no_trips_title", "No trip albums yet")}
                   </p>
                   <p className="text-xs text-zinc-500 max-w-md mt-1 mb-6 leading-relaxed">
-                    {(t as any)("travel_no_trips_subtitle", "Create trip albums to organize your best photos (up to 5 per trip) and share your adventures.")}
+                    {t("travel_no_trips_subtitle", "Create trip albums to organize your best photos (up to 5 per trip) and share your adventures.")}
                   </p>
                   {isOwner && (
                     <button
@@ -1862,7 +1872,7 @@ export function ProfileManagementClient({
                       onClick={() => setIsCreatingTrip(true)}
                       className="bg-[#FCDF9C] hover:bg-[#F3F4F5] text-[#1F1F1F] border border-transparent hover:border-[#1F1F1F] hover:text-[#1F1F1F] font-medium text-sm px-6 py-3 rounded-full transition-colors cursor-pointer shadow-2xs"
                     >
-                      {(t as any)("travel_create_first_trip_btn", "Create First Trip")}
+                      {t("travel_create_first_trip_btn", "Create First Trip")}
                     </button>
                   )}
                 </div>
@@ -1892,7 +1902,7 @@ export function ProfileManagementClient({
                               <svg className="w-8 h-8 mb-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
                               </svg>
-                              <span className="text-xs">{(t as any)("no_photos_yet", "No photos yet")}</span>
+                              <span className="text-xs">{t("no_photos_yet", "No photos yet")}</span>
                             </div>
                           )}
 
@@ -1904,7 +1914,7 @@ export function ProfileManagementClient({
                                 : "bg-black/70 text-white"
                             }`}
                           >
-                            {tripPhotosList.length}/5 photos
+                            {t("travel_trip_photos_count", { count: tripPhotosList.length }, `${tripPhotosList.length}/5 photos`)}
                           </div>
                         </div>
 
@@ -1934,9 +1944,9 @@ export function ProfileManagementClient({
                                   className={`relative w-10 h-10 rounded-lg overflow-hidden shrink-0 border ${
                                     p.id === trip.coverPhotoId ? "border-amber-500 ring-2 ring-amber-400/50" : "border-zinc-200"
                                   }`}
-                                  title={p.id === trip.coverPhotoId ? "Cover Photo" : undefined}
+                                  title={p.id === trip.coverPhotoId ? t("travel_cover_photo", "Cover Photo") : undefined}
                                 >
-                                  <Image src={p.thumbnailUrl || p.url} alt="thumbnail" fill unoptimized className="object-cover" />
+                                  <Image src={p.thumbnailUrl || p.url} alt={t("travel_thumbnail_alt", "Thumbnail")} fill unoptimized className="object-cover" />
                                 </div>
                               ))}
                             </div>
@@ -1949,7 +1959,7 @@ export function ProfileManagementClient({
                                 onClick={() => setManagingTrip(trip)}
                                 className="flex-1 text-center py-2 px-3 text-xs font-medium rounded-xl border border-zinc-300 hover:bg-zinc-50 text-zinc-800 transition-colors cursor-pointer"
                               >
-                                {(t as any)("manage_trip_btn", "Manage Trip")}
+                                {t("manage_trip_btn", "Manage Trip")}
                               </button>
                             )}
                             {isOwner && !isFull && (
@@ -1961,7 +1971,7 @@ export function ProfileManagementClient({
                                 }}
                                 className="py-2 px-3 text-xs font-medium rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 transition-colors cursor-pointer whitespace-nowrap"
                               >
-                                + {(t as any)("add_photos_btn", "Add Photo")}
+                                + {t("add_photos_btn", "Add Photo")}
                               </button>
                             )}
                           </div>
@@ -2231,11 +2241,11 @@ function MultiImageUploadModal({
 
     for (const file of files) {
       if (file.size > 10 * 1024 * 1024) {
-        toast.error(`File ${file.name} exceeds 10MB limit.`);
+        toast.error(t("trip_photos_err_file_size", { name: file.name }, `File ${file.name} exceeds 10MB limit.`));
         continue;
       }
       if (!file.type.startsWith("image/")) {
-        toast.error(`File ${file.name} is not an image.`);
+        toast.error(t("trip_photos_err_not_image", { name: file.name }, `File ${file.name} is not an image.`));
         continue;
       }
       validFiles.push(file);
@@ -2286,9 +2296,9 @@ function MultiImageUploadModal({
           body: fd,
         });
         const data = await res.json().catch(() => null);
-        if (!res.ok) throw new Error(data?.error || "Upload failed");
+        if (!res.ok) throw new Error(data?.error || t("profile_mgmt_err_upload_failed", "Upload failed"));
         const returnedUrl = data?.photo?.url || data?.url;
-        if (!returnedUrl) throw new Error("Upload did not return an image URL");
+        if (!returnedUrl) throw new Error(t("trip_photos_err_no_url", "Upload did not return an image URL"));
         uploadedUrls[index] = returnedUrl;
         setUploadProgress((current) => ({
           ...current,
@@ -2319,13 +2329,13 @@ function MultiImageUploadModal({
       }));
 
       const res = await uploadTripPhotosAction(payload);
-      if (!res.ok) throw new Error(res.error || "Save trip photos failed");
+      if (!res.ok) throw new Error(res.error || t("trip_photos_err_save_failed", "Save trip photos failed"));
 
       onUploaded(res.data as TripPhotoItem[]);
-      toast.success("Trip photos uploaded successfully!");
+      toast.success(t("trip_photos_toast_uploaded", "Trip photos uploaded successfully!"));
       onClose();
     } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : "Upload error");
+      toast.error(err instanceof Error ? err.message : t("profile_mgmt_err_upload_error", "Upload error"));
       setUploading(false);
       setUploadProgress({ completed: 0, total: 0, phase: "idle" });
     }
@@ -2393,7 +2403,7 @@ function MultiImageUploadModal({
                   >
                     <img
                       src={src}
-                      alt="Preview"
+                      alt={t("trip_photos_preview_alt", "Preview")}
                       className="w-full h-full object-cover"
                     />
                     <button
@@ -2419,8 +2429,8 @@ function MultiImageUploadModal({
               <div className="flex items-center justify-between gap-3 font-medium">
                 <span>
                   {uploadProgress.phase === "saving"
-                    ? "Saving your photos..."
-                    : `Uploading ${uploadProgress.completed} of ${uploadProgress.total} photos...`}
+                    ? t("trip_photos_saving_photos", "Saving your photos...")
+                    : t("trip_photos_uploading_progress", { completed: uploadProgress.completed, total: uploadProgress.total }, `Uploading ${uploadProgress.completed} of ${uploadProgress.total} photos...`)}
                 </span>
                 <span className="h-4 w-4 shrink-0 animate-spin rounded-full border-2 border-amber-700 border-t-transparent" />
               </div>
@@ -2536,12 +2546,12 @@ function EditTripPhotoModal({
         taggedUserIds: taggedUsers.map((user) => user.id),
       });
 
-      if (!res.ok) throw new Error(res.error || "Update photo failed");
+      if (!res.ok) throw new Error(res.error || t("trip_photos_err_update_failed", "Update photo failed"));
       onSaved(res.data as TripPhotoItem, photo.id);
-      toast.success("Photo details updated successfully!");
+      toast.success(t("trip_photos_toast_updated", "Photo details updated successfully!"));
       onClose();
     } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : "Save error");
+      toast.error(err instanceof Error ? err.message : t("trip_photos_err_save_error", "Save error"));
       setSaving(false);
     }
   };
@@ -2566,7 +2576,7 @@ function EditTripPhotoModal({
           <div className="relative w-full h-44 rounded-2xl overflow-hidden border border-zinc-200 shadow-2xs">
             <Image
               src={photo.url}
-              alt="Photo"
+              alt={t("trip_photos_photo_alt", "Photo")}
               fill
               unoptimized
               className="object-cover"
@@ -2658,12 +2668,12 @@ function DeleteTripPhotoModal({
 
     try {
       const res = await deleteTripPhotoAction(photo.id);
-      if (!res.ok) throw new Error(res.error || "Delete failed");
+      if (!res.ok) throw new Error(res.error || t("trip_photos_err_delete_failed", "Delete failed"));
       onDeleted(photo.id);
-      toast.success("Trip photo deleted successfully.");
+      toast.success(t("trip_photos_toast_deleted", "Trip photo deleted successfully."));
       onClose();
     } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : "Deletion error");
+      toast.error(err instanceof Error ? err.message : t("trip_photos_err_delete_error", "Deletion error"));
       setDeleting(false);
     }
   };
@@ -2681,7 +2691,7 @@ function DeleteTripPhotoModal({
         <div className="relative w-full h-32 rounded-2xl overflow-hidden border border-zinc-200 mb-4">
           <Image
             src={photo.url}
-            alt="Photo"
+            alt={t("trip_photos_photo_alt", "Photo")}
             fill
             unoptimized
             className="object-cover"
@@ -2744,7 +2754,7 @@ function LightboxModal({
         <div className="relative w-full h-[70vh] rounded-2xl overflow-hidden shadow-2xl">
           <Image
             src={photo.url}
-            alt="Photo"
+            alt={t("trip_photos_photo_alt", "Photo")}
             fill
             unoptimized
             className="object-contain"
@@ -2756,10 +2766,10 @@ function LightboxModal({
             {photo.location && <p className="truncate text-xs font-medium text-amber-800">📍 {photo.location}</p>}
             {photo.caption && <p className="mt-1 text-sm text-zinc-700">{photo.caption}</p>}
             {photo.taggedPeople && photo.taggedPeople.length > 0 && (
-              <div className="mt-2 flex flex-wrap gap-1.5" aria-label="People tagged in this photo">
+              <div className="mt-2 flex flex-wrap gap-1.5" aria-label={t("trip_photos_tagged_aria", "People tagged in this photo")}>
                 {photo.taggedPeople.map((person) => (
                   <span key={person.id} className="rounded-full bg-zinc-100 px-2 py-1 text-[11px] font-medium text-zinc-700">
-                    {person.name || person.handle || "Traveler"}
+                    {person.name || person.handle || t("trip_photos_default_traveler", "Traveler")}
                   </span>
                 ))}
               </div>
@@ -2768,10 +2778,10 @@ function LightboxModal({
           {isOwner && (
             <div className="flex shrink-0 gap-2">
               <button type="button" onClick={onEdit} className="rounded-full border border-zinc-300 px-4 py-2 text-sm font-medium text-zinc-800 hover:bg-zinc-100">
-                Edit photo
+                {t("trip_photos_edit_title", "Edit photo")}
               </button>
               <button type="button" onClick={onDelete} className="rounded-full border border-rose-200 px-4 py-2 text-sm font-medium text-rose-600 hover:bg-rose-50">
-                Remove image
+                {t("trip_photos_remove_img", "Remove image")}
               </button>
             </div>
           )}

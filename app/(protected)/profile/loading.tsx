@@ -11,6 +11,7 @@ import {
   InviteEarnSkeleton,
   ProfileAboutSkeleton,
 } from "@/components/dashboard/section-skeletons";
+import { useLanguage } from "@/lib/i18n/language-context";
 import { extractProfileRoute } from "@/lib/profile/tab-utils";
 
 function ReservationsSkeleton({ tab }: { tab?: string }) {
@@ -103,6 +104,7 @@ function ProfileManagementSkeleton({ subTab }: { subTab: "info" | "photos" | "pr
 }
 
 export default function Loading() {
+  const { t } = useLanguage();
   const pathname = usePathname();
   const route = extractProfileRoute({
     pathname: pathname ?? "/profile",
@@ -116,7 +118,7 @@ export default function Loading() {
 
         <main
           aria-busy="true"
-          aria-label="Loading profile content"
+          aria-label={t("profile_loading_content_aria", "Loading profile content")}
           className="order-1 flex min-w-0 flex-col lg:order-2"
         >
           {activeTab === "about_me" && <ProfileAboutSkeleton />}

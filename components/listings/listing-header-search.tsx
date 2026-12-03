@@ -59,20 +59,20 @@ interface GuestCounts {
   pets: number;
 }
 
-function formatShortDate(dateStr?: string | null): string {
+function formatShortDate(dateStr?: string | null, locale = "en"): string {
   if (!dateStr) return "";
   const parts = dateStr.split("-");
   if (parts.length === 3) {
     const d = new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10));
     if (!isNaN(d.getTime())) {
-      return d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+      return d.toLocaleDateString(locale, { month: "short", day: "numeric" });
     }
   }
   return dateStr;
 }
 
 export function ListingHeaderSearch() {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -235,14 +235,33 @@ export function ListingHeaderSearch() {
   const pillDestination = urlDestination || t("header_search_anywhere");
   const pillDates =
     urlCheckIn && urlCheckOut
-      ? `${formatShortDate(urlCheckIn)} – ${formatShortDate(urlCheckOut)}`
+      ? `${formatShortDate(urlCheckIn, language)} – ${formatShortDate(urlCheckOut, language)}`
       : urlCheckIn
-      ? `From ${formatShortDate(urlCheckIn)}`
+      ? t("listings_from_date", { date: formatShortDate(urlCheckIn, language) }, "From {date}")
       : t("header_search_any_week");
-  const pillGuests =
-    effectiveGuests > 0
-      ? `${effectiveGuests} ${effectiveGuests === 1 ? t("header_search_who") : t("header_search_who")}${guests.infants ? `, ${guests.infants} inf` : ""}${guests.pets ? `, ${guests.pets} pet` : ""}`
-      : t("header_search_who");
+  const pillGuestParts: string[] = [];
+  if (effectiveGuests > 0) {
+    pillGuestParts.push(
+      effectiveGuests === 1
+        ? t("home_guest_one", { count: effectiveGuests }, "{count} guest")
+        : t("home_guest_many", { count: effectiveGuests }, "{count} guests"),
+    );
+  }
+  if (guests.infants > 0) {
+    pillGuestParts.push(
+      guests.infants === 1
+        ? t("home_infant_one", { count: guests.infants }, "{count} infant")
+        : t("home_infant_many", { count: guests.infants }, "{count} infants"),
+    );
+  }
+  if (guests.pets > 0) {
+    pillGuestParts.push(
+      guests.pets === 1
+        ? t("home_pet_one", { count: guests.pets }, "{count} pet")
+        : t("home_pet_many", { count: guests.pets }, "{count} pets"),
+    );
+  }
+  const pillGuests = pillGuestParts.length > 0 ? pillGuestParts.join(", ") : t("header_search_who");
 
   // Select a suggestion item
   const handleSelectSuggestion = (item: SuggestionCityItem | string) => {
@@ -283,7 +302,7 @@ export function ListingHeaderSearch() {
           const res = await fetch(`/api/v1/listings/reverse-geocode?lat=${latitude}&lng=${longitude}`);
           if (res.ok) {
             const data = await res.json();
-            const locName = data.city || data.name || "Current Location";
+            const locName = data.city || data.name || t("header_search_current_location", "Current Location");
             setDestination(locName);
             setSelectedLocation({
               name: locName,
@@ -300,7 +319,7 @@ export function ListingHeaderSearch() {
             if (isMobileDrawerOpen) setMobileStep("when");
           }
         } catch {
-          setDestination("Current Location");
+          setDestination(t("header_search_current_location", "Current Location"));
         } finally {
           setIsLocating(false);
         }
@@ -473,7 +492,7 @@ export function ListingHeaderSearch() {
           disabled={value <= min}
           onClick={() => onChange(Math.max(min, value - 1))}
           className="h-8 w-8 rounded-full border border-zinc-300 flex items-center justify-center text-zinc-600 hover:border-zinc-800 hover:text-[#1F1F1F] disabled:opacity-30 disabled:hover:border-zinc-300 disabled:hover:text-zinc-600 transition-colors cursor-pointer"
-          aria-label={`Decrease ${label}`}
+          aria-label={t("header_search_decrease_aria", { label }, "Decrease {label}")}
         >
           −
         </button>
@@ -483,7 +502,7 @@ export function ListingHeaderSearch() {
           disabled={value >= max}
           onClick={() => onChange(Math.min(max, value + 1))}
           className="h-8 w-8 rounded-full border border-zinc-300 flex items-center justify-center text-zinc-600 hover:border-zinc-800 hover:text-[#1F1F1F] disabled:opacity-30 disabled:hover:border-zinc-300 disabled:hover:text-zinc-600 transition-colors cursor-pointer"
-          aria-label={`Increase ${label}`}
+          aria-label={t("header_search_increase_aria", { label }, "Increase {label}")}
         >
           +
         </button>
@@ -629,7 +648,7 @@ export function ListingHeaderSearch() {
                   {t("host_checkin")}
                 </div>
                 <div className="truncate text-sm font-medium text-[#1F1F1F]">
-                  {formatShortDate(checkIn) || t("header_search_add_dates")}
+                  {formatShortDate(checkIn, language) || t("header_search_add_dates")}
                 </div>
               </div>
 
@@ -646,7 +665,7 @@ export function ListingHeaderSearch() {
                   {t("host_checkout")}
                 </div>
                 <div className="truncate text-sm font-medium text-[#1F1F1F]">
-                  {formatShortDate(checkOut) || t("header_search_add_dates")}
+                  {formatShortDate(checkOut, language) || t("header_search_add_dates")}
                 </div>
               </div>
 
@@ -908,7 +927,7 @@ export function ListingHeaderSearch() {
                 type="button"
                 onClick={() => setIsMobileDrawerOpen(false)}
                 className="flex h-8 w-8 items-center justify-center rounded-full bg-zinc-100 hover:bg-zinc-200 text-zinc-600 transition-colors cursor-pointer"
-                aria-label="Close search"
+                aria-label={t("header_search_close_aria", "Close search")}
               >
                 ✕
               </button>

@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
+import { useLanguage, type TranslationKey } from "@/lib/i18n/language-context";
 import { ModalOverlay } from "@/components/ui/modal-overlay";
 import { resolveComparisonPeriod, type EarningsComparisonPreset, type TimeframeGranularity } from "@/lib/dashboard/reporting-filter";
 import { ChevronLeftIcon, ChevronRightIcon } from "@/components/host/account-settings/icons";
@@ -28,7 +29,20 @@ interface PeriodComparisonModalProps {
   activeComparison?: ComparisonPeriodConfig | null;
 }
 
-const MONTHS_SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const MONTHS_SHORT_KEYS: ReadonlyArray<{ key: TranslationKey; fallback: string }> = [
+  { key: "host_reporting_month_short_1", fallback: "Jan" },
+  { key: "host_reporting_month_short_2", fallback: "Feb" },
+  { key: "host_reporting_month_short_3", fallback: "Mar" },
+  { key: "host_reporting_month_short_4", fallback: "Apr" },
+  { key: "host_reporting_month_short_5", fallback: "May" },
+  { key: "host_reporting_month_short_6", fallback: "Jun" },
+  { key: "host_reporting_month_short_7", fallback: "Jul" },
+  { key: "host_reporting_month_short_8", fallback: "Aug" },
+  { key: "host_reporting_month_short_9", fallback: "Sep" },
+  { key: "host_reporting_month_short_10", fallback: "Oct" },
+  { key: "host_reporting_month_short_11", fallback: "Nov" },
+  { key: "host_reporting_month_short_12", fallback: "Dec" },
+];
 const DATE_KEY = /^\d{4}-\d{2}-\d{2}$/;
 const todayKey = () => new Date().toISOString().slice(0, 10);
 
@@ -45,15 +59,16 @@ function monthRange(year: number, month: number) {
   return { startDate: dateKey(new Date(Date.UTC(year, month - 1, 1))), endDate: dateKey(new Date(Date.UTC(year, month, 0))) };
 }
 
-function labelForRange(startDate: string, endDate: string) {
+function labelForRange(startDate: string, endDate: string, locale = "en-US") {
   const start = parseCalendarDate(startDate);
   const end = parseCalendarDate(endDate);
   if (!start || !end) return `${startDate} – ${endDate}`;
-  const formatter = new Intl.DateTimeFormat("en-US", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+  const formatter = new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
   return `${formatter.format(start)} – ${formatter.format(end)}`;
 }
 
 export function PeriodComparisonModal({ isOpen, onClose, currentPeriodLabel, currentStartDate, currentEndDate, currentTimeframe, onApplyComparison, activeComparison }: PeriodComparisonModalProps) {
+  const { t, language } = useLanguage();
   const now = useMemo(() => new Date(), []);
   const currentYear = now.getUTCFullYear();
   const currentMonth = now.getUTCMonth() + 1;
@@ -86,7 +101,12 @@ export function PeriodComparisonModal({ isOpen, onClose, currentPeriodLabel, cur
   const handleApply = () => {
     setErrorMessage(null);
     if (!primaryStart || !primaryEnd || primaryDuration < 1) {
-      setErrorMessage("The current reporting period is invalid. Refresh Earnings and try again.");
+      setErrorMessage(
+        t(
+          "host_reporting_comp_err_invalid_period",
+          "The current reporting period is invalid. Refresh Earnings and try again.",
+        ),
+      );
       return;
     }
     if (selection === "prior_period" || selection === "prior_year") {
@@ -101,18 +121,27 @@ export function PeriodComparisonModal({ isOpen, onClose, currentPeriodLabel, cur
     const start = parseCalendarDate(startDate);
     const end = parseCalendarDate(endDate);
     if (!start || !end) {
-      setErrorMessage("Enter valid start and end dates.");
+      setErrorMessage(
+        t("host_reporting_comp_err_valid_dates", "Enter valid start and end dates."),
+      );
       return;
     }
     if (start > end) {
-      setErrorMessage("Comparison end date must be on or after the start date.");
+      setErrorMessage(
+        t(
+          "host_reporting_comp_err_end_before_start",
+          "Comparison end date must be on or after the start date.",
+        ),
+      );
       return;
     }
     if (endDate > todayKey()) {
-      setErrorMessage("Future comparison periods are unavailable.");
+      setErrorMessage(
+        t("host_reporting_comp_err_future", "Future comparison periods are unavailable."),
+      );
       return;
     }
-    onApplyComparison({ enabled: true, timeframe: "custom", startDate, endDate, label: labelForRange(startDate, endDate), preset: selection });
+    onApplyComparison({ enabled: true, timeframe: "custom", startDate, endDate, label: labelForRange(startDate, endDate, language), preset: selection });
     onClose();
   };
 
@@ -137,15 +166,18 @@ export function PeriodComparisonModal({ isOpen, onClose, currentPeriodLabel, cur
               id="earnings-comparison-title"
               className="text-xl font-medium tracking-tight text-[#1F1F1F]"
             >
-              Compare Reporting Periods
+              {t("host_reporting_comp_title", "Compare Reporting Periods")}
             </h2>
             <p className="mt-1 text-xs text-[#727272]">
-              Compare realised earnings using the same property and currency scope.
+              {t(
+                "host_reporting_comp_subtitle",
+                "Compare realised earnings using the same property and currency scope.",
+              )}
             </p>
           </div>
           <button
             type="button"
-            aria-label="Close comparison"
+            aria-label={t("host_reporting_comp_close_aria", "Close comparison")}
             onClick={onClose}
             className="flex size-8 items-center justify-center rounded-full text-[#727272] hover:bg-zinc-100 hover:text-[#1F1F1F] transition-colors cursor-pointer"
           >
@@ -157,40 +189,46 @@ export function PeriodComparisonModal({ isOpen, onClose, currentPeriodLabel, cur
         <div className="mt-5 rounded-2xl border border-white bg-[#F3F4F5] p-4 shadow-[0_2px_4px_0px_#00000040]">
           <div className="flex items-center justify-between">
             <span className="inline-flex items-center rounded-full border border-zinc-200/80 bg-white px-2.5 py-1.5 text-xs font-medium text-[#727272]">
-              Period A · Primary
+              {t("host_reporting_comp_period_a", "Period A · Primary")}
             </span>
-            <span className="text-xs font-medium text-[#727272]">Active Baseline</span>
+            <span className="text-xs font-medium text-[#727272]">
+              {t("host_reporting_comp_active_baseline", "Active Baseline")}
+            </span>
           </div>
           <p className="mt-2 text-base font-medium text-[#1F1F1F]">
             {currentPeriodLabel}
           </p>
           <p className="mt-0.5 text-xs text-[#727272]">
-            {currentStartDate} to {currentEndDate}
+            {t(
+              "host_reporting_comp_date_to",
+              { start: currentStartDate, end: currentEndDate },
+              "{start} to {end}",
+            )}
           </p>
         </div>
 
         {/* Period B Options */}
         <div className="mt-6 space-y-4">
           <p className="text-xs font-medium uppercase tracking-wider text-[#727272]">
-            Choose Period B (Comparison)
+            {t("host_reporting_comp_choose_b", "Choose Period B (Comparison)")}
           </p>
           <div className="grid gap-2.5 sm:grid-cols-3">
             <Choice
               selected={selection === "prior_period"}
-              title="Prior Period"
-              detail="Equivalent preceding days"
+              title={t("host_reporting_comp_prior_period", "Prior Period")}
+              detail={t("host_reporting_comp_prior_period_desc", "Equivalent preceding days")}
               onClick={() => select("prior_period")}
             />
             <Choice
               selected={selection === "prior_year"}
-              title="Prior Year"
-              detail="Matching calendar dates"
+              title={t("host_reporting_comp_prior_year", "Prior Year")}
+              detail={t("host_reporting_comp_prior_year_desc", "Matching calendar dates")}
               onClick={() => select("prior_year")}
             />
             <Choice
               selected={selection === "custom_month" || selection === "custom_range"}
-              title="Custom"
-              detail="Choose a month or dates"
+              title={t("host_reporting_comp_custom", "Custom")}
+              detail={t("host_reporting_comp_custom_desc", "Choose a month or dates")}
               onClick={() => select("custom_month")}
             />
           </div>
@@ -207,7 +245,7 @@ export function PeriodComparisonModal({ isOpen, onClose, currentPeriodLabel, cur
                       : "text-[#727272] hover:text-[#1F1F1F]"
                   }`}
                 >
-                  Month & year
+                  {t("host_reporting_comp_month_year", "Month & year")}
                 </button>
                 <button
                   type="button"
@@ -218,7 +256,7 @@ export function PeriodComparisonModal({ isOpen, onClose, currentPeriodLabel, cur
                       : "text-[#727272] hover:text-[#1F1F1F]"
                   }`}
                 >
-                  Specific dates
+                  {t("host_reporting_comp_specific_dates", "Specific dates")}
                 </button>
               </div>
 
@@ -226,12 +264,12 @@ export function PeriodComparisonModal({ isOpen, onClose, currentPeriodLabel, cur
                 <div>
                   <div className="flex items-center justify-between pb-2.5">
                     <span className="text-xs font-medium text-[#1F1F1F]">
-                      Select Month & Year
+                      {t("host_reporting_comp_select_month_year", "Select Month & Year")}
                     </span>
                     <div className="flex items-center gap-2">
                       <button
                         type="button"
-                        aria-label="Previous comparison year"
+                        aria-label={t("host_reporting_comp_prev_year_aria", "Previous comparison year")}
                         onClick={() => setCompareYear((year) => year - 1)}
                         className="flex size-7 items-center justify-center rounded-full border border-zinc-200 bg-white text-xs font-medium text-[#1F1F1F] shadow-2xs transition-colors hover:bg-zinc-100 hover:border-zinc-300 cursor-pointer"
                       >
@@ -242,7 +280,7 @@ export function PeriodComparisonModal({ isOpen, onClose, currentPeriodLabel, cur
                       </span>
                       <button
                         type="button"
-                        aria-label="Next comparison year"
+                        aria-label={t("host_reporting_comp_next_year_aria", "Next comparison year")}
                         disabled={compareYear >= currentYear}
                         onClick={() => setCompareYear((year) => year + 1)}
                         className="flex size-7 items-center justify-center rounded-full border border-zinc-200 bg-white text-xs font-medium text-[#1F1F1F] shadow-2xs transition-colors hover:bg-zinc-100 hover:border-zinc-300 disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
@@ -252,7 +290,7 @@ export function PeriodComparisonModal({ isOpen, onClose, currentPeriodLabel, cur
                     </div>
                   </div>
                   <div className="grid grid-cols-4 gap-2">
-                    {MONTHS_SHORT.map((month, index) => {
+                    {MONTHS_SHORT_KEYS.map((monthMeta, index) => {
                       const monthNumber = index + 1;
                       const unavailable =
                         compareYear > currentYear ||
@@ -260,7 +298,7 @@ export function PeriodComparisonModal({ isOpen, onClose, currentPeriodLabel, cur
                       const isSelected = compareMonth === monthNumber;
                       return (
                         <button
-                          key={month}
+                          key={monthMeta.key}
                           type="button"
                           disabled={unavailable}
                           onClick={() => {
@@ -273,24 +311,31 @@ export function PeriodComparisonModal({ isOpen, onClose, currentPeriodLabel, cur
                               : "border border-zinc-200 bg-white text-[#1F1F1F] hover:border-zinc-300 hover:bg-zinc-50"
                           } disabled:cursor-not-allowed disabled:opacity-35`}
                         >
-                          {month}
+                          {t(monthMeta.key, monthMeta.fallback)}
                         </button>
                       );
                     })}
                   </div>
                   <p className="mt-2.5 text-[11px] text-[#727272]">
                     {selectedMonthIsFuture
-                      ? "Future months cannot be compared."
-                      : `Period B: ${labelForRange(
-                          monthRange(compareYear, compareMonth).startDate,
-                          monthRange(compareYear, compareMonth).endDate,
-                        )}`}
+                      ? t("host_reporting_comp_future_months", "Future months cannot be compared.")
+                      : t(
+                          "host_reporting_comp_period_b",
+                          {
+                            range: labelForRange(
+                              monthRange(compareYear, compareMonth).startDate,
+                              monthRange(compareYear, compareMonth).endDate,
+                              language,
+                            ),
+                          },
+                          "Period B: {range}",
+                        )}
                   </p>
                 </div>
               ) : (
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <label className="text-[11px] font-medium text-[#727272]">
-                    Start date
+                    {t("host_reporting_comp_start_date", "Start date")}
                     <input
                       type="date"
                       max={todayKey()}
@@ -303,7 +348,7 @@ export function PeriodComparisonModal({ isOpen, onClose, currentPeriodLabel, cur
                     />
                   </label>
                   <label className="text-[11px] font-medium text-[#727272]">
-                    End date
+                    {t("host_reporting_comp_end_date", "End date")}
                     <input
                       type="date"
                       max={todayKey()}
@@ -341,7 +386,7 @@ export function PeriodComparisonModal({ isOpen, onClose, currentPeriodLabel, cur
               }}
               className="text-sm font-medium text-rose-600 hover:text-rose-800 underline underline-offset-4 cursor-pointer text-center sm:text-left py-1"
             >
-              Disable Comparison
+              {t("host_reporting_comp_disable", "Disable Comparison")}
             </button>
           ) : (
             <button
@@ -349,7 +394,7 @@ export function PeriodComparisonModal({ isOpen, onClose, currentPeriodLabel, cur
               onClick={onClose}
               className="w-full sm:w-auto rounded-full border border-[#727272] bg-white px-5 py-2.5 text-sm font-medium text-[#1F1F1F] hover:bg-[#1f1f1f] hover:border-[#1f1f1f] hover:text-white transition-colors cursor-pointer"
             >
-              Cancel
+              {t("host_earnings_btn_cancel", "Cancel")}
             </button>
           )}
           <button
@@ -358,7 +403,7 @@ export function PeriodComparisonModal({ isOpen, onClose, currentPeriodLabel, cur
             onClick={handleApply}
             className="w-full sm:w-auto rounded-full hover:bg-[#1F1F1F] bg-[#FCDF9C] text-[#1f1f1f] hover:text-white px-6 py-2.5 text-sm font-medium transition-all duration-200 disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
           >
-            Apply Comparison
+            {t("host_reporting_comp_apply", "Apply Comparison")}
           </button>
         </div>
       </div>

@@ -274,7 +274,7 @@ export function HostBookingDetailsClient({ details, relatedCases = [] }: HostBoo
                   onClick={() => setIsReportGuestOpen(true)}
                   className="w-full rounded-full border border-zinc-200 bg-white px-4 py-2 text-center text-sm font-medium text-[#727272] transition-colors hover:border-red-300 hover:text-red-600 sm:w-auto whitespace-nowrap"
                 >
-                  Report guest
+                  {t("host_booking_details_report_guest", "Report guest")}
                 </button>
               </div>
             </div>

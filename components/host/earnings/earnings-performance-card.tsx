@@ -1,9 +1,9 @@
 "use client";
 
-import React, { useState, useMemo, useRef, useEffect } from "react";
+import React, { useState, useMemo } from "react";
+import { useLanguage } from "@/lib/i18n/language-context";
 import type {
   HostEarningsReportingData,
-  EarningsListingItem,
 } from "@/services/payout.service";
 import type { TimeframeGranularity } from "@/lib/dashboard/reporting-filter";
 
@@ -101,11 +101,14 @@ interface SvgDonutProps {
 function SvgDonut({
   segments,
   centerAmount,
-  centerSubtitle = "Total earnings",
+  centerSubtitle,
   size = 88,
   strokeWidth = 8,
   compact = false,
 }: SvgDonutProps) {
+  const { t } = useLanguage();
+  const resolvedCenterSubtitle =
+    centerSubtitle ?? t("host_earnings_perf_total_earnings", "Total earnings");
   const radius = 42;
   const circumference = 2 * Math.PI * radius; // ~263.89
 
@@ -179,7 +182,7 @@ function SvgDonut({
               {centerAmount}
             </span>
             <span className="text-[7.5px] font-normal text-zinc-400 leading-none mt-0.5">
-              Total
+              {t("host_earnings_perf_total_short", "Total")}
             </span>
           </div>
         ) : (
@@ -191,7 +194,7 @@ function SvgDonut({
               {centerAmount}
             </span>
             <span className="text-[9px] font-normal text-zinc-400 mt-0.5 leading-tight">
-              {centerSubtitle}
+              {resolvedCenterSubtitle}
             </span>
           </div>
         )}
@@ -317,12 +320,8 @@ function VillaPalmBanner() {
 export function EarningsPerformanceCard({
   reporting,
   currency,
-  selectedPointIndex,
-  onSelectPoint,
-  onPeriodChange,
-  onListingChange,
-  onOpenCustomRange,
 }: EarningsPerformanceCardProps) {
+  const { t } = useLanguage();
   const [metricMode, setMetricMode] = useState<MetricMode>("total");
   const [chartType, setChartType] = useState<ChartType>("bar");
   const [hoveredPointIndex, setHoveredPointIndex] = useState<number | null>(null);
@@ -353,10 +352,10 @@ export function EarningsPerformanceCard({
   }, [metricMode, totalGrossEarnings, totalCommission, totalNetEarnings]);
 
   const activeHeadlineLabel = useMemo(() => {
-    if (metricMode === "booking") return "Booking earnings";
-    if (metricMode === "commission") return "Host commissions";
-    return "Total earnings";
-  }, [metricMode]);
+    if (metricMode === "booking") return t("host_earnings_perf_tab_booking", "Booking earnings");
+    if (metricMode === "commission") return t("host_earnings_perf_tab_commission", "Host commissions");
+    return t("host_earnings_perf_total_earnings", "Total earnings");
+  }, [metricMode, t]);
 
   // Dynamic Chart Points tailored to active metric mode
   const displayPoints = useMemo(() => {
@@ -415,55 +414,94 @@ export function EarningsPerformanceCard({
     if (reporting.sourceBreakdown && reporting.sourceBreakdown.total > 0) {
       const sb = reporting.sourceBreakdown;
       const segs: DonutSegment[] = [
-        { label: "Hostings", amount: sb.bookings, percentage: sb.bookingsPercentage, color: "#D97706" },
-        { label: "Cleaning fees", amount: sb.cleaningFees, percentage: sb.cleaningPercentage, color: "#FCD34D" },
+        { label: t("host_earnings_perf_seg_hostings", "Hostings"), amount: sb.bookings, percentage: sb.bookingsPercentage, color: "#D97706" },
+        { label: t("host_dash_fee_cleaning", "Cleaning fees"), amount: sb.cleaningFees, percentage: sb.cleaningPercentage, color: "#FCD34D" },
       ];
       if (sb.other > 0 || sb.otherPercentage > 0) {
-        segs.push({ label: "Other", amount: sb.other, percentage: sb.otherPercentage, color: "#1E293B" });
+        segs.push({ label: t("host_room_type_other", "Other"), amount: sb.other, percentage: sb.otherPercentage, color: "#1E293B" });
       }
       return segs;
     }
     return [
-      { label: "Hostings", amount: totalNetEarnings, percentage: 100, color: "#D97706" },
-      { label: "Cleaning fees", amount: 0, percentage: 0, color: "#FCD34D" },
-      { label: "Other", amount: 0, percentage: 0, color: "#1E293B" },
+      { label: t("host_earnings_perf_seg_hostings", "Hostings"), amount: totalNetEarnings, percentage: 100, color: "#D97706" },
+      { label: t("host_dash_fee_cleaning", "Cleaning fees"), amount: 0, percentage: 0, color: "#FCD34D" },
+      { label: t("host_room_type_other", "Other"), amount: 0, percentage: 0, color: "#1E293B" },
     ];
-  }, [reporting.sourceBreakdown, totalNetEarnings]);
+  }, [reporting.sourceBreakdown, totalNetEarnings, t]);
 
   // 2. Earnings by Listing Type
   const listingTypeSegments: DonutSegment[] = useMemo(() => {
+    const translateListingType = (type: string) => {
+      switch (type.toLowerCase()) {
+        case "entire home":
+        case "entire place":
+        case "entire_home":
+          return t("host_earnings_perf_type_entire_home", "Entire home");
+        case "private room":
+        case "private_room":
+          return t("host_earnings_perf_type_private_room", "Private room");
+        case "shared room":
+        case "shared_room":
+          return t("host_earnings_perf_type_shared_room", "Shared room");
+        case "experience":
+          return t("host_earnings_perf_type_experience", "Experience");
+        case "other":
+          return t("host_room_type_other", "Other");
+        default:
+          return type;
+      }
+    };
     if (reporting.listingTypeBreakdown && reporting.listingTypeBreakdown.length > 0) {
       return reporting.listingTypeBreakdown.map((item) => ({
-        label: item.type,
+        label: translateListingType(item.type),
         amount: item.amount,
         percentage: item.percentage,
         color: item.color || "#D97706",
       }));
     }
     return [
-      { label: "Entire home", amount: totalNetEarnings, percentage: 100, color: "#D97706" },
-      { label: "Private room", amount: 0, percentage: 0, color: "#FCD34D" },
-      { label: "Shared room", amount: 0, percentage: 0, color: "#CBD5E1" },
-      { label: "Experience", amount: 0, percentage: 0, color: "#1E293B" },
+      { label: t("host_earnings_perf_type_entire_home", "Entire home"), amount: totalNetEarnings, percentage: 100, color: "#D97706" },
+      { label: t("host_earnings_perf_type_private_room", "Private room"), amount: 0, percentage: 0, color: "#FCD34D" },
+      { label: t("host_earnings_perf_type_shared_room", "Shared room"), amount: 0, percentage: 0, color: "#CBD5E1" },
+      { label: t("host_earnings_perf_type_experience", "Experience"), amount: 0, percentage: 0, color: "#1E293B" },
     ];
-  }, [reporting.listingTypeBreakdown, totalNetEarnings]);
+  }, [reporting.listingTypeBreakdown, totalNetEarnings, t]);
 
   // 3. Payout Status
   const payoutStatusSegments: DonutSegment[] = useMemo(() => {
+    const translatePayoutLabel = (label: string) => {
+      switch (label.toLowerCase()) {
+        case "paid":
+          return t("host_tx_status_paid", "Paid");
+        case "pending":
+          return t("messages_badge_pending", "Pending");
+        case "cancelled":
+        case "canceled":
+          return t("dashboard_status_cancelled", "Cancelled");
+        case "scheduled":
+          return t("host_tx_status_scheduled", "Scheduled");
+        case "processing":
+          return t("host_tx_status_processing", "Processing");
+        case "ready":
+          return t("host_tx_status_ready", "Ready");
+        default:
+          return label;
+      }
+    };
     if (reporting.payoutStatusBreakdown && reporting.payoutStatusBreakdown.length > 0) {
       return reporting.payoutStatusBreakdown.map((item) => ({
-        label: item.label,
+        label: translatePayoutLabel(item.label),
         amount: item.amount,
         percentage: item.percentage,
         color: item.color || "#10B981",
       }));
     }
     return [
-      { label: "Paid", amount: 0, percentage: 0, color: "#10B981" },
-      { label: "Pending", amount: totalNetEarnings, percentage: 100, color: "#F59E0B" },
-      { label: "Cancelled", amount: 0, percentage: 0, color: "#EF4444" },
+      { label: t("host_tx_status_paid", "Paid"), amount: 0, percentage: 0, color: "#10B981" },
+      { label: t("messages_badge_pending", "Pending"), amount: totalNetEarnings, percentage: 100, color: "#F59E0B" },
+      { label: t("dashboard_status_cancelled", "Cancelled"), amount: 0, percentage: 0, color: "#EF4444" },
     ];
-  }, [reporting.payoutStatusBreakdown, totalNetEarnings]);
+  }, [reporting.payoutStatusBreakdown, totalNetEarnings, t]);
 
   /* ─── Bottom 5 KPI Cards Metrics ───────────────────────────────────────── */
   const metrics = useMemo(() => {
@@ -500,8 +538,20 @@ export function EarningsPerformanceCard({
 
   // Dynamic Date Range Subtitle
   const dateRangeSubtitle = useMemo(() => {
-    return reporting.timeframeLabel || reporting.monthLabel || "November 2026 1 – 6 (month to date)";
-  }, [reporting.timeframeLabel, reporting.monthLabel]);
+    return reporting.timeframeLabel || reporting.monthLabel || t("host_earnings_perf_active_period", "Active reporting period");
+  }, [reporting.timeframeLabel, reporting.monthLabel, t]);
+
+  const subtitleParts = useMemo(() => {
+    const marker = "__RANGE__";
+    const full = t(
+      "host_earnings_perf_subtitle",
+      { range: marker },
+      "Track your earnings, performance and booking activity for {range}.",
+    );
+    const idx = full.indexOf(marker);
+    if (idx === -1) return { prefix: full, suffix: "" };
+    return { prefix: full.slice(0, idx), suffix: full.slice(idx + marker.length) };
+  }, [t]);
 
   // Line Chart SVG Path generation (Cubic Spline with Area Fill)
   const lineChartData = useMemo(() => {
@@ -574,11 +624,12 @@ export function EarningsPerformanceCard({
           </div>
           <div>
             <h2 className="text-xl sm:text-2xl font-medium tracking-tight text-zinc-900">
-              Earnings performance
+              {t("host_earnings_perf_title", "Earnings performance")}
             </h2>
             <p className="mt-1 text-xs sm:text-sm font-normal text-zinc-500 leading-relaxed">
-              Track your earnings, performance and booking activity for{" "}
-              <span className="font-medium text-zinc-700">{dateRangeSubtitle}</span>.
+              {subtitleParts.prefix}
+              <span className="font-medium text-zinc-700">{dateRangeSubtitle}</span>
+              {subtitleParts.suffix}
             </p>
           </div>
         </div>
@@ -599,7 +650,7 @@ export function EarningsPerformanceCard({
                 : "text-zinc-600 hover:text-zinc-900 hover:bg-zinc-200/50"
             }`}
           >
-            Total earnings
+            {t("host_earnings_perf_total_earnings", "Total earnings")}
           </button>
           <button
             type="button"
@@ -610,7 +661,7 @@ export function EarningsPerformanceCard({
                 : "text-zinc-600 hover:text-zinc-900 hover:bg-zinc-200/50"
             }`}
           >
-            Booking earnings
+            {t("host_earnings_perf_tab_booking", "Booking earnings")}
           </button>
           <button
             type="button"
@@ -621,7 +672,7 @@ export function EarningsPerformanceCard({
                 : "text-zinc-600 hover:text-zinc-900 hover:bg-zinc-200/50"
             }`}
           >
-            Host commissions
+            {t("host_earnings_perf_tab_commission", "Host commissions")}
           </button>
         </div>
       </div>
@@ -642,7 +693,12 @@ export function EarningsPerformanceCard({
                 </span>
                 {reporting.comparison?.enabled && metrics.totalEarningsDelta !== null && (
                   <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-100 shrink-0">
-                    {metrics.totalEarningsDelta >= 0 ? "↑" : "↓"} {Math.abs(metrics.totalEarningsDelta)}% vs previous period
+                    {metrics.totalEarningsDelta >= 0 ? "↑" : "↓"}{" "}
+                    {t(
+                      "host_earnings_perf_vs_prev_pct",
+                      { pct: Math.abs(metrics.totalEarningsDelta) },
+                      "{pct}% vs previous period",
+                    )}
                   </span>
                 )}
               </div>
@@ -653,7 +709,8 @@ export function EarningsPerformanceCard({
               <button
                 type="button"
                 onClick={() => setChartType("bar")}
-                title="Bar chart view"
+                title={t("host_earnings_perf_bar_view", "Bar chart view")}
+                aria-label={t("host_earnings_perf_bar_view", "Bar chart view")}
                 className={`flex size-8 items-center justify-center rounded-lg transition-all cursor-pointer ${
                   chartType === "bar"
                     ? "bg-white text-zinc-900 shadow-2xs"
@@ -669,7 +726,8 @@ export function EarningsPerformanceCard({
               <button
                 type="button"
                 onClick={() => setChartType("line")}
-                title="Line chart view"
+                title={t("host_earnings_perf_line_view", "Line chart view")}
+                aria-label={t("host_earnings_perf_line_view", "Line chart view")}
                 className={`flex size-8 items-center justify-center rounded-lg transition-all cursor-pointer ${
                   chartType === "line"
                     ? "bg-white text-zinc-900 shadow-2xs"
@@ -750,7 +808,10 @@ export function EarningsPerformanceCard({
                             </p>
                             {point.stays > 0 && (
                               <p className="text-[9.5px] font-normal text-zinc-400 mt-0.5 leading-tight">
-                                {point.stays} {point.stays === 1 ? "booking" : "bookings"}
+                                {point.stays}{" "}
+                                {point.stays === 1
+                                  ? t("host_earnings_perf_booking_singular", "booking")
+                                  : t("host_earnings_perf_booking_plural", "bookings")}
                               </p>
                             )}
                             <div className="absolute top-full left-1/2 -translate-x-1/2 size-0 border-x-[4px] border-x-transparent border-t-[4px] border-t-zinc-900" />
@@ -844,7 +905,9 @@ export function EarningsPerformanceCard({
                       {lineChartData.coords[hoveredPointIndex].stays > 0 && (
                         <p className="text-[9.5px] font-normal text-zinc-400 mt-0.5 leading-tight">
                           {lineChartData.coords[hoveredPointIndex].stays}{" "}
-                          {lineChartData.coords[hoveredPointIndex].stays === 1 ? "booking" : "bookings"}
+                          {lineChartData.coords[hoveredPointIndex].stays === 1
+                            ? t("host_earnings_perf_booking_singular", "booking")
+                            : t("host_earnings_perf_booking_plural", "bookings")}
                         </p>
                       )}
                       <div className="absolute top-full left-1/2 -translate-x-1/2 size-0 border-x-[4px] border-x-transparent border-t-[4px] border-t-zinc-900" />
@@ -883,7 +946,7 @@ export function EarningsPerformanceCard({
                 <polyline points="2 12 12 17 22 12" />
               </svg>
               <h3 className="text-xs sm:text-sm font-medium text-zinc-800">
-                Earnings by source
+                {t("host_earnings_perf_by_source", "Earnings by source")}
               </h3>
             </div>
             <div className="flex items-center gap-3.5 sm:gap-4">
@@ -927,7 +990,7 @@ export function EarningsPerformanceCard({
                   <polyline points="9 22 9 12 15 12 15 22" />
                 </svg>
                 <h4 className="text-[11px] sm:text-xs font-medium text-zinc-800">
-                  Earnings by listing type
+                  {t("host_earnings_perf_by_listing_type", "Earnings by listing type")}
                 </h4>
               </div>
               <div className="flex items-center gap-2.5">
@@ -970,7 +1033,7 @@ export function EarningsPerformanceCard({
                   <line x1="2" y1="10" x2="22" y2="10" />
                 </svg>
                 <h4 className="text-[11px] sm:text-xs font-medium text-zinc-800">
-                  Payout status
+                  {t("host_report_field_payout_status", "Payout status")}
                 </h4>
               </div>
               <div className="flex items-center gap-2.5">
@@ -1030,7 +1093,7 @@ export function EarningsPerformanceCard({
           <div className="min-w-0 flex-1">
             <div className="flex items-center justify-between gap-1.5">
               <span className="text-xs font-normal text-zinc-500 truncate">
-                Total earnings
+                {t("host_earnings_perf_total_earnings", "Total earnings")}
               </span>
               {metrics.totalEarningsDelta !== null && (
                 <span className="text-[10px] font-medium text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded-full border border-emerald-100/60 shrink-0">
@@ -1042,7 +1105,9 @@ export function EarningsPerformanceCard({
               {metrics.totalEarnings}
             </p>
             <p className="text-[10px] font-normal text-zinc-400 mt-0.5">
-              {reporting.comparison?.enabled ? "vs previous period" : "For active period"}
+              {reporting.comparison?.enabled
+                ? t("host_earnings_perf_vs_previous", "vs previous period")
+                : t("host_earnings_perf_for_active_period", "For active period")}
             </p>
           </div>
         </div>
@@ -1069,7 +1134,7 @@ export function EarningsPerformanceCard({
           <div className="min-w-0 flex-1">
             <div className="flex items-center justify-between gap-1.5">
               <span className="text-xs font-normal text-zinc-500 truncate">
-                Bookings
+                {t("host_analytics_col_bookings", "Bookings")}
               </span>
               {metrics.bookingsDelta !== null && (
                 <span className="text-[10px] font-medium text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded-full border border-emerald-100/60 shrink-0">
@@ -1081,7 +1146,9 @@ export function EarningsPerformanceCard({
               {metrics.bookings}
             </p>
             <p className="text-[10px] font-normal text-zinc-400 mt-0.5">
-              {reporting.comparison?.enabled ? "vs previous period" : "For active period"}
+              {reporting.comparison?.enabled
+                ? t("host_earnings_perf_vs_previous", "vs previous period")
+                : t("host_earnings_perf_for_active_period", "For active period")}
             </p>
           </div>
         </div>
@@ -1107,7 +1174,7 @@ export function EarningsPerformanceCard({
           <div className="min-w-0 flex-1">
             <div className="flex items-center justify-between gap-1.5">
               <span className="text-xs font-normal text-zinc-500 truncate">
-                Average per booking
+                {t("host_earnings_perf_avg_per_booking", "Average per booking")}
               </span>
               {metrics.avgDelta !== null && (
                 <span className="text-[10px] font-medium text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded-full border border-emerald-100/60 shrink-0">
@@ -1119,7 +1186,9 @@ export function EarningsPerformanceCard({
               {metrics.avgPerBooking}
             </p>
             <p className="text-[10px] font-normal text-zinc-400 mt-0.5">
-              {reporting.comparison?.enabled ? "vs previous period" : "For active period"}
+              {reporting.comparison?.enabled
+                ? t("host_earnings_perf_vs_previous", "vs previous period")
+                : t("host_earnings_perf_for_active_period", "For active period")}
             </p>
           </div>
         </div>
@@ -1145,7 +1214,7 @@ export function EarningsPerformanceCard({
           <div className="min-w-0 flex-1">
             <div className="flex items-center justify-between gap-1.5">
               <span className="text-xs font-normal text-zinc-500 truncate">
-                Host commission
+                {t("host_earnings_perf_host_commission", "Host commission")}
               </span>
               {metrics.commissionDelta !== null && (
                 <span className="text-[10px] font-medium text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded-full border border-amber-100/60 shrink-0">
@@ -1157,7 +1226,9 @@ export function EarningsPerformanceCard({
               {metrics.commission}
             </p>
             <p className="text-[10px] font-normal text-zinc-400 mt-0.5">
-              {reporting.comparison?.enabled ? "vs previous period" : "For active period"}
+              {reporting.comparison?.enabled
+                ? t("host_earnings_perf_vs_previous", "vs previous period")
+                : t("host_earnings_perf_for_active_period", "For active period")}
             </p>
           </div>
         </div>
@@ -1184,7 +1255,7 @@ export function EarningsPerformanceCard({
           <div className="min-w-0 flex-1">
             <div className="flex items-center justify-between gap-1.5">
               <span className="text-xs font-normal text-zinc-500 truncate">
-                Total guests
+                {t("host_earnings_perf_total_guests", "Total guests")}
               </span>
               {metrics.guestsDelta !== null && (
                 <span className="text-[10px] font-medium text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded-full border border-emerald-100/60 shrink-0">
@@ -1196,7 +1267,9 @@ export function EarningsPerformanceCard({
               {metrics.guests}
             </p>
             <p className="text-[10px] font-normal text-zinc-400 mt-0.5">
-              {reporting.comparison?.enabled ? "vs previous period" : "For active period"}
+              {reporting.comparison?.enabled
+                ? t("host_earnings_perf_vs_previous", "vs previous period")
+                : t("host_earnings_perf_for_active_period", "For active period")}
             </p>
           </div>
         </div>

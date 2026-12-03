@@ -797,7 +797,9 @@ export function GuestMessagesWorkspace({
                     disabled={loadingMoreConversations}
                     className="rounded-full border border-zinc-200 bg-white px-3 py-1.5 text-xs text-zinc-600 hover:bg-zinc-50 disabled:opacity-50"
                   >
-                    {loadingMoreConversations ? t("messages_loading", "Loading conversation...") : "Load more conversations"}
+                    {loadingMoreConversations
+                      ? t("messages_loading", "Loading conversation...")
+                      : t("messages_guest_load_more_conversations", "Load more conversations")}
                   </button>
                 </div>
               )}
@@ -914,7 +916,9 @@ export function GuestMessagesWorkspace({
                       disabled={loadingOlderMessages}
                       className="rounded-full border border-zinc-200 bg-white px-3 py-1.5 text-xs text-zinc-600 transition-colors hover:bg-zinc-50 disabled:opacity-50"
                     >
-                      {loadingOlderMessages ? t("messages_loading", "Loading conversation...") : "Load earlier messages"}
+                      {loadingOlderMessages
+                        ? t("messages_loading", "Loading conversation...")
+                        : t("messages_guest_load_earlier", "Load earlier messages")}
                     </button>
                   </div>
                 )}
@@ -932,9 +936,14 @@ export function GuestMessagesWorkspace({
                             : t("messages_badge_confirmed_stay", "Confirmed stay")}
                         </p>
                         <p className="text-xs">
-                          {formatBookingDateRange(selectedConversation.booking.startDate, selectedConversation.booking.endDate)} · {selectedConversation.booking.guests} {selectedConversation.booking.guests === 1 ? "guest" : "guests"}
+                          {formatBookingDateRange(selectedConversation.booking.startDate, selectedConversation.booking.endDate)} ·{" "}
+                          {selectedConversation.booking.guests === 1
+                            ? t("messages_guest_count_one", { count: 1 }, "1 guest")
+                            : t("messages_guests_count", { count: selectedConversation.booking.guests }, `${selectedConversation.booking.guests} guests`)}
                         </p>
-                        <p className="text-xs">Reservation reference: {selectedConversation.booking.id}</p>
+                        <p className="text-xs">
+                          {t("messages_guest_reservation_ref", { id: selectedConversation.booking.id }, `Reservation reference: ${selectedConversation.booking.id}`)}
+                        </p>
                       </>
                     ) : (
                       <>
@@ -984,23 +993,23 @@ export function GuestMessagesWorkspace({
                                 </span>
                                 {hasBooking ? (
                                   <span className="inline-flex items-center rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-medium text-emerald-800 border border-emerald-300">
-                                    Booked
+                                    {t("messages_status_booked", "Booked")}
                                   </span>
                                 ) : isExpired ? (
                                   <span className="inline-flex items-center rounded-full bg-zinc-200 px-2 py-0.5 text-[10px] font-medium text-zinc-600 border border-zinc-300">
-                                    Expired
+                                    {t("messages_status_expired", "Expired")}
                                   </span>
                                 ) : isDeclined ? (
                                   <span className="inline-flex items-center rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-medium text-rose-700 border border-rose-200">
-                                    Declined
+                                    {t("messages_status_declined", "Declined")}
                                   </span>
                                 ) : isAccepted ? (
                                   <span className="inline-flex items-center rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-medium text-emerald-800 border border-emerald-300">
-                                    Accepted
+                                    {t("messages_status_accepted", "Accepted")}
                                   </span>
                                 ) : (
                                   <span className="inline-flex items-center rounded-full bg-amber-200/80 px-2 py-0.5 text-[10px] font-medium text-amber-900 border border-amber-300">
-                                    Available
+                                    {t("messages_status_available", "Available")}
                                   </span>
                                 )}
                               </div>
@@ -1207,7 +1216,7 @@ export function GuestMessagesWorkspace({
                                           : "bg-zinc-200 hover:bg-zinc-300 text-zinc-800"
                                       }`}
                                     >
-                                      Open
+                                      {t("messages_attachment_open", "Open")}
                                     </a>
                                     <a
                                       href={`${att.fileUrl}?download=true`}
@@ -1243,8 +1252,8 @@ export function GuestMessagesWorkspace({
                               type="button"
                               onClick={() => setReportingMessageId(m.id)}
                               className="text-zinc-400 hover:text-red-600 transition-colors ml-1 p-0.5 rounded cursor-pointer"
-                              title="Report message"
-                              aria-label="Report message"
+                              title={t("messages_guest_report_message", "Report message")}
+                              aria-label={t("messages_guest_report_message", "Report message")}
                             >
                               <svg className="size-3 inline-block" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
                                 <path strokeLinecap="round" strokeLinejoin="round" d="M3 3l1.664 9.526A2 2 0 006.644 14H17m0 0l1 5H6M17 14l1-7H7.5" />
@@ -1467,7 +1476,11 @@ export function GuestMessagesWorkspace({
           onClose={() => setReportingMessageId(null)}
           targetType="MESSAGE"
           targetId={reportingMessageId}
-          targetTitle={selectedConversation?.host?.name ? `Message from ${selectedConversation.host.name}` : "Message"}
+          targetTitle={
+            selectedConversation?.host?.name
+              ? t("messages_guest_report_msg_from", { name: selectedConversation.host.name }, `Message from ${selectedConversation.host.name}`)
+              : t("messages_guest_report_msg_default", "Message")
+          }
           relatedBookingId={selectedConversation?.bookingId || selectedConversation?.booking?.id || undefined}
         />
       )}

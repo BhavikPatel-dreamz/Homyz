@@ -73,24 +73,26 @@ export const PATCH = apiHandler(async (req, context) => {
     throw AppError.forbidden("You do not have permission to review this identity document");
   }
 
-  const body = (await req.json()) as { status?: unknown; rejectionReason?: unknown };
-  if (body.status !== "VERIFIED" && body.status !== "REJECTED") {
-    throw AppError.badRequest("Status must be VERIFIED or REJECTED");
+  const body = (await req.json()) as { status?: unknown; statusReason?: unknown; submissionId?: unknown };
+  if (body.status !== "VERIFIED" && body.status !== "REJECTED" && body.status !== "ACTION_REQUIRED") {
+    throw AppError.badRequest("Status must be VERIFIED, REJECTED, or ACTION_REQUIRED");
   }
-  const rejectionReason =
-    typeof body.rejectionReason === "string" ? body.rejectionReason.trim() : undefined;
-  if (body.status === "REJECTED" && !rejectionReason) {
-    throw AppError.badRequest("A rejection reason is required");
+  const statusReason =
+    typeof body.statusReason === "string" ? body.statusReason.trim() : undefined;
+  if ((body.status === "REJECTED" || body.status === "ACTION_REQUIRED") && !statusReason) {
+    throw AppError.badRequest("An explanation is required for this review decision");
   }
-  if (rejectionReason && rejectionReason.length > 500) {
-    throw AppError.badRequest("Rejection reason must be 500 characters or fewer");
+  if (statusReason && statusReason.length > 500) {
+    throw AppError.badRequest("The explanation must be 500 characters or fewer");
   }
+  const submissionId = typeof body.submissionId === "string" ? body.submissionId : undefined;
 
   const personalInfo = await adminService.reviewPersonalIdentityDocument(
     actor,
     id,
     body.status,
-    rejectionReason,
+    statusReason,
+    submissionId,
   );
   return ok(personalInfo);
 });

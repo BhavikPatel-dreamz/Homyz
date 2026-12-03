@@ -59,7 +59,7 @@ export default async function BookingReviewPage({ params }: { params: Promise<{ 
       currencyCode={currencyCode}
       averageRating={stats?.averageRating ?? null}
       reviewsCount={stats?.totalCount ?? 0}
-      isGuestFavorite={extraListing?.isGuestFavorite ?? true}
+      isGuestFavorite={extraListing?.isGuestFavorite === true}
       totalPaid={<CurrencyPrice amountMinorUnits={booking.totalPrice || 0} sourceCurrency={currency} fractionDigits={2} />}
     />
   );

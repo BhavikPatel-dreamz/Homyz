@@ -2,7 +2,7 @@
 
 import React, { useCallback, useId, useMemo, useRef, useState } from "react";
 import Image from "next/image";
-import { useLanguage } from "@/lib/i18n/language-context";
+import { useLanguage, type TranslationKey } from "@/lib/i18n/language-context";
 import {
   PHOTO_TOUR_CATEGORIES,
   PHOTO_TOUR_CATEGORY_GROUPS,
@@ -85,6 +85,43 @@ const CATEGORY_ITEMS: Array<{ id: PhotoRoomType; label: string; group: string }>
   { id: "OTHER_SPACE", label: "Other Space", group: "other" },
 ];
 
+const ROOM_CATEGORY_KEY_MAP: Record<string, TranslationKey> = {
+  LIVING_ROOM: "host_room_cat_LIVING_ROOM",
+  DINING_AREA: "host_room_cat_DINING_AREA",
+  BEDROOM: "host_room_cat_BEDROOM",
+  BATHROOM: "photo_tour_cat_full_bathroom",
+  HALF_BATHROOM: "photo_tour_cat_half_bathroom",
+  KITCHEN: "host_room_cat_KITCHEN",
+  WORKSPACE: "photo_tour_cat_workspace",
+  ART_STUDIO: "photo_tour_cat_art_studio",
+  GAME_ROOM: "host_room_cat_GAME_ROOM",
+  GYM: "host_room_cat_GYM",
+  SWIMMING_POOL: "host_room_cat_SWIMMING_POOL",
+  HOT_TUB: "photo_tour_cat_hot_tub",
+  BALCONY: "host_room_cat_BALCONY",
+  PATIO: "host_room_cat_PATIO",
+  GARDEN: "host_room_cat_GARDEN",
+  BACKYARD: "host_room_cat_BACKYARD",
+  LAUNDRY_ROOM: "host_room_cat_LAUNDRY_ROOM",
+  GARAGE: "host_room_cat_GARAGE",
+  PARKING_AREA: "host_room_cat_PARKING_AREA",
+  PROPERTY_EXTERIOR: "host_room_cat_EXTERIOR",
+  OTHER_SPACE: "host_room_cat_OTHER_SPACE",
+  UNASSIGNED_PHOTOS: "photo_tour_additional_photos",
+};
+
+const BED_LABEL_KEY_MAP: Record<string, TranslationKey> = {
+  KING: "host_bed_king",
+  QUEEN: "host_bed_queen",
+  DOUBLE: "host_bed_double",
+  SINGLE: "host_bed_single",
+  TWIN: "host_bed_twin",
+  SOFA_BED: "host_bed_sofa_bed",
+  BUNK_BED: "host_bed_bunk_bed",
+  CRIB: "host_bed_crib",
+  FLOOR_MATTRESS: "host_bed_floor_mattress",
+};
+
 /**
  * Coordinated discriminated modal state.
  * Only ONE modal can be active at any given moment.
@@ -144,6 +181,61 @@ export function PhotoTourManager({
 }: PhotoTourManagerProps) {
   const { t } = useLanguage();
   const fileInputId = useId();
+
+  const getCategoryLabel = useCallback(
+    (typeId?: string | null, fallbackLabel?: string) => {
+      const normalized = (typeId || "").toUpperCase();
+      const cat = CATEGORY_ITEMS.find((c) => c.id === normalized);
+      const fallback = fallbackLabel || cat?.label || typeId || t("host_room_label", "Room");
+      const key = ROOM_CATEGORY_KEY_MAP[normalized];
+      return key ? t(key, fallback) : fallback;
+    },
+    [t]
+  );
+
+  const getRoomDisplayName = useCallback(
+    (room: { id?: string; name?: string; type?: string }) => {
+      if (room.id === "UNASSIGNED" || room.type === "UNASSIGNED_PHOTOS") {
+        return t("photo_tour_additional_photos", "Additional photos");
+      }
+      const rawName = (room.name || "").trim();
+      const normalizedType = (room.type || "").toUpperCase();
+      const cat = CATEGORY_ITEMS.find((c) => c.id === normalizedType);
+      if (cat && rawName === cat.label) {
+        return getCategoryLabel(normalizedType, cat.label);
+      }
+      if (cat && rawName.startsWith(`${cat.label} `)) {
+        const suffix = rawName.slice(cat.label.length);
+        return `${getCategoryLabel(normalizedType, cat.label)}${suffix}`;
+      }
+      return rawName || getCategoryLabel(normalizedType);
+    },
+    [getCategoryLabel, t]
+  );
+
+  const formatPhotoCount = useCallback(
+    (count: number) =>
+      count === 1
+        ? t("photo_tour_photo_count_single", { count }, "{count} photo")
+        : t("photo_tour_photo_count_plural", { count }, "{count} photos"),
+    [t]
+  );
+
+  const formatRoomBeds = useCallback(
+    (beds?: Array<{ type: string; count: number }>) => {
+      if (!beds || beds.length === 0) return "";
+      return beds
+        .map((b) => {
+          const upper = b.type.toUpperCase();
+          const key = BED_LABEL_KEY_MAP[upper];
+          const fallback = `${b.type.toLowerCase().replace(/_/g, " ")} bed`;
+          const bedLabel = key ? t(key, fallback) : fallback;
+          return `${b.count} ${bedLabel}`;
+        })
+        .join(", ");
+    },
+    [t]
+  );
 
   // Navigation view: "overview" | "room-detail" | "all-photos"
   const [viewMode, setViewMode] = useState<"overview" | "room-detail" | "all-photos">("overview");
@@ -299,10 +391,10 @@ export function PhotoTourManager({
   const activeRoom = useMemo(() => {
     if (!activeRoomId) return null;
     if (activeRoomId === "UNASSIGNED") {
-      return { id: "UNASSIGNED", name: "Additional photos", type: "UNASSIGNED_PHOTOS" };
+      return { id: "UNASSIGNED", name: t("photo_tour_additional_photos", "Additional photos"), type: "UNASSIGNED_PHOTOS" };
     }
     return consolidatedRooms.find((r) => r.id === activeRoomId) || null;
-  }, [activeRoomId, consolidatedRooms]);
+  }, [activeRoomId, consolidatedRooms, t]);
 
   // Active room photos
   const activeRoomPhotos = useMemo(() => {
@@ -425,8 +517,8 @@ export function PhotoTourManager({
     const nextAmenities = Array.from(draftAmenities);
     persistRoomUpdates(activeRoom.id, { amenities: nextAmenities });
     setActiveDetailTab(null);
-    showToast("Amenities saved");
-  }, [activeRoom, draftAmenities, persistRoomUpdates, showToast]);
+    showToast(t("photo_tour_amenities_saved", "Amenities saved"));
+  }, [activeRoom, draftAmenities, persistRoomUpdates, showToast, t]);
 
   const handleSavePrivacy = useCallback(() => {
     if (!activeRoom) return;
@@ -439,8 +531,8 @@ export function PhotoTourManager({
       },
     });
     setActiveDetailTab(null);
-    showToast("Privacy info saved");
-  }, [activeRoom, draftPrivateBathroom, draftDoorLock, persistRoomUpdates, showToast]);
+    showToast(t("photo_tour_privacy_saved", "Privacy info saved"));
+  }, [activeRoom, draftPrivateBathroom, draftDoorLock, persistRoomUpdates, showToast, t]);
 
   const handleSaveAccessibility = useCallback(() => {
     if (!activeRoom) return;
@@ -450,8 +542,8 @@ export function PhotoTourManager({
       accessibilityDetails: draftAccessibilityDetails,
     });
     setActiveDetailTab(null);
-    showToast("Accessibility features saved");
-  }, [activeRoom, draftAccessibility, draftAccessibilityDetails, persistRoomUpdates, showToast]);
+    showToast(t("photo_tour_accessibility_saved", "Accessibility features saved"));
+  }, [activeRoom, draftAccessibility, draftAccessibilityDetails, persistRoomUpdates, showToast, t]);
 
   const handleSaveSleeping = useCallback(() => {
     if (!activeRoom) return;
@@ -459,8 +551,8 @@ export function PhotoTourManager({
       beds: draftBeds.filter((b) => b.count > 0),
     });
     setActiveDetailTab(null);
-    showToast("Sleeping arrangements saved");
-  }, [activeRoom, draftBeds, persistRoomUpdates, showToast]);
+    showToast(t("photo_tour_sleeping_saved", "Sleeping arrangements saved"));
+  }, [activeRoom, draftBeds, persistRoomUpdates, showToast, t]);
 
   const handleToggleAmenity = useCallback((id: string) => {
     setDraftAmenities((prev) => {
@@ -614,7 +706,11 @@ export function PhotoTourManager({
     const curUrl = activeModal.photoUrl;
     const curIdx = activeModal.photoIndex;
     const curAssignment = assignmentByUrl.get(curUrl);
-    const curRoomName = curAssignment?.roomLabel || curAssignment?.roomType || "Additional photos";
+    const curRoomName = curAssignment?.roomLabel
+      ? getRoomDisplayName({ name: curAssignment.roomLabel, type: curAssignment.roomType })
+      : curAssignment?.roomType
+        ? getCategoryLabel(curAssignment.roomType)
+        : t("photo_tour_additional_photos", "Additional photos");
 
     // Auto-save edited description if host made edits
     const trimmed = editDescription.trim();
@@ -652,7 +748,7 @@ export function PhotoTourManager({
   const handleSaveDescription = () => {
     if (activeModal.type !== "photo-detail") return;
     persistPhotoDescription(activeModal.photoUrl, editDescription);
-    showToast("Description saved");
+    showToast(t("photo_tour_description_saved", "Description saved"));
   };
 
   // Make cover photo
@@ -662,7 +758,7 @@ export function PhotoTourManager({
     const nextPhotos = [photoUrl, ...photos.filter((p) => p !== photoUrl)];
     onChange(nextPhotos);
     onSave({ photos: nextPhotos });
-    showToast("Set as primary cover photo");
+    showToast(t("photo_tour_set_cover_toast", "Set as primary cover photo"));
   };
 
   // Native upload handler
@@ -673,13 +769,22 @@ export function PhotoTourManager({
 
     const validFiles = files.filter((f) => ACCEPTED_TYPES.has(f.type) && f.size > 0 && f.size <= MAX_FILE_SIZE);
     if (validFiles.length === 0) {
-      setErrorMessage("Please select valid JPEG, PNG, WebP, or AVIF images up to 10 MB each.");
+      setErrorMessage(
+        t(
+          "photo_tour_upload_invalid_err",
+          "Please select valid JPEG, PNG, WebP, or AVIF images up to 10 MB each."
+        )
+      );
       return;
     }
 
     setIsUploading(true);
     setErrorMessage(null);
-    setUploadProgressText(`Uploading ${validFiles.length} photo${validFiles.length > 1 ? "s" : ""}...`);
+    setUploadProgressText(
+      validFiles.length === 1
+        ? t("photo_tour_uploading_n_single", { count: validFiles.length }, "Uploading {count} photo...")
+        : t("photo_tour_uploading_n_plural", { count: validFiles.length }, "Uploading {count} photos...")
+    );
 
     const targetRoom = uploadForRoomTarget.current;
     uploadForRoomTarget.current = null;
@@ -690,7 +795,13 @@ export function PhotoTourManager({
 
     for (let i = 0; i < validFiles.length; i++) {
       const file = validFiles[i];
-      setUploadProgressText(`Uploading ${i + 1} of ${validFiles.length}...`);
+      setUploadProgressText(
+        t(
+          "photo_tour_uploading_progress",
+          { current: i + 1, total: validFiles.length },
+          "Uploading {current} of {total}..."
+        )
+      );
       try {
         const formData = new FormData();
         formData.append("file", file);
@@ -718,7 +829,9 @@ export function PhotoTourManager({
     setUploadProgressText(null);
 
     if (uploadedUrls.length === 0) {
-      setErrorMessage("Failed to upload photos. Please check file format and try again.");
+      setErrorMessage(
+        t("photo_tour_upload_failed_err", "Failed to upload photos. Please check file format and try again.")
+      );
       return;
     }
 
@@ -744,7 +857,11 @@ export function PhotoTourManager({
       }
     }
 
-    showToast(`Added ${uploadedUrls.length} photo${uploadedUrls.length > 1 ? "s" : ""}`);
+    showToast(
+      uploadedUrls.length === 1
+        ? t("photo_tour_added_n_single", { count: uploadedUrls.length }, "Added {count} photo")
+        : t("photo_tour_added_n_plural", { count: uploadedUrls.length }, "Added {count} photos")
+    );
     setActiveModal({ type: "none" });
   };
 
@@ -781,7 +898,7 @@ export function PhotoTourManager({
     setAddRoomSearch("");
     setActiveRoomId(newId);
     setViewMode("room-detail");
-    showToast(`Added ${roomName}`);
+    showToast(t("photo_tour_added_room", { name: getRoomDisplayName(newRoom) }, "Added {name}"));
   };
 
   // Delete active room handler
@@ -803,7 +920,7 @@ export function PhotoTourManager({
     setActiveModal({ type: "none" });
     setActiveRoomId(null);
     setViewMode("overview");
-    showToast(`Room removed. Photos moved to Additional photos.`);
+    showToast(t("photo_tour_room_removed_toast", "Room removed. Photos moved to Additional photos."));
   };
 
   // Execute Move photos action
@@ -815,6 +932,7 @@ export function PhotoTourManager({
     let destinationId = moveTargetRoomId;
     let destinationType = moveTargetCategory;
     let destinationLabel = "";
+    let destinationDisplayLabel = "";
 
     // Moving to a new category: create room first
     if (destinationType && !destinationId) {
@@ -832,13 +950,16 @@ export function PhotoTourManager({
       const nextRooms = [...consolidatedRooms, newRoom];
       if (onChangeRooms) onChangeRooms(nextRooms);
       destinationLabel = name;
+      destinationDisplayLabel = getRoomDisplayName(newRoom);
     } else if (destinationId === "UNASSIGNED") {
       destinationLabel = "Additional photos";
+      destinationDisplayLabel = t("photo_tour_additional_photos", "Additional photos");
     } else {
       const existing = consolidatedRooms.find((r) => r.id === destinationId);
       if (existing) {
         destinationType = resolvePhotoRoomType(existing.type) || "OTHER_SPACE";
         destinationLabel = existing.name;
+        destinationDisplayLabel = getRoomDisplayName(existing);
       }
     }
 
@@ -865,7 +986,19 @@ export function PhotoTourManager({
     setMoveTargetCategory(null);
     setSelectedPhotoUrls(new Set());
     setIsManageMode(false);
-    showToast(`Moved ${urlsToMove.length} photo${urlsToMove.length > 1 ? "s" : ""} to ${destinationLabel}`);
+    showToast(
+      urlsToMove.length === 1
+        ? t(
+            "photo_tour_moved_n_single",
+            { count: urlsToMove.length, destination: destinationDisplayLabel || destinationLabel },
+            "Moved {count} photo to {destination}"
+          )
+        : t(
+            "photo_tour_moved_n_plural",
+            { count: urlsToMove.length, destination: destinationDisplayLabel || destinationLabel },
+            "Moved {count} photos to {destination}"
+          )
+    );
   };
 
   // Move photos from Additional Photos to Active Room
@@ -894,7 +1027,20 @@ export function PhotoTourManager({
 
     setActiveModal({ type: "none" });
     setSelectedAdditionalUrls(new Set());
-    showToast(`Added ${urlsToMove.length} photo${urlsToMove.length > 1 ? "s" : ""} to ${targetRoomName}`);
+    const destDisplay = getRoomDisplayName(targetRoom) || targetRoomName;
+    showToast(
+      urlsToMove.length === 1
+        ? t(
+            "photo_tour_added_to_room_single",
+            { count: urlsToMove.length, destination: destDisplay },
+            "Added {count} photo to {destination}"
+          )
+        : t(
+            "photo_tour_added_to_room_plural",
+            { count: urlsToMove.length, destination: destDisplay },
+            "Added {count} photos to {destination}"
+          )
+    );
   };
 
   // Delete photos permanently
@@ -915,7 +1061,11 @@ export function PhotoTourManager({
     setIsManageMode(false);
     setActiveModal({ type: "none" });
 
-    showToast(`Deleted ${urlsToDelete.length} photo${urlsToDelete.length > 1 ? "s" : ""}`);
+    showToast(
+      urlsToDelete.length === 1
+        ? t("photo_tour_deleted_n_single", { count: urlsToDelete.length }, "Deleted {count} photo")
+        : t("photo_tour_deleted_n_plural", { count: urlsToDelete.length }, "Deleted {count} photos")
+    );
   };
 
   // Toggle selection
@@ -932,8 +1082,13 @@ export function PhotoTourManager({
   const filteredCategories = useMemo(() => {
     if (!addRoomSearch.trim()) return CATEGORY_ITEMS;
     const q = addRoomSearch.toLowerCase();
-    return CATEGORY_ITEMS.filter((c) => c.label.toLowerCase().includes(q) || c.id.toLowerCase().includes(q));
-  }, [addRoomSearch]);
+    return CATEGORY_ITEMS.filter(
+      (c) =>
+        c.label.toLowerCase().includes(q) ||
+        getCategoryLabel(c.id, c.label).toLowerCase().includes(q) ||
+        c.id.toLowerCase().includes(q)
+    );
+  }, [addRoomSearch, getCategoryLabel]);
 
   return (
     <div className="relative w-full min-h-screen bg-white dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100">
@@ -959,7 +1114,7 @@ export function PhotoTourManager({
       {isUploading && (
         <div className="sticky top-0 z-40 w-full bg-amber-500 text-zinc-950 px-4 py-2 text-center text-xs font-medium flex items-center justify-center gap-2 shadow-xs">
           <div className="size-3.5 border-2 border-zinc-950 border-t-transparent rounded-full animate-spin" />
-          <span>{uploadProgressText || "Uploading photos..."}</span>
+          <span>{uploadProgressText || t("photo_tour_uploading_photos", "Uploading photos...")}</span>
         </div>
       )}
 
@@ -972,7 +1127,7 @@ export function PhotoTourManager({
             onClick={() => setErrorMessage(null)}
             className="text-xs font-medium underline ml-2 cursor-pointer"
           >
-            Dismiss
+            {t("photo_tour_dismiss", "Dismiss")}
           </button>
         </div>
       )}
@@ -990,12 +1145,12 @@ export function PhotoTourManager({
                 setSelectedPhotoUrls(new Set());
               }}
               className="size-8 rounded-full hover:bg-zinc-100 dark:hover:bg-zinc-800 flex items-center justify-center text-sm font-medium transition cursor-pointer"
-              aria-label="Exit selection mode"
+              aria-label={t("photo_tour_exit_selection_aria", "Exit selection mode")}
             >
               ✕
             </button>
             <span className="text-sm font-medium">
-              {selectedPhotoUrls.size} selected
+              {t("photo_tour_selected_count", { count: selectedPhotoUrls.size }, "{count} selected")}
             </span>
           </div>
 
@@ -1006,7 +1161,7 @@ export function PhotoTourManager({
               disabled={selectedPhotoUrls.size === 0}
               className="rounded-full px-3 py-1.5 text-xs font-medium text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition"
             >
-              Deselect
+              {t("photo_tour_deselect", "Deselect")}
             </button>
             <button
               type="button"
@@ -1014,7 +1169,7 @@ export function PhotoTourManager({
               disabled={selectedPhotoUrls.size === 0}
               className="rounded-full border border-zinc-300 dark:border-zinc-700 px-3.5 py-1.5 text-xs font-medium hover:border-zinc-900 dark:hover:border-zinc-400 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition"
             >
-              Move
+              {t("photo_tour_move", "Move")}
             </button>
             <button
               type="button"
@@ -1028,7 +1183,7 @@ export function PhotoTourManager({
               disabled={selectedPhotoUrls.size === 0}
               className="rounded-full border border-rose-200 dark:border-rose-900 bg-rose-50 dark:bg-rose-950/40 px-3.5 py-1.5 text-xs font-medium text-rose-700 dark:text-rose-300 hover:bg-rose-100 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition"
             >
-              Delete
+              {t("host_delete", "Delete")}
             </button>
             <button
               type="button"
@@ -1038,7 +1193,7 @@ export function PhotoTourManager({
               }}
               className="rounded-full bg-zinc-900 dark:bg-zinc-100 px-4 py-1.5 text-xs font-medium text-white dark:text-zinc-950 hover:bg-black cursor-pointer transition"
             >
-              Done
+              {t("host_done", "Done")}
             </button>
           </div>
         </div>
@@ -1056,7 +1211,10 @@ export function PhotoTourManager({
                 {t("host_photo_tour", "Photo tour")}
               </h1>
               <p className="mt-1 text-sm font-normal text-zinc-500 dark:text-zinc-400">
-                Organize photos by room or space. Guests will only see your tour if every room has a photo.
+                {t(
+                  "photo_tour_subtitle",
+                  "Organize photos by room or space. Guests will only see your tour if every room has a photo."
+                )}
               </p>
             </div>
 
@@ -1071,15 +1229,15 @@ export function PhotoTourManager({
                   <circle cx="8.5" cy="8.5" r="1.5" />
                   <path d="m21 15-5-5L5 21" strokeLinecap="round" strokeLinejoin="round" />
                 </svg>
-                <span>All photos ({photos.length})</span>
+                <span>{t("photo_tour_all_photos_btn", { count: photos.length }, "All photos ({count})")}</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => setActiveModal({ type: "add-room" })}
                 className="inline-flex items-center justify-center size-10 rounded-full border border-zinc-300 dark:border-zinc-700 hover:border-zinc-900 dark:hover:border-zinc-300 transition cursor-pointer"
-                aria-label="Add room or space"
-                title="Add room or space"
+                aria-label={t("photo_tour_add_room_space", "Add room or space")}
+                title={t("photo_tour_add_room_space", "Add room or space")}
               >
                 <span className="text-lg font-medium leading-none">+</span>
               </button>
@@ -1103,10 +1261,20 @@ export function PhotoTourManager({
               <div className="flex items-center gap-2 text-sm">
                 <span className="size-2 rounded-full bg-amber-600 shrink-0" />
                 <span className="font-medium text-amber-950 dark:text-amber-200">
-                  View your tasks
+                  {t("photo_tour_view_tasks", "View your tasks")}
                 </span>
                 <span className="text-zinc-600 dark:text-zinc-400 font-normal">
-                  — Add photos to {emptyRoomsCount} room{emptyRoomsCount > 1 ? "s" : ""} to complete your photo tour
+                  {emptyRoomsCount === 1
+                    ? t(
+                        "photo_tour_tasks_hint_single",
+                        { count: emptyRoomsCount },
+                        "— Add photos to {count} room to complete your photo tour"
+                      )
+                    : t(
+                        "photo_tour_tasks_hint_plural",
+                        { count: emptyRoomsCount },
+                        "— Add photos to {count} rooms to complete your photo tour"
+                      )}
                 </span>
               </div>
               <svg className="size-4 text-zinc-400" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
@@ -1121,6 +1289,7 @@ export function PhotoTourManager({
               const roomPhotos = photosByRoomId.get(room.id) || [];
               const count = roomPhotos.length;
               const coverImg = count > 0 ? roomPhotos[0] : null;
+              const displayRoomName = getRoomDisplayName(room);
 
               return (
                 <div
@@ -1135,7 +1304,7 @@ export function PhotoTourManager({
                     {coverImg ? (
                       <img
                         src={coverImg}
-                        alt={room.name}
+                        alt={displayRoomName}
                         className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
                         loading="lazy"
                       />
@@ -1148,10 +1317,10 @@ export function PhotoTourManager({
 
                   <div className="pt-2.5 pb-1 px-1.5">
                     <h2 className="text-base font-medium truncate text-zinc-900 dark:text-zinc-100">
-                      {room.name}
+                      {displayRoomName}
                     </h2>
                     <p className="text-xs font-normal text-zinc-500 dark:text-zinc-400 mt-0.5">
-                      {count > 0 ? `${count} photo${count > 1 ? "s" : ""}` : "Add photos"}
+                      {count > 0 ? formatPhotoCount(count) : t("photo_tour_add_photos", "Add photos")}
                     </p>
                   </div>
                 </div>
@@ -1170,7 +1339,7 @@ export function PhotoTourManager({
                 {additionalPhotos.length > 0 ? (
                   <img
                     src={additionalPhotos[0]}
-                    alt="Additional photos"
+                    alt={t("photo_tour_additional_photos", "Additional photos")}
                     className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
                     loading="lazy"
                   />
@@ -1182,12 +1351,12 @@ export function PhotoTourManager({
               </div>
               <div className="pt-2.5 pb-1 px-1.5">
                 <h2 className="text-base font-medium truncate text-zinc-900 dark:text-zinc-100">
-                  Additional photos
+                  {t("photo_tour_additional_photos", "Additional photos")}
                 </h2>
                 <p className="text-xs font-normal text-zinc-500 dark:text-zinc-400 mt-0.5">
                   {additionalPhotos.length > 0
-                    ? `${additionalPhotos.length} photo${additionalPhotos.length > 1 ? "s" : ""}`
-                    : "Add photos"}
+                    ? formatPhotoCount(additionalPhotos.length)
+                    : t("photo_tour_add_photos", "Add photos")}
                 </p>
               </div>
             </div>
@@ -1212,7 +1381,8 @@ export function PhotoTourManager({
                       type="button"
                       onClick={handleCancelDetail}
                       className="size-8 rounded-full border border-zinc-200 dark:border-zinc-700 hover:border-zinc-900 dark:hover:border-zinc-300 flex items-center justify-center text-zinc-700 dark:text-zinc-300 transition cursor-pointer shrink-0"
-                      title="Back to room"
+                      title={t("photo_tour_back_to_room", "Back to room")}
+                      aria-label={t("photo_tour_back_to_room", "Back to room")}
                     >
                       <svg className="size-4" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
                         <path strokeLinecap="round" strokeLinejoin="round" d="m15 19-7-7 7-7" />
@@ -1220,10 +1390,10 @@ export function PhotoTourManager({
                     </button>
                     <div>
                       <h1 className="text-2xl font-medium tracking-tight text-zinc-900 dark:text-zinc-100">
-                        {activeRoom.name}
+                        {getRoomDisplayName(activeRoom)}
                       </h1>
                       <p className="text-xs font-normal text-zinc-500 dark:text-zinc-400 mt-0.5">
-                        {activeRoomPhotos.length} photo{activeRoomPhotos.length !== 1 ? "s" : ""}
+                        {formatPhotoCount(activeRoomPhotos.length)}
                       </p>
                     </div>
                   </div>
@@ -1235,7 +1405,7 @@ export function PhotoTourManager({
                         onClick={() => setIsManageMode(true)}
                         className="rounded-full border border-zinc-300 dark:border-zinc-700 px-3.5 py-1.5 text-xs font-medium hover:border-zinc-900 dark:hover:border-zinc-300 transition cursor-pointer"
                       >
-                        Manage photos
+                        {t("photo_tour_manage_photos", "Manage photos")}
                       </button>
                     )}
 
@@ -1243,7 +1413,8 @@ export function PhotoTourManager({
                       type="button"
                       onClick={() => setActiveModal({ type: "add-photos-options", roomId: activeRoom.id })}
                       className="size-9 rounded-full border border-zinc-300 dark:border-zinc-700 hover:border-zinc-900 dark:hover:border-zinc-300 flex items-center justify-center text-base font-medium transition cursor-pointer"
-                      title="Add photos"
+                      title={t("photo_tour_add_photos", "Add photos")}
+                      aria-label={t("photo_tour_add_photos", "Add photos")}
                     >
                       +
                     </button>
@@ -1256,10 +1427,13 @@ export function PhotoTourManager({
                     <RoomIllustration type={activeRoom.type} size="lg" />
                     <div>
                       <h3 className="text-base font-medium text-zinc-900 dark:text-zinc-100">
-                        No photos in this room yet
+                        {t("photo_tour_empty_room_title", "No photos in this room yet")}
                       </h3>
                       <p className="text-xs font-normal text-zinc-500 dark:text-zinc-400 max-w-sm mt-1">
-                        Upload photos from your device or choose existing photos from Additional photos.
+                        {t(
+                          "photo_tour_empty_room_desc",
+                          "Upload photos from your device or choose existing photos from Additional photos."
+                        )}
                       </p>
                     </div>
                     <button
@@ -1267,7 +1441,7 @@ export function PhotoTourManager({
                       onClick={() => setActiveModal({ type: "add-photos-options", roomId: activeRoom.id })}
                       className="rounded-lg border border-zinc-900 dark:border-zinc-100 px-5 py-2 text-xs font-medium text-zinc-900 dark:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition cursor-pointer"
                     >
-                      Add photo
+                      {t("photo_tour_add_photo", "Add photo")}
                     </button>
                   </div>
                 ) : (
@@ -1303,7 +1477,7 @@ export function PhotoTourManager({
                           {/* Cover Photo Badge */}
                           {isCover && (
                             <div className="absolute top-2.5 left-2.5 z-10 rounded-full bg-zinc-900/90 backdrop-blur-xs text-white px-2.5 py-0.5 text-[10px] font-medium shadow-xs">
-                              Cover photo
+                              {t("host_cover_photo", "Cover photo")}
                             </div>
                           )}
 
@@ -1348,12 +1522,12 @@ export function PhotoTourManager({
                       >
                         <div>
                           <p className="text-xs font-medium text-zinc-900 dark:text-zinc-100">
-                            Sleeping arrangements
+                            {t("host_sleeping_arrangements_title", "Sleeping arrangements")}
                           </p>
                           <p className="text-[11px] font-normal text-zinc-500 dark:text-zinc-400 mt-0.5">
                             {activeRoom.beds && activeRoom.beds.length > 0
-                              ? activeRoom.beds.map((b) => `${b.count} ${b.type.toLowerCase().replace(/_/g, " ")} bed${b.count > 1 ? "s" : ""}`).join(", ")
-                              : "Add details"}
+                              ? formatRoomBeds(activeRoom.beds)
+                              : t("photo_tour_add_details", "Add details")}
                           </p>
                         </div>
                         <svg className="size-4 text-zinc-400" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
@@ -1373,14 +1547,14 @@ export function PhotoTourManager({
                     >
                       <div>
                         <p className="text-xs font-medium text-zinc-900 dark:text-zinc-100">
-                          Privacy info
+                          {t("photo_tour_privacy_info", "Privacy info")}
                         </p>
                         <p className="text-[11px] font-normal text-zinc-500 dark:text-zinc-400 mt-0.5">
                           {activeRoom.hasPrivateBathroom
-                            ? "Private attached bathroom"
+                            ? t("room_panel_private_bathroom_title", "Private attached bathroom")
                             : activeRoom.privacy?.hasDoorLock
-                            ? "Lock on room door"
-                            : "Add details"}
+                            ? t("room_panel_door_lock_title", "Lock on room door")
+                            : t("photo_tour_add_details", "Add details")}
                         </p>
                       </div>
                       <svg className="size-4 text-zinc-400" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
@@ -1399,12 +1573,14 @@ export function PhotoTourManager({
                     >
                       <div>
                         <p className="text-xs font-medium text-zinc-900 dark:text-zinc-100">
-                          Amenities
+                          {t("host_amenities_heading", "Amenities")}
                         </p>
                         <p className="text-[11px] font-normal text-zinc-500 dark:text-zinc-400 mt-0.5">
                           {activeRoom.amenities && activeRoom.amenities.length > 0
-                            ? `${activeRoom.amenities.length} ${activeRoom.amenities.length === 1 ? "amenity" : "amenities"}`
-                            : "Add details"}
+                            ? activeRoom.amenities.length === 1
+                              ? t("photo_tour_amenity_count_single", { count: activeRoom.amenities.length }, "{count} amenity")
+                              : t("photo_tour_amenity_count_plural", { count: activeRoom.amenities.length }, "{count} amenities")
+                            : t("photo_tour_add_details", "Add details")}
                         </p>
                       </div>
                       <svg className="size-4 text-zinc-400" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
@@ -1423,12 +1599,14 @@ export function PhotoTourManager({
                     >
                       <div>
                         <p className="text-xs font-medium text-zinc-900 dark:text-zinc-100">
-                          Accessibility features
+                          {t("host_accessibility_features_title", "Accessibility features")}
                         </p>
                         <p className="text-[11px] font-normal text-zinc-500 dark:text-zinc-400 mt-0.5">
                           {activeRoom.accessibilityFeatures && activeRoom.accessibilityFeatures.length > 0
-                            ? `${activeRoom.accessibilityFeatures.length} ${activeRoom.accessibilityFeatures.length === 1 ? "feature" : "features"}`
-                            : "Add details"}
+                            ? activeRoom.accessibilityFeatures.length === 1
+                              ? t("photo_tour_feature_count_single", { count: activeRoom.accessibilityFeatures.length }, "{count} feature")
+                              : t("photo_tour_feature_count_plural", { count: activeRoom.accessibilityFeatures.length }, "{count} features")
+                            : t("photo_tour_add_details", "Add details")}
                         </p>
                       </div>
                       <svg className="size-4 text-zinc-400" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
@@ -1447,7 +1625,7 @@ export function PhotoTourManager({
                         setActiveModal({
                           type: "confirm-delete-room",
                           roomId: activeRoom.id,
-                          roomName: activeRoom.name,
+                          roomName: getRoomDisplayName(activeRoom),
                         });
                       }}
                       className="inline-flex items-center gap-2 text-xs font-medium text-zinc-600 dark:text-zinc-400 hover:text-rose-600 dark:hover:text-rose-400 transition cursor-pointer"
@@ -1455,7 +1633,7 @@ export function PhotoTourManager({
                       <svg className="size-4" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
                         <path strokeLinecap="round" strokeLinejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
                       </svg>
-                      <span>Delete room or space</span>
+                      <span>{t("photo_tour_delete_room_btn", "Delete room or space")}</span>
                     </button>
                   </div>
                 )}
@@ -1527,7 +1705,7 @@ export function PhotoTourManager({
                   <svg className="size-4" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" d="m15 19-7-7 7-7" />
                   </svg>
-                  <span>Back to {activeRoom.name}</span>
+                  <span>{t("photo_tour_back_to_named_room", { name: getRoomDisplayName(activeRoom) }, "Back to {name}")}</span>
                 </button>
               </div>
 
@@ -1599,7 +1777,7 @@ export function PhotoTourManager({
                   <svg className="size-4" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" d="m15 19-7-7 7-7" />
                   </svg>
-                  <span>Back to Photo tour</span>
+                  <span>{t("photo_tour_back_to_tour", "Back to Photo tour")}</span>
                 </button>
 
                 {/* Vertical list of rooms */}
@@ -1631,10 +1809,10 @@ export function PhotoTourManager({
                         </div>
                         <div className="min-w-0 flex-1">
                           <p className="text-xs font-medium truncate text-zinc-900 dark:text-zinc-100">
-                            {r.name}
+                            {getRoomDisplayName(r)}
                           </p>
                           <p className="text-[11px] font-normal text-zinc-500 dark:text-zinc-400">
-                            {rPhotos.length} photo{rPhotos.length !== 1 ? "s" : ""}
+                            {formatPhotoCount(rPhotos.length)}
                           </p>
                         </div>
                       </button>
@@ -1662,10 +1840,10 @@ export function PhotoTourManager({
                     </div>
                     <div className="min-w-0 flex-1">
                       <p className="text-xs font-medium truncate text-zinc-900 dark:text-zinc-100">
-                        Additional photos
+                        {t("photo_tour_additional_photos", "Additional photos")}
                       </p>
                       <p className="text-[11px] font-normal text-zinc-500 dark:text-zinc-400">
-                        {additionalPhotos.length} photo{additionalPhotos.length !== 1 ? "s" : ""}
+                        {formatPhotoCount(additionalPhotos.length)}
                       </p>
                     </div>
                   </button>
@@ -1678,10 +1856,10 @@ export function PhotoTourManager({
                 <div className="flex items-center justify-between">
                   <div>
                     <h1 className="text-2xl font-medium tracking-tight text-zinc-900 dark:text-zinc-100">
-                      {activeRoom.name}
+                      {getRoomDisplayName(activeRoom)}
                     </h1>
                     <p className="text-xs font-normal text-zinc-500 dark:text-zinc-400 mt-0.5">
-                      {activeRoomPhotos.length} photo{activeRoomPhotos.length !== 1 ? "s" : ""}
+                      {formatPhotoCount(activeRoomPhotos.length)}
                     </p>
                   </div>
 
@@ -1692,7 +1870,7 @@ export function PhotoTourManager({
                         onClick={() => setIsManageMode(true)}
                         className="rounded-full border border-zinc-300 dark:border-zinc-700 px-3.5 py-1.5 text-xs font-medium hover:border-zinc-900 dark:hover:border-zinc-300 transition cursor-pointer"
                       >
-                        Manage photos
+                        {t("photo_tour_manage_photos", "Manage photos")}
                       </button>
                     )}
 
@@ -1700,7 +1878,8 @@ export function PhotoTourManager({
                       type="button"
                       onClick={() => setActiveModal({ type: "add-photos-options", roomId: activeRoom.id })}
                       className="size-9 rounded-full border border-zinc-300 dark:border-zinc-700 hover:border-zinc-900 dark:hover:border-zinc-300 flex items-center justify-center text-base font-medium transition cursor-pointer"
-                      title="Add photos"
+                      title={t("photo_tour_add_photos", "Add photos")}
+                      aria-label={t("photo_tour_add_photos", "Add photos")}
                     >
                       +
                     </button>
@@ -1713,10 +1892,13 @@ export function PhotoTourManager({
                     <RoomIllustration type={activeRoom.type} size="lg" />
                     <div>
                       <h3 className="text-base font-medium text-zinc-900 dark:text-zinc-100">
-                        No photos in this room yet
+                        {t("photo_tour_empty_room_title", "No photos in this room yet")}
                       </h3>
                       <p className="text-xs font-normal text-zinc-500 dark:text-zinc-400 max-w-sm mt-1">
-                        Upload photos from your device or choose existing photos from Additional photos.
+                        {t(
+                          "photo_tour_empty_room_desc",
+                          "Upload photos from your device or choose existing photos from Additional photos."
+                        )}
                       </p>
                     </div>
                     <button
@@ -1724,7 +1906,7 @@ export function PhotoTourManager({
                       onClick={() => setActiveModal({ type: "add-photos-options", roomId: activeRoom.id })}
                       className="rounded-lg border border-zinc-900 dark:border-zinc-100 px-5 py-2 text-xs font-medium text-zinc-900 dark:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition cursor-pointer"
                     >
-                      Add photo
+                      {t("photo_tour_add_photo", "Add photo")}
                     </button>
                   </div>
                 ) : (
@@ -1760,7 +1942,7 @@ export function PhotoTourManager({
                           {/* Cover Photo Badge */}
                           {isCover && (
                             <div className="absolute top-2.5 left-2.5 z-10 rounded-full bg-zinc-900/90 backdrop-blur-xs text-white px-2.5 py-0.5 text-[10px] font-medium shadow-xs">
-                              Cover photo
+                              {t("host_cover_photo", "Cover photo")}
                             </div>
                           )}
 
@@ -1805,12 +1987,12 @@ export function PhotoTourManager({
                       >
                         <div>
                           <p className="text-xs font-medium text-zinc-900 dark:text-zinc-100">
-                            Sleeping arrangements
+                            {t("host_sleeping_arrangements_title", "Sleeping arrangements")}
                           </p>
                           <p className="text-[11px] font-normal text-zinc-500 dark:text-zinc-400 mt-0.5">
                             {activeRoom.beds && activeRoom.beds.length > 0
-                              ? activeRoom.beds.map((b) => `${b.count} ${b.type.toLowerCase().replace(/_/g, " ")} bed${b.count > 1 ? "s" : ""}`).join(", ")
-                              : "Add details"}
+                              ? formatRoomBeds(activeRoom.beds)
+                              : t("photo_tour_add_details", "Add details")}
                           </p>
                         </div>
                         <svg className="size-4 text-zinc-400" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
@@ -1830,14 +2012,14 @@ export function PhotoTourManager({
                     >
                       <div>
                         <p className="text-xs font-medium text-zinc-900 dark:text-zinc-100">
-                          Privacy info
+                          {t("photo_tour_privacy_info", "Privacy info")}
                         </p>
                         <p className="text-[11px] font-normal text-zinc-500 dark:text-zinc-400 mt-0.5">
                           {activeRoom.hasPrivateBathroom
-                            ? "Private attached bathroom"
+                            ? t("room_panel_private_bathroom_title", "Private attached bathroom")
                             : activeRoom.privacy?.hasDoorLock
-                            ? "Lock on room door"
-                            : "Add details"}
+                            ? t("room_panel_door_lock_title", "Lock on room door")
+                            : t("photo_tour_add_details", "Add details")}
                         </p>
                       </div>
                       <svg className="size-4 text-zinc-400" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
@@ -1856,12 +2038,14 @@ export function PhotoTourManager({
                     >
                       <div>
                         <p className="text-xs font-medium text-zinc-900 dark:text-zinc-100">
-                          Amenities
+                          {t("host_amenities_heading", "Amenities")}
                         </p>
                         <p className="text-[11px] font-normal text-zinc-500 dark:text-zinc-400 mt-0.5">
                           {activeRoom.amenities && activeRoom.amenities.length > 0
-                            ? `${activeRoom.amenities.length} ${activeRoom.amenities.length === 1 ? "amenity" : "amenities"}`
-                            : "Add details"}
+                            ? activeRoom.amenities.length === 1
+                              ? t("photo_tour_amenity_count_single", { count: activeRoom.amenities.length }, "{count} amenity")
+                              : t("photo_tour_amenity_count_plural", { count: activeRoom.amenities.length }, "{count} amenities")
+                            : t("photo_tour_add_details", "Add details")}
                         </p>
                       </div>
                       <svg className="size-4 text-zinc-400" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
@@ -1880,12 +2064,14 @@ export function PhotoTourManager({
                     >
                       <div>
                         <p className="text-xs font-medium text-zinc-900 dark:text-zinc-100">
-                          Accessibility features
+                          {t("host_accessibility_features_title", "Accessibility features")}
                         </p>
                         <p className="text-[11px] font-normal text-zinc-500 dark:text-zinc-400 mt-0.5">
                           {activeRoom.accessibilityFeatures && activeRoom.accessibilityFeatures.length > 0
-                            ? `${activeRoom.accessibilityFeatures.length} ${activeRoom.accessibilityFeatures.length === 1 ? "feature" : "features"}`
-                            : "Add details"}
+                            ? activeRoom.accessibilityFeatures.length === 1
+                              ? t("photo_tour_feature_count_single", { count: activeRoom.accessibilityFeatures.length }, "{count} feature")
+                              : t("photo_tour_feature_count_plural", { count: activeRoom.accessibilityFeatures.length }, "{count} features")
+                            : t("photo_tour_add_details", "Add details")}
                         </p>
                       </div>
                       <svg className="size-4 text-zinc-400" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
@@ -1904,7 +2090,7 @@ export function PhotoTourManager({
                         setActiveModal({
                           type: "confirm-delete-room",
                           roomId: activeRoom.id,
-                          roomName: activeRoom.name,
+                          roomName: getRoomDisplayName(activeRoom),
                         });
                       }}
                       className="inline-flex items-center gap-2 text-xs font-medium text-zinc-600 dark:text-zinc-400 hover:text-rose-600 dark:hover:text-rose-400 transition cursor-pointer"
@@ -1912,7 +2098,7 @@ export function PhotoTourManager({
                       <svg className="size-4" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
                         <path strokeLinecap="round" strokeLinejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
                       </svg>
-                      <span>Delete room or space</span>
+                      <span>{t("photo_tour_delete_room_btn", "Delete room or space")}</span>
                     </button>
                   </div>
                 )}
@@ -1937,7 +2123,7 @@ export function PhotoTourManager({
                   setIsManageMode(false);
                 }}
                 className="size-9 rounded-full hover:bg-zinc-100 dark:hover:bg-zinc-800 flex items-center justify-center transition cursor-pointer"
-                aria-label="Back to Photo tour"
+                aria-label={t("photo_tour_back_to_tour", "Back to Photo tour")}
               >
                 <svg className="size-5" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" d="m15 19-7-7 7-7" />
@@ -1945,10 +2131,10 @@ export function PhotoTourManager({
               </button>
               <div>
                 <h1 className="text-2xl font-medium tracking-tight">
-                  All photos
+                  {t("photo_tour_all_photos_title", "All photos")}
                 </h1>
                 <p className="text-xs font-normal text-zinc-500 dark:text-zinc-400">
-                  {photos.length} photo{photos.length !== 1 ? "s" : ""}
+                  {formatPhotoCount(photos.length)}
                 </p>
               </div>
             </div>
@@ -1960,7 +2146,7 @@ export function PhotoTourManager({
                   onClick={() => setIsManageMode(true)}
                   className="rounded-full border border-zinc-300 dark:border-zinc-700 px-4 py-2 text-xs font-medium hover:border-zinc-900 dark:hover:border-zinc-300 transition cursor-pointer"
                 >
-                  Manage photos
+                  {t("photo_tour_manage_photos", "Manage photos")}
                 </button>
               )}
 
@@ -1970,7 +2156,7 @@ export function PhotoTourManager({
                 className="rounded-full bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-950 px-4 py-2 text-xs font-medium hover:bg-black transition cursor-pointer flex items-center gap-1.5"
               >
                 <span>+</span>
-                <span>Add photos</span>
+                <span>{t("photo_tour_add_photos", "Add photos")}</span>
               </button>
             </div>
           </div>
@@ -1979,14 +2165,16 @@ export function PhotoTourManager({
           {photos.length === 0 ? (
             <div className="rounded-2xl border-2 border-dashed border-zinc-300 dark:border-zinc-700 p-12 text-center space-y-3">
               <RoomIllustration type="UNASSIGNED" size="lg" />
-              <h3 className="text-base font-medium">No photos yet</h3>
-              <p className="text-xs font-normal text-zinc-500">Upload your listing photos to start creating your photo tour.</p>
+              <h3 className="text-base font-medium">{t("photo_tour_no_photos_yet", "No photos yet")}</h3>
+              <p className="text-xs font-normal text-zinc-500">
+                {t("photo_tour_no_photos_desc", "Upload your listing photos to start creating your photo tour.")}
+              </p>
               <button
                 type="button"
                 onClick={() => triggerUpload(null)}
                 className="rounded-lg bg-zinc-900 text-white px-4 py-2 text-xs font-medium hover:bg-black transition cursor-pointer"
               >
-                Upload photos
+                {t("photo_tour_upload_photos", "Upload photos")}
               </button>
             </div>
           ) : (
@@ -1995,7 +2183,11 @@ export function PhotoTourManager({
                 const isSelected = selectedPhotoUrls.has(url);
                 const isCover = idx === 0;
                 const assignment = assignmentByUrl.get(url);
-                const roomLabel = assignment?.roomLabel || assignment?.roomType || "Additional photos";
+                const roomLabel = assignment?.roomLabel
+                  ? getRoomDisplayName({ name: assignment.roomLabel, type: assignment.roomType })
+                  : assignment?.roomType
+                    ? getCategoryLabel(assignment.roomType)
+                    : t("photo_tour_additional_photos", "Additional photos");
 
                 return (
                   <div
@@ -2022,7 +2214,7 @@ export function PhotoTourManager({
                     {/* Cover Photo Badge */}
                     {isCover && (
                       <div className="absolute top-2.5 left-2.5 z-10 rounded-full bg-zinc-900/90 backdrop-blur-xs text-white px-2.5 py-0.5 text-[10px] font-medium shadow-xs">
-                        Cover photo
+                        {t("host_cover_photo", "Cover photo")}
                       </div>
                     )}
 
@@ -2084,18 +2276,18 @@ export function PhotoTourManager({
                   <svg className="size-4" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" d="m15 19-7-7 7-7" />
                   </svg>
-                  <span>Back</span>
+                  <span>{t("common_back", "Back")}</span>
                 </button>
 
                 <span className="text-xs font-medium text-zinc-500">
-                  Photo {activeModal.photoIndex + 1} of {photos.length}
+                  {t("photo_tour_photo_of_total", { current: activeModal.photoIndex + 1, total: photos.length }, `Photo ${activeModal.photoIndex + 1} of ${photos.length}`)}
                 </span>
 
                 <button
                   type="button"
                   onClick={handleCloseModal}
                   className="size-7 rounded-full hover:bg-zinc-100 dark:hover:bg-zinc-800 flex items-center justify-center text-sm font-medium transition cursor-pointer"
-                  aria-label="Close photo details"
+                  aria-label={t("photo_tour_close_details_aria", "Close photo details")}
                 >
                   ✕
                 </button>
@@ -2118,7 +2310,7 @@ export function PhotoTourManager({
                         disabled={activeModal.photoIndex === 0}
                         onClick={() => handleNavigatePhoto("prev")}
                         className="absolute left-3 top-1/2 -translate-y-1/2 size-9 rounded-full bg-white/80 hover:bg-white text-zinc-900 flex items-center justify-center disabled:opacity-20 disabled:cursor-not-allowed shadow-md cursor-pointer transition"
-                        aria-label="Previous photo"
+                        aria-label={t("photo_tour_prev_photo_aria", "Previous photo")}
                       >
                         ←
                       </button>
@@ -2127,7 +2319,7 @@ export function PhotoTourManager({
                         disabled={activeModal.photoIndex === photos.length - 1}
                         onClick={() => handleNavigatePhoto("next")}
                         className="absolute right-3 top-1/2 -translate-y-1/2 size-9 rounded-full bg-white/80 hover:bg-white text-zinc-900 flex items-center justify-center disabled:opacity-20 disabled:cursor-not-allowed shadow-md cursor-pointer transition"
-                        aria-label="Next photo"
+                        aria-label={t("photo_tour_next_photo_aria", "Next photo")}
                       >
                         →
                       </button>
@@ -2142,14 +2334,18 @@ export function PhotoTourManager({
                     <div>
                       {(() => {
                         const curAssignment = assignmentByUrl.get(activeModal.photoUrl);
-                        const curRoomName = curAssignment?.roomLabel || curAssignment?.roomType || "Additional photos";
+                        const curRoomName = curAssignment?.roomLabel
+      ? getRoomDisplayName({ name: curAssignment.roomLabel, type: curAssignment.roomType })
+      : curAssignment?.roomType
+        ? getCategoryLabel(curAssignment.roomType)
+        : t("photo_tour_additional_photos", "Additional photos");
                         return (
                           <button
                             type="button"
                             onClick={handleOpenMoveFromDetail}
                             className="text-xs font-medium text-zinc-700 dark:text-zinc-300 hover:underline flex items-center gap-1 cursor-pointer"
                           >
-                            <span>Move from {curRoomName}?</span>
+                            <span>{t("photo_tour_move_from", { room: curRoomName }, `Move from ${curRoomName}?`)}</span>
                             <span className="text-zinc-400">›</span>
                           </button>
                         );
@@ -2163,7 +2359,7 @@ export function PhotoTourManager({
                         onClick={() => handleMakeCoverPhoto(activeModal.photoUrl)}
                         className="w-full rounded-lg border border-zinc-300 dark:border-zinc-700 px-3 py-2 text-xs font-medium hover:border-zinc-900 dark:hover:border-zinc-300 transition cursor-pointer text-left flex items-center justify-between"
                       >
-                        <span>Set as primary cover photo</span>
+                        <span>{t("photo_tour_set_cover_btn", "Set as primary cover photo")}</span>
                         <span className="text-zinc-400">★</span>
                       </button>
                     )}
@@ -2171,16 +2367,16 @@ export function PhotoTourManager({
                     {/* Description Box */}
                     <div className="space-y-1.5 pt-2">
                       <label className="block text-xs font-medium text-zinc-900 dark:text-zinc-100">
-                        Add a description for this room or space
+                        {t("photo_tour_add_desc_label", "Add a description for this room or space")}
                       </label>
                       <p className="text-[11px] font-normal text-zinc-500">
-                        {250 - editDescription.length} characters available
+                        {t("photo_tour_chars_available", { count: 250 - editDescription.length }, `${250 - editDescription.length} characters available`)}
                       </p>
                       <textarea
                         value={editDescription}
                         maxLength={250}
                         onChange={(e) => setEditDescription(e.target.value)}
-                        placeholder="e.g. Spacious dining area with seating for six..."
+                        placeholder={t("photo_tour_desc_placeholder", "e.g. Spacious dining area with seating for six...")}
                         rows={4}
                         className="w-full rounded-xl border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 p-3 text-xs font-normal outline-none focus:border-zinc-900 dark:focus:border-zinc-100 resize-none"
                       />
@@ -2199,7 +2395,7 @@ export function PhotoTourManager({
                         });
                       }}
                       className="p-2 rounded-lg text-zinc-500 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition cursor-pointer"
-                      title="Delete photo"
+                      title={t("photo_tour_delete_photo", "Delete photo")}
                     >
                       <svg className="size-4" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
                         <path strokeLinecap="round" strokeLinejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
@@ -2211,7 +2407,7 @@ export function PhotoTourManager({
                       onClick={handleSaveDescription}
                       className="rounded-lg bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-950 px-5 py-2 text-xs font-medium hover:bg-black transition cursor-pointer"
                     >
-                      Save
+                      {t("common_save", "Save")}
                     </button>
                   </div>
                 </div>
@@ -2231,6 +2427,7 @@ export function PhotoTourManager({
               <div className="flex items-center justify-between p-5 border-b border-zinc-200 dark:border-zinc-800 shrink-0">
                 <div className="flex items-center gap-3">
                   {/* Back button if opened from Photo Detail */}
+                  {/* title="Back to photo details" */}
                   {activeModal.returnToPhotoIndex !== null && activeModal.returnToPhotoIndex !== undefined && (
                     <button
                       type="button"
@@ -2243,18 +2440,26 @@ export function PhotoTourManager({
                         });
                       }}
                       className="size-8 rounded-full hover:bg-zinc-100 dark:hover:bg-zinc-800 flex items-center justify-center text-sm font-medium transition cursor-pointer"
-                      title="Back to photo details"
-                      aria-label="Back to photo details"
+                      title={t("photo_tour_back_to_photo_details", "Back to photo details")}
+                      aria-label={t("photo_tour_back_to_photo_details", "Back to photo details")}
                     >
                       ←
                     </button>
                   )}
                   <div>
                     <h2 className="text-lg font-medium text-zinc-900 dark:text-zinc-100">
-                      {activeModal.photoUrls.length === 1 ? "Move photo" : "Move photos"}
+                      {activeModal.photoUrls.length === 1
+                        ? t("photo_tour_move_photo_single", "Move photo")
+                        : t("photo_tour_move_photos_plural", "Move photos")}
                     </h2>
                     <p className="text-xs font-normal text-zinc-500 dark:text-zinc-400 mt-0.5">
-                      Choose a room or space for {activeModal.photoUrls.length === 1 ? "this photo." : `${activeModal.photoUrls.length} photos.`}
+                      {activeModal.photoUrls.length === 1
+                        ? t("photo_tour_move_choose_single", "Choose a room or space for this photo.")
+                        : t(
+                            "photo_tour_move_choose_plural",
+                            { count: activeModal.photoUrls.length },
+                            "Choose a room or space for {count} photos."
+                          )}
                     </p>
                   </div>
                 </div>
@@ -2262,7 +2467,7 @@ export function PhotoTourManager({
                   type="button"
                   onClick={handleCloseModal}
                   className="size-8 rounded-full hover:bg-zinc-100 dark:hover:bg-zinc-800 flex items-center justify-center text-sm font-medium transition cursor-pointer"
-                  aria-label="Close"
+                  aria-label={t("host_close", "Close")}
                 >
                   ✕
                 </button>
@@ -2273,7 +2478,7 @@ export function PhotoTourManager({
                 {/* Existing Rooms Section */}
                 <div className="space-y-3">
                   <h4 className="text-xs font-medium text-zinc-500 uppercase tracking-wider">
-                    Existing rooms or spaces
+                    {t("photo_tour_existing_rooms", "Existing rooms or spaces")}
                   </h4>
                   <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                     {consolidatedRooms.map((r) => {
@@ -2306,10 +2511,10 @@ export function PhotoTourManager({
                             )}
                           </div>
                           <span className="text-xs font-medium text-zinc-900 dark:text-zinc-100 truncate w-full">
-                            {r.name}
+                            {getRoomDisplayName(r)}
                           </span>
                           <span className="text-[10px] text-zinc-500">
-                            {rPhotos.length} photo{rPhotos.length !== 1 ? "s" : ""}
+                            {formatPhotoCount(rPhotos.length)}
                           </span>
                         </div>
                       );
@@ -2339,10 +2544,10 @@ export function PhotoTourManager({
                         )}
                       </div>
                       <span className="text-xs font-medium text-zinc-900 dark:text-zinc-100 truncate w-full">
-                        Additional photos
+                        {t("photo_tour_additional_photos", "Additional photos")}
                       </span>
                       <span className="text-[10px] text-zinc-500">
-                        {additionalPhotos.length} photo{additionalPhotos.length !== 1 ? "s" : ""}
+                        {formatPhotoCount(additionalPhotos.length)}
                       </span>
                     </div>
                   </div>
@@ -2351,7 +2556,7 @@ export function PhotoTourManager({
                 {/* Add a New Room Section */}
                 <div className="space-y-3 pt-2">
                   <h4 className="text-xs font-medium text-zinc-500 uppercase tracking-wider">
-                    Or add a new room or space
+                    {t("photo_tour_or_add_new_room", "Or add a new room or space")}
                   </h4>
                   <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                     {CATEGORY_ITEMS.slice(0, 9).map((cat) => {
@@ -2375,7 +2580,7 @@ export function PhotoTourManager({
                           )}
                           <RoomIllustration type={cat.id} size="sm" />
                           <span className="text-xs font-medium text-zinc-900 dark:text-zinc-100 mt-2 truncate w-full">
-                            {cat.label}
+                            {getCategoryLabel(cat.id, cat.label)}
                           </span>
                         </div>
                       );
@@ -2391,7 +2596,7 @@ export function PhotoTourManager({
                   onClick={handleCloseModal}
                   className="px-4 py-2 text-xs font-medium text-zinc-600 hover:text-zinc-900 cursor-pointer"
                 >
-                  Cancel
+                  {t("host_cancel", "Cancel")}
                 </button>
                 <button
                   type="button"
@@ -2399,7 +2604,7 @@ export function PhotoTourManager({
                   disabled={!moveTargetRoomId && !moveTargetCategory}
                   className="rounded-lg bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-950 px-5 py-2 text-xs font-medium hover:bg-black disabled:opacity-40 disabled:cursor-not-allowed transition cursor-pointer"
                 >
-                  Move
+                  {t("photo_tour_move", "Move")}
                 </button>
               </div>
             </div>
@@ -2416,11 +2621,12 @@ export function PhotoTourManager({
             >
               <div className="flex items-center justify-between p-5 border-b border-zinc-200 dark:border-zinc-800 shrink-0">
                 <h2 id="add-room-title" className="text-lg font-medium text-zinc-900 dark:text-zinc-100">
-                  Choose a room or space
+                  {t("photo_tour_choose_room_title", "Choose a room or space")}
                 </h2>
                 <button
                   type="button"
                   onClick={handleCloseModal}
+                  aria-label={t("host_close", "Close")}
                   className="size-8 rounded-full hover:bg-zinc-100 dark:hover:bg-zinc-800 flex items-center justify-center text-sm font-medium transition cursor-pointer"
                 >
                   ✕
@@ -2431,7 +2637,7 @@ export function PhotoTourManager({
                 <div className="relative">
                   <input
                     type="text"
-                    placeholder="Search room types..."
+                    placeholder={t("photo_tour_search_room_types", "Search room types...")}
                     value={addRoomSearch}
                     onChange={(e) => setAddRoomSearch(e.target.value)}
                     className="w-full h-10 rounded-xl border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-3 pl-9 text-xs font-normal outline-none focus:border-zinc-900 dark:focus:border-zinc-100"
@@ -2469,7 +2675,7 @@ export function PhotoTourManager({
                         )}
                         <RoomIllustration type={cat.id} size="sm" />
                         <span className="text-xs font-medium text-zinc-900 dark:text-zinc-100 mt-2 truncate w-full">
-                          {cat.label}
+                          {getCategoryLabel(cat.id, cat.label)}
                         </span>
                       </div>
                     );
@@ -2483,7 +2689,7 @@ export function PhotoTourManager({
                   onClick={handleCloseModal}
                   className="px-4 py-2 text-xs font-medium text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 transition cursor-pointer"
                 >
-                  Cancel
+                  {t("host_cancel", "Cancel")}
                 </button>
                 <button
                   type="button"
@@ -2491,7 +2697,7 @@ export function PhotoTourManager({
                   disabled={!selectedCategoryToAdd}
                   className="rounded-lg bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-950 px-5 py-2 text-xs font-medium hover:bg-black disabled:opacity-40 disabled:cursor-not-allowed transition cursor-pointer"
                 >
-                  Next
+                  {t("host_next", "Next")}
                 </button>
               </div>
             </div>
@@ -2506,10 +2712,11 @@ export function PhotoTourManager({
               onClick={(e) => e.stopPropagation()}
             >
               <div className="flex items-center justify-between">
-                <h3 className="text-base font-medium">Add photos</h3>
+                <h3 className="text-base font-medium">{t("photo_tour_add_photos", "Add photos")}</h3>
                 <button
                   type="button"
                   onClick={handleCloseModal}
+                  aria-label={t("host_close", "Close")}
                   className="size-7 rounded-full hover:bg-zinc-100 dark:hover:bg-zinc-800 flex items-center justify-center text-sm font-medium transition cursor-pointer"
                 >
                   ✕
@@ -2533,8 +2740,10 @@ export function PhotoTourManager({
                       </svg>
                     </div>
                     <div>
-                      <p className="text-xs font-medium">Upload from your device</p>
-                      <p className="text-[11px] font-normal text-zinc-500">JPEG, PNG, WebP up to 10 MB</p>
+                      <p className="text-xs font-medium">{t("photo_tour_upload_device", "Upload from your device")}</p>
+                      <p className="text-[11px] font-normal text-zinc-500">
+                        {t("photo_tour_upload_device_hint", "JPEG, PNG, WebP up to 10 MB")}
+                      </p>
                     </div>
                   </div>
                   <svg className="size-4 text-zinc-400" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
@@ -2549,7 +2758,7 @@ export function PhotoTourManager({
                       setActiveModal({
                         type: "choose-from-additional",
                         targetRoomId: activeRoom.id,
-                        targetRoomName: activeRoom.name,
+                        targetRoomName: getRoomDisplayName(activeRoom),
                       });
                     }
                   }}
@@ -2565,9 +2774,11 @@ export function PhotoTourManager({
                       </svg>
                     </div>
                     <div>
-                      <p className="text-xs font-medium">Choose from Additional photos</p>
+                      <p className="text-xs font-medium">{t("photo_tour_choose_additional", "Choose from Additional photos")}</p>
                       <p className="text-[11px] font-normal text-zinc-500">
-                        {additionalPhotos.length} photo{additionalPhotos.length !== 1 ? "s" : ""} available
+                        {additionalPhotos.length === 1
+                          ? t("photo_tour_available_single", { count: additionalPhotos.length }, "{count} photo available")
+                          : t("photo_tour_available_plural", { count: additionalPhotos.length }, "{count} photos available")}
                       </p>
                     </div>
                   </div>
@@ -2589,12 +2800,19 @@ export function PhotoTourManager({
             >
               <div className="flex items-center justify-between p-5 border-b border-zinc-200 dark:border-zinc-800 shrink-0">
                 <div>
-                  <h3 className="text-base font-medium">Choose from Additional photos</h3>
-                  <p className="text-xs font-normal text-zinc-500">Select photos to move into {activeModal.targetRoomName}</p>
+                  <h3 className="text-base font-medium">{t("photo_tour_choose_additional", "Choose from Additional photos")}</h3>
+                  <p className="text-xs font-normal text-zinc-500">
+                    {t(
+                      "photo_tour_select_for_room",
+                      { room: activeModal.targetRoomName },
+                      "Select photos to move into {room}"
+                    )}
+                  </p>
                 </div>
                 <button
                   type="button"
                   onClick={handleCloseModal}
+                  aria-label={t("host_close", "Close")}
                   className="size-7 rounded-full hover:bg-zinc-100 dark:hover:bg-zinc-800 flex items-center justify-center text-sm font-medium transition cursor-pointer"
                 >
                   ✕
@@ -2644,7 +2862,7 @@ export function PhotoTourManager({
                   onClick={handleCloseModal}
                   className="px-4 py-2 text-xs font-medium text-zinc-600 hover:text-zinc-900 cursor-pointer"
                 >
-                  Cancel
+                  {t("host_cancel", "Cancel")}
                 </button>
                 <button
                   type="button"
@@ -2652,7 +2870,9 @@ export function PhotoTourManager({
                   disabled={selectedAdditionalUrls.size === 0}
                   className="rounded-lg bg-zinc-900 text-white px-5 py-2 text-xs font-medium hover:bg-black disabled:opacity-40 disabled:cursor-not-allowed transition cursor-pointer"
                 >
-                  Add {selectedAdditionalUrls.size > 0 ? `(${selectedAdditionalUrls.size})` : ""}
+                  {selectedAdditionalUrls.size > 0
+                    ? t("photo_tour_add_with_count", { count: selectedAdditionalUrls.size }, "Add ({count})")
+                    : t("host_add", "Add")}
                 </button>
               </div>
             </div>
@@ -2666,9 +2886,14 @@ export function PhotoTourManager({
               aria-modal="true"
               onClick={(e) => e.stopPropagation()}
             >
-              <h3 className="text-base font-medium">Delete {activeModal.roomName}?</h3>
+              <h3 className="text-base font-medium">
+                {t("photo_tour_delete_room_title", { name: activeModal.roomName }, "Delete {name}?")}
+              </h3>
               <p className="text-xs font-normal text-zinc-500">
-                Photos currently in this room will not be deleted; they will be moved to Additional photos.
+                {t(
+                  "photo_tour_delete_room_desc",
+                  "Photos currently in this room will not be deleted; they will be moved to Additional photos."
+                )}
               </p>
               <div className="flex items-center justify-end gap-2 pt-2">
                 <button
@@ -2676,14 +2901,14 @@ export function PhotoTourManager({
                   onClick={handleCloseModal}
                   className="px-3.5 py-1.5 text-xs font-medium text-zinc-600 hover:text-zinc-900 cursor-pointer"
                 >
-                  Cancel
+                  {t("host_cancel", "Cancel")}
                 </button>
                 <button
                   type="button"
                   onClick={handleDeleteRoom}
                   className="rounded-lg bg-rose-600 text-white px-4 py-1.5 text-xs font-medium hover:bg-rose-700 transition cursor-pointer"
                 >
-                  Delete room
+                  {t("photo_tour_delete_room_confirm", "Delete room")}
                 </button>
               </div>
             </div>
@@ -2698,10 +2923,15 @@ export function PhotoTourManager({
               onClick={(e) => e.stopPropagation()}
             >
               <h3 className="text-base font-medium">
-                Delete {activeModal.photoUrls.length} photo{activeModal.photoUrls.length !== 1 ? "s" : ""}?
+                {activeModal.photoUrls.length === 1
+                  ? t("photo_tour_delete_photos_title_single", { count: activeModal.photoUrls.length }, "Delete {count} photo?")
+                  : t("photo_tour_delete_photos_title_plural", { count: activeModal.photoUrls.length }, "Delete {count} photos?")}
               </h3>
               <p className="text-xs font-normal text-zinc-500">
-                This will permanently remove the photo(s) from your listing. This action cannot be undone.
+                {t(
+                  "photo_tour_delete_photos_desc",
+                  "This will permanently remove the photo(s) from your listing. This action cannot be undone."
+                )}
               </p>
               <div className="flex items-center justify-end gap-2 pt-2">
                 <button
@@ -2720,14 +2950,14 @@ export function PhotoTourManager({
                   }}
                   className="px-3.5 py-1.5 text-xs font-medium text-zinc-600 hover:text-zinc-900 cursor-pointer"
                 >
-                  Cancel
+                  {t("host_cancel", "Cancel")}
                 </button>
                 <button
                   type="button"
                   onClick={handleDeleteSelectedPhotos}
                   className="rounded-lg bg-rose-600 text-white px-4 py-1.5 text-xs font-medium hover:bg-rose-700 transition cursor-pointer"
                 >
-                  Delete
+                  {t("host_delete", "Delete")}
                 </button>
               </div>
             </div>

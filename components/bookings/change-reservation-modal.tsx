@@ -170,7 +170,7 @@ export function ChangeReservationModal({
           type="button"
           onClick={onClose}
           disabled={submitting}
-          aria-label="Close dialog"
+          aria-label={t("booking_details_close_dialog_aria", "Close dialog")}
           className="absolute right-5 top-5 flex h-9 w-9 items-center justify-center rounded-full text-[#1f1f1f] hover:bg-zinc-100 hover:text-zinc-800 disabled:opacity-50"
         >
           <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -243,7 +243,7 @@ export function ChangeReservationModal({
                   onClick={() => setGuests((g) => Math.max(1, g - 1))}
                   disabled={submitting || guests <= 1}
                   className="flex h-8 w-8 items-center justify-center rounded-full border border-zinc-300 text-zinc-700 hover:bg-zinc-100 disabled:opacity-30 cursor-pointer"
-                  aria-label="Decrease guests"
+                  aria-label={t("booking_details_decrease_guests_aria", "Decrease guests")}
                 >
                   -
                 </button>
@@ -252,7 +252,7 @@ export function ChangeReservationModal({
                   onClick={() => setGuests((g) => Math.min(maxGuests, g + 1))}
                   disabled={submitting || guests >= maxGuests}
                   className="flex h-8 w-8 items-center justify-center rounded-full border border-zinc-300 text-zinc-700 hover:bg-zinc-100 disabled:opacity-30 cursor-pointer"
-                  aria-label="Increase guests"
+                  aria-label={t("booking_details_increase_guests_aria", "Increase guests")}
                 >
                   +
                 </button>

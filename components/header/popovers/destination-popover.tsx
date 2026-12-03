@@ -145,7 +145,7 @@ export function DestinationPopover() {
   return (
     <div
       role="listbox"
-      aria-label="Destination suggestions"
+      aria-label={t("header_destination_suggestions_aria", "Destination suggestions")}
       className="w-[420px] max-w-[calc(100vw-2rem)] rounded-[32px] bg-white p-5 shadow-[0_16px_40px_rgba(0,0,0,0.12)] border border-zinc-100 animate-in fade-in zoom-in-95 duration-200"
     >
       <div className="max-h-[min(520px,65vh)] overflow-y-auto pr-1 space-y-5 visible-scrollbar">
@@ -245,9 +245,9 @@ export function DestinationPopover() {
                           {item.checkIn && item.checkOut
                             ? `${item.checkIn} – ${item.checkOut}`
                             : item.checkIn
-                            ? `From ${item.checkIn}`
-                            : "Anytime"}
-                          {item.guests ? ` · ${item.guests} guests` : ""}
+                            ? t("header_from_date", { date: item.checkIn }, "From {date}")
+                            : t("home_when_anytime", "Anytime")}
+                          {item.guests ? ` · ${item.guests} ${item.guests === 1 ? t("header_search_who_single", "guest") : t("header_search_who_plural", "guests")}` : ""}
                         </p>
                       </div>
                     </button>

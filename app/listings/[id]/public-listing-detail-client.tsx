@@ -8,6 +8,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useSession } from "next-auth/react";
 import { AppHeader } from "@/components/dashboard/app-header";
 import { SuperhostBadge } from "@/components/badges/superhost-badge";
+import { GuestFavoriteBadge } from "@/components/badges/guest-favorite-badge";
 import { Footer } from "@/components/dashboard/footer";
 import { ModalOverlay } from "@/components/ui/modal-overlay";
 import ListingGallery from "@/components/listings/listing-gallery";
@@ -59,10 +60,15 @@ const ReviewList = dynamic(
   },
 );
 
+function MapLoadingPlaceholder() {
+  const { t } = useLanguage();
+  return <div className="h-full w-full animate-pulse bg-zinc-100" aria-label={t("listing_detail_loading_map", "Loading map")} />;
+}
+
 const RealMap = dynamic(
   () => import("@/components/ui/real-map").then((module) => module.RealMap),
   {
-    loading: () => <div className="h-full w-full animate-pulse bg-zinc-100" aria-label="Loading map" />,
+    loading: () => <MapLoadingPlaceholder />,
   },
 );
 
@@ -156,6 +162,7 @@ function DeferredListingMap({
   showExactLocation: boolean;
   ariaLabel: string;
 }) {
+  const { t } = useLanguage();
   const containerRef = useRef<HTMLDivElement>(null);
   const [shouldLoad, setShouldLoad] = useState(false);
 
@@ -195,7 +202,7 @@ function DeferredListingMap({
           ariaLabel={ariaLabel}
         />
       ) : (
-        <div className="h-full w-full bg-zinc-100" aria-label="Map loads when this section is visible" />
+        <div className="h-full w-full bg-zinc-100" aria-label={t("listing_detail_map_lazy_aria", "Map loads when this section is visible")} />
       )}
     </div>
   );
@@ -338,15 +345,29 @@ const ListingAvailabilityCalendar = React.memo(function ListingAvailabilityCalen
   const { t } = useLanguage();
   const today = new Date();
   today.setHours(0, 0, 0, 0);
-  const weekdays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  const weekdays = [
+    t("listing_detail_weekday_sun", "Su"),
+    t("listing_detail_weekday_mon", "Mo"),
+    t("listing_detail_weekday_tue", "Tu"),
+    t("listing_detail_weekday_wed", "We"),
+    t("listing_detail_weekday_thu", "Th"),
+    t("listing_detail_weekday_fri", "Fr"),
+    t("listing_detail_weekday_sat", "Sa"),
+  ];
   const firstDay = new Date(month.getFullYear(), month.getMonth(), 1);
   const canGoBack = firstDay.getTime() > new Date(today.getFullYear(), today.getMonth(), 1).getTime();
   const displayedMonths = [firstDay, new Date(month.getFullYear(), month.getMonth() + 1, 1)];
   const formattedStayDates = checkIn && checkOut
     ? `${new Intl.DateTimeFormat("en", { month: "short", day: "numeric", year: "numeric" }).format(new Date(`${checkIn}T00:00:00`))} – ${new Intl.DateTimeFormat("en", { month: "short", day: "numeric", year: "numeric" }).format(new Date(`${checkOut}T00:00:00`))}`
     : checkIn
-      ? `Check-in: ${new Intl.DateTimeFormat("en", { month: "short", day: "numeric", year: "numeric" }).format(new Date(`${checkIn}T00:00:00`))} – Select checkout`
-      : `Minimum stay: ${minimumNights} ${minimumNights === 1 ? "night" : "nights"}`;
+      ? t(
+          "listing_detail_checkin_select_checkout",
+          { date: new Intl.DateTimeFormat("en", { month: "short", day: "numeric", year: "numeric" }).format(new Date(`${checkIn}T00:00:00`)) },
+          `Check-in: ${new Intl.DateTimeFormat("en", { month: "short", day: "numeric", year: "numeric" }).format(new Date(`${checkIn}T00:00:00`))} – Select checkout`,
+        )
+      : minimumNights === 1
+        ? t("listing_detail_min_stay_one", { count: minimumNights }, `Minimum stay: ${minimumNights} night`)
+        : t("listing_detail_min_stay_many", { count: minimumNights }, `Minimum stay: ${minimumNights} nights`);
   const nights = checkIn && checkOut
     ? Math.max(0, calendarNights(checkIn, checkOut))
     : 0;
@@ -359,7 +380,9 @@ const ListingAvailabilityCalendar = React.memo(function ListingAvailabilityCalen
 
     if (!checkIn || checkOut || key <= checkIn) {
       if (isUnavailableDate(selectedDate, ranges)) {
-        onErrorMessage?.("That check-in date is unavailable. Please choose another date.");
+        onErrorMessage?.(
+          t("listing_detail_err_checkin_unavailable", "That check-in date is unavailable. Please choose another date."),
+        );
         return;
       }
       onErrorMessage?.(null);
@@ -370,15 +393,25 @@ const ListingAvailabilityCalendar = React.memo(function ListingAvailabilityCalen
     // Check-in exists and user is picking check-out date
     const calculatedNights = calendarNights(checkIn, key);
     if (calculatedNights < minimumNights) {
-      onErrorMessage?.(`This property requires a minimum stay of ${minimumNights} ${minimumNights === 1 ? "night" : "nights"}.`);
+      onErrorMessage?.(
+        minimumNights === 1
+          ? t("listing_detail_err_min_stay_one", { count: minimumNights }, `This property requires a minimum stay of ${minimumNights} night.`)
+          : t("listing_detail_err_min_stay_many", { count: minimumNights }, `This property requires a minimum stay of ${minimumNights} nights.`),
+      );
       return;
     }
     if (maximumNights && calculatedNights > maximumNights) {
-      onErrorMessage?.(`This property allows a maximum stay of ${maximumNights} ${maximumNights === 1 ? "night" : "nights"}.`);
+      onErrorMessage?.(
+        maximumNights === 1
+          ? t("listing_detail_err_max_stay_one", { count: maximumNights }, `This property allows a maximum stay of ${maximumNights} night.`)
+          : t("listing_detail_err_max_stay_many", { count: maximumNights }, `This property allows a maximum stay of ${maximumNights} nights.`),
+      );
       return;
     }
     if (overlapsBookedRange(checkIn, key, ranges)) {
-      onErrorMessage?.("Those dates include an unavailable night. Please choose different dates.");
+      onErrorMessage?.(
+        t("listing_detail_err_overlap_unavailable", "Those dates include an unavailable night. Please choose different dates."),
+      );
       return;
     }
 
@@ -398,9 +431,9 @@ const ListingAvailabilityCalendar = React.memo(function ListingAvailabilityCalen
       >
         <h4 className="mb-3 text-center text-sm font-medium text-[#1f1f1f]">{title}</h4>
         <div className="grid grid-cols-7 gap-y-1 text-center text-[11px] font-medium text-[#727272]">
-          {weekdays.map((day) => <span key={day} aria-hidden="true">{day.slice(0, 2)}</span>)}
+          {weekdays.map((day, dayIdx) => <span key={dayIdx} aria-hidden="true">{day}</span>)}
         </div>
-        <div className="mt-1.5 grid grid-cols-7 gap-y-1" role="grid" aria-label={`${title} availability calendar`}>
+        <div className="mt-1.5 grid grid-cols-7 gap-y-1" role="grid" aria-label={t("listing_detail_availability_calendar_aria", { title }, `${title} availability calendar`)}>
           {Array.from({ length: monthFirstDay.getDay() }, (_, index) => <span key={`empty-${index}`} aria-hidden="true" className="aspect-square" />)}
           {Array.from({ length: daysInMonth }, (_, index) => {
             const date = new Date(calendarMonth.getFullYear(), calendarMonth.getMonth(), index + 1);
@@ -413,7 +446,17 @@ const ListingAvailabilityCalendar = React.memo(function ListingAvailabilityCalen
             const isInHoverRange = Boolean(checkIn && !checkOut && hoverDate && key > checkIn && key <= hoverDate && !overlapsBookedRange(checkIn, hoverDate, ranges));
             const isInRange = isInConfirmedRange || isInHoverRange;
             const disabled = past || (unavailable && !isStart && !isEnd);
-            const state = past ? "past" : isStart ? "check-in selected" : isEnd ? "check-out selected" : unavailable ? "unavailable" : isInRange ? "selected stay" : "available";
+            const state = past
+              ? t("listing_detail_date_state_past", "past")
+              : isStart
+                ? t("listing_detail_date_state_checkin", "check-in selected")
+                : isEnd
+                  ? t("listing_detail_date_state_checkout", "check-out selected")
+                  : unavailable
+                    ? t("listing_detail_date_state_unavailable", "unavailable")
+                    : isInRange
+                      ? t("listing_detail_date_state_selected", "selected stay")
+                      : t("listing_detail_date_state_available", "available");
 
             return (
               <div
@@ -472,7 +515,7 @@ const ListingAvailabilityCalendar = React.memo(function ListingAvailabilityCalen
       {error ? (
         <div role="alert" className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
           <span>{error}</span>
-          <button type="button" onClick={() => onMonthChange(new Date(month.getFullYear(), month.getMonth(), 1))} className="font-medium underline underline-offset-2 cursor-pointer">Try again</button>
+          <button type="button" onClick={() => onMonthChange(new Date(month.getFullYear(), month.getMonth(), 1))} className="font-medium underline underline-offset-2 cursor-pointer">{t("listing_detail_try_again", "Try again")}</button>
         </div>
       ) : (
         <div className="max-w-full">
@@ -480,7 +523,7 @@ const ListingAvailabilityCalendar = React.memo(function ListingAvailabilityCalen
             <div className="mb-2 flex items-center justify-between sm:hidden">
               <button
                 type="button"
-                aria-label="Previous month"
+                aria-label={t("host_calendar_prev_month", "Previous month")}
                 disabled={!canGoBack || isLoading}
                 onClick={() => onMonthChange(new Date(month.getFullYear(), month.getMonth() - 1, 1))}
                 className="flex size-8 items-center justify-center rounded-full text-[#1f1f1f] hover:bg-zinc-100 disabled:cursor-not-allowed disabled:opacity-30 cursor-pointer"
@@ -489,7 +532,7 @@ const ListingAvailabilityCalendar = React.memo(function ListingAvailabilityCalen
               </button>
               <button
                 type="button"
-                aria-label="Next month"
+                aria-label={t("host_calendar_next_month", "Next month")}
                 disabled={isLoading}
                 onClick={() => onMonthChange(new Date(month.getFullYear(), month.getMonth() + 1, 1))}
                 className="flex size-8 items-center justify-center rounded-full text-[#1f1f1f] hover:bg-zinc-100 disabled:cursor-not-allowed disabled:opacity-30 cursor-pointer"
@@ -501,7 +544,7 @@ const ListingAvailabilityCalendar = React.memo(function ListingAvailabilityCalen
             <div className="grid grid-cols-1 items-start gap-8 sm:grid-cols-[2rem_minmax(0,1fr)_2rem] sm:gap-2">
               <button
                 type="button"
-                aria-label="Previous two months"
+                aria-label={t("listing_detail_prev_two_months", "Previous two months")}
                 disabled={!canGoBack || isLoading}
                 onClick={() => onMonthChange(new Date(month.getFullYear(), month.getMonth() - 1, 1))}
                 className="hidden size-8 items-center justify-center rounded-full text-[#1f1f1f] hover:bg-zinc-100 disabled:cursor-not-allowed disabled:opacity-30 sm:flex cursor-pointer"
@@ -515,7 +558,7 @@ const ListingAvailabilityCalendar = React.memo(function ListingAvailabilityCalen
 
               <button
                 type="button"
-                aria-label="Next two months"
+                aria-label={t("listing_detail_next_two_months", "Next two months")}
                 disabled={isLoading}
                 onClick={() => onMonthChange(new Date(month.getFullYear(), month.getMonth() + 1, 1))}
                 className="hidden size-8 items-center justify-center rounded-full text-[#1f1f1f] hover:bg-zinc-100 disabled:cursor-not-allowed disabled:opacity-30 sm:flex cursor-pointer"
@@ -528,12 +571,16 @@ const ListingAvailabilityCalendar = React.memo(function ListingAvailabilityCalen
           <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-xs text-[#727272] sm:text-sm">
             <span aria-live="polite">
               {isLoading
-                ? "Updating availability…"
+                ? t("listing_detail_updating_availability", "Updating availability…")
                 : !checkIn
-                  ? "Select check-in date"
+                  ? t("listing_detail_select_checkin_date", "Select check-in date")
                   : !checkOut
-                    ? `Minimum stay: ${minimumNights} ${minimumNights === 1 ? "night" : "nights"}. Select checkout date.`
-                    : `${nights} ${nights === 1 ? "night" : "nights"} selected`}
+                    ? minimumNights === 1
+                      ? t("listing_detail_min_stay_select_checkout_one", { count: minimumNights }, `Minimum stay: ${minimumNights} night. Select checkout date.`)
+                      : t("listing_detail_min_stay_select_checkout_many", { count: minimumNights }, `Minimum stay: ${minimumNights} nights. Select checkout date.`)
+                    : nights === 1
+                      ? t("listing_detail_nights_selected_one", { count: nights }, `${nights} night selected`)
+                      : t("listing_detail_nights_selected_many", { count: nights }, `${nights} nights selected`)}
             </span>
             {(checkIn || checkOut) && (
               <button
@@ -541,7 +588,7 @@ const ListingAvailabilityCalendar = React.memo(function ListingAvailabilityCalen
                 onClick={onClearDates}
                 className="font-medium text-[#1f1f1f] underline decoration-zinc-400 underline-offset-2 hover:text-[#727272] cursor-pointer"
               >
-                Clear dates
+                {t("listing_detail_clear_dates", "Clear dates")}
               </button>
             )}
           </div>
@@ -1203,7 +1250,7 @@ export function PublicListingDetailClient({
     return rawTitle;
   };
   const trustHighlights: Array<{ icon: TrustHighlightIconName; title: string; description: string }> = [
-    ...(listing.isGuestFavorite
+    ...(listing.isGuestFavorite === true
       ? [{ icon: "award" as const, title: t("listing_detail_guest_favourite", "Guest favourite"), description: t("listing_detail_guest_favourite_desc", "Highly rated by guests who have stayed here.") }]
       : []),
     ...((Array.isArray(listing.highlights) ? listing.highlights : []).slice(0, 2).map((title) => ({
@@ -1852,12 +1899,13 @@ export function PublicListingDetailClient({
                 <h1 className="text-[24px] font-medium leading-tight tracking-tight text-[#1f1f1f] sm:text-[26px]">
                   {listing.title}
                 </h1>
-                {(listing.isGuestFavorite || listing.host?.isSuperhost || listing.isFeatured) && (
-                  <div className="flex flex-wrap items-center gap-2" aria-label="Listing distinctions">
-                    {listing.isGuestFavorite && (
-                      <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-xs font-medium text-amber-950">
-                        <span aria-hidden="true">✦</span> {t("listing_detail_guest_favourite", "Guest favourite")}
-                      </span>
+                {(listing.isGuestFavorite === true || listing.host?.isSuperhost === true || listing.isFeatured === true) && (
+                  <div className="flex flex-wrap items-center gap-2" aria-label={t("listing_detail_distinctions_aria", "Listing distinctions")}>
+                    {listing.isGuestFavorite === true && (
+                      <GuestFavoriteBadge
+                        active={listing.isGuestFavorite}
+                        label={t("listing_detail_guest_favourite", "Guest favourite")}
+                      />
                     )}
                     <SuperhostBadge active={listing.host?.isSuperhost} />
                     {listing.isFeatured && (
@@ -1874,7 +1922,7 @@ export function PublicListingDetailClient({
                   type="button"
                   onClick={handleShare}
                   className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm font-medium text-[#1f1f1f] underline underline-offset-2 transition-colors hover:bg-zinc-100 cursor-pointer"
-                  aria-label="Share this listing"
+                  aria-label={t("listing_gallery_share_aria", "Share this listing")}
                 >
                   <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" className="size-4">
                     <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8M16 6l-4-4-4 4M12 2v13" strokeLinecap="round" strokeLinejoin="round" />
@@ -1887,7 +1935,7 @@ export function PublicListingDetailClient({
                   disabled={wishlist.adding.has(listing.id) || wishlist.removeInFlight.has(listing.id)}
                   className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm font-medium text-[#1f1f1f] underline underline-offset-2 transition-colors hover:bg-zinc-100 disabled:opacity-50 cursor-pointer"
                   aria-pressed={wishlist.has(listing.id)}
-                  aria-label={wishlist.has(listing.id) ? "Remove from wishlist" : "Save listing"}
+                  aria-label={wishlist.has(listing.id) ? t("listing_detail_remove_wishlist_aria", "Remove from wishlist") : t("listing_detail_save_listing_aria", "Save listing")}
                 >
                   <svg
                     aria-hidden="true"
@@ -1925,12 +1973,13 @@ export function PublicListingDetailClient({
             {/* Mobile Title & Distinctions */}
             <div className="mb-4 space-y-2 lg:hidden">
               <h1 className="text-[22px] font-medium leading-tight text-[#1f1f1f]">{listing.title}</h1>
-              {(listing.isGuestFavorite || listing.host?.isSuperhost || listing.isFeatured) && (
-                <div className="flex flex-wrap items-center gap-2" aria-label="Listing distinctions">
-                  {listing.isGuestFavorite && (
-                    <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-xs font-medium text-amber-950">
-                      <span aria-hidden="true">✦</span> {t("listing_detail_guest_favourite", "Guest favourite")}
-                    </span>
+              {(listing.isGuestFavorite === true || listing.host?.isSuperhost === true || listing.isFeatured === true) && (
+                <div className="flex flex-wrap items-center gap-2" aria-label={t("listing_detail_distinctions_aria", "Listing distinctions")}>
+                  {listing.isGuestFavorite === true && (
+                    <GuestFavoriteBadge
+                      active={listing.isGuestFavorite}
+                      label={t("listing_detail_guest_favourite", "Guest favourite")}
+                    />
                   )}
                   <SuperhostBadge active={listing.host?.isSuperhost} />
                   {listing.isFeatured && (
@@ -2194,7 +2243,7 @@ export function PublicListingDetailClient({
                               <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className={`size-4 shrink-0 transition-transform ${isGuestSelectorOpen ? "rotate-180" : ""}`}><path d="m6 9 6 6 6-6" /></svg>
                             </button>
                             {isGuestSelectorOpen && (
-                              <div id="guest-selector" className="mt-3 space-y-3 rounded-xl border border-zinc-200 bg-zinc-50 p-3 text-sm" aria-label="Guest selection">
+                              <div id="guest-selector" className="mt-3 space-y-3 rounded-xl border border-zinc-200 bg-zinc-50 p-3 text-sm" aria-label={t("listing_detail_guest_selection_aria", "Guest selection")}>
                                 {/* Adults */}
                                 <div className="flex items-center justify-between gap-3">
                                   <div>
@@ -2202,9 +2251,9 @@ export function PublicListingDetailClient({
                                     <p className="text-xs text-[#727272]">{t("listing_detail_age_adults", "Age 13+")}</p>
                                   </div>
                                   <div className="flex items-center gap-2">
-                                    <button type="button" onClick={() => updateAdults(-1)} disabled={adultsCount <= 1} aria-label="Remove one adult" className="flex size-7 items-center justify-center rounded-full border border-zinc-400 text-sm hover:border-[#1f1f1f] hover:bg-white disabled:cursor-not-allowed disabled:opacity-35 cursor-pointer">−</button>
+                                    <button type="button" onClick={() => updateAdults(-1)} disabled={adultsCount <= 1} aria-label={t("listing_detail_remove_adult_aria", "Remove one adult")} className="flex size-7 items-center justify-center rounded-full border border-zinc-400 text-sm hover:border-[#1f1f1f] hover:bg-white disabled:cursor-not-allowed disabled:opacity-35 cursor-pointer">−</button>
                                     <span className="min-w-4 text-center text-sm font-medium text-[#1f1f1f] tabular-nums" aria-live="polite">{adultsCount}</span>
-                                    <button type="button" onClick={() => updateAdults(1)} disabled={!canAddCapacityGuest} aria-label="Add one adult" className="flex size-7 items-center justify-center rounded-full border border-zinc-400 text-sm hover:border-[#1f1f1f] hover:bg-white disabled:cursor-not-allowed disabled:opacity-35 cursor-pointer">+</button>
+                                    <button type="button" onClick={() => updateAdults(1)} disabled={!canAddCapacityGuest} aria-label={t("listing_detail_add_adult_aria", "Add one adult")} className="flex size-7 items-center justify-center rounded-full border border-zinc-400 text-sm hover:border-[#1f1f1f] hover:bg-white disabled:cursor-not-allowed disabled:opacity-35 cursor-pointer">+</button>
                                   </div>
                                 </div>
 
@@ -2215,9 +2264,9 @@ export function PublicListingDetailClient({
                                     <p className="text-xs text-[#727272]">{t("listing_detail_age_children", "Ages 2–12")}</p>
                                   </div>
                                   <div className="flex items-center gap-2">
-                                    <button type="button" onClick={() => updateChildren(-1)} disabled={childrenCount <= 0} aria-label="Remove one child" className="flex size-7 items-center justify-center rounded-full border border-zinc-400 text-sm hover:border-[#1f1f1f] hover:bg-white disabled:cursor-not-allowed disabled:opacity-35 cursor-pointer">−</button>
+                                    <button type="button" onClick={() => updateChildren(-1)} disabled={childrenCount <= 0} aria-label={t("listing_detail_remove_child_aria", "Remove one child")} className="flex size-7 items-center justify-center rounded-full border border-zinc-400 text-sm hover:border-[#1f1f1f] hover:bg-white disabled:cursor-not-allowed disabled:opacity-35 cursor-pointer">−</button>
                                     <span className="min-w-4 text-center text-sm font-medium text-[#1f1f1f] tabular-nums" aria-live="polite">{childrenCount}</span>
-                                    <button type="button" onClick={() => updateChildren(1)} disabled={!canAddCapacityGuest} aria-label="Add one child" className="flex size-7 items-center justify-center rounded-full border border-zinc-400 text-sm hover:border-[#1f1f1f] hover:bg-white disabled:cursor-not-allowed disabled:opacity-35 cursor-pointer">+</button>
+                                    <button type="button" onClick={() => updateChildren(1)} disabled={!canAddCapacityGuest} aria-label={t("listing_detail_add_child_aria", "Add one child")} className="flex size-7 items-center justify-center rounded-full border border-zinc-400 text-sm hover:border-[#1f1f1f] hover:bg-white disabled:cursor-not-allowed disabled:opacity-35 cursor-pointer">+</button>
                                   </div>
                                 </div>
 
@@ -2225,12 +2274,12 @@ export function PublicListingDetailClient({
                                 <div className="flex items-center justify-between gap-3 border-t border-zinc-200/80 pt-2.5">
                                   <div>
                                     <p className="text-sm font-medium text-[#1f1f1f]">{t("home_infants", "Infants")}</p>
-                                    <p className="text-xs text-[#727272]">Under 2</p>
+                                    <p className="text-xs text-[#727272]">{t("home_infants_desc", "Under 2")}</p>
                                   </div>
                                   <div className="flex items-center gap-2">
-                                    <button type="button" onClick={() => updateInfants(-1)} disabled={infantsCount <= 0} aria-label="Remove one infant" className="flex size-7 items-center justify-center rounded-full border border-zinc-400 text-sm hover:border-[#1f1f1f] hover:bg-white disabled:cursor-not-allowed disabled:opacity-35 cursor-pointer">−</button>
+                                    <button type="button" onClick={() => updateInfants(-1)} disabled={infantsCount <= 0} aria-label={t("listing_detail_remove_infant_aria", "Remove one infant")} className="flex size-7 items-center justify-center rounded-full border border-zinc-400 text-sm hover:border-[#1f1f1f] hover:bg-white disabled:cursor-not-allowed disabled:opacity-35 cursor-pointer">−</button>
                                     <span className="min-w-4 text-center text-sm font-medium text-[#1f1f1f] tabular-nums" aria-live="polite">{infantsCount}</span>
-                                    <button type="button" onClick={() => updateInfants(1)} disabled={infantsCount >= 5} aria-label="Add one infant" className="flex size-7 items-center justify-center rounded-full border border-zinc-400 text-sm hover:border-[#1f1f1f] hover:bg-white disabled:cursor-not-allowed disabled:opacity-35 cursor-pointer">+</button>
+                                    <button type="button" onClick={() => updateInfants(1)} disabled={infantsCount >= 5} aria-label={t("listing_detail_add_infant_aria", "Add one infant")} className="flex size-7 items-center justify-center rounded-full border border-zinc-400 text-sm hover:border-[#1f1f1f] hover:bg-white disabled:cursor-not-allowed disabled:opacity-35 cursor-pointer">+</button>
                                   </div>
                                 </div>
 
@@ -2238,21 +2287,33 @@ export function PublicListingDetailClient({
                                   <div className="flex items-center justify-between gap-3 border-t border-zinc-200/80 pt-2.5">
                                     <div>
                                       <p className="text-sm font-medium text-[#1f1f1f]">{t("home_pets", "Pets")}</p>
-                                      <p className="text-xs text-[#727272]">{maxPetsAllowed === 1 ? "Up to 1 pet" : `Up to ${maxPetsAllowed} pets`}</p>
+                                      <p className="text-xs text-[#727272]">
+                                        {maxPetsAllowed === 1
+                                          ? t("listing_detail_up_to_pet_one", "Up to 1 pet")
+                                          : t("listing_detail_up_to_pets_many", { count: maxPetsAllowed }, `Up to ${maxPetsAllowed} pets`)}
+                                      </p>
                                     </div>
                                     <div className="flex items-center gap-2">
-                                      <button type="button" onClick={() => updatePets(-1)} disabled={petsCount <= 0} aria-label="Remove one pet" className="flex size-7 items-center justify-center rounded-full border border-zinc-400 text-sm hover:border-[#1f1f1f] hover:bg-white disabled:cursor-not-allowed disabled:opacity-35 cursor-pointer">−</button>
+                                      <button type="button" onClick={() => updatePets(-1)} disabled={petsCount <= 0} aria-label={t("listing_detail_remove_pet_aria", "Remove one pet")} className="flex size-7 items-center justify-center rounded-full border border-zinc-400 text-sm hover:border-[#1f1f1f] hover:bg-white disabled:cursor-not-allowed disabled:opacity-35 cursor-pointer">−</button>
                                       <span className="min-w-4 text-center text-sm font-medium text-[#1f1f1f] tabular-nums" aria-live="polite">{petsCount}</span>
-                                      <button type="button" onClick={() => updatePets(1)} disabled={petsCount >= maxPetsAllowed} aria-label="Add one pet" className="flex size-7 items-center justify-center rounded-full border border-zinc-400 text-sm hover:border-[#1f1f1f] hover:bg-white disabled:cursor-not-allowed disabled:opacity-35 cursor-pointer">+</button>
+                                      <button type="button" onClick={() => updatePets(1)} disabled={petsCount >= maxPetsAllowed} aria-label={t("listing_detail_add_pet_aria", "Add one pet")} className="flex size-7 items-center justify-center rounded-full border border-zinc-400 text-sm hover:border-[#1f1f1f] hover:bg-white disabled:cursor-not-allowed disabled:opacity-35 cursor-pointer">+</button>
                                     </div>
                                   </div>
                                 )}
 
                                 <div className="border-t border-zinc-200/80 pt-2 text-xs text-[#727272]">
                                   {totalCapacityGuests >= maximumGuests ? (
-                                    <p className="font-medium text-amber-700">Maximum property capacity of {maximumGuests} {maximumGuests === 1 ? "guest" : "guests"} reached.</p>
+                                    <p className="font-medium text-amber-700">
+                                      {maximumGuests === 1
+                                        ? t("listing_detail_max_capacity_reached_one", { count: maximumGuests }, `Maximum property capacity of ${maximumGuests} guest reached.`)
+                                        : t("listing_detail_max_capacity_reached_many", { count: maximumGuests }, `Maximum property capacity of ${maximumGuests} guests reached.`)}
+                                    </p>
                                   ) : (
-                                    <p>This property accommodates up to {maximumGuests} {maximumGuests === 1 ? "guest" : "guests"}.</p>
+                                    <p>
+                                      {maximumGuests === 1
+                                        ? t("listing_detail_accommodates_up_to_one", { count: maximumGuests }, `This property accommodates up to ${maximumGuests} guest.`)
+                                        : t("listing_detail_accommodates_up_to_many", { count: maximumGuests }, `This property accommodates up to ${maximumGuests} guests.`)}
+                                    </p>
                                   )}
                                 </div>
 
@@ -2301,7 +2362,7 @@ export function PublicListingDetailClient({
                               if (calendarEl) {
                                 calendarEl.scrollIntoView({ behavior: "smooth", block: "center" });
                               }
-                              setQuoteError("Please choose check-in and check-out dates to continue.");
+                              setQuoteError(t("listing_detail_choose_dates_error", "Please choose check-in and check-out dates to continue."));
                               return;
                             }
                             handleReserve();
@@ -2314,14 +2375,14 @@ export function PublicListingDetailClient({
                           aria-disabled={!hasValidQuote || isBookingSubmitting}
                         >
                           {isBookingSubmitting
-                            ? "Confirming..."
+                            ? t("listing_detail_confirming", "Confirming...")
                             : isQuoteLoading
-                              ? "Checking availability..."
+                              ? t("listing_detail_checking_availability", "Checking availability...")
                               : (!checkIn || !checkOut)
-                                ? "Check availability"
+                                ? t("listing_detail_check_availability", "Check availability")
                                 : isInstantBook
-                                  ? "Reserve"
-                                  : "Request to book"}
+                                  ? t("listing_detail_reserve", "Reserve")
+                                  : t("listing_detail_request_to_book", "Request to book")}
                         </button>
 
                         <p className="text-center text-xs font-normal text-[#727272]">
@@ -2334,22 +2395,34 @@ export function PublicListingDetailClient({
                             <div className="flex items-center justify-between text-[#1f1f1f]">
                               <span className="underline decoration-zinc-300 underline-offset-2">
                                 {new Set(quote.breakdown.map((night) => night.price)).size <= 1
-                                  ? `${formatPrice(quote.breakdown[0]?.price ?? quote.baseNightlyPrice, listing.currency ?? getCurrencyForCountry(listing.country))} × ${quote.nights} ${quote.nights === 1 ? "night" : "nights"}`
-                                  : `Accommodation · ${quote.nights} nights (varying rates)`}
+                                  ? quote.nights === 1
+                                    ? t(
+                                        "listing_detail_rate_times_night_one",
+                                        { price: formatPrice(quote.breakdown[0]?.price ?? quote.baseNightlyPrice, listing.currency ?? getCurrencyForCountry(listing.country)), count: quote.nights },
+                                        `${formatPrice(quote.breakdown[0]?.price ?? quote.baseNightlyPrice, listing.currency ?? getCurrencyForCountry(listing.country))} × ${quote.nights} night`,
+                                      )
+                                    : t(
+                                        "listing_detail_rate_times_nights_many",
+                                        { price: formatPrice(quote.breakdown[0]?.price ?? quote.baseNightlyPrice, listing.currency ?? getCurrencyForCountry(listing.country)), count: quote.nights },
+                                        `${formatPrice(quote.breakdown[0]?.price ?? quote.baseNightlyPrice, listing.currency ?? getCurrencyForCountry(listing.country))} × ${quote.nights} nights`,
+                                      )
+                                  : t("listing_detail_accommodation_varying", { count: quote.nights }, `Accommodation · ${quote.nights} nights (varying rates)`)}
                               </span>
                               <span className="tabular-nums">{formatPrice(quote.nightlySubtotal, listing.currency ?? getCurrencyForCountry(listing.country))}</span>
                             </div>
 
                             {quote.customPricedNights !== undefined && quote.customPricedNights > 0 && (
                               <div className="rounded-lg bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-800">
-                                Includes {quote.customPricedNights} custom calendar rate {quote.customPricedNights === 1 ? "night" : "nights"}
+                                {quote.customPricedNights === 1
+                                  ? t("listing_detail_custom_rate_night_one", { count: quote.customPricedNights }, `Includes ${quote.customPricedNights} custom calendar rate night`)
+                                  : t("listing_detail_custom_rate_nights_many", { count: quote.customPricedNights }, `Includes ${quote.customPricedNights} custom calendar rate nights`)}
                               </div>
                             )}
 
                             {quote.weekendNights > 0 && quote.weekendNightlyPrice && (
                               <div className="flex items-center justify-between text-xs text-[#727272]">
-                                <span>Includes {quote.weekendNights} weekend nights</span>
-                                <span className="tabular-nums">{formatPrice(quote.weekendNightlyPrice, currencyCode)} / night</span>
+                                <span>{t("listing_detail_includes_weekend_nights", { count: quote.weekendNights }, `Includes ${quote.weekendNights} weekend nights`)}</span>
+                                <span className="tabular-nums">{formatPrice(quote.weekendNightlyPrice, currencyCode)} {t("listing_detail_per_night", "/ night")}</span>
                               </div>
                             )}
 
@@ -2392,31 +2465,31 @@ export function PublicListingDetailClient({
                                 <div className="flex items-center justify-between text-[#1f1f1f]">
                                   <span className="flex items-center gap-1.5">
                                     <span>{t("listing_detail_taxes_and_fees", "Taxes & fees")}</span>
-                                    {quote.taxes.some((tax) => tax.exemptionApplied) && (
-                                      <span className="rounded-full border border-emerald-200/60 bg-emerald-50 px-1.5 py-0.5 text-[10px] font-medium text-emerald-700">
-                                        Exemption applied
-                                      </span>
-                                    )}
-                                  </span>
-                                  <span className="tabular-nums">{formatPrice(quote.taxTotal, listing.currency ?? getCurrencyForCountry(listing.country))}</span>
+                                      {quote.taxes.some((tax) => tax.exemptionApplied) && (
+                                        <span className="rounded-full border border-emerald-200/60 bg-emerald-50 px-1.5 py-0.5 text-[10px] font-medium text-emerald-700">
+                                          {t("listing_detail_exemption_applied", "Exemption applied")}
+                                        </span>
+                                      )}
+                                    </span>
+                                    <span className="tabular-nums">{formatPrice(quote.taxTotal, listing.currency ?? getCurrencyForCountry(listing.country))}</span>
+                                  </div>
+                                  <div className="space-y-1 border-l-2 border-[#FCDF9C] pl-2.5 text-xs font-normal text-[#727272]">
+                                    {quote.taxes.map((tax, idx) => (
+                                      <div key={idx} className="flex items-center justify-between gap-2">
+                                        <span>
+                                          {tax.taxName}
+                                          {tax.rate ? ` (${tax.rate}%)` : ""}
+                                          {tax.exemptionApplied ? ` • ${tax.exemptionReason || t("listing_detail_exemption_applied", "Exemption applied")}` : ""}
+                                        </span>
+                                        <span className="shrink-0 tabular-nums">{formatPrice(tax.taxAmount, listing.currency ?? getCurrencyForCountry(listing.country))}</span>
+                                      </div>
+                                    ))}
+                                  </div>
                                 </div>
-                                <div className="space-y-1 border-l-2 border-[#FCDF9C] pl-2.5 text-xs font-normal text-[#727272]">
-                                  {quote.taxes.map((tax, idx) => (
-                                    <div key={idx} className="flex items-center justify-between gap-2">
-                                      <span>
-                                        {tax.taxName}
-                                        {tax.rate ? ` (${tax.rate}%)` : ""}
-                                        {tax.exemptionApplied ? ` • ${tax.exemptionReason || "Exemption applied"}` : ""}
-                                      </span>
-                                      <span className="shrink-0 tabular-nums">{formatPrice(tax.taxAmount, listing.currency ?? getCurrencyForCountry(listing.country))}</span>
-                                    </div>
-                                  ))}
-                                </div>
-                              </div>
-                            )}
+                              )}
 
-                            <div className="flex items-center justify-between border-t border-zinc-200 pt-3 text-base font-medium text-[#1f1f1f]">
-                              <span>{campaignDiscountApplied ? "Final total" : t("listing_detail_total", "Total")}</span>
+                              <div className="flex items-center justify-between border-t border-zinc-200 pt-3 text-base font-medium text-[#1f1f1f]">
+                                <span>{campaignDiscountApplied ? t("listing_detail_final_total", "Final total") : t("listing_detail_total", "Total")}</span>
                               <span className="tabular-nums">{formatPrice((quote.guestTotal ?? quote.totalPrice) || 0, listing.currency ?? getCurrencyForCountry(listing.country))}</span>
                             </div>
                           </div>
@@ -2458,7 +2531,7 @@ export function PublicListingDetailClient({
                   {t("listing_detail_where_youll_be", "Where you'll be")}
                 </h2>
                 <p className="mt-1.5 text-sm font-normal text-[#727272]">
-                  {locationString || "Location details are not available for this listing."}
+                  {locationString || t("listing_detail_location_unavailable", "Location details are not available for this listing.")}
                   {!listing.showExactLocation && ` · ${t("listing_detail_approx_location", "Approximate location provided to protect host privacy")}`}
                 </p>
 
@@ -2471,7 +2544,11 @@ export function PublicListingDetailClient({
                       latitude={publicCoordinates.latitude}
                       longitude={publicCoordinates.longitude}
                       showExactLocation={listing.showExactLocation ?? false}
-                      ariaLabel={`${listing.showExactLocation ? "Property" : "Approximate property"} location map for ${locationString || listing.title}`}
+                      ariaLabel={
+                        listing.showExactLocation
+                          ? t("listing_detail_map_exact_aria", { location: locationString || listing.title }, `Property location map for ${locationString || listing.title}`)
+                          : t("listing_detail_map_approx_aria", { location: locationString || listing.title }, `Approximate property location map for ${locationString || listing.title}`)
+                      }
                     />
                   </div>
                 ) : (
@@ -2511,7 +2588,7 @@ export function PublicListingDetailClient({
                             href={`/guidebooks/${gb.id}`}
                             className="shrink-0 rounded-lg bg-[#FCDF9C] px-3.5 py-2 text-xs font-medium text-[#1f1f1f] transition-colors hover:bg-[#f4d078]"
                           >
-                            View guidebook
+                            {t("listing_detail_view_guidebook", "View guidebook")}
                           </Link>
                         </div>
                       ))}
@@ -2597,7 +2674,7 @@ export function PublicListingDetailClient({
                 ref={amenityCloseRef}
                 type="button"
                 onClick={() => setIsAllAmenitiesOpen(false)}
-                aria-label="Close amenities"
+                aria-label={t("listing_detail_close_amenities_aria", "Close amenities")}
                 className="cursor-pointer p-1 text-lg font-medium text-[#1f1f1f] hover:text-[#727272] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1f1f1f]"
               >
                 ✕
@@ -2632,7 +2709,7 @@ export function PublicListingDetailClient({
                 const fallbackCat = category.replace(/_/g, " ");
                 const translatedCategory = t(catKey, fallbackCat);
                 return (
-                  <section key={category} aria-label={`${translatedCategory} amenities`}>
+                  <section key={category} aria-label={t("listing_detail_category_amenities_aria", { category: translatedCategory }, `${translatedCategory} amenities`)}>
                     <h4 className="mb-4 pb-3 text-base font-medium capitalize text-[#1f1f1f] border-b border-zinc-200">
                       {translatedCategory}
                     </h4>
@@ -2665,7 +2742,7 @@ export function PublicListingDetailClient({
               <button
                 type="button"
                 onClick={() => setContactHostModalOpen(false)}
-                aria-label="Close"
+                aria-label={t("host_close", "Close")}
                 className="cursor-pointer size-8 rounded-full flex items-center justify-center text-zinc-400 hover:text-zinc-700 hover:bg-zinc-100"
               >
                 ✕
@@ -2737,19 +2814,23 @@ export function PublicListingDetailClient({
               <span className="text-lg font-medium text-[#1f1f1f] tabular-nums">
                 {quote?.guestTotal || quote?.totalPrice
                   ? formatPrice((quote.guestTotal ?? quote.totalPrice) || 0, currencyCode)
-                  : displayPrice ?? "Price unavailable"}
+                  : displayPrice ?? t("listing_detail_price_unavailable", "Price unavailable")}
               </span>
               <span className="text-xs font-normal text-[#727272]">
-                {quote?.nights ? `total · ${quote.nights} ${quote.nights === 1 ? "night" : "nights"}` : ` ${t("listing_detail_per_night", "/ night")}`}
+                {quote?.nights
+                  ? quote.nights === 1
+                    ? t("listing_detail_total_night_one", { count: quote.nights }, `total · ${quote.nights} night`)
+                    : t("listing_detail_total_nights_many", { count: quote.nights }, `total · ${quote.nights} nights`)
+                  : ` ${t("listing_detail_per_night", "/ night")}`}
               </span>
             </div>
             <div className="truncate text-xs font-medium text-[#727272]">
               {checkIn && checkOut
                 ? `${new Intl.DateTimeFormat("en", { month: "short", day: "numeric" }).format(new Date(`${checkIn}T00:00:00`))} – ${new Intl.DateTimeFormat("en", { month: "short", day: "numeric" }).format(new Date(`${checkOut}T00:00:00`))}`
-                : "Choose your dates"}
+                : t("listing_detail_choose_your_dates", "Choose your dates")}
               {quote?.campaignDiscount && quote.campaignDiscount.amount > 0 && (
                 <span className="ml-1.5 text-emerald-700">
-                  · Save {formatPrice(quote.campaignDiscount.amount, currencyCode)}
+                  {t("listing_detail_save_amount", { amount: formatPrice(quote.campaignDiscount.amount, currencyCode) }, `· Save ${formatPrice(quote.campaignDiscount.amount, currencyCode)}`)}
                 </span>
               )}
             </div>
@@ -2782,9 +2863,9 @@ export function PublicListingDetailClient({
                 aria-disabled={!hasValidQuote || isBookingSubmitting}
               >
                 {isBookingSubmitting
-                  ? "Confirming..."
+                  ? t("listing_detail_confirming", "Confirming...")
                   : isQuoteLoading
-                    ? "Checking..."
+                    ? t("listing_detail_checking_short", "Checking...")
                     : isInstantBook
                       ? t("listing_detail_reserve", "Reserve")
                       : t("listing_detail_request_to_book", "Request to book")}
@@ -2832,10 +2913,12 @@ export function PublicListingDetailClient({
             <div className="flex items-start justify-between gap-4">
               <div>
                 <h2 id="report-login-modal-title" className="text-xl font-medium text-[#1f1f1f]">
-                  {reportLoginTarget === "host" ? "Sign in to report this host" : "Sign in to report this listing"}
+                  {reportLoginTarget === "host"
+                    ? t("listing_detail_signin_report_host", "Sign in to report this host")
+                    : t("listing_detail_signin_report_listing", "Sign in to report this listing")}
                 </h2>
                 <p id="report-login-modal-description" className="mt-2 text-sm leading-6 text-[#727272]">
-                  Please sign in or create an account before submitting a report. We&apos;ll bring you back to this form afterward.
+                  {t("listing_detail_signin_report_desc", "Please sign in or create an account before submitting a report. We'll bring you back to this form afterward.")}
                 </p>
               </div>
               <button
@@ -2844,7 +2927,7 @@ export function PublicListingDetailClient({
                   setIsReportLoginOpen(false);
                   setOpenReportAfterAuthentication(false);
                 }}
-                aria-label="Close sign-in prompt"
+                aria-label={t("listing_detail_close_signin_prompt_aria", "Close sign-in prompt")}
                 className="flex size-8 shrink-0 items-center justify-center rounded-full text-lg text-[#727272] transition hover:bg-zinc-100 hover:text-[#1f1f1f]"
               >
                 ×
@@ -2860,14 +2943,14 @@ export function PublicListingDetailClient({
                 }}
                 className="rounded-xl border border-zinc-300 px-4 py-2.5 text-sm font-medium text-[#1f1f1f] transition hover:bg-zinc-50"
               >
-                Cancel
+                {t("host_cancel", "Cancel")}
               </button>
               <button
                 type="button"
                 onClick={handleContinueToLoginForReport}
                 className="rounded-xl bg-[#1f1f1f] px-5 py-2.5 text-sm font-medium text-white transition hover:bg-black"
               >
-                Continue to sign in
+                {t("listing_detail_continue_to_signin", "Continue to sign in")}
               </button>
             </div>
           </div>

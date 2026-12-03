@@ -252,7 +252,7 @@ export function HostTodayWorkspace({
             !payload?.success ||
             !Array.isArray(payload.data?.bookings)
           ) {
-            throw new Error("Unable to refresh reservations.");
+            throw new Error(t("host_today_refresh_err_fallback", "Unable to refresh reservations."));
           }
           const fetchedBookings = deduplicateHostReservations(payload.data.bookings);
           const fetchedListings = Array.isArray(payload.data.listings)
@@ -340,16 +340,16 @@ export function HostTodayWorkspace({
     try {
       const response = await fetch(`/api/v1/host/bookings/${booking.id}/accept`, { method: "POST" });
       const payload = await response.json().catch(() => null);
-      if (!response.ok) throw new Error(payload?.error?.message || "Unable to accept this booking request.");
+      if (!response.ok) throw new Error(payload?.error?.message || t("host_booking_approvals_err_accept", "Unable to accept this booking request."));
       removePendingBooking(booking.id);
-      setActionNotice("Booking request accepted. The reservation is now confirmed.");
+      setActionNotice(t("host_today_msg_accepted", "Booking request accepted. The reservation is now confirmed."));
       router.refresh();
     } catch (error) {
-      setActionError(error instanceof Error ? error.message : "Unable to accept this booking request.");
+      setActionError(error instanceof Error ? error.message : t("host_booking_approvals_err_accept", "Unable to accept this booking request."));
     } finally {
       setActionBookingId(null);
     }
-  }, [actionBookingId, removePendingBooking, router]);
+  }, [actionBookingId, removePendingBooking, router, t]);
 
   const declinePendingBooking = useCallback(async () => {
     if (!decliningBooking || actionBookingId) return;
@@ -362,18 +362,18 @@ export function HostTodayWorkspace({
         body: JSON.stringify({ reason: declineReason.trim() || undefined }),
       });
       const payload = await response.json().catch(() => null);
-      if (!response.ok) throw new Error(payload?.error?.message || "Unable to decline this booking request.");
+      if (!response.ok) throw new Error(payload?.error?.message || t("host_today_err_decline", "Unable to decline this booking request."));
       removePendingBooking(decliningBooking.id);
       setDecliningBooking(null);
       setDeclineReason("");
-      setActionNotice("Booking request declined. The dates are available again.");
+      setActionNotice(t("host_today_msg_declined", "Booking request declined. The dates are available again."));
       router.refresh();
     } catch (error) {
-      setActionError(error instanceof Error ? error.message : "Unable to decline this booking request.");
+      setActionError(error instanceof Error ? error.message : t("host_today_err_decline", "Unable to decline this booking request."));
     } finally {
       setActionBookingId(null);
     }
-  }, [actionBookingId, declineReason, decliningBooking, removePendingBooking, router]);
+  }, [actionBookingId, declineReason, decliningBooking, removePendingBooking, router, t]);
 
   useEffect(() => {
     if (tab !== "pending") return;
@@ -628,21 +628,30 @@ export function HostTodayWorkspace({
             />
           ) : (
             <h1 className="mb-6 wrap-break-word">
-              {tab === "pending" && "Booking requests — "}You have {totalCount}{" "}
-              {tab === "upcoming"
-                ? `${t("host_today_period_upcoming", "upcoming")} `
-                : tab === "staying"
-                  ? `${t("host_today_period_staying", "current")} `
-                  : tab === "completed"
-                    ? `${t("host_today_period_completed", "completed")} `
-                    : tab === "pending"
-                      ? `${t("host_today_period_pending", "pending")} `
-                      : tab === "cancelled"
-                        ? `${t("host_today_period_cancelled", "cancelled")} `
-                        : ""}
-              {totalCount === 1
-                ? t("host_today_unit_single", "reservation")
-                : t("host_today_unit_plural", "reservations")}
+              {tab === "pending" && `${t("header_booking_requests", "Booking requests")} — `}
+              {(() => {
+                const periodLabel =
+                  tab === "upcoming"
+                    ? t("host_today_period_upcoming", "upcoming")
+                    : tab === "staying"
+                      ? t("host_today_period_staying", "current")
+                      : tab === "completed"
+                        ? t("host_today_period_completed", "completed")
+                        : tab === "pending"
+                          ? t("host_today_period_pending", "pending")
+                          : tab === "cancelled"
+                            ? t("host_today_period_cancelled", "cancelled")
+                            : "";
+                const unitLabel =
+                  totalCount === 1
+                    ? t("host_today_unit_single", "reservation")
+                    : t("host_today_unit_plural", "reservations");
+                return t(
+                  "host_today_headline",
+                  { count: totalCount, period: periodLabel, unit: unitLabel },
+                  `You have ${totalCount} ${periodLabel ? `${periodLabel} ` : ""}${unitLabel}`,
+                );
+              })()}
             </h1>
           )}
 
@@ -654,7 +663,7 @@ export function HostTodayWorkspace({
           {actionNotice && (
             <div role="status" className="mb-5 flex items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
               <span>{actionNotice}</span>
-              <button type="button" onClick={() => setActionNotice(null)} className="font-medium underline">Dismiss</button>
+              <button type="button" onClick={() => setActionNotice(null)} className="font-medium underline">{t("host_booking_approvals_dismiss", "Dismiss")}</button>
             </div>
           )}
 
@@ -913,7 +922,7 @@ export function HostTodayWorkspace({
                 </label>
                 {isTabLoading && listings.length === 0 ? (
                   <p className="py-4 text-center text-sm text-[#727272]">
-                    Loading listings…
+                    {t("host_today_loading_listings", "Loading listings…")}
                   </p>
                 ) : listings.length === 0 ? (
                   <p className="py-4 text-center text-sm text-[#727272]">
@@ -984,7 +993,7 @@ export function HostTodayWorkspace({
 
           {decliningBooking && (
             <WorkspaceDialog
-              title="Decline booking request?"
+              title={t("host_booking_approvals_decline_modal_title", "Decline booking request?")}
               onClose={() => {
                 if (actionBookingId) return;
                 setDecliningBooking(null);
@@ -993,10 +1002,10 @@ export function HostTodayWorkspace({
               maxWidth="max-w-md"
             >
               <p className="text-sm leading-6 text-[#727272]">
-                Declining this request releases the held dates and notifies the guest.
+                {t("host_today_decline_modal_desc", "Declining this request releases the held dates and notifies the guest.")}
               </p>
               <label className="mt-5 block text-sm font-medium text-[#1F1F1F]" htmlFor="today-decline-reason">
-                Reason (optional)
+                {t("host_today_decline_reason_label", "Reason (optional)")}
               </label>
               <textarea
                 id="today-decline-reason"
@@ -1005,7 +1014,7 @@ export function HostTodayWorkspace({
                 value={declineReason}
                 onChange={(event) => setDeclineReason(event.target.value)}
                 className="mt-2 w-full rounded-xl border border-zinc-300 p-3 text-sm"
-                placeholder="Let the guest know why you cannot accommodate them..."
+                placeholder={t("host_booking_approvals_decline_reason_ph", "Let the guest know why you cannot accommodate them...")}
               />
               <div className="mt-6 flex justify-end gap-3">
                 <button
@@ -1017,7 +1026,7 @@ export function HostTodayWorkspace({
                   }}
                   className="min-h-11 rounded-full px-4 text-sm font-medium hover:bg-zinc-100 disabled:opacity-50"
                 >
-                  Cancel
+                  {t("host_booking_approvals_cancel", "Cancel")}
                 </button>
                 <button
                   type="button"
@@ -1025,7 +1034,7 @@ export function HostTodayWorkspace({
                   onClick={() => void declinePendingBooking()}
                   className="min-h-11 rounded-full bg-rose-600 px-5 text-sm font-medium text-white hover:bg-rose-700 disabled:opacity-50"
                 >
-                  {actionBookingId ? "Declining…" : "Decline request"}
+                  {actionBookingId ? t("host_booking_approvals_declining", "Declining…") : t("host_booking_approvals_decline_request", "Decline request")}
                 </button>
               </div>
             </WorkspaceDialog>

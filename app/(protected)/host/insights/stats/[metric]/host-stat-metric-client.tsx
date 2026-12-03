@@ -6,22 +6,24 @@ import { useRouter, usePathname, useSearchParams } from "next/navigation";
 import { useCurrency } from "@/lib/currency-context";
 import type { StatMetricDetailData } from "@/services/host-stats-insights.service";
 import type { DateRangePreset } from "@/lib/dashboard/reporting-filter";
+import { useLanguage } from "@/lib/i18n/language-context";
 
 interface HostStatMetricClientProps {
   initialData: StatMetricDetailData;
 }
 
-const PERIOD_OPTIONS: Array<{ value: DateRangePreset; label: string }> = [
-  { value: "this_month", label: "This Month" },
-  { value: "last_month", label: "Last Month" },
-  { value: "last_30_days", label: "Last 30 Days" },
-  { value: "last_3_months", label: "Last 3 Months" },
-  { value: "last_6_months", label: "Last 6 Months" },
-  { value: "last_12_months", label: "Last 12 Months" },
-  { value: "year_to_date", label: "Year to Date" },
+const PERIOD_OPTIONS: Array<{ value: DateRangePreset; key: string; fallback: string }> = [
+  { value: "this_month", key: "host_insights_stat_period_this_month", fallback: "This Month" },
+  { value: "last_month", key: "host_insights_stat_period_last_month", fallback: "Last Month" },
+  { value: "last_30_days", key: "host_insights_stat_period_last_30_days", fallback: "Last 30 Days" },
+  { value: "last_3_months", key: "host_insights_stat_period_last_3_months", fallback: "Last 3 Months" },
+  { value: "last_6_months", key: "host_insights_stat_period_last_6_months", fallback: "Last 6 Months" },
+  { value: "last_12_months", key: "host_insights_stat_period_last_12_months", fallback: "Last 12 Months" },
+  { value: "year_to_date", key: "host_insights_stat_period_ytd", fallback: "Year to Date" },
 ];
 
 export function HostStatMetricClient({ initialData }: HostStatMetricClientProps) {
+  const { t } = useLanguage();
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -50,12 +52,12 @@ export function HostStatMetricClient({ initialData }: HostStatMetricClientProps)
       try {
         const res = await fetch(`/api/v1/host/insights/stats/${data.metric}?${next.toString()}`);
         const payload = await res.json();
-        if (!res.ok) throw new Error(payload?.error?.message || "Failed to update metric data.");
+        if (!res.ok) throw new Error(payload?.error?.message || t("host_insights_stat_err_update", "Failed to update metric data."));
         if (payload.data) {
           setData(payload.data);
         }
       } catch (err) {
-        setError(err instanceof Error ? err.message : "Failed to load metric data.");
+        setError(err instanceof Error ? err.message : t("host_insights_stat_err_load", "Failed to load metric data."));
       }
     });
   };
@@ -70,7 +72,7 @@ export function HostStatMetricClient({ initialData }: HostStatMetricClientProps)
 
   // Find max value in trend for proportional SVG chart heights
   const trendMax = Math.max(
-    ...data.trend.map((t) => (typeof t.value === "number" ? t.value : 0)),
+    ...data.trend.map((point) => (typeof point.value === "number" ? point.value : 0)),
     1,
   );
 
@@ -83,7 +85,7 @@ export function HostStatMetricClient({ initialData }: HostStatMetricClientProps)
           className="inline-flex items-center gap-2 text-sm font-medium text-zinc-600 transition-colors hover:text-zinc-950"
         >
           <span className="text-base">←</span>
-          <span>Back to Stats</span>
+          <span>{t("host_insights_stat_back_stats", "Back to Stats")}</span>
         </Link>
 
         {/* Filters Row */}
@@ -96,7 +98,7 @@ export function HostStatMetricClient({ initialData }: HostStatMetricClientProps)
               className="rounded-full border border-zinc-200 bg-white px-3.5 py-1.5 text-xs font-medium text-zinc-800 shadow-2xs focus:border-zinc-900 focus:outline-hidden"
               disabled={isPending}
             >
-              <option value="all">All properties</option>
+              <option value="all">{t("host_dash_all_properties", "All properties")}</option>
               {data.listings.map((l) => (
                 <option key={l.id} value={l.id}>
                   {l.title}
@@ -114,7 +116,7 @@ export function HostStatMetricClient({ initialData }: HostStatMetricClientProps)
           >
             {PERIOD_OPTIONS.map((p) => (
               <option key={p.value} value={p.value}>
-                {p.label}
+                {t(p.key, p.fallback)}
               </option>
             ))}
           </select>
@@ -139,7 +141,7 @@ export function HostStatMetricClient({ initialData }: HostStatMetricClientProps)
       <section className={`rounded-3xl border border-zinc-200 bg-white p-6 shadow-xs sm:p-8 transition-opacity ${isPending ? "opacity-60" : "opacity-100"}`}>
         <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between border-b border-zinc-100 pb-6">
           <div>
-            <p className="text-xs font-medium uppercase tracking-wider text-zinc-400">Metric Details</p>
+            <p className="text-xs font-medium uppercase tracking-wider text-zinc-400">{t("host_insights_stat_eyebrow", "Metric Details")}</p>
             <h1 className="mt-1 text-2xl font-medium tracking-tight text-zinc-950 sm:text-3xl">{data.title}</h1>
             <p className="mt-1 text-xs text-zinc-500 max-w-xl">{data.subtitle}</p>
           </div>
@@ -179,12 +181,12 @@ export function HostStatMetricClient({ initialData }: HostStatMetricClientProps)
           </div>
 
           <div className="rounded-2xl border border-zinc-100 bg-zinc-50/70 p-5">
-            <p className="text-xs text-zinc-500">Comparison Period ({data.comparisonLabel})</p>
+            <p className="text-xs text-zinc-500">{t("host_insights_stat_comp_period", { label: data.comparisonLabel }, "Comparison Period ({label})")}</p>
             <p className="mt-2 text-2xl font-medium tracking-tight text-zinc-700">
               {data.formattedPreviousValue}
             </p>
             <p className="mt-3 text-[11px] text-zinc-500">
-              Evaluated over the preceding equivalent date window
+              {t("host_insights_stat_comp_window_desc", "Evaluated over the preceding equivalent date window")}
             </p>
           </div>
 
@@ -202,7 +204,9 @@ export function HostStatMetricClient({ initialData }: HostStatMetricClientProps)
                       : "bg-amber-50 text-amber-700 ring-1 ring-inset ring-amber-600/20"
                   }`}
                 >
-                  {data.benchmark.isMet ? "✓ Benchmark Met" : "Target Not Met"}
+                  {data.benchmark.isMet
+                    ? t("host_insights_stat_benchmark_met", "✓ Benchmark Met")
+                    : t("host_insights_stat_benchmark_not_met", "Target Not Met")}
                 </span>
               </div>
             </div>
@@ -214,10 +218,10 @@ export function HostStatMetricClient({ initialData }: HostStatMetricClientProps)
       <section className="rounded-3xl border border-zinc-200 bg-white p-6 shadow-xs sm:p-8">
         <div className="flex items-baseline justify-between border-b border-zinc-100 pb-4">
           <div>
-            <h2 className="text-lg font-medium text-zinc-950">Historical Performance Trend</h2>
-            <p className="text-xs text-zinc-500">Monthly progression across the past year</p>
+            <h2 className="text-lg font-medium text-zinc-950">{t("host_insights_stat_trend_title", "Historical Performance Trend")}</h2>
+            <p className="text-xs text-zinc-500">{t("host_insights_stat_trend_desc", "Monthly progression across the past year")}</p>
           </div>
-          <span className="text-xs text-zinc-400 font-mono">12-Month Window</span>
+          <span className="text-xs text-zinc-400 font-mono">{t("host_insights_stat_12m_window", "12-Month Window")}</span>
         </div>
 
         {data.trend.length > 0 ? (
@@ -257,7 +261,9 @@ export function HostStatMetricClient({ initialData }: HostStatMetricClientProps)
           </div>
         ) : (
           <div className="py-12 text-center text-xs text-zinc-500">
-            {data.instrumentationStatus ? data.instrumentationStatus.message : "No trend records available for this period."}
+            {data.instrumentationStatus
+              ? data.instrumentationStatus.message
+              : t("host_insights_stat_no_trend", "No trend records available for this period.")}
           </div>
         )}
       </section>
@@ -265,8 +271,8 @@ export function HostStatMetricClient({ initialData }: HostStatMetricClientProps)
       {/* Property Breakdown Section */}
       {data.propertyBreakdown.length > 0 && (
         <section className="rounded-3xl border border-zinc-200 bg-white p-6 shadow-xs sm:p-8">
-          <h2 className="text-lg font-medium text-zinc-950">Property-level breakdown</h2>
-          <p className="text-xs text-zinc-500">Performance across authorized listings</p>
+          <h2 className="text-lg font-medium text-zinc-950">{t("host_insights_stat_prop_breakdown_title", "Property-level breakdown")}</h2>
+          <p className="text-xs text-zinc-500">{t("host_insights_stat_prop_breakdown_desc", "Performance across authorized listings")}</p>
 
           <div className="mt-6 divide-y divide-zinc-100">
             {data.propertyBreakdown.map((item) => (
@@ -294,7 +300,7 @@ export function HostStatMetricClient({ initialData }: HostStatMetricClientProps)
       {/* Supporting Metrics Section */}
       {data.supportingMetrics.length > 0 && (
         <section className="rounded-3xl border border-zinc-200 bg-white p-6 shadow-xs sm:p-8">
-          <h2 className="text-lg font-medium text-zinc-950">Supporting data & calculation context</h2>
+          <h2 className="text-lg font-medium text-zinc-950">{t("host_insights_stat_supporting_title", "Supporting data & calculation context")}</h2>
           <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {data.supportingMetrics.map((sm) => (
               <div key={sm.id} className="rounded-2xl border border-zinc-100 bg-zinc-50/70 p-4">
@@ -310,7 +316,7 @@ export function HostStatMetricClient({ initialData }: HostStatMetricClientProps)
       {/* Telemetry Disclosure Notice if Uninstrumented */}
       {data.instrumentationStatus && (
         <section className="rounded-3xl border border-zinc-200 bg-zinc-50/60 p-6 shadow-xs">
-          <h3 className="text-sm font-medium text-zinc-900">Data Integrity Notice</h3>
+          <h3 className="text-sm font-medium text-zinc-900">{t("host_insights_stat_integrity_title", "Data Integrity Notice")}</h3>
           <p className="mt-1 text-xs leading-relaxed text-zinc-600">
             {data.instrumentationStatus.message}
           </p>

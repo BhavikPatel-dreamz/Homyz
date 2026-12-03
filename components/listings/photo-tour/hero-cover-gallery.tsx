@@ -3,6 +3,7 @@
 import React, { useRef, useState, useCallback } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
+import { useLanguage } from "@/lib/i18n/language-context";
 
 export type HeroCoverGalleryProps = {
   photos: string[];
@@ -25,6 +26,7 @@ export function HeroCoverGallery({
   isSaved = false,
   saveDisabled = false,
 }: HeroCoverGalleryProps) {
+  const { t } = useLanguage();
   const router = useRouter();
   const [mobileIndex, setMobileIndex] = useState(0);
   const [failed, setFailed] = useState<Record<number, boolean>>({});
@@ -72,10 +74,10 @@ export function HeroCoverGallery({
             🏡
           </div>
           <p className="text-base font-medium text-[#1f1f1f]">
-            Photos not available
+            {t("photo_tour_photos_not_available", "Photos not available")}
           </p>
           <p className="mt-1 max-w-sm text-xs font-normal text-[#727272]">
-            Photos for this listing are currently unavailable or being updated by the host.
+            {t("photo_tour_photos_not_available_desc", "Photos for this listing are currently unavailable or being updated by the host.")}
           </p>
         </div>
       </div>
@@ -83,7 +85,7 @@ export function HeroCoverGallery({
   }
 
   return (
-    <div className="relative mb-6 lg:mb-8" aria-label="Property photos collage">
+    <div className="relative mb-6 lg:mb-8" aria-label={t("photo_tour_collage_aria", "Property photos collage")}>
       {/* MOBILE EXPERIENCE (< 768px): Swipeable Carousel */}
       <div className="block md:hidden">
         <div
@@ -95,12 +97,12 @@ export function HeroCoverGallery({
             <button
               type="button"
               onClick={() => onSelectPhoto(mobileIndex)}
-              aria-label={`Open photo ${mobileIndex + 1} of ${total}`}
+              aria-label={t("photo_tour_open_photo_of_aria", { number: mobileIndex + 1, total }, "Open photo {number} of {total}")}
               className="relative h-full w-full block cursor-pointer p-0 m-0"
             >
               <Image
                 src={photos[mobileIndex]}
-                alt={listingTitle ? `${listingTitle} — Photo ${mobileIndex + 1}` : `Photo ${mobileIndex + 1}`}
+                alt={listingTitle ? t("photo_tour_photo_alt", { title: listingTitle, number: mobileIndex + 1 }, "{title} — Photo {number}") : t("photo_tour_photo_number", { number: mobileIndex + 1 }, "Photo {number}")}
                 fill
                 style={{ objectFit: "cover" }}
                 sizes="100vw"
@@ -111,7 +113,7 @@ export function HeroCoverGallery({
             </button>
           ) : (
             <div className="flex h-full w-full items-center justify-center text-zinc-400 text-xs">
-              Photo unavailable
+              {t("dashboard_card_photo_unavailable", "Photo unavailable")}
             </div>
           )}
 
@@ -120,7 +122,7 @@ export function HeroCoverGallery({
             <button
               type="button"
               onClick={() => router.back()}
-              aria-label="Go back"
+              aria-label={t("listing_gallery_go_back", "Go back")}
               className="flex size-9 items-center justify-center rounded-full bg-white/90 text-[#1f1f1f] shadow-sm backdrop-blur-xs cursor-pointer"
             >
               <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="size-4.5">
@@ -133,7 +135,7 @@ export function HeroCoverGallery({
                 <button
                   type="button"
                   onClick={onShare}
-                  aria-label="Share listing"
+                  aria-label={t("photo_tour_share_listing_aria", "Share listing")}
                   className="flex size-9 items-center justify-center rounded-full bg-white/90 text-[#1f1f1f] shadow-sm backdrop-blur-xs cursor-pointer"
                 >
                   <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="size-4">
@@ -151,7 +153,7 @@ export function HeroCoverGallery({
                   onClick={onSave}
                   disabled={saveDisabled}
                   aria-pressed={isSaved}
-                  aria-label={isSaved ? "Remove from wishlist" : "Save listing"}
+                  aria-label={isSaved ? t("photo_tour_remove_wishlist_aria", "Remove from wishlist") : t("photo_tour_save_listing_aria", "Save listing")}
                   className={`flex size-9 items-center justify-center rounded-full bg-white/90 shadow-sm backdrop-blur-xs transition cursor-pointer ${
                     isSaved ? "text-red-600" : "text-[#1f1f1f]"
                   }`}
@@ -169,7 +171,7 @@ export function HeroCoverGallery({
             <button
               type="button"
               onClick={onOpenPhotoTour}
-              aria-label={`Show all ${total} photos`}
+              aria-label={t("listing_gallery_show_all_photos", { count: total }, "Show all {count} photos")}
               className="inline-flex items-center gap-1.5 rounded-full bg-black/60 backdrop-blur-md px-3 py-1.5 text-xs font-medium text-white shadow-sm cursor-pointer hover:bg-black/80 transition"
             >
               <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="size-3.5">
@@ -360,7 +362,7 @@ export function HeroCoverGallery({
           <button
             type="button"
             onClick={onOpenPhotoTour}
-            aria-label={`Show all ${total} photos`}
+            aria-label={t("listing_gallery_show_all_photos", { count: total }, "Show all {count} photos")}
             className="absolute bottom-4 right-4 z-10 inline-flex items-center gap-2 rounded-lg border border-zinc-900/20 bg-white/95 px-3.5 py-1.5 text-xs font-medium text-[#1f1f1f] shadow-sm backdrop-blur-xs transition hover:bg-white sm:text-sm cursor-pointer"
           >
             <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="size-4">
@@ -369,7 +371,7 @@ export function HeroCoverGallery({
               <rect x="14" y="14" width="7" height="7" rx="1.5" />
               <rect x="3" y="14" width="7" height="7" rx="1.5" />
             </svg>
-            <span>Show all {total} photos</span>
+            <span>{t("listing_gallery_show_all_photos", { count: total }, "Show all {count} photos")}</span>
           </button>
         )}
       </div>
@@ -402,10 +404,11 @@ function HeroImageCard({
   onError,
   sizes,
 }: HeroImageCardProps) {
+  const { t } = useLanguage();
   if (failed) {
     return (
       <div className="flex h-full w-full items-center justify-center bg-zinc-100 text-zinc-400 text-xs">
-        Photo unavailable
+        {t("dashboard_card_photo_unavailable", "Photo unavailable")}
       </div>
     );
   }
@@ -414,12 +417,12 @@ function HeroImageCard({
     <button
       type="button"
       onClick={onClick}
-      aria-label={`View photo ${index + 1} of ${total}`}
+      aria-label={t("photo_tour_view_photo_of_aria", { number: index + 1, total }, "View photo {number} of {total}")}
       className="group relative h-full w-full block cursor-pointer p-0 m-0 overflow-hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900"
     >
       <Image
         src={url}
-        alt={listingTitle ? `${listingTitle} — Photo ${index + 1}` : `Property photo ${index + 1}`}
+        alt={listingTitle ? t("photo_tour_photo_alt", { title: listingTitle, number: index + 1 }, "{title} — Photo {number}") : t("photo_tour_property_photo_number", { number: index + 1 }, "Property photo {number}")}
         fill
         style={{ objectFit: "cover" }}
         sizes={sizes}

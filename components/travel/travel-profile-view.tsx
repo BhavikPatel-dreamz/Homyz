@@ -68,6 +68,7 @@ import { TravelDestinationStoryModal } from "./travel-destination-story-modal";
 import { TravelTripSliderModal } from "./travel-trip-slider-modal";
 import { TravelTripManageModal } from "./travel-trip-manage-modal";
 import { toast } from "@/components/ui/toast";
+import { useLanguage } from "@/lib/i18n/language-context";
 
 const EMPTY_PHOTOS: TravelPhotoDTO[] = [];
 const EMPTY_TRIPS: TravelTripDTO[] = [];
@@ -103,6 +104,7 @@ export function TravelProfileView({
   initialLikedPhotosNextCursor = null,
   isOwner = true,
 }: TravelProfileViewProps) {
+  const { t } = useLanguage();
   void initialDestinationStats;
   const router = useRouter();
   const [photos, setPhotos] = useState<TravelPhotoDTO[]>(initialPhotos);
@@ -162,17 +164,17 @@ export function TravelProfileView({
     try {
       const response = await fetch("/api/v1/travel-media/trips");
       const data = await response.json();
-      if (!response.ok) throw new Error(data.error || "Failed to load trips");
+      if (!response.ok) throw new Error(data.error || t("travel_trips_load_error", "Failed to load trips"));
       setTrips(Array.isArray(data.trips) ? data.trips : []);
       setTripsLoaded(true);
       tripsLoadStateRef.current = "loaded";
     } catch (error) {
       tripsLoadStateRef.current = "idle";
-      setTripsError(error instanceof Error ? error.message : "Failed to load trips");
+      setTripsError(error instanceof Error ? error.message : t("travel_trips_load_error", "Failed to load trips"));
     } finally {
       setLoadingTrips(false);
     }
-  }, []);
+  }, [t]);
 
   const loadLikes = useCallback(async () => {
     if (likesLoadStateRef.current !== "idle") return;
@@ -182,18 +184,18 @@ export function TravelProfileView({
     try {
       const response = await fetch("/api/v1/travel-media/likes?limit=12");
       const data = await response.json();
-      if (!response.ok) throw new Error(data.error || "Failed to load liked photos");
+      if (!response.ok) throw new Error(data.error || t("travel_likes_load_error", "Failed to load liked photos"));
       setLikedPhotos(Array.isArray(data.photos) ? data.photos : []);
       setLikedPhotosNextCursor(data.nextCursor || null);
       setLikesLoaded(true);
       likesLoadStateRef.current = "loaded";
     } catch (error) {
       likesLoadStateRef.current = "idle";
-      setLikesError(error instanceof Error ? error.message : "Failed to load liked photos");
+      setLikesError(error instanceof Error ? error.message : t("travel_likes_load_error", "Failed to load liked photos"));
     } finally {
       setLoadingLikes(false);
     }
-  }, []);
+  }, [t]);
 
   React.useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -263,7 +265,7 @@ export function TravelProfileView({
       const params = new URLSearchParams({ limit: "20", cursor });
       const res = await fetch(`/api/v1/travel-media/photos?${params}`);
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Failed to load more photos");
+      if (!res.ok) throw new Error(data.error || t("travel_photos_load_more_failed", "Failed to load more photos"));
       const merge = (current: TravelPhotoDTO[]) => {
         const ids = new Set(current.map((photo) => photo.id));
         return [
@@ -277,12 +279,12 @@ export function TravelProfileView({
       setPhotosNextCursor(data.nextCursor || null);
     } catch (err: unknown) {
       toast.error(
-        err instanceof Error ? err.message : "Error loading more photos",
+        err instanceof Error ? err.message : t("travel_photos_load_more_error", "Error loading more photos"),
       );
     } finally {
       setLoadingMorePhotos(false);
     }
-  }, [loadingMorePhotos, photosNextCursor]);
+  }, [loadingMorePhotos, photosNextCursor, t]);
 
   const handleLoadMoreLikes = useCallback(async () => {
     if (!likedPhotosNextCursor || loadingMoreLikes) return;
@@ -293,7 +295,7 @@ export function TravelProfileView({
       );
       const data = await res.json();
       if (!res.ok)
-        throw new Error(data.error || "Failed to load more liked photos");
+        throw new Error(data.error || t("travel_likes_load_more_failed", "Failed to load more liked photos"));
       setLikedPhotos((current) => {
         const ids = new Set(current.map((photo) => photo.id));
         return [
@@ -306,12 +308,12 @@ export function TravelProfileView({
       setLikedPhotosNextCursor(data.nextCursor || null);
     } catch (err: unknown) {
       toast.error(
-        err instanceof Error ? err.message : "Error loading more liked photos",
+        err instanceof Error ? err.message : t("travel_likes_load_more_error", "Error loading more liked photos"),
       );
     } finally {
       setLoadingMoreLikes(false);
     }
-  }, [likedPhotosNextCursor, loadingMoreLikes]);
+  }, [likedPhotosNextCursor, loadingMoreLikes, t]);
 
   React.useEffect(() => {
     const target = photosLoadMoreRef.current;
@@ -418,7 +420,7 @@ export function TravelProfileView({
             className={`flex items-center gap-2 pb-2 text-xs font-medium transition ${activeTab === "photos" ? "border-b-2 border-zinc-900 text-zinc-900" : "text-zinc-500 hover:text-zinc-900"}`}
           >
             <Grid3X3 className="w-4 h-4" />
-            <span>Photos</span>
+            <span>{t("travel_tab_photos", "Photos")}</span>
           </button>
           <button
             type="button"
@@ -426,7 +428,7 @@ export function TravelProfileView({
             className={`flex items-center gap-2 pb-2 text-xs font-medium transition ${activeTab === "trips" ? "border-b-2 border-zinc-900 text-zinc-900" : "text-zinc-500 hover:text-zinc-900"}`}
           >
             <Film className="w-4 h-4" />
-            <span>Trips</span>
+            <span>{t("profile_stat_trips", "Trips")}</span>
           </button>
           <button
             type="button"
@@ -434,7 +436,7 @@ export function TravelProfileView({
             className={`flex items-center gap-2 pb-2 text-xs font-medium transition ${activeTab === "likes" ? "border-b-2 border-zinc-900 text-zinc-900" : "text-zinc-500 hover:text-zinc-900"}`}
           >
             <Users className="w-4 h-4" />
-            <span>Likes</span>
+            <span>{t("travel_stat_likes", "Likes")}</span>
           </button>
         </div>
       </section>
@@ -447,10 +449,10 @@ export function TravelProfileView({
                 id="trip-photo-gallery-heading"
                 className="text-lg font-medium text-zinc-900 sm:text-xl"
               >
-                Trip photo gallery
+                {t("travel_gallery_heading", "Trip photo gallery")}
               </h2>
               <p className="mt-0.5 text-xs text-zinc-500">
-                Memories shared from verified journeys and trips.
+                {t("travel_gallery_subtitle", "Memories shared from verified journeys and trips.")}
               </p>
             </div>
             {isOwner && (
@@ -459,7 +461,7 @@ export function TravelProfileView({
                 onClick={() => setIsUploadModalOpen(true)}
                 className="shrink-0 rounded-full bg-zinc-900 px-4 py-2 text-xs font-medium text-white transition hover:bg-black"
               >
-                Upload photos
+                {t("travel_upload_photos_lower_btn", "Upload photos")}
               </button>
             )}
           </div>
@@ -476,7 +478,7 @@ export function TravelProfileView({
                   >
                     <Image
                       src={photo.thumbnailUrl || photo.mediumUrl || photo.url}
-                      alt={photo.caption || "Travel photo"}
+                      alt={photo.caption || t("travel_custom_stamp_travel_photo", "Travel photo")}
                       fill
                       className="object-cover"
                       sizes="(max-width: 640px) 50vw, (max-width: 1024px) 25vw, 20vw"
@@ -493,8 +495,8 @@ export function TravelProfileView({
                     className="rounded-full border border-zinc-300 bg-white px-6 py-2.5 text-xs font-medium text-zinc-800 shadow-2xs transition hover:bg-zinc-100 disabled:opacity-50"
                   >
                     {loadingMorePhotos
-                      ? "Loading more memories..."
-                      : "Load more photos"}
+                      ? t("travel_loading_more_memories", "Loading more memories...")
+                      : t("travel_load_more_photos_btn", "Load more photos")}
                   </button>
                 </div>
               )}
@@ -502,10 +504,10 @@ export function TravelProfileView({
           ) : (
             <div className="rounded-3xl border border-dashed border-zinc-200 bg-zinc-50/70 p-10 text-center sm:p-14">
               <h3 className="text-base font-medium text-zinc-900">
-                No travel photos yet
+                {t("travel_no_photos_yet", "No travel photos yet")}
               </h3>
               <p className="mx-auto mt-1 max-w-md text-xs leading-relaxed text-zinc-500">
-                Upload up to five photos to each trip to build your gallery.
+                {t("travel_no_photos_gallery_desc", "Upload up to five photos to each trip to build your gallery.")}
               </p>
               <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
                 {isOwner ? (
@@ -514,7 +516,7 @@ export function TravelProfileView({
                     onClick={() => setIsUploadModalOpen(true)}
                     className="rounded-full bg-zinc-900 px-5 py-2 text-xs font-medium text-white transition hover:bg-black"
                   >
-                    Upload photos
+                    {t("travel_upload_photos_lower_btn", "Upload photos")}
                   </button>
                 ) : null}
                 {isOwner && (
@@ -522,7 +524,7 @@ export function TravelProfileView({
                     href="/profile/tab/profile_management/trip_photos?travelTab=trips"
                     className="rounded-full border border-zinc-300 bg-white px-5 py-2 text-xs font-medium text-zinc-800 transition hover:bg-zinc-100"
                   >
-                    Manage trip photos
+                    {t("travel_manage_trip_photos_link", "Manage trip photos")}
                   </Link>
                 )}
               </div>
@@ -534,16 +536,16 @@ export function TravelProfileView({
       {activeTab === "trips" && (
         <section className="mb-12" aria-labelledby="trips-heading">
           <h2 id="trips-heading" className="sr-only">
-            Your Trips
+            {t("travel_your_trips_sr", "Your Trips")}
           </h2>
           {loadingTrips && !tripsLoaded ? (
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3" aria-label="Loading trips">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3" aria-label={t("travel_loading_trips_aria", "Loading trips")}>
               {[0, 1, 2].map((index) => <div key={index} className="aspect-square animate-pulse rounded-2xl bg-zinc-100" />)}
             </div>
           ) : tripsError ? (
             <div className="rounded-3xl border border-rose-100 bg-rose-50/50 p-8 text-center">
-              <p className="text-sm font-medium text-zinc-900">Couldn&apos;t load trips</p>
-              <button type="button" onClick={() => void loadTrips()} className="mt-3 rounded-full border border-zinc-300 bg-white px-4 py-2 text-xs font-medium text-zinc-800">Try again</button>
+              <p className="text-sm font-medium text-zinc-900">{t("travel_trips_error_heading", "Couldn't load trips")}</p>
+              <button type="button" onClick={() => void loadTrips()} className="mt-3 rounded-full border border-zinc-300 bg-white px-4 py-2 text-xs font-medium text-zinc-800">{t("listing_detail_try_again", "Try again")}</button>
             </div>
           ) : trips.length > 0 ? (
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -578,17 +580,20 @@ export function TravelProfileView({
                       {trip.title}
                     </h3>
                     <p className="mt-1 text-xs text-zinc-500">
-                      {trip.photoCount || 0} photo
-                      {trip.photoCount === 1 ? "" : "s"} ·{" "}
-                      {trip.remainingCapacity ?? 5} slot
-                      {trip.remainingCapacity === 1 ? "" : "s"} left
+                      {(trip.photoCount || 0) === 1
+                        ? t("travel_photo_count_one", { count: trip.photoCount || 0 }, `${trip.photoCount || 0} photo`)
+                        : t("travel_photo_count_many", { count: trip.photoCount || 0 }, `${trip.photoCount || 0} photos`)}
+                      {" · "}
+                      {(trip.remainingCapacity ?? 5) === 1
+                        ? t("travel_slot_left_one", { count: trip.remainingCapacity ?? 5 }, `${trip.remainingCapacity ?? 5} slot left`)
+                        : t("travel_slots_left_many", { count: trip.remainingCapacity ?? 5 }, `${trip.remainingCapacity ?? 5} slots left`)}
                     </p>
                     {(trip.photos?.find((photo) => photo.location)?.location ||
                       trip.startDate ||
                       trip.endDate) && (
                       <p className="mt-1 truncate text-[11px] text-zinc-400">
                         {trip.photos?.find((photo) => photo.location)
-                          ?.location || "Destination"}
+                          ?.location || t("travel_destination_fallback", "Destination")}
                         {trip.startDate
                           ? ` · ${new Date(trip.startDate).toLocaleDateString()}`
                           : ""}
@@ -603,7 +608,7 @@ export function TravelProfileView({
                     <div className="absolute right-3 top-3">
                       <button
                         type="button"
-                        aria-label={`Manage ${trip.title}`}
+                        aria-label={t("travel_manage_trip_aria", { title: trip.title }, `Manage ${trip.title}`)}
                         aria-expanded={openTripMenuId === trip.id}
                         onClick={() => setOpenTripMenuId((current) => current === trip.id ? null : trip.id)}
                         className="flex size-8 items-center justify-center rounded-full bg-black/55 text-lg font-medium text-white shadow-sm backdrop-blur-sm transition hover:bg-black/75"
@@ -612,9 +617,9 @@ export function TravelProfileView({
                       </button>
                       {openTripMenuId === trip.id && (
                         <div className="absolute right-0 top-10 z-20 w-40 rounded-xl border border-zinc-200 bg-white p-1.5 text-xs shadow-xl">
-                          <button type="button" onClick={() => { setOpenTripMenuId(null); setManageTripDelete(false); setTripToManage(trip); }} className="w-full rounded-lg px-3 py-2 text-left font-medium text-zinc-700 hover:bg-zinc-100">Edit trip</button>
-                          <button type="button" onClick={() => { setOpenTripMenuId(null); setManageTripDelete(false); setTripToManage(trip); }} className="w-full rounded-lg px-3 py-2 text-left font-medium text-zinc-700 hover:bg-zinc-100">Manage photos</button>
-                          <button type="button" onClick={() => { setOpenTripMenuId(null); setManageTripDelete(true); setTripToManage(trip); }} className="w-full rounded-lg px-3 py-2 text-left font-medium text-rose-600 hover:bg-rose-50">Delete trip</button>
+                          <button type="button" onClick={() => { setOpenTripMenuId(null); setManageTripDelete(false); setTripToManage(trip); }} className="w-full rounded-lg px-3 py-2 text-left font-medium text-zinc-700 hover:bg-zinc-100">{t("travel_edit_trip_menu", "Edit trip")}</button>
+                          <button type="button" onClick={() => { setOpenTripMenuId(null); setManageTripDelete(false); setTripToManage(trip); }} className="w-full rounded-lg px-3 py-2 text-left font-medium text-zinc-700 hover:bg-zinc-100">{t("travel_manage_photos_menu", "Manage photos")}</button>
+                          <button type="button" onClick={() => { setOpenTripMenuId(null); setManageTripDelete(true); setTripToManage(trip); }} className="w-full rounded-lg px-3 py-2 text-left font-medium text-rose-600 hover:bg-rose-50">{t("travel_delete_trip_menu", "Delete trip")}</button>
                         </div>
                       )}
                     </div>
@@ -625,10 +630,10 @@ export function TravelProfileView({
           ) : (
             <div className="rounded-3xl border border-dashed border-zinc-200 bg-zinc-50/70 p-10 text-center sm:p-14">
               <h3 className="text-base font-medium text-zinc-900">
-                No trips yet
+                {t("travel_no_trips_yet", "No trips yet")}
               </h3>
               <p className="mt-1 text-xs leading-relaxed text-zinc-500">
-                Create a trip album to organize your travel memories.
+                {t("travel_no_trips_desc", "Create a trip album to organize your travel memories.")}
               </p>
               {isOwner && (
                 <button
@@ -636,7 +641,7 @@ export function TravelProfileView({
                   onClick={() => setIsUploadModalOpen(true)}
                   className="mt-5 rounded-full bg-zinc-900 px-5 py-2 text-xs font-medium text-white transition hover:bg-black"
                 >
-                  Upload photos
+                  {t("travel_upload_photos_lower_btn", "Upload photos")}
                 </button>
               )}
             </div>
@@ -647,16 +652,16 @@ export function TravelProfileView({
       {activeTab === "likes" && (
         <section className="mb-12" aria-labelledby="likes-heading">
           <h2 id="likes-heading" className="sr-only">
-            Photos that received likes
+            {t("travel_liked_photos_sr", "Photos that received likes")}
           </h2>
           {loadingLikes && !likesLoaded ? (
-            <div className="grid grid-cols-2 gap-1 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5" aria-label="Loading liked photos">
+            <div className="grid grid-cols-2 gap-1 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5" aria-label={t("travel_loading_likes_aria", "Loading liked photos")}>
               {Array.from({ length: 10 }, (_, index) => <div key={index} className="aspect-square animate-pulse bg-zinc-100" />)}
             </div>
           ) : likesError ? (
             <div className="rounded-3xl border border-rose-100 bg-rose-50/50 p-8 text-center">
-              <p className="text-sm font-medium text-zinc-900">Couldn&apos;t load liked photos</p>
-              <button type="button" onClick={() => void loadLikes()} className="mt-3 rounded-full border border-zinc-300 bg-white px-4 py-2 text-xs font-medium text-zinc-800">Try again</button>
+              <p className="text-sm font-medium text-zinc-900">{t("travel_likes_error_heading", "Couldn't load liked photos")}</p>
+              <button type="button" onClick={() => void loadLikes()} className="mt-3 rounded-full border border-zinc-300 bg-white px-4 py-2 text-xs font-medium text-zinc-800">{t("listing_detail_try_again", "Try again")}</button>
             </div>
           ) : likedPhotos.length > 0 ? (
             <>
@@ -670,7 +675,7 @@ export function TravelProfileView({
                   >
                     <Image
                       src={photo.thumbnailUrl || photo.mediumUrl || photo.url}
-                      alt={photo.caption || "Photo that received likes"}
+                      alt={photo.caption || t("travel_liked_photo_alt", "Photo that received likes")}
                       fill
                       className="object-cover"
                       sizes="(max-width: 640px) 50vw, (max-width: 1024px) 25vw, 20vw"
@@ -687,8 +692,8 @@ export function TravelProfileView({
                     className="rounded-full border border-zinc-300 bg-white px-6 py-2.5 text-xs font-medium text-zinc-800 transition hover:bg-zinc-100 disabled:opacity-50"
                   >
                     {loadingMoreLikes
-                      ? "Loading more likes..."
-                      : "Load more photos with likes"}
+                      ? t("travel_loading_more_likes", "Loading more likes...")
+                      : t("travel_load_more_likes_btn", "Load more photos with likes")}
                   </button>
                 </div>
               )}
@@ -696,10 +701,10 @@ export function TravelProfileView({
           ) : (
             <div className="rounded-3xl border border-dashed border-zinc-200 bg-zinc-50/70 p-10 text-center sm:p-14">
               <h3 className="text-base font-medium text-zinc-900">
-                No likes on your photos yet
+                {t("travel_no_likes_yet", "No likes on your photos yet")}
               </h3>
               <p className="mt-1 text-xs leading-relaxed text-zinc-500">
-                Photos that people like will appear here.
+                {t("travel_no_likes_desc", "Photos that people like will appear here.")}
               </p>
             </div>
           )}

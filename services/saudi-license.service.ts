@@ -40,6 +40,8 @@ type ProviderResult = {
   authorizesHost: boolean;
   propertyEligible: boolean;
   details?: Record<string, string | null>;
+  /** The official public-directory response is retained server-side for audit only. */
+  providerResponse?: Prisma.InputJsonValue;
 };
 
 interface SaudiLicenseProvider {
@@ -56,7 +58,8 @@ function parseRegistrationDetails(input: SaudiRegistrationDetailsInput) {
 }
 const SAUDI_PORTAL_BASE_URL = "https://customer-gateway.tourism.sa";
 const SAUDI_TOKEN_PATH = "/api/facility-portal/developer/licensing/token";
-const SAUDI_TRAVEL_AGENCY_VERIFY_PATH = "/api/developer-integration/licensing/verify/travel-agency";
+/** Official Ministry operation for tourist hospitality facilities. */
+const SAUDI_HOSPITALITY_VERIFY_PATH = "/api/developer-integration/licensing/verify/accommodation-licenses";
 let saudiPortalToken: { value: string; expiresAt: number } | null = null;
 
 function maskedLicense(value: string): string {
@@ -149,9 +152,53 @@ function textField(record: Record<string, unknown>, ...names: string[]): string 
   return null;
 }
 
-class SaudiPortalTravelAgencyProvider implements SaudiLicenseProvider {
-  private async getAccessToken(): Promise<string> {
-    if (saudiPortalToken && saudiPortalToken.expiresAt > Date.now()) return saudiPortalToken.value;
+function booleanField(record: Record<string, unknown>, ...names: string[]): boolean | null {
+  for (const name of names) {
+    const value = record[name];
+    if (typeof value === "boolean") return value;
+    if (typeof value === "string") {
+      if (value.toLowerCase() === "true") return true;
+      if (value.toLowerCase() === "false") return false;
+    }
+  }
+  return null;
+}
+
+function officialStatus(record: Record<string, unknown>, expiryDate: Date | null): PropertyLicenseStatus {
+  if (expiryDate && expiryDate.getTime() < Date.now()) return PropertyLicenseStatus.EXPIRED;
+  const rawStatus = textField(record, "status", "licenseStatus", "statusEn", "licenseStatusEn")?.toUpperCase();
+  if (!rawStatus) return PropertyLicenseStatus.UNKNOWN;
+  if (rawStatus.includes("EXPIRE")) return PropertyLicenseStatus.EXPIRED;
+  if (rawStatus.includes("REVOK") || rawStatus.includes("CANCEL")) return PropertyLicenseStatus.REVOKED;
+  if (rawStatus.includes("SUSPEND")) return PropertyLicenseStatus.SUSPENDED;
+  if (rawStatus.includes("INACTIVE") || rawStatus.includes("DEACTIV") || rawStatus.includes("CLOSED")) return PropertyLicenseStatus.INVALID;
+  if (rawStatus.includes("ACTIVE") || rawStatus.includes("VALID")) return PropertyLicenseStatus.ACTIVE;
+  return PropertyLicenseStatus.UNKNOWN;
+}
+
+function retryAfterMilliseconds(response: Response): number {
+  const retryAfter = response.headers.get("Retry-After");
+  if (!retryAfter) return 1_000;
+  const seconds = Number(retryAfter);
+  if (Number.isFinite(seconds)) return Math.min(Math.max(seconds * 1_000, 0), 10_000);
+  const date = new Date(retryAfter).getTime();
+  return Number.isNaN(date) ? 1_000 : Math.min(Math.max(date - Date.now(), 0), 10_000);
+}
+
+const wait = (milliseconds: number) => new Promise<void>((resolve) => setTimeout(resolve, milliseconds));
+
+/** Removes credentials and identity values before persisting a public-directory response. */
+function auditSafeResponse(value: unknown): Prisma.InputJsonValue | undefined {
+  if (!value || typeof value !== "object") return undefined;
+  const serialized = JSON.stringify(value, (key, nestedValue) => (
+    /(token|secret|national.?id|identity|passport|phone|email)/i.test(key) ? "[REDACTED]" : nestedValue
+  ));
+  return JSON.parse(serialized) as Prisma.InputJsonValue;
+}
+
+export class SaudiPortalHospitalityProvider implements SaudiLicenseProvider {
+  private async getAccessToken(forceRefresh = false): Promise<string> {
+    if (!forceRefresh && saudiPortalToken && saudiPortalToken.expiresAt > Date.now()) return saudiPortalToken.value;
     const integrationKey = process.env.SAUDI_LICENSE_INTEGRATION_KEY?.trim();
     const integrationSecret = process.env.SAUDI_LICENSE_INTEGRATION_SECRET?.trim();
     if (!integrationKey || !integrationSecret) throw new Error("Saudi Portal integration credentials are not configured.");
@@ -184,59 +231,105 @@ class SaudiPortalTravelAgencyProvider implements SaudiLicenseProvider {
   async verifyLicense(input: string): Promise<ProviderResult> {
     const licenseNumber = normalizedLicense(input);
     try {
-      const token = await this.getAccessToken();
-      const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 20_000);
-      try {
-        const response = await fetch(`${SAUDI_PORTAL_BASE_URL}${SAUDI_TRAVEL_AGENCY_VERIFY_PATH}`, {
-          method: "POST",
-          headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json", Accept: "application/json" },
-          body: JSON.stringify({ licenseNumber }),
-          signal: controller.signal,
-          cache: "no-store",
-        });
-        const body: unknown = await response.json().catch(() => null);
+      let refreshToken = false;
+      for (let attempt = 0; attempt < 2; attempt += 1) {
+        const token = await this.getAccessToken(refreshToken);
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 20_000);
+        let response: Response;
+        let body: unknown;
+        try {
+          response = await fetch(`${SAUDI_PORTAL_BASE_URL}${SAUDI_HOSPITALITY_VERIFY_PATH}`, {
+            method: "POST",
+            headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json", Accept: "application/json" },
+            body: JSON.stringify({ licenseNumber }),
+            signal: controller.signal,
+            cache: "no-store",
+          });
+          body = await response.json().catch(() => null);
+        } finally {
+          clearTimeout(timeout);
+        }
+        const requestId = response.headers.get("X-Request-Id");
         debugVerification("Saudi Portal verification HTTP response", {
           httpStatus: response.status,
+          requestId,
           responseKeys: body && typeof body === "object" ? Object.keys(body as Record<string, unknown>) : [],
         });
         if (response.status === 404) {
-          return { licenseNumber, status: PropertyLicenseStatus.INVALID, source: LicenseVerificationSource.SAUDI_GOVERNMENT, simulated: false, authorizesHost: false, propertyEligible: false, error: "License was not found by the Saudi Tourism Portal." };
+          return {
+            licenseNumber,
+            status: PropertyLicenseStatus.INVALID,
+            source: LicenseVerificationSource.SAUDI_GOVERNMENT,
+            simulated: false,
+            authorizesHost: false,
+            propertyEligible: false,
+            requestId,
+            providerResponse: auditSafeResponse(body),
+            error: "We could not find this license in the official Saudi Ministry of Tourism records. Please check the license number and try again.",
+          };
         }
-        if (!response.ok) throw new Error(`Saudi Portal verification request failed (${response.status}).`);
+        if (response.status === 401 && !refreshToken) {
+          saudiPortalToken = null;
+          refreshToken = true;
+          continue;
+        }
+        if ((response.status === 429 || response.status >= 500) && attempt === 0) {
+          // Respect the Ministry's explicit delay while still backing off when
+          // it omits the header. The retry is deliberately bounded to one.
+          await wait(Math.max(retryAfterMilliseconds(response), 500 * (2 ** attempt)));
+          continue;
+        }
+        if (!response.ok) throw new Error(`Saudi Portal verification request failed (${response.status}, request ${requestId ?? "unavailable"}).`);
         const license = responseRecord(body);
         if (!license) {
-          return { licenseNumber, status: PropertyLicenseStatus.INVALID, source: LicenseVerificationSource.SAUDI_GOVERNMENT, simulated: false, authorizesHost: false, propertyEligible: false, error: "Saudi Portal returned no matching license record." };
+          return {
+            licenseNumber,
+            status: PropertyLicenseStatus.INVALID,
+            source: LicenseVerificationSource.SAUDI_GOVERNMENT,
+            simulated: false,
+            authorizesHost: false,
+            propertyEligible: false,
+            requestId,
+            providerResponse: auditSafeResponse(body),
+            error: "We could not find this license in the official Saudi Ministry of Tourism records. Please check the license number and try again.",
+          };
         }
         const expiryDate = parsedSaudiDate(license.expiryDate);
         const issueDate = parsedSaudiDate(license.issueDate);
-        const rawStatus = textField(license, "status", "licenseStatus", "statusEn")?.toUpperCase();
-        const isExpired = Boolean(expiryDate && expiryDate.getTime() < Date.now());
-        const status = isExpired
-          ? PropertyLicenseStatus.EXPIRED
-          : rawStatus?.includes("REVOK") ? PropertyLicenseStatus.REVOKED
-            : rawStatus?.includes("SUSPEND") ? PropertyLicenseStatus.SUSPENDED
-              // The Portal's successful record response is the documented evidence
-              // available from this endpoint when it does not include a status field.
-              : PropertyLicenseStatus.ACTIVE;
-        const trustedForAutoApproval = process.env.SAUDI_LICENSE_TRAVEL_AGENCY_AUTO_APPROVAL_ENABLED === "true";
-        const eligible = status === PropertyLicenseStatus.ACTIVE && Boolean(expiryDate);
+        const officialNumber = textField(license, "licenseNumber", "licenseNo", "license_number");
+        const matchingNumber = !officialNumber || normalizedLicense(officialNumber) === licenseNumber;
+        const status = matchingNumber ? officialStatus(license, expiryDate) : PropertyLicenseStatus.INVALID;
+        const officialEligibility = booleanField(license, "eligible", "isEligible", "propertyEligible");
+        // The Ministry's accommodation operation establishes the category; an
+        // explicit negative eligibility flag still wins over an ACTIVE status.
+        const eligible = matchingNumber && status === PropertyLicenseStatus.ACTIVE && officialEligibility !== false;
+        const error = !matchingNumber
+          ? "The official response did not match the submitted Saudi tourism license number."
+          : status === PropertyLicenseStatus.EXPIRED
+            ? "Your Saudi tourism license has expired. Please renew your license through the official Saudi portal before publishing your property."
+            : status === PropertyLicenseStatus.UNKNOWN
+              ? "The official Saudi Ministry response did not provide a verifiable active license status."
+              : officialEligibility === false
+                ? "This active Saudi tourism license is not eligible for this property."
+                : null;
         return {
-          licenseNumber: textField(license, "licenseNumber") ?? licenseNumber,
+          licenseNumber: officialNumber ? normalizedLicense(officialNumber) : licenseNumber,
           status,
           issueDate,
           expiryDate,
-          licenseCategory: textField(license, "licenseCategory", "facilityTypeEn", "activityEn"),
-          facilityName: textField(license, "facilityNameEn", "facilityNameAr"),
-          verifiedEntity: textField(license, "facilityNameEn", "facilityNameAr"),
+          licenseCategory: textField(license, "licenseCategory", "facilityTypeEn", "facilityType", "activityEn"),
+          facilityName: textField(license, "facilityNameEn", "facilityNameAr", "facilityName", "commercialName"),
+          verifiedEntity: textField(license, "licensedEntity", "licensedEntityEn", "facilityOwnerName", "facilityNameEn", "facilityNameAr"),
           source: LicenseVerificationSource.SAUDI_GOVERNMENT,
           simulated: false,
-          // This endpoint does not return a separate host identity assertion.
-          // Enabling this explicit flag is the deployment owner's acknowledgement
-          // that a successful Portal record may approve their host workflow.
-          authorizesHost: trustedForAutoApproval && eligible,
+          // A licence can be linked only to its authenticated owner. The
+          // Ministry's category-specific record supplies the official evidence.
+          authorizesHost: eligible,
           propertyEligible: eligible,
-          error: !expiryDate ? "Saudi Portal did not return a valid expiry date." : null,
+          requestId,
+          error,
+          providerResponse: auditSafeResponse(body),
           details: {
             activityAr: textField(license, "activityAr"),
             activityEn: textField(license, "activityEn"),
@@ -248,9 +341,8 @@ class SaudiPortalTravelAgencyProvider implements SaudiLicenseProvider {
             cityNameEn: textField(license, "cityNameEn"),
           },
         };
-      } finally {
-        clearTimeout(timeout);
       }
+      throw new Error("Saudi Portal verification request could not be completed.");
     } catch (error) {
       return {
         licenseNumber,
@@ -271,7 +363,7 @@ function provider(): SaudiLicenseProvider {
     && process.env.NODE_ENV !== "production"
     && process.env.SAUDI_LICENSE_PROVIDER === "sandbox";
   if (useSandbox) return new SandboxSaudiLicenseProvider();
-  if (verificationEnabled && process.env.SAUDI_LICENSE_PROVIDER === "government") return new SaudiPortalTravelAgencyProvider();
+  if (verificationEnabled && process.env.SAUDI_LICENSE_PROVIDER === "government") return new SaudiPortalHospitalityProvider();
   return new DisabledGovernmentSaudiLicenseProvider();
 }
 
@@ -288,10 +380,22 @@ function eligibility(result: ProviderResult): ListingLicenseEligibilityStatus {
   if (result.status === PropertyLicenseStatus.EXPIRED) return ListingLicenseEligibilityStatus.EXPIRED;
   if (result.status === PropertyLicenseStatus.UNAVAILABLE) return ListingLicenseEligibilityStatus.PROVIDER_UNAVAILABLE;
   if (!result.authorizesHost) return ListingLicenseEligibilityStatus.AUTHORIZATION_REQUIRED;
-  if (result.status === PropertyLicenseStatus.ACTIVE && result.propertyEligible && result.expiryDate && result.expiryDate >= new Date()) {
+  if (result.status === PropertyLicenseStatus.ACTIVE && result.propertyEligible && (!result.expiryDate || result.expiryDate >= new Date())) {
     return ListingLicenseEligibilityStatus.ELIGIBLE;
   }
   return ListingLicenseEligibilityStatus.INELIGIBLE;
+}
+
+function verificationOutcome(result: ProviderResult): string {
+  if (result.simulated) return "SANDBOX";
+  if (result.status === PropertyLicenseStatus.UNAVAILABLE) return "GOVERNMENT_UNAVAILABLE";
+  // PropertyLicenseStatus intentionally remains INVALID for compatibility,
+  // while the immutable history makes an official 404 distinguishable from
+  // any other invalid/restricted result.
+  if (result.status === PropertyLicenseStatus.INVALID && /could not find|not found/i.test(result.error ?? "")) {
+    return "GOVERNMENT_NOT_FOUND";
+  }
+  return "GOVERNMENT_VERIFICATION";
 }
 
 async function getOwnedSaudiListing(actor: AuthUser, listingId: string, access: "view" | "manage" = "view") {
@@ -357,6 +461,20 @@ async function verifyForListing(actor: AuthUser, listingId: string, input: strin
     const current = await tx.propertyLicense.findUnique({
       where: { licenseNumber_countryCode: { licenseNumber, countryCode: "SA" } },
     });
+    const currentListingLink = await tx.propertyLicenseLink.findUnique({
+      where: { listingId },
+      select: { licenseId: true, eligibilityStatus: true },
+    });
+    // An outage is not evidence that a previously confirmed licence changed.
+    // Retain the last confirmed lifecycle/publishing state, but still record
+    // the unavailable attempt in immutable history for a visible retry state.
+    const preserveLastConfirmed = result.status === PropertyLicenseStatus.UNAVAILABLE
+      && Boolean(current?.lastVerifiedAt)
+      && currentListingLink?.licenseId === current?.id;
+    const effectiveStatus = preserveLastConfirmed ? current?.status ?? result.status : result.status;
+    const effectiveEligibility = preserveLastConfirmed
+      ? currentListingLink?.eligibilityStatus ?? nextEligibility
+      : nextEligibility;
     const license = await tx.propertyLicense.upsert({
       where: { licenseNumber_countryCode: { licenseNumber, countryCode: "SA" } },
       create: {
@@ -376,17 +494,17 @@ async function verifyForListing(actor: AuthUser, listingId: string, input: strin
         verificationError: result.error ?? null,
       },
       update: {
-        licenseCategory: result.licenseCategory ?? null,
-        issueDate: result.issueDate ?? null,
-        facilityName: result.facilityName ?? null,
-        verifiedEntity: result.verifiedEntity ?? null,
-        status: result.status,
-        expiryDate: result.expiryDate ?? null,
+        licenseCategory: preserveLastConfirmed ? current?.licenseCategory : result.licenseCategory ?? null,
+        issueDate: preserveLastConfirmed ? current?.issueDate : result.issueDate ?? null,
+        facilityName: preserveLastConfirmed ? current?.facilityName : result.facilityName ?? null,
+        verifiedEntity: preserveLastConfirmed ? current?.verifiedEntity : result.verifiedEntity ?? null,
+        status: effectiveStatus,
+        expiryDate: preserveLastConfirmed ? current?.expiryDate : result.expiryDate ?? null,
         verificationSource: result.source,
         verificationMethod: result.simulated ? "SANDBOX_FIXTURE" : "GOVERNMENT_API",
         lastVerifiedAt: result.status === PropertyLicenseStatus.ACTIVE ? now : current?.lastVerifiedAt ?? null,
         lastAttemptedAt: now,
-        nextVerificationAt,
+        nextVerificationAt: preserveLastConfirmed ? current?.nextVerificationAt : nextVerificationAt,
         verificationError: result.error ?? null,
       },
     });
@@ -401,17 +519,55 @@ async function verifyForListing(actor: AuthUser, listingId: string, input: strin
         verifiedAt: result.authorizesHost ? now : null,
       },
       update: {
-        authorizationStatus: ownershipStatus,
-        authorizationMethod: result.authorizesHost ? (result.simulated ? "SANDBOX_SIMULATION" : "PROVIDER_CONFIRMED") : undefined,
-        verifiedAt: result.authorizesHost ? now : undefined,
+        ...(preserveLastConfirmed ? {} : {
+          authorizationStatus: ownershipStatus,
+          authorizationMethod: result.authorizesHost ? (result.simulated ? "SANDBOX_SIMULATION" : "PROVIDER_CONFIRMED") : undefined,
+          verifiedAt: result.authorizesHost ? now : undefined,
+        }),
       },
     });
     await tx.propertyLicenseLink.upsert({
       where: { listingId },
-      create: { listingId, licenseId: license.id, eligibilityStatus: nextEligibility },
-      update: { licenseId: license.id, eligibilityStatus: nextEligibility },
+      create: { listingId, licenseId: license.id, eligibilityStatus: effectiveEligibility },
+      update: {
+        licenseId: license.id,
+        ...(preserveLastConfirmed ? {} : { eligibilityStatus: effectiveEligibility }),
+      },
     });
-    await tx.listing.update({ where: { id: listingId }, data: { licenseEligibilityStatus: nextEligibility } });
+    // A PropertyLicense is shared only by one owner's exact licence number.
+    // Update every one of that owner's linked properties in this transaction;
+    // do not touch a similarly numbered licence belonging to another owner.
+    const matchingLinks = await tx.propertyLicenseLink.findMany({
+      where: { licenseId: license.id, listing: { hostId: listing.hostId } },
+      select: { id: true, listingId: true, listing: { select: { id: true, hostId: true, published: true } } },
+    });
+    const matchingListingIds = matchingLinks.map((link) => link.listingId);
+    const blocksLinkedProperties = !preserveLastConfirmed && effectiveEligibility !== ListingLicenseEligibilityStatus.ELIGIBLE;
+    if (!preserveLastConfirmed) {
+      await tx.propertyLicenseLink.updateMany({
+        where: { id: { in: matchingLinks.map((link) => link.id) } },
+        data: { eligibilityStatus: effectiveEligibility },
+      });
+      await tx.listing.updateMany({
+        where: { id: { in: matchingListingIds }, hostId: listing.hostId },
+        data: { licenseEligibilityStatus: effectiveEligibility },
+      });
+    }
+    const unlistedProperties = blocksLinkedProperties
+      ? matchingLinks.filter((link) => link.listing.published).map((link) => link.listing)
+      : [];
+    if (unlistedProperties.length) {
+      await tx.listing.updateMany({
+        where: { id: { in: unlistedProperties.map((property) => property.id) }, hostId: listing.hostId },
+        data: {
+          published: false,
+          isPaused: true,
+          licenseEligibilityStatus: effectiveEligibility,
+          licenseUnlistedAt: now,
+          licenseUnlistingReason: `LICENSE_${result.status}`,
+        },
+      });
+    }
     await tx.licenseVerificationHistory.create({
       data: {
         licenseId: license.id,
@@ -419,16 +575,31 @@ async function verifyForListing(actor: AuthUser, listingId: string, input: strin
         listingId,
         previousStatus: current?.status,
         newStatus: result.status,
-        providerResultCategory: result.simulated ? "SANDBOX" : "GOVERNMENT_UNAVAILABLE",
+        providerResultCategory: verificationOutcome(result),
         errorReason: result.error ?? null,
         requestId: result.requestId ?? null,
-        metadata: { simulated: result.simulated, propertyEligible: result.propertyEligible, authorizesHost: result.authorizesHost, providerDetails: result.details ?? {} },
+        metadata: {
+          simulated: result.simulated,
+          propertyEligible: result.propertyEligible,
+          authorizesHost: result.authorizesHost,
+          preservedLastConfirmed: preserveLastConfirmed,
+          affectedListingIds: matchingListingIds,
+          automaticallyUnlistedListingIds: unlistedProperties.map((property) => property.id),
+          providerDetails: result.details ?? {},
+          ...(result.providerResponse ? { providerResponse: result.providerResponse } : {}),
+        },
       },
     });
-    return { license, eligibilityStatus: nextEligibility };
+    return {
+      license,
+      eligibilityStatus: effectiveEligibility,
+      matchingListingIds,
+      unlistedProperties,
+      preservedLastConfirmed: preserveLastConfirmed,
+    };
   });
 
-  await invalidateListingCache(listingId, listing.hostId);
+  await Promise.all(saved.matchingListingIds.map((linkedListingId) => invalidateListingCache(linkedListingId, listing.hostId)));
   await auditService.record({
     actorId: actor.id,
     actorEmail: actor.email,
@@ -436,7 +607,16 @@ async function verifyForListing(actor: AuthUser, listingId: string, input: strin
     resourceType: "Listing",
     resourceId: listingId,
     description: `Saudi license verification ${result.status.toLowerCase()} for listing "${listing.title}".`,
-    metadata: { simulated: result.simulated, source: result.source, eligibilityStatus: saved.eligibilityStatus },
+    metadata: {
+      simulated: result.simulated,
+      source: result.source,
+      requestId: result.requestId ?? null,
+      outcome: verificationOutcome(result),
+      eligibilityStatus: saved.eligibilityStatus,
+      affectedListingIds: saved.matchingListingIds,
+      automaticallyUnlistedListingIds: saved.unlistedProperties.map((property) => property.id),
+      preservedLastConfirmed: saved.preservedLastConfirmed,
+    },
   });
   await notificationService.create({
     userId: listing.hostId,
@@ -465,58 +645,28 @@ async function verifyForListing(actor: AuthUser, listingId: string, input: strin
       entityId: listingId,
       entityType: "admin_license_verification",
       link: `/admin/listings/${encodeURIComponent(listingId)}?section=regulations`,
-      metadata: { listingId, licenseStatus: result.status },
+      metadata: {
+        listingId,
+        licenseStatus: result.status,
+        requestId: result.requestId ?? null,
+        outcome: verificationOutcome(result),
+        affectedListingIds: saved.matchingListingIds,
+      },
     });
   }
 
-  // A revoked, suspended, invalid, or expired licence applies to every linked
-  // property. Do not wait for the scheduled expiry pass before removing those
-  // properties from search and new-booking eligibility.
-  const blocksLinkedProperties = (
-    [
-      PropertyLicenseStatus.EXPIRED,
-      PropertyLicenseStatus.REVOKED,
-      PropertyLicenseStatus.SUSPENDED,
-      PropertyLicenseStatus.INVALID,
-    ] as PropertyLicenseStatus[]
-  ).includes(result.status);
-  if (blocksLinkedProperties) {
-    const linked = await prisma.propertyLicenseLink.findMany({
-      where: { licenseId: saved.license.id, listing: { published: true } },
-      include: { listing: { select: { id: true, hostId: true } } },
-    });
-    if (linked.length) {
-      const linkedIds = linked.map((entry: { listingId: string }) => entry.listingId);
-      await prisma.$transaction([
-        prisma.propertyLicenseLink.updateMany({
-          where: { licenseId: saved.license.id },
-          data: { eligibilityStatus: result.status === PropertyLicenseStatus.EXPIRED ? ListingLicenseEligibilityStatus.EXPIRED : ListingLicenseEligibilityStatus.INELIGIBLE },
-        }),
-        prisma.listing.updateMany({
-          where: { id: { in: linkedIds } },
-          data: {
-            published: false,
-            isPaused: true,
-            licenseEligibilityStatus: result.status === PropertyLicenseStatus.EXPIRED ? ListingLicenseEligibilityStatus.EXPIRED : ListingLicenseEligibilityStatus.INELIGIBLE,
-            licenseUnlistedAt: now,
-            licenseUnlistingReason: `LICENSE_${result.status}`,
-          },
-        }),
-      ]);
-      await Promise.all(linked.flatMap(({ listing: linkedListing }: { listing: { id: string; hostId: string } }) => [
-        invalidateListingCache(linkedListing.id, linkedListing.hostId),
-        notificationService.create({
-          userId: linkedListing.hostId,
-          type: NotificationType.SYSTEM,
-          title: "License issue — property unlisted",
-          message: "Your property was unpublished because its linked Saudi license is no longer valid. Reverify a renewed license before requesting publication again.",
-          entityId: linkedListing.id,
-          entityType: `SAUDI_LICENSE_BLOCKED:${saved.license.id}`,
-          link: `/host/listings/${linkedListing.id}/regulations`,
-        }),
-      ]));
-    }
-  }
+  await Promise.all(saved.unlistedProperties.flatMap((linkedListing) => [
+    invalidateListingCache(linkedListing.id, linkedListing.hostId),
+    notificationService.create({
+      userId: linkedListing.hostId,
+      type: NotificationType.SYSTEM,
+      title: "License issue — property unlisted",
+      message: "Your property was unpublished because its linked Saudi license is no longer eligible. Verify a renewed or corrected license before requesting publication again.",
+      entityId: linkedListing.id,
+      entityType: `SAUDI_LICENSE_BLOCKED:${saved.license.id}`,
+      link: `/host/listings/${linkedListing.id}/regulations`,
+    }),
+  ]));
 
   return {
     status: result.status,
@@ -612,34 +762,24 @@ async function saveRegistrationDetails(actor: AuthUser, listingId: string, input
   return { accommodationType: details.accommodationType, licenseNumber: details.licenseNumber, complete: true };
 }
 
-async function assertRegistrationForListing(actor: AuthUser, listingId: string) {
-  const details = await getRegistrationDetails(actor, listingId);
-  if (!details.complete) {
-    throw AppError.badRequest("Add your registration details before verifying this listing.");
-  }
-  // Verify encrypted, persisted values again so neither direct URL navigation
-  // nor a forged client request can bypass the registration constraints.
-  return parseRegistrationDetails(details);
-}
-
 /**
- * Stores a host/admin supplied Saudi licence number without treating it as
- * verified. Replacing a number deliberately removes this property's previous
- * eligibility until the new number is checked with the provider.
+ * Stores a host/admin supplied Saudi licence number as pending. This internal
+ * helper is paired with verifyForListing by the public Save & Verify action.
+ * Replacing a number deliberately removes this property's previous eligibility
+ * until the new number is checked with the provider.
  */
 async function saveLicenseForListing(actor: AuthUser, listingId: string, input: string, reason?: string) {
   const listing = await getOwnedSaudiListing(actor, listingId, "manage");
   const licenseNumber = normalizedLicense(input);
   if (!licenseNumber || licenseNumber.length > 120) throw AppError.validation("Enter a valid license number.");
   const changeReason = reason?.trim();
-  if (actor.role === "ADMIN" && !changeReason) {
-    throw AppError.validation("Enter a reason for this administrative license change.");
-  }
-
   const previousLink = await prisma.propertyLicenseLink.findUnique({
     where: { listingId },
     include: { license: { select: { id: true, licenseNumber: true, status: true } } },
   });
+  if (actor.role === "ADMIN" && previousLink?.license.licenseNumber !== licenseNumber && !changeReason) {
+    throw AppError.validation("Enter a reason for this administrative license change.");
+  }
   if (previousLink?.license.licenseNumber === licenseNumber) {
     return getLicenseManagement(actor, listingId);
   }
@@ -739,10 +879,20 @@ async function saveLicenseForListing(actor: AuthUser, listingId: string, input: 
 }
 
 async function reverifyForListing(actor: AuthUser, listingId: string) {
-  await assertRegistrationForListing(actor, listingId);
   const license = await getListingLicense(actor, listingId);
   if (!license) throw AppError.badRequest("Verify a Saudi license before requesting reverification.");
   return verifyForListing(actor, listingId, license.licenseNumber);
+}
+
+/**
+ * Saving from the regulations screen is intentionally atomic from the host's
+ * point of view: persist the number, then immediately obtain its official
+ * Ministry result. The browser never receives provider credentials or tokens.
+ */
+async function saveAndVerifyLicenseForListing(actor: AuthUser, listingId: string, input: string, reason?: string) {
+  await saveLicenseForListing(actor, listingId, input, reason);
+  await verifyForListing(actor, listingId, input);
+  return getLicenseManagement(actor, listingId);
 }
 
 async function getLicenseManagement(actor: AuthUser, listingId: string) {
@@ -780,6 +930,7 @@ async function getLicenseManagement(actor: AuthUser, listingId: string) {
       issueDate: link.license.issueDate?.toISOString() ?? null,
       expiryDate: link.license.expiryDate?.toISOString() ?? null,
       lastVerifiedAt: link.license.lastVerifiedAt?.toISOString() ?? null,
+      lastAttemptedAt: link.license.lastAttemptedAt?.toISOString() ?? null,
       eligibilityStatus: link.eligibilityStatus,
       licenseCategory: link.license.licenseCategory,
       facilityName: link.license.facilityName,
@@ -787,6 +938,8 @@ async function getLicenseManagement(actor: AuthUser, listingId: string) {
       verificationSource: link.license.verificationSource,
       verificationMethod: link.license.verificationMethod,
       verificationError: link.license.verificationError,
+      latestVerificationStatus: link.license.verificationHistory[0]?.newStatus ?? null,
+      latestVerificationOutcome: link.license.verificationHistory[0]?.providerResultCategory ?? null,
     },
     linkedProperties: link.license.listingLinks
       .filter((entry: (typeof link.license.listingLinks)[number]) => canSeeAllLinked || entry.listing.hostId === listing.hostId)
@@ -803,7 +956,7 @@ async function getLicenseManagement(actor: AuthUser, listingId: string) {
       newStatus: entry.newStatus,
       providerResultCategory: entry.providerResultCategory,
       errorReason: entry.errorReason,
-      metadata: entry.metadata,
+      requestId: entry.requestId,
       createdAt: entry.createdAt.toISOString(),
     })),
   };
@@ -820,8 +973,6 @@ async function submitFinal(actor: AuthUser, listingId: string, requestedMethod: 
     await prisma.listing.update({ where: { id: listingId }, data: { approvalMethod: ListingApprovalMethod.MANUAL_REVIEW, currentStep: 22 } });
     return listingService.submitForReview(actor, listingId);
   }
-
-  await assertRegistrationForListing(actor, listingId);
 
   // Treat a previously saved verification as a cache, not publishing evidence.
   // Recheck at the authoritative provider immediately before automatic launch.
@@ -929,6 +1080,7 @@ async function enforceExpiry() {
 export const saudiLicenseService = {
   verifyForListing,
   saveLicenseForListing,
+  saveAndVerifyLicenseForListing,
   saveRegistrationDetails,
   getRegistrationDetails,
   reverifyForListing,

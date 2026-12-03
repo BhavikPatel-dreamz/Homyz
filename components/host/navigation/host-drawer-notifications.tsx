@@ -22,6 +22,13 @@ import {
   resolveHostNotificationDestination,
   resolveNotificationRoute,
 } from "@/lib/notifications/host-destination";
+import { useLanguage, type TranslationKey } from "@/lib/i18n/language-context";
+
+type Translator = (
+  key: TranslationKey,
+  valuesOrFallback?: Record<string, string | number | boolean> | string,
+  fallback?: string,
+) => string;
 
 export interface HostDrawerNotificationsProps {
   isActive: boolean;
@@ -31,7 +38,7 @@ export interface HostDrawerNotificationsProps {
 
 type FilterTab = "ALL" | "UNREAD";
 
-function formatRelativeTime(dateStr: string): string {
+function formatRelativeTime(dateStr: string, t: Translator, locale = "en-US"): string {
   try {
     const date = new Date(dateStr);
     const now = new Date();
@@ -40,13 +47,13 @@ function formatRelativeTime(dateStr: string): string {
     const diffHours = Math.floor(diffMins / 60);
     const diffDays = Math.floor(diffHours / 24);
 
-    if (diffMins < 1) return "Just now";
-    if (diffMins < 60) return `${diffMins}m ago`;
-    if (diffHours < 24) return `${diffHours}h ago`;
-    if (diffDays === 1) return "Yesterday";
-    if (diffDays < 7) return `${diffDays}d ago`;
+    if (diffMins < 1) return t("profile_notif_time_just_now", "Just now");
+    if (diffMins < 60) return t("profile_notif_time_mins_ago", { count: diffMins }, `${diffMins}m ago`);
+    if (diffHours < 24) return t("profile_notif_time_hours_ago", { count: diffHours }, `${diffHours}h ago`);
+    if (diffDays === 1) return t("profile_notif_time_yesterday", "Yesterday");
+    if (diffDays < 7) return t("profile_notif_time_days_ago", { count: diffDays }, `${diffDays}d ago`);
 
-    return date.toLocaleDateString("en-US", {
+    return date.toLocaleDateString(locale, {
       month: "short",
       day: "numeric",
       year: date.getFullYear() !== now.getFullYear() ? "numeric" : undefined,
@@ -58,14 +65,15 @@ function formatRelativeTime(dateStr: string): string {
 
 function resolveNotificationIcon(
   type: NotificationType,
-  entityType?: string | null,
+  entityType: string | null | undefined,
+  t: Translator,
 ) {
   switch (type) {
     case NotificationType.BOOKING: {
       const isDispute = entityType?.startsWith("dispute-");
       if (isDispute) {
         return {
-          label: "Dispute",
+          label: t("host_drawer_notif_type_dispute", "Dispute"),
           badgeClass:
             "bg-amber-100 dark:bg-amber-950/50 text-amber-900 dark:text-amber-200",
           icon: (
@@ -87,7 +95,7 @@ function resolveNotificationIcon(
         };
       }
       return {
-        label: "Booking",
+        label: t("host_drawer_notif_type_booking", "Booking"),
         badgeClass:
           "bg-purple-100 dark:bg-purple-950/50 text-purple-900 dark:text-purple-200",
         icon: (
@@ -110,7 +118,7 @@ function resolveNotificationIcon(
     }
     case NotificationType.MESSAGE:
       return {
-        label: "Message",
+        label: t("profile_notif_type_message", "Message"),
         badgeClass:
           "bg-sky-100 dark:bg-sky-950/50 text-sky-900 dark:text-sky-200",
         icon: (
@@ -132,7 +140,7 @@ function resolveNotificationIcon(
       };
     case NotificationType.PROMOTION:
       return {
-        label: "Offer",
+        label: t("profile_notif_type_offer", "Offer"),
         badgeClass:
           "bg-emerald-100 dark:bg-emerald-950/50 text-emerald-900 dark:text-emerald-200",
         icon: (
@@ -155,7 +163,7 @@ function resolveNotificationIcon(
     case NotificationType.SYSTEM:
     default:
       return {
-        label: "Update",
+        label: t("host_drawer_notif_type_update", "Update"),
         badgeClass:
           "bg-zinc-100 dark:bg-zinc-800 text-zinc-900 dark:text-zinc-200",
         icon: (
@@ -183,6 +191,7 @@ export function HostDrawerNotifications({
   onClose,
   onNavigate,
 }: HostDrawerNotificationsProps) {
+  const { t, language } = useLanguage();
   const globalUnreadCount = useUnreadNotificationCount();
   const [notifications, setNotifications] = useState<NotificationDTO[]>([]);
   const [localUnreadCount, setLocalUnreadCount] = useState<number>(0);
@@ -207,7 +216,7 @@ export function HostDrawerNotifications({
       try {
         const res = await getNotificationsAction({ skip: 0, take: 20 });
         if (!res.ok) {
-          setError(res.error || "Failed to load notifications.");
+          setError(res.error || t("profile_notif_error_load", "Failed to load notifications."));
           return;
         }
         if (res.data) {
@@ -218,13 +227,13 @@ export function HostDrawerNotifications({
           hasFetchedRef.current = true;
         }
       } catch {
-        setError("An unexpected error occurred while fetching notifications.");
+        setError(t("profile_notif_error_unexpected", "An unexpected error occurred while fetching notifications."));
       } finally {
         inFlightRef.current = false;
         if (!options?.silent) setLoading(false);
       }
     },
-    [],
+    [t],
   );
 
   // Lazy fetch on first activation
@@ -263,7 +272,7 @@ export function HostDrawerNotifications({
         take: 20,
       });
       if (!res.ok) {
-        setError(res.error || "Failed to load more notifications.");
+        setError(res.error || t("host_drawer_notif_err_load_more", "Failed to load more notifications."));
         return;
       }
       const nextPage = res.data;
@@ -278,7 +287,7 @@ export function HostDrawerNotifications({
       setTotal(nextPage.total);
       publishUnreadNotificationCount(nextPage.unreadCount);
     } catch {
-      setError("An unexpected error occurred while loading more notifications.");
+      setError(t("host_drawer_notif_err_load_more_unexpected", "An unexpected error occurred while loading more notifications."));
     } finally {
       setLoadingMore(false);
     }
@@ -309,13 +318,13 @@ export function HostDrawerNotifications({
           setNotifications(previousNotifications);
           setLocalUnreadCount(previousUnreadCount);
           publishUnreadNotificationCount(previousUnreadCount);
-          setError(res.error || "Failed to mark notifications as read.");
+          setError(res.error || t("host_drawer_notif_err_mark_read", "Failed to mark notifications as read."));
         }
       } catch {
         setNotifications(previousNotifications);
         setLocalUnreadCount(previousUnreadCount);
         publishUnreadNotificationCount(previousUnreadCount);
-        setError("Failed to mark notifications as read.");
+        setError(t("host_drawer_notif_err_mark_read", "Failed to mark notifications as read."));
       }
     });
   };
@@ -374,7 +383,7 @@ export function HostDrawerNotifications({
                 : "bg-zinc-100 text-zinc-600 hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-400 dark:hover:bg-zinc-700"
             }`}
           >
-            All {total > 0 ? `(${total})` : ""}
+            {t("profile_notif_filter_all", "All")}{total > 0 ? ` (${total})` : ""}
           </button>
           <button
             type="button"
@@ -385,7 +394,7 @@ export function HostDrawerNotifications({
                 : "bg-zinc-100 text-zinc-600 hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-400 dark:hover:bg-zinc-700"
             }`}
           >
-            <span>Unread</span>
+            <span>{t("profile_notif_filter_unread", "Unread")}</span>
             {unreadCount > 0 && (
               <span
                 className={`flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] font-medium ${
@@ -406,7 +415,7 @@ export function HostDrawerNotifications({
             onClick={handleMarkAllAsRead}
             className="text-xs font-medium text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white underline decoration-zinc-300 dark:decoration-zinc-700 underline-offset-4 cursor-pointer transition-colors"
           >
-            Mark all as read
+            {t("profile_notif_mark_all_read", "Mark all as read")}
           </button>
         )}
       </div>
@@ -416,7 +425,7 @@ export function HostDrawerNotifications({
         {loading ? (
           /* Loading Skeletons */
           <div
-            aria-label="Loading notifications"
+            aria-label={t("host_drawer_notif_loading_aria", "Loading notifications")}
             role="status"
             className="space-y-3 py-1 animate-pulse"
           >
@@ -457,7 +466,7 @@ export function HostDrawerNotifications({
               </svg>
             </div>
             <p className="text-sm font-medium text-zinc-900 dark:text-zinc-100">
-              Unable to load notifications
+              {t("host_drawer_notif_unable_load", "Unable to load notifications")}
             </p>
             <p className="text-xs font-normal text-zinc-500 dark:text-zinc-400 mt-1 max-w-[260px]">
               {error}
@@ -467,7 +476,7 @@ export function HostDrawerNotifications({
               onClick={() => fetchNotifications({ force: true })}
               className="mt-4 inline-flex items-center px-4 py-2 rounded-full bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900 text-xs font-medium hover:bg-zinc-800 dark:hover:bg-zinc-200 transition cursor-pointer"
             >
-              Retry
+              {t("profile_notif_retry", "Retry")}
             </button>
           </div>
         ) : displayedNotifications.length === 0 ? (
@@ -490,12 +499,12 @@ export function HostDrawerNotifications({
               </svg>
             </div>
             <p className="text-base font-medium text-zinc-900 dark:text-zinc-100">
-              You&apos;re all caught up
+              {t("profile_notif_empty_desc", "You're all caught up")}
             </p>
             <p className="text-sm font-normal text-zinc-500 dark:text-zinc-400 mt-1 max-w-[240px]">
               {filter === "UNREAD"
-                ? "No unread notifications right now."
-                : "No new notifications right now."}
+                ? t("host_drawer_notif_empty_unread", "No unread notifications right now.")
+                : t("host_drawer_notif_empty_all", "No new notifications right now.")}
             </p>
             {filter === "UNREAD" && total > 0 && (
               <button
@@ -503,7 +512,7 @@ export function HostDrawerNotifications({
                 onClick={() => setFilter("ALL")}
                 className="mt-4 px-4 py-1.5 rounded-full bg-zinc-100 hover:bg-zinc-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-xs font-medium text-zinc-800 dark:text-zinc-200 transition cursor-pointer"
               >
-                View all notifications
+                {t("host_drawer_notif_view_all", "View all notifications")}
               </button>
             )}
           </div>
@@ -514,6 +523,7 @@ export function HostDrawerNotifications({
               const { label, badgeClass, icon } = resolveNotificationIcon(
                 item.type,
                 item.entityType,
+                t,
               );
               const isUnread = !item.isRead;
 
@@ -534,7 +544,7 @@ export function HostDrawerNotifications({
                       ? "border-amber-200/70 dark:border-amber-900/40 bg-amber-50/30 dark:bg-amber-950/15 hover:bg-amber-50/60 dark:hover:bg-amber-950/25"
                       : "border-zinc-200/60 dark:border-zinc-800/70 bg-white dark:bg-zinc-850/40 hover:bg-zinc-50 dark:hover:bg-zinc-800/50"
                   }`}
-                  aria-label={`${isUnread ? "Unread notification: " : ""}${item.title}`}
+                  aria-label={`${isUnread ? t("host_drawer_notif_unread_prefix", "Unread notification: ") : ""}${item.title}`}
                 >
                   {/* Category Icon Badge */}
                   <div
@@ -556,7 +566,7 @@ export function HostDrawerNotifications({
                         •
                       </span>
                       <span className="text-[11px] font-normal text-zinc-400 dark:text-zinc-500">
-                        {formatRelativeTime(item.createdAt)}
+                        {formatRelativeTime(item.createdAt, t, language || "en-US")}
                       </span>
                     </div>
 
@@ -572,7 +582,7 @@ export function HostDrawerNotifications({
                       <span className="mt-2 inline-flex text-xs font-medium text-emerald-700 dark:text-emerald-400">
                         {typeof (item.metadata as Record<string, unknown> | null)?.actionLabel === "string"
                           ? String((item.metadata as Record<string, unknown>).actionLabel)
-                          : "View Campaign Details"}{" "}
+                          : t("host_drawer_notif_view_campaign", "View Campaign Details")}{" "}
                         →
                       </span>
                     )}
@@ -581,7 +591,7 @@ export function HostDrawerNotifications({
                   {/* Unread Indicator Dot */}
                   {isUnread && (
                     <span
-                      aria-label="Unread"
+                      aria-label={t("profile_notif_filter_unread", "Unread")}
                       className="size-2 rounded-full bg-rose-500 shrink-0 mt-2 self-start"
                     />
                   )}
@@ -598,7 +608,7 @@ export function HostDrawerNotifications({
                   disabled={loadingMore}
                   className="w-full py-2.5 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50/70 hover:bg-zinc-100 dark:bg-zinc-800/50 dark:hover:bg-zinc-800 text-xs font-medium text-zinc-700 dark:text-zinc-300 transition cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
                 >
-                  {loadingMore ? "Loading more..." : "Load more notifications"}
+                  {loadingMore ? t("host_drawer_notif_loading_more", "Loading more...") : t("host_drawer_notif_load_more", "Load more notifications")}
                 </button>
               </div>
             )}

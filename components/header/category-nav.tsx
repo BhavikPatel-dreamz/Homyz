@@ -51,7 +51,7 @@ export function CategoryNav({ mobile = false }: { mobile?: boolean }) {
       href: "#",
       isActive: false,
       isAvailable: false,
-      badge: "Soon",
+      badge: t("header_badge_soon", "Soon"),
       icon: (
         <svg
           viewBox="0 0 24 24"
@@ -74,7 +74,7 @@ export function CategoryNav({ mobile = false }: { mobile?: boolean }) {
       href: "#",
       isActive: false,
       isAvailable: false,
-      badge: "Soon",
+      badge: t("header_badge_soon", "Soon"),
       icon: (
         <svg
           viewBox="0 0 24 24"
@@ -97,7 +97,7 @@ export function CategoryNav({ mobile = false }: { mobile?: boolean }) {
 
   return (
     <nav
-      aria-label="Categories"
+      aria-label={t("header_categories_aria", "Categories")}
       className={mobile
         ? "no-scrollbar flex w-full items-center gap-2 overflow-x-auto overscroll-x-contain px-4 pb-2.5"
         : "hidden lg:flex items-center justify-center gap-6 lg:gap-8"}
@@ -107,7 +107,7 @@ export function CategoryNav({ mobile = false }: { mobile?: boolean }) {
           return (
             <div
               key={cat.id}
-              title="Coming soon"
+              title={t("header_coming_soon", "Coming soon")}
               className="group flex flex-col items-center gap-1.5 py-1 text-zinc-400 cursor-not-allowed select-none opacity-60 transition-opacity hover:opacity-80"
             >
               <div className="flex items-center gap-1.5">

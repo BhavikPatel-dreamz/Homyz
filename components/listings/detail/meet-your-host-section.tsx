@@ -49,6 +49,7 @@ function CompactHostCard({
   reviewRating: number | null;
   reviewCount: number;
 }) {
+  const { t } = useLanguage();
   const effectiveReviewCount =
     typeof host.reviewsCount === "number" && host.reviewsCount > 0
       ? host.reviewsCount
@@ -73,7 +74,7 @@ function CompactHostCard({
           {host.image && !imageFailed ? (
             <img
               src={host.image}
-              alt={`${host.name || "Host"}'s profile photo`}
+              alt={t("listing_detail_host_photo_alt", { name: host.name || t("book_host", "Host") }, "{name}'s profile photo")}
               loading="lazy"
               decoding="async"
               onError={onImageError}
@@ -88,10 +89,10 @@ function CompactHostCard({
             </div>
           )}
           <p className="mt-3 break-words text-lg font-medium capitalize text-[#1f1f1f]">
-            {host.name || "Homyz host"}
+            {host.name || t("listing_detail_homyz_host", "Homyz host")}
           </p>
           <p className="mt-0.5 text-xs font-normal text-[#727272]">
-            {host.isSuperhost ? "Superhost" : "Host"}
+            {host.isSuperhost ? t("home_superhost", "Superhost") : t("book_host", "Host")}
           </p>
         </div>
 
@@ -100,7 +101,7 @@ function CompactHostCard({
             <p className="text-lg font-medium leading-tight text-[#1f1f1f] tabular-nums">
               {effectiveReviewCount > 0 ? effectiveReviewCount : "—"}
             </p>
-            <p className="text-[11px] font-normal text-[#727272]">Reviews</p>
+            <p className="text-[11px] font-normal text-[#727272]">{t("listing_detail_review_many", "Reviews")}</p>
           </div>
           <div className="py-2.5">
             <p className="flex items-center gap-1 text-lg font-medium leading-tight text-[#1f1f1f] tabular-nums">
@@ -110,14 +111,14 @@ function CompactHostCard({
                   <span className="text-sm text-[#e9a400]">★</span>
                 </>
               ) : (
-                <span className="text-sm font-normal text-[#727272]">★ New</span>
+                <span className="text-sm font-normal text-[#727272]">★ {t("listings_new", "New")}</span>
               )}
             </p>
-            <p className="text-[11px] font-normal text-[#727272]">Rating</p>
+            <p className="text-[11px] font-normal text-[#727272]">{t("listing_detail_rating_label", "Rating")}</p>
           </div>
           <div className="pt-2.5">
             <p className="text-base font-medium leading-tight text-[#1f1f1f]">{hostTenure || "—"}</p>
-            <p className="text-[11px] font-normal text-[#727272]">Hosting</p>
+            <p className="text-[11px] font-normal text-[#727272]">{t("listing_detail_hosting_label", "Hosting")}</p>
           </div>
         </div>
       </div>
@@ -157,7 +158,7 @@ export const MeetYourHostSection = React.memo(function MeetYourHostSection({
           {hostProfileHref ? (
             <Link
               href={hostProfileHref}
-              aria-label={`View ${host.name || "host"}'s profile`}
+              aria-label={t("listing_detail_view_named_host_profile_aria", { name: host.name || t("listing_detail_host_lower", "host") }, "View {name}'s profile")}
               onClick={() => {
                 trackListingEvent({
                   eventType: "host_profile_clicked",
@@ -208,7 +209,7 @@ export const MeetYourHostSection = React.memo(function MeetYourHostSection({
                   className="inline-flex min-h-8 items-center gap-1.5 pt-1 text-xs font-medium text-[#727272] underline underline-offset-2 transition-colors hover:text-[#1f1f1f] cursor-pointer"
                 >
                   <Image src="/images/icons/report-icon.svg" alt="" width={14} height={14} className="size-3.5 shrink-0 opacity-75" />
-                  <span>Report this host</span>
+                  <span>{t("listing_detail_report_host", "Report this host")}</span>
                 </button>
               )}
             </div>
@@ -219,8 +220,8 @@ export const MeetYourHostSection = React.memo(function MeetYourHostSection({
         <div className="min-w-0">
           <h3 className="text-lg font-medium text-[#1f1f1f]">
             {host.isSuperhost
-              ? t("listing_detail_host_is_superhost", { name: host.name || "This host" }, `${host.name || "This host"} is a Superhost`)
-              : t("listing_detail_hosted_by", { name: host.name || "Homyz host" }, "Hosted by {name}").replace("{name}", host.name || "Homyz host")}
+              ? t("listing_detail_host_is_superhost", { name: host.name || t("listing_detail_this_host", "This host") }, "{name} is a Superhost")
+              : t("listing_detail_hosted_by", { name: host.name || t("listing_detail_homyz_host", "Homyz host") }, "Hosted by {name}")}
           </h3>
 
           {host.isSuperhost && (

@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useLanguage, type TranslationKey } from "@/lib/i18n/language-context";
 import {
   BuildingBankIcon,
   CreditCardIcon,
@@ -10,7 +11,6 @@ import {
   AlertTriangleIcon,
   ChevronRightIcon,
   LockIcon,
-  HelpCircleIcon,
   InfoIcon,
 } from "@/components/host/account-settings";
 
@@ -30,7 +30,13 @@ const SAMA_BANK_MAP: Record<string, string> = {
   "75": "Emirates NBD KSA (الإمارات دبي الوطني)",
 };
 
-function liveCheckSaudiIban(raw: string): {
+type TranslateFn = (
+  key: TranslationKey,
+  valuesOrFallback?: Record<string, string | number | boolean> | string,
+  fallback?: string,
+) => string;
+
+function liveCheckSaudiIban(raw: string, t: TranslateFn): {
   valid: boolean;
   clean: string;
   formatted: string;
@@ -44,7 +50,7 @@ function liveCheckSaudiIban(raw: string): {
       valid: false,
       clean,
       formatted: clean,
-      error: "Saudi IBAN must start with 'SA'",
+      error: t("host_settings_iban_err_prefix", "Saudi IBAN must start with 'SA'"),
     };
   }
 
@@ -57,7 +63,11 @@ function liveCheckSaudiIban(raw: string): {
       clean,
       formatted,
       bankName: bankCode ? SAMA_BANK_MAP[bankCode] : undefined,
-      error: `Saudi IBAN must be 24 characters (currently ${clean.length}/24)`,
+      error: t(
+        "host_settings_iban_err_length_short",
+        { count: clean.length },
+        "Saudi IBAN must be 24 characters (currently {count}/24)",
+      ),
     };
   }
 
@@ -66,7 +76,11 @@ function liveCheckSaudiIban(raw: string): {
       valid: false,
       clean,
       formatted,
-      error: `IBAN is too long (${clean.length} characters)`,
+      error: t(
+        "host_settings_iban_err_length_long",
+        { count: clean.length },
+        "IBAN is too long ({count} characters)",
+      ),
     };
   }
 
@@ -89,7 +103,9 @@ function liveCheckSaudiIban(raw: string): {
   }
 
   const bankCode = clean.slice(4, 6);
-  const detectedBank = SAMA_BANK_MAP[bankCode] || "Licensed Saudi Commercial Bank";
+  const detectedBank =
+    SAMA_BANK_MAP[bankCode] ||
+    t("host_settings_licensed_saudi_bank", "Licensed Saudi Commercial Bank");
 
   if (remainder !== 1) {
     return {
@@ -97,7 +113,10 @@ function liveCheckSaudiIban(raw: string): {
       clean,
       formatted,
       bankName: detectedBank,
-      error: "Invalid IBAN checksum digits. Please verify the account number.",
+      error: t(
+        "host_settings_iban_err_checksum",
+        "Invalid IBAN checksum digits. Please verify the account number.",
+      ),
     };
   }
 
@@ -109,24 +128,33 @@ function liveCheckSaudiIban(raw: string): {
   };
 }
 
-function liveCheckPayPalEmail(raw: string): {
+function liveCheckPayPalEmail(raw: string, t: TranslateFn): {
   valid: boolean;
   clean: string;
   error?: string;
 } {
   const clean = raw.trim().toLowerCase();
   if (!clean) {
-    return { valid: false, clean, error: "PayPal email is required." };
+    return {
+      valid: false,
+      clean,
+      error: t("host_settings_paypal_err_required", "PayPal email is required."),
+    };
   }
   const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
   if (!emailRegex.test(clean)) {
-    return { valid: false, clean, error: "Please enter a valid PayPal email address." };
+    return {
+      valid: false,
+      clean,
+      error: t("host_settings_paypal_err_invalid", "Please enter a valid PayPal email address."),
+    };
   }
   return { valid: true, clean };
 }
 
 export function AddPayoutMethodWizard() {
   const router = useRouter();
+  const { t } = useLanguage();
   const [currentStep, setCurrentStep] = useState<number>(1);
 
   // Form State
@@ -154,13 +182,12 @@ export function AddPayoutMethodWizard() {
     isConfigured: false,
     isCountrySupported: true,
     statusLabel: "Integration setup required",
-    message:
-      "PayPal is supported in Saudi Arabia (USD). Direct platform automated disbursements require PayPal Business Payouts credentials. In the meantime, use your Saudi IBAN bank account for instant zero-fee SAR deposits.",
+    message: "",
   });
 
   // Derived validation
-  const ibanCheck = liveCheckSaudiIban(rawIban);
-  const paypalCheck = liveCheckPayPalEmail(paypalEmail);
+  const ibanCheck = liveCheckSaudiIban(rawIban, t);
+  const paypalCheck = liveCheckPayPalEmail(paypalEmail, t);
 
   // Fetch PayPal Gateway Status from Backend
   useEffect(() => {
@@ -193,7 +220,10 @@ export function AddPayoutMethodWizard() {
   const handleNextFromStep2 = () => {
     if (payoutType === "PAYPAL" && !paypalStatus.isConfigured) {
       setSubmissionError(
-        "PayPal Payouts integration is currently pending provider credentials. Please select Saudi IBAN or contact administration.",
+        t(
+          "host_settings_paypal_err_unconfigured",
+          "PayPal Payouts integration is currently pending provider credentials. Please select Saudi IBAN or contact administration.",
+        ),
       );
       return;
     }
@@ -203,18 +233,18 @@ export function AddPayoutMethodWizard() {
 
   const handleNextFromStep3 = () => {
     if (!accountHolderName.trim()) {
-      setSubmissionError("Beneficiary account holder name is required.");
+      setSubmissionError(t("host_settings_wizard_err_holder_req", "Beneficiary account holder name is required."));
       return;
     }
 
     if (payoutType === "SAUDI_IBAN") {
       if (!ibanCheck.valid) {
-        setSubmissionError(ibanCheck.error || "Please provide a valid Saudi IBAN.");
+        setSubmissionError(ibanCheck.error || t("host_settings_wizard_err_iban_valid", "Please provide a valid Saudi IBAN."));
         return;
       }
     } else if (payoutType === "PAYPAL") {
       if (!paypalCheck.valid) {
-        setSubmissionError(paypalCheck.error || "Please provide a valid PayPal email address.");
+        setSubmissionError(paypalCheck.error || t("host_settings_paypal_err_invalid", "Please provide a valid PayPal email address."));
         return;
       }
     }
@@ -225,7 +255,9 @@ export function AddPayoutMethodWizard() {
 
   const handleSubmit = async () => {
     if (!confirmedCertification) {
-      setSubmissionError("Please confirm the authorization statement before continuing.");
+      setSubmissionError(
+        t("host_settings_wizard_err_cert_req", "Please confirm the authorization statement before continuing."),
+      );
       return;
     }
 
@@ -263,14 +295,18 @@ export function AddPayoutMethodWizard() {
 
       const payload = await res.json();
       if (!res.ok) {
-        throw new Error(payload?.error?.message || payload?.message || "Failed to register payout method.");
+        throw new Error(
+          payload?.error?.message ||
+            payload?.message ||
+            t("host_settings_wizard_err_register", "Failed to register payout method."),
+        );
       }
 
       setCreatedMethod(payload.data || payload);
       setCurrentStep(5);
       router.refresh();
     } catch (err: any) {
-      setSubmissionError(err.message || "An error occurred during account registration.");
+      setSubmissionError(err.message || t("host_settings_wizard_err_submit", "An error occurred during account registration."));
     } finally {
       setLoading(false);
     }
@@ -281,13 +317,16 @@ export function AddPayoutMethodWizard() {
       {/* Wizard Step Progress Tracker */}
       <div className="rounded-2xl border border-zinc-200/90 bg-white p-4 shadow-2xs">
         <div className="flex items-center justify-between text-xs font-medium text-zinc-500 mb-2">
-          <span>Step {currentStep} of 5</span>
+          <span>{t("host_settings_wizard_step_counter", { step: currentStep }, "Step {step} of 5")}</span>
           <span className="text-zinc-900 font-medium">
-            {currentStep === 1 && "Select Billing Country"}
-            {currentStep === 2 && "Choose Payout Method"}
-            {currentStep === 3 && (payoutType === "PAYPAL" ? "PayPal Account Details" : "Bank Account Details")}
-            {currentStep === 4 && "Review & Confirm"}
-            {currentStep === 5 && "Complete"}
+            {currentStep === 1 && t("host_settings_wizard_step1_label", "Select Billing Country")}
+            {currentStep === 2 && t("host_settings_wizard_step2_label", "Choose Payout Method")}
+            {currentStep === 3 &&
+              (payoutType === "PAYPAL"
+                ? t("host_settings_wizard_step3_paypal_label", "PayPal Account Details")
+                : t("host_settings_wizard_step3_bank_label", "Bank Account Details"))}
+            {currentStep === 4 && t("host_settings_wizard_step4_label", "Review & Confirm")}
+            {currentStep === 5 && t("host_settings_wizard_step5_label", "Complete")}
           </span>
         </div>
         <div className="grid grid-cols-5 gap-1.5 h-1.5 w-full bg-zinc-100 rounded-full overflow-hidden">
@@ -312,9 +351,11 @@ export function AddPayoutMethodWizard() {
       {/* STEP 1: Country Selection */}
       {currentStep === 1 && (
         <div className="rounded-3xl border border-zinc-200 bg-white p-6 sm:p-8 shadow-xs">
-          <h2 className="text-lg font-medium text-zinc-950">Where is your payout account located?</h2>
+          <h2 className="text-lg font-medium text-zinc-950">
+            {t("host_settings_wizard_step1_title", "Where is your payout account located?")}
+          </h2>
           <p className="mt-1 text-xs sm:text-sm text-zinc-600">
-            Select the country of your financial institution or PayPal account. Saudi Arabia is fully supported with direct Saudi IBAN deposits (SAR) and PayPal account payouts (USD).
+            {t("host_settings_wizard_step1_desc", "Select the country of your financial institution or PayPal account. Saudi Arabia is fully supported with direct Saudi IBAN deposits (SAR) and PayPal account payouts (USD).")}
           </p>
 
           <div className="mt-6 space-y-3">
@@ -329,10 +370,16 @@ export function AddPayoutMethodWizard() {
                 <span className="text-2xl">🇸🇦</span>
                 <div>
                   <div className="flex items-center gap-2">
-                    <p className="font-medium text-zinc-950 text-sm">Saudi Arabia (المملكة العربية السعودية)</p>
-                    <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-medium text-emerald-800">Supported</span>
+                    <p className="font-medium text-zinc-950 text-sm">
+                      {t("host_settings_wizard_country_sa_label", "Saudi Arabia (المملكة العربية السعودية)")}
+                    </p>
+                    <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-medium text-emerald-800">
+                      {t("host_settings_wizard_supported_badge", "Supported")}
+                    </span>
                   </div>
-                  <p className="text-xs text-zinc-500">Supports Saudi IBAN (SARIE) and PayPal (USD)</p>
+                  <p className="text-xs text-zinc-500">
+                    {t("host_settings_wizard_country_sa_sub", "Supports Saudi IBAN (SARIE) and PayPal (USD)")}
+                  </p>
                 </div>
               </div>
               <input
@@ -352,7 +399,7 @@ export function AddPayoutMethodWizard() {
               onClick={handleNextFromStep1}
               className="inline-flex items-center gap-2 rounded-full bg-zinc-950 px-6 py-2.5 text-xs sm:text-sm font-medium text-white hover:bg-zinc-800 transition-colors shadow-2xs"
             >
-              <span>Continue</span>
+              <span>{t("host_continue", "Continue")}</span>
               <ChevronRightIcon size={16} />
             </button>
           </div>
@@ -362,9 +409,11 @@ export function AddPayoutMethodWizard() {
       {/* STEP 2: Payout Method Type */}
       {currentStep === 2 && (
         <div className="rounded-3xl border border-zinc-200 bg-white p-6 sm:p-8 shadow-xs">
-          <h2 className="text-lg font-medium text-zinc-950">Choose how you want to get paid</h2>
+          <h2 className="text-lg font-medium text-zinc-950">
+            {t("host_settings_wizard_step2_title", "Choose how you want to get paid")}
+          </h2>
           <p className="mt-1 text-xs sm:text-sm text-zinc-600">
-            Select your preferred payout method. Both Saudi IBAN bank accounts and PayPal are supported in Saudi Arabia.
+            {t("host_settings_wizard_step2_desc", "Select your preferred payout method. Both Saudi IBAN bank accounts and PayPal are supported in Saudi Arabia.")}
           </p>
 
           <div className="mt-6 space-y-4">
@@ -382,10 +431,16 @@ export function AddPayoutMethodWizard() {
                 </div>
                 <div>
                   <div className="flex items-center gap-2">
-                    <p className="font-medium text-zinc-950 text-sm">Bank account (Saudi IBAN)</p>
-                    <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-medium text-emerald-800">Recommended</span>
+                    <p className="font-medium text-zinc-950 text-sm">
+                      {t("host_settings_wizard_method_iban", "Bank account (Saudi IBAN)")}
+                    </p>
+                    <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-medium text-emerald-800">
+                      {t("host_settings_wizard_recommended_badge", "Recommended")}
+                    </span>
                   </div>
-                  <p className="text-xs text-zinc-500">Fast SARIE transfer in SAR · Zero platform fees · Direct local deposit</p>
+                  <p className="text-xs text-zinc-500">
+                    {t("host_settings_wizard_method_iban_sub", "Fast SARIE transfer in SAR · Zero platform fees · Direct local deposit")}
+                  </p>
                 </div>
               </div>
               <input
@@ -420,20 +475,20 @@ export function AddPayoutMethodWizard() {
                     <div className="flex flex-wrap items-center gap-2">
                       <p className="font-medium text-zinc-950 text-sm">PayPal</p>
                       <span className="rounded-full bg-blue-50 px-2 py-0.5 text-[10px] font-medium text-blue-700 border border-blue-200/80">
-                        Supported in Saudi Arabia
+                        {t("host_settings_wizard_paypal_supported_sa", "Supported in Saudi Arabia")}
                       </span>
                       {paypalStatus.isConfigured ? (
                         <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-medium text-emerald-800">
-                          Available (USD)
+                          {t("host_settings_wizard_paypal_avail_usd", "Available (USD)")}
                         </span>
                       ) : (
                         <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-medium text-amber-800 border border-amber-200">
-                          Integration setup required
+                          {t("host_settings_wizard_paypal_setup_req", "Integration setup required")}
                         </span>
                       )}
                     </div>
                     <p className="text-xs text-zinc-600 mt-0.5">
-                      Disbursed in USD at SAMA fixed peg (1 USD = 3.75 SAR) · Direct local bank withdrawal supported by PayPal
+                      {t("host_settings_wizard_paypal_sub", "Disbursed in USD at SAMA fixed peg (1 USD = 3.75 SAR) · Direct local bank withdrawal supported by PayPal")}
                     </p>
                   </div>
                 </div>
@@ -456,7 +511,8 @@ export function AddPayoutMethodWizard() {
                   <div className="flex items-start gap-2">
                     <InfoIcon size={16} className="text-amber-700 shrink-0 mt-0.5" />
                     <p>
-                      <strong>Merchant Integration Status:</strong> PayPal accounts in Saudi Arabia are fully eligible to receive USD disbursements and withdraw to local Saudi banks in SAR. Automated Homyz platform disbursements require PayPal Business Payouts credentials. In the meantime, use your Saudi IBAN bank account for instant zero-fee SAR deposits.
+                      <span className="font-medium">{t("host_settings_wizard_paypal_status_title", "Merchant Integration Status:")}</span>{" "}
+                      {t("host_settings_wizard_paypal_status_desc", "PayPal accounts in Saudi Arabia are fully eligible to receive USD disbursements and withdraw to local Saudi banks in SAR. Automated Homyz platform disbursements require PayPal Business Payouts credentials. In the meantime, use your Saudi IBAN bank account for instant zero-fee SAR deposits.")}
                     </p>
                   </div>
                 </div>
@@ -470,14 +526,14 @@ export function AddPayoutMethodWizard() {
               onClick={() => setCurrentStep(1)}
               className="rounded-full border border-zinc-200 px-5 py-2 text-xs font-medium text-zinc-700 hover:bg-zinc-50 transition-colors"
             >
-              Back
+              {t("host_back", "Back")}
             </button>
             <button
               type="button"
               onClick={handleNextFromStep2}
               className="inline-flex items-center gap-2 rounded-full bg-zinc-950 px-6 py-2.5 text-xs sm:text-sm font-medium text-white hover:bg-zinc-800 transition-colors shadow-2xs"
             >
-              <span>Continue</span>
+              <span>{t("host_continue", "Continue")}</span>
               <ChevronRightIcon size={16} />
             </button>
           </div>
@@ -487,31 +543,33 @@ export function AddPayoutMethodWizard() {
       {/* STEP 3: Details Input (Saudi IBAN or PayPal) */}
       {currentStep === 3 && payoutType === "SAUDI_IBAN" && (
         <div className="rounded-3xl border border-zinc-200 bg-white p-6 sm:p-8 shadow-xs">
-          <h2 className="text-lg font-medium text-zinc-950">Enter your Saudi Bank details</h2>
+          <h2 className="text-lg font-medium text-zinc-950">
+            {t("host_settings_wizard_step3_bank_title", "Enter your Saudi Bank details")}
+          </h2>
           <p className="mt-1 text-xs sm:text-sm text-zinc-600">
-            For anti-money laundering and SAMA regulatory compliance, the beneficiary name must match your legal identity.
+            {t("host_settings_wizard_step3_bank_desc", "For anti-money laundering and SAMA regulatory compliance, the beneficiary name must match your legal identity.")}
           </p>
 
           <div className="mt-6 space-y-5">
             <div>
               <label className="block text-xs font-medium uppercase tracking-wider text-zinc-600 mb-1.5">
-                Beneficiary Legal Name *
+                {t("host_settings_wizard_label_legal_name", "Beneficiary Legal Name *")}
               </label>
               <input
                 type="text"
-                placeholder="Full name matching your bank statement"
+                placeholder={t("host_settings_wizard_placeholder_bank_name", "Full name matching your bank statement")}
                 value={accountHolderName}
                 onChange={(e) => setAccountHolderName(e.target.value)}
                 className="w-full rounded-2xl border border-zinc-300 px-4 py-2.5 text-sm text-zinc-950 placeholder:text-zinc-400 focus:border-zinc-950 focus:outline-hidden focus:ring-1 focus:ring-zinc-950 shadow-2xs"
               />
               <p className="mt-1 text-[11px] text-zinc-500">
-                Must match the identity verified on your Homyz Host account.
+                {t("host_settings_wizard_hint_bank_name", "Must match the identity verified on your Homyz Host account.")}
               </p>
             </div>
 
             <div>
               <label className="block text-xs font-medium uppercase tracking-wider text-zinc-600 mb-1.5">
-                Saudi IBAN *
+                {t("host_settings_wizard_label_iban", "Saudi IBAN *")}
               </label>
               <div className="relative">
                 <input
@@ -553,11 +611,11 @@ export function AddPayoutMethodWizard() {
 
             <div>
               <label className="block text-xs font-medium uppercase tracking-wider text-zinc-600 mb-1.5">
-                Account Nickname / Routing Reference (Optional)
+                {t("host_settings_wizard_label_nickname", "Account Nickname / Routing Reference (Optional)")}
               </label>
               <input
                 type="text"
-                placeholder="e.g. Primary Rental Account"
+                placeholder={t("host_settings_wizard_placeholder_nickname", "e.g. Primary Rental Account")}
                 value={routingCode}
                 onChange={(e) => setRoutingCode(e.target.value)}
                 className="w-full rounded-2xl border border-zinc-300 px-4 py-2.5 text-sm text-zinc-950 placeholder:text-zinc-400 focus:border-zinc-950 focus:outline-hidden focus:ring-1 focus:ring-zinc-950 shadow-2xs"
@@ -573,8 +631,10 @@ export function AddPayoutMethodWizard() {
                   className="mt-1 size-4 rounded text-zinc-950 focus:ring-zinc-900"
                 />
                 <span className="text-xs sm:text-sm text-zinc-800 leading-snug">
-                  <strong>Set as default payout method</strong>
-                  <span className="block text-zinc-500 text-xs">All upcoming completed booking revenues will be routed to this account.</span>
+                  <span className="font-medium">{t("host_settings_wizard_checkbox_default", "Set as default payout method")}</span>
+                  <span className="block text-zinc-500 text-xs">
+                    {t("host_settings_wizard_checkbox_default_bank_desc", "All upcoming completed booking revenues will be routed to this account.")}
+                  </span>
                 </span>
               </label>
             </div>
@@ -586,7 +646,7 @@ export function AddPayoutMethodWizard() {
               onClick={() => setCurrentStep(2)}
               className="rounded-full border border-zinc-200 px-5 py-2 text-xs font-medium text-zinc-700 hover:bg-zinc-50 transition-colors"
             >
-              Back
+              {t("host_back", "Back")}
             </button>
             <button
               type="button"
@@ -594,7 +654,7 @@ export function AddPayoutMethodWizard() {
               disabled={!ibanCheck.valid || !accountHolderName.trim()}
               className="inline-flex items-center gap-2 rounded-full bg-zinc-950 px-6 py-2.5 text-xs sm:text-sm font-medium text-white hover:bg-zinc-800 transition-colors shadow-2xs disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              <span>Review Details</span>
+              <span>{t("host_settings_wizard_review_btn", "Review Details")}</span>
               <ChevronRightIcon size={16} />
             </button>
           </div>
@@ -604,31 +664,33 @@ export function AddPayoutMethodWizard() {
       {/* STEP 3 (Alternate): PayPal Account Details */}
       {currentStep === 3 && payoutType === "PAYPAL" && (
         <div className="rounded-3xl border border-zinc-200 bg-white p-6 sm:p-8 shadow-xs">
-          <h2 className="text-lg font-medium text-zinc-950">Enter your PayPal account details</h2>
+          <h2 className="text-lg font-medium text-zinc-950">
+            {t("host_settings_wizard_step3_paypal_title", "Enter your PayPal account details")}
+          </h2>
           <p className="mt-1 text-xs sm:text-sm text-zinc-600">
-            Disbursements will be calculated from your SAR booking earnings and issued to your PayPal balance in USD at the SAMA official exchange rate.
+            {t("host_settings_wizard_step3_paypal_desc", "Disbursements will be calculated from your SAR booking earnings and issued to your PayPal balance in USD at the SAMA official exchange rate.")}
           </p>
 
           <div className="mt-6 space-y-5">
             <div>
               <label className="block text-xs font-medium uppercase tracking-wider text-zinc-600 mb-1.5">
-                Beneficiary Legal Name *
+                {t("host_settings_wizard_label_legal_name", "Beneficiary Legal Name *")}
               </label>
               <input
                 type="text"
-                placeholder="Full name matching your PayPal account"
+                placeholder={t("host_settings_wizard_placeholder_paypal_name", "Full name matching your PayPal account")}
                 value={accountHolderName}
                 onChange={(e) => setAccountHolderName(e.target.value)}
                 className="w-full rounded-2xl border border-zinc-300 px-4 py-2.5 text-sm text-zinc-950 placeholder:text-zinc-400 focus:border-zinc-950 focus:outline-hidden focus:ring-1 focus:ring-zinc-950 shadow-2xs"
               />
               <p className="mt-1 text-[11px] text-zinc-500">
-                Must match the identity registered on your PayPal account.
+                {t("host_settings_wizard_hint_paypal_name", "Must match the identity registered on your PayPal account.")}
               </p>
             </div>
 
             <div>
               <label className="block text-xs font-medium uppercase tracking-wider text-zinc-600 mb-1.5">
-                PayPal Recipient Email *
+                {t("host_settings_wizard_label_paypal_email", "PayPal Recipient Email *")}
               </label>
               <div className="relative">
                 <input
@@ -660,11 +722,12 @@ export function AddPayoutMethodWizard() {
             {/* Currency & Peg Notice */}
             <div className="rounded-2xl border border-zinc-200 bg-zinc-50 p-4 text-xs text-zinc-700 space-y-1.5">
               <div className="flex items-center justify-between font-medium text-zinc-900 pb-1 border-b border-zinc-200/80">
-                <span>Disbursement Currency</span>
-                <span className="font-mono text-xs">USD (US Dollars)</span>
+                <span>{t("host_settings_wizard_disbursement_currency", "Disbursement Currency")}</span>
+                <span className="font-mono text-xs">{t("host_settings_wizard_usd_label", "USD (US Dollars)")}</span>
               </div>
               <p className="text-[11px] text-zinc-600 pt-1 leading-relaxed">
-                <strong>Exchange Rate Policy:</strong> PayPal Payouts API does not support direct SAR disbursements. Earnings are converted from SAR to USD using the SAMA official fixed peg (1 USD = 3.75 SAR). You can hold USD in your PayPal account or withdraw to your Saudi bank account in SAR.
+                <span className="font-medium">{t("host_settings_wizard_exchange_policy_title", "Exchange Rate Policy:")}</span>{" "}
+                {t("host_settings_wizard_exchange_policy_desc", "PayPal Payouts API does not support direct SAR disbursements. Earnings are converted from SAR to USD using the SAMA official fixed peg (1 USD = 3.75 SAR). You can hold USD in your PayPal account or withdraw to your Saudi bank account in SAR.")}
               </p>
             </div>
 
@@ -677,8 +740,10 @@ export function AddPayoutMethodWizard() {
                   className="mt-1 size-4 rounded text-zinc-950 focus:ring-zinc-900"
                 />
                 <span className="text-xs sm:text-sm text-zinc-800 leading-snug">
-                  <strong>Set as default payout method</strong>
-                  <span className="block text-zinc-500 text-xs">All upcoming completed booking revenues will be routed to this PayPal account.</span>
+                  <span className="font-medium">{t("host_settings_wizard_checkbox_default", "Set as default payout method")}</span>
+                  <span className="block text-zinc-500 text-xs">
+                    {t("host_settings_wizard_checkbox_default_paypal_desc", "All upcoming completed booking revenues will be routed to this PayPal account.")}
+                  </span>
                 </span>
               </label>
             </div>
@@ -690,7 +755,7 @@ export function AddPayoutMethodWizard() {
               onClick={() => setCurrentStep(2)}
               className="rounded-full border border-zinc-200 px-5 py-2 text-xs font-medium text-zinc-700 hover:bg-zinc-50 transition-colors"
             >
-              Back
+              {t("host_back", "Back")}
             </button>
             <button
               type="button"
@@ -698,7 +763,7 @@ export function AddPayoutMethodWizard() {
               disabled={!paypalCheck.valid || !accountHolderName.trim()}
               className="inline-flex items-center gap-2 rounded-full bg-zinc-950 px-6 py-2.5 text-xs sm:text-sm font-medium text-white hover:bg-zinc-800 transition-colors shadow-2xs disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              <span>Review Details</span>
+              <span>{t("host_settings_wizard_review_btn", "Review Details")}</span>
               <ChevronRightIcon size={16} />
             </button>
           </div>
@@ -708,43 +773,49 @@ export function AddPayoutMethodWizard() {
       {/* STEP 4: Review & Confirm */}
       {currentStep === 4 && (
         <div className="rounded-3xl border border-zinc-200 bg-white p-6 sm:p-8 shadow-xs">
-          <h2 className="text-lg font-medium text-zinc-950">Review and confirm payout method</h2>
+          <h2 className="text-lg font-medium text-zinc-950">
+            {t("host_settings_wizard_step4_title", "Review and confirm payout method")}
+          </h2>
           <p className="mt-1 text-xs sm:text-sm text-zinc-600">
-            Please verify all details before submitting. In accordance with security protocol, payout account identifiers cannot be edited after registration.
+            {t("host_settings_wizard_step4_desc", "Please verify all details before submitting. In accordance with security protocol, payout account identifiers cannot be edited after registration.")}
           </p>
 
           <div className="mt-6 rounded-2xl bg-zinc-50 p-5 border border-zinc-200/90 space-y-4">
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 text-xs sm:text-sm">
               <div>
-                <span className="text-zinc-500 font-medium">Payout Provider:</span>
+                <span className="text-zinc-500 font-medium">{t("host_settings_wizard_review_provider", "Payout Provider:")}</span>
                 <p className="font-medium text-zinc-950 mt-0.5">
-                  {payoutType === "PAYPAL" ? "PayPal" : ibanCheck.bankName || "Commercial Bank"}
+                  {payoutType === "PAYPAL"
+                    ? "PayPal"
+                    : ibanCheck.bankName || t("host_settings_wizard_commercial_bank", "Commercial Bank")}
                 </p>
               </div>
               <div>
-                <span className="text-zinc-500 font-medium">Beneficiary Name:</span>
+                <span className="text-zinc-500 font-medium">{t("host_settings_wizard_review_beneficiary", "Beneficiary Name:")}</span>
                 <p className="font-medium text-zinc-950 mt-0.5">{accountHolderName}</p>
               </div>
               <div>
-                <span className="text-zinc-500 font-medium">Account Identifier:</span>
+                <span className="text-zinc-500 font-medium">{t("host_settings_wizard_review_identifier", "Account Identifier:")}</span>
                 <p className="font-mono font-medium text-zinc-950 mt-0.5">
                   {payoutType === "PAYPAL" ? paypalCheck.clean : ibanCheck.formatted}
                 </p>
               </div>
               <div>
-                <span className="text-zinc-500 font-medium">Currency & Rail:</span>
+                <span className="text-zinc-500 font-medium">{t("host_settings_wizard_review_rail", "Currency & Rail:")}</span>
                 <p className="font-medium text-zinc-950 mt-0.5">
                   {payoutType === "PAYPAL"
-                    ? "USD (US Dollars) · PayPal Payouts (SAMA Peg: 3.75 SAR/USD)"
-                    : "SAR (Saudi Arabian Riyal) · SARIE Direct Deposit"}
+                    ? t("host_settings_wizard_rail_paypal_val", "USD (US Dollars) · PayPal Payouts (SAMA Peg: 3.75 SAR/USD)")
+                    : t("host_settings_wizard_rail_sarie_val", "SAR (Saudi Arabian Riyal) · SARIE Direct Deposit")}
                 </p>
               </div>
             </div>
 
             <div className="border-t border-zinc-200/80 pt-3 flex items-center justify-between text-xs">
-              <span className="text-zinc-600">Designated as Default:</span>
+              <span className="text-zinc-600">{t("host_settings_wizard_review_default", "Designated as Default:")}</span>
               <span className={`font-medium ${isDefault ? "text-emerald-700" : "text-zinc-700"}`}>
-                {isDefault ? "Yes, primary account" : "No, auxiliary method"}
+                {isDefault
+                  ? t("host_settings_wizard_yes_primary", "Yes, primary account")
+                  : t("host_settings_wizard_no_auxiliary", "No, auxiliary method")}
               </span>
             </div>
           </div>
@@ -758,10 +829,10 @@ export function AddPayoutMethodWizard() {
                 className="mt-1 size-4 rounded text-zinc-950 focus:ring-zinc-900"
               />
               <span className="text-xs text-amber-950 leading-relaxed">
-                <strong>Legal Certification & Authorization:</strong>{" "}
+                <span className="font-medium">{t("host_settings_wizard_cert_title", "Legal Certification & Authorization:")}</span>{" "}
                 {payoutType === "PAYPAL"
-                  ? "I certify that I am the authorized holder of this PayPal account, that it is verified to receive funds, and I authorize Homyz to disburse my hosting earnings in USD at the SAMA fixed exchange rate."
-                  : "I certify that I am the authorized holder of this bank account, that the beneficiary name matches my legal registration, and I authorize Homyz to transfer hosting earnings via SAMA SARIE."}
+                  ? t("host_settings_wizard_cert_paypal", "I certify that I am the authorized holder of this PayPal account, that it is verified to receive funds, and I authorize Homyz to disburse my hosting earnings in USD at the SAMA fixed exchange rate.")
+                  : t("host_settings_wizard_cert_bank", "I certify that I am the authorized holder of this bank account, that the beneficiary name matches my legal registration, and I authorize Homyz to transfer hosting earnings via SAMA SARIE.")}
               </span>
             </label>
           </div>
@@ -773,7 +844,7 @@ export function AddPayoutMethodWizard() {
               disabled={loading}
               className="rounded-full border border-zinc-200 px-5 py-2 text-xs font-medium text-zinc-700 hover:bg-zinc-50 transition-colors disabled:opacity-50"
             >
-              Back
+              {t("host_back", "Back")}
             </button>
             <button
               type="button"
@@ -782,7 +853,11 @@ export function AddPayoutMethodWizard() {
               className="inline-flex items-center gap-2 rounded-full bg-zinc-950 px-6 py-2.5 text-xs sm:text-sm font-medium text-white hover:bg-zinc-800 transition-colors shadow-2xs disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <LockIcon size={15} />
-              <span>{loading ? "Registering Account..." : "Save Payout Method"}</span>
+              <span>
+                {loading
+                  ? t("host_settings_wizard_registering", "Registering Account...")
+                  : t("host_settings_wizard_save_btn", "Save Payout Method")}
+              </span>
             </button>
           </div>
         </div>
@@ -796,25 +871,39 @@ export function AddPayoutMethodWizard() {
           </div>
 
           <h2 className="text-xl font-medium text-zinc-950">
-            Payout Method Registered Successfully!
+            {t("host_settings_wizard_success_title", "Payout Method Registered Successfully!")}
           </h2>
 
           <p className="mt-2 text-xs sm:text-sm text-zinc-600 max-w-md mx-auto leading-relaxed">
-            Your {createdMethod?.bankName === "PayPal" ? "PayPal account" : "bank account at " + (createdMethod?.bankName || "your bank")} (
-            {createdMethod?.ibanMasked}) has been registered to your host profile.
+            {createdMethod?.bankName === "PayPal"
+              ? t(
+                  "host_settings_wizard_success_paypal_desc",
+                  { masked: createdMethod?.ibanMasked || "" },
+                  "Your PayPal account ({masked}) has been registered to your host profile.",
+                )
+              : t(
+                  "host_settings_wizard_success_bank_desc",
+                  {
+                    bankName: createdMethod?.bankName || t("host_settings_wizard_your_bank", "your bank"),
+                    masked: createdMethod?.ibanMasked || "",
+                  },
+                  "Your bank account at {bankName} ({masked}) has been registered to your host profile.",
+                )}
           </p>
 
           <div className="mt-6 max-w-lg mx-auto rounded-2xl bg-zinc-50 p-4 border border-zinc-200 text-left text-xs sm:text-sm">
             <div className="flex items-center justify-between pb-2 border-b border-zinc-200">
-              <span className="text-zinc-500">Status</span>
+              <span className="text-zinc-500">{t("host_earnings_th_status", "Status")}</span>
               <span className="font-medium text-emerald-700">
-                {createdMethod?.status === "VERIFIED" ? "Verified for Disbursements" : "Pending Verification"}
+                {createdMethod?.status === "VERIFIED"
+                  ? t("host_settings_wizard_status_verified", "Verified for Disbursements")
+                  : t("host_earnings_badge_pending_verif", "Pending Verification")}
               </span>
             </div>
             <p className="mt-2 text-xs text-zinc-600 leading-relaxed">
               {createdMethod?.status === "VERIFIED"
-                ? "Your host identity is already verified. This payout method is active and ready to receive guest reservation settlements automatically."
-                : "Your account details have been recorded. Administrative verification ensures your beneficiary name matches platform records before the first disbursement."}
+                ? t("host_settings_wizard_status_verified_desc", "Your host identity is already verified. This payout method is active and ready to receive guest reservation settlements automatically.")
+                : t("host_settings_wizard_status_pending_desc", "Your account details have been recorded. Administrative verification ensures your beneficiary name matches platform records before the first disbursement.")}
             </p>
           </div>
 
@@ -823,13 +912,13 @@ export function AddPayoutMethodWizard() {
               href="/host/account-settings/payouts"
               className="rounded-full bg-zinc-950 px-6 py-2.5 text-xs sm:text-sm font-medium text-white hover:bg-zinc-800 transition-colors shadow-2xs"
             >
-              View Payout Settings
+              {t("host_settings_wizard_view_payouts", "View Payout Settings")}
             </Link>
             <Link
               href="/host/earnings"
               className="rounded-full border border-zinc-300 bg-white px-6 py-2.5 text-xs sm:text-sm font-medium text-zinc-800 hover:bg-zinc-50 transition-colors"
             >
-              Open Earnings Hub
+              {t("host_settings_wizard_open_earnings", "Open Earnings Hub")}
             </Link>
           </div>
         </div>

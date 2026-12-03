@@ -98,7 +98,7 @@ export function StepPlaceType({
                     className="w-full appearance-none rounded-xl border border-[#727272] bg-white px-4 py-3.5 pr-10 text-base text-[#1F1F1F] outline-none focus:border-[#1F1F1F] transition-colors min-h-[56px]"
                   >
                     <option value="" disabled>
-                      Select room count range
+                      {t("host_classification_select_room_range", "Select room count range")}
                     </option>
                     {TOTAL_PROPERTY_ROOM_RANGES.map((range) => (
                       <option key={range.code} value={range.code}>
@@ -108,7 +108,7 @@ export function StepPlaceType({
                   </select>
                 </div>
                 <p className="text-xs text-[#727272] font-normal">
-                  Describes the total number of rooms across your property. This does not change individual listing bedrooms, beds, or availability.
+                  {t("host_onboarding_total_rooms_desc", "Describes the total number of rooms across your property. This does not change individual listing bedrooms, beds, or availability.")}
                 </p>
               </div>
             )}

@@ -17,6 +17,7 @@ import { TravelProfileShareModal } from "./travel-profile-share-modal";
 import { TravelStampsSection } from "./travel-stamps-section";
 import { TravelFollowListModal } from "./travel-follow-list-modal";
 import { TravelTripSliderModal } from "./travel-trip-slider-modal";
+import { useLanguage } from "@/lib/i18n/language-context";
 
 interface PublicTravelProfileClientProps {
   profile: PublicTravelProfileDTO;
@@ -27,6 +28,7 @@ export function PublicTravelProfileClient({
   profile,
   currentUserId,
 }: PublicTravelProfileClientProps) {
+  const { t } = useLanguage();
   const router = useRouter();
   const searchParams = useSearchParams();
   const [storyCountry, setStoryCountry] = useState<string | null>(null);
@@ -134,13 +136,13 @@ export function PublicTravelProfileClient({
 
   const persistPhotoLike = useCallback(async (photoId: string) => {
     if (pendingPhotoLikeIdsRef.current.has(photoId)) {
-      throw new Error("This photo is already being updated.");
+      throw new Error(t("travel_photo_like_in_progress", "This photo is already being updated."));
     }
     setPhotoLikePending(photoId, true);
     try {
       const response = await fetch(`/api/v1/travel-media/photos/${photoId}/like`, { method: "POST" });
       const data = await response.json();
-      if (!response.ok) throw new Error(data.error || "Unable to update like.");
+      if (!response.ok) throw new Error(data.error || t("travel_photo_like_error", "Unable to update like."));
       if (typeof data.profileLikes === "number") {
         profileLikesRef.current = data.profileLikes;
         setProfileLikes(data.profileLikes);
@@ -149,7 +151,7 @@ export function PublicTravelProfileClient({
     } finally {
       setPhotoLikePending(photoId, false);
     }
-  }, [setPhotoLikePending]);
+  }, [setPhotoLikePending, t]);
 
   const toggleGalleryLike = async (photoId: string) => {
     if (!currentUserId || isOwner) {
@@ -173,7 +175,7 @@ export function PublicTravelProfileClient({
       applyPhotoLikeUpdate({ id: photo.id, isLiked: data.liked, likesCount: data.count });
     } catch (error) {
       applyPhotoLikeUpdate(previous);
-      toast.error(error instanceof Error ? error.message : "Unable to update like.");
+      toast.error(error instanceof Error ? error.message : t("travel_photo_like_error", "Unable to update like."));
     }
   };
 
@@ -216,17 +218,17 @@ export function PublicTravelProfileClient({
         await unfollowTravelerAction(profile.userId);
         setIsFollowing(false);
         setFollowersCount((count) => Math.max(0, count - 1));
-        toast.success(`Unfollowed @${profile.handle}`);
+        toast.success(t("travel_unfollowed_toast", { handle: profile.handle }, `Unfollowed @${profile.handle}`));
       } else {
         await followTravelerAction(profile.userId);
         setIsFollowing(true);
         setFollowersCount((count) => count + 1);
-        toast.success(`Following @${profile.handle}`);
+        toast.success(t("travel_following_toast", { handle: profile.handle }, `Following @${profile.handle}`));
       }
       router.refresh();
     } catch (err: unknown) {
       toast.error(
-        err instanceof Error ? err.message : "Failed to update follow status",
+        err instanceof Error ? err.message : t("travel_follow_error", "Failed to update follow status"),
       );
     } finally {
       setIsFollowLoading(false);
@@ -242,7 +244,7 @@ export function PublicTravelProfileClient({
           {profile.coverUrl ? (
             <Image
               src={profile.coverUrl}
-              alt={`${profile.displayName}'s travel cover`}
+              alt={t("travel_public_cover_alt", { name: profile.displayName }, `${profile.displayName}'s travel cover`)}
               fill
               priority
               className="object-cover"
@@ -298,7 +300,7 @@ export function PublicTravelProfileClient({
                   onClick={handleFollowToggle}
                   className={`rounded-full px-4 py-2 text-xs font-medium shadow-xs transition disabled:opacity-60 ${isFollowing ? "border border-zinc-200 bg-zinc-100 text-zinc-700 hover:bg-zinc-200" : "bg-amber-500 text-white hover:bg-amber-600"}`}
                 >
-                  {isFollowing ? "Following" : "+ Follow"}
+                  {isFollowing ? t("travel_following", "Following") : t("travel_follow_btn", "+ Follow")}
                 </button>
               )}
               <button
@@ -306,18 +308,18 @@ export function PublicTravelProfileClient({
                 onClick={() => setIsShareModalOpen(true)}
                 className="flex items-center gap-1.5 rounded-full border border-zinc-200/80 bg-zinc-100 px-4 py-2 text-xs font-medium text-zinc-700 shadow-2xs transition hover:bg-zinc-200"
               >
-                <span>↗</span> Share profile
+                <span>↗</span> {t("travel_share_profile_lower", "Share profile")}
               </button>
             </div>
           </div>
           <div className="mt-6 flex items-center justify-center gap-4 border-t border-zinc-100 pt-4 sm:justify-start sm:gap-6 sm:pt-4">
-            <button type="button" onClick={() => setFollowListKind("followers")} className="flex min-w-[70px] flex-col items-center"><span className="inline-flex items-center justify-center rounded-full border border-[#D8BC74]/40 bg-[#E4C882]/35 px-4 py-1 text-xs font-medium text-zinc-800 shadow-2xs sm:text-sm">{followersCount}</span><span className="mt-1 text-[11px] font-medium text-zinc-500 sm:text-xs">Followers</span></button>
-            <button type="button" onClick={() => setFollowListKind("following")} className="flex min-w-[70px] flex-col items-center"><span className="inline-flex items-center justify-center rounded-full border border-[#D8BC74]/40 bg-[#E4C882]/35 px-4 py-1 text-xs font-medium text-zinc-800 shadow-2xs sm:text-sm">{profile.followingCount || 0}</span><span className="mt-1 text-[11px] font-medium text-zinc-500 sm:text-xs">Following</span></button>
+            <button type="button" onClick={() => setFollowListKind("followers")} className="flex min-w-[70px] flex-col items-center"><span className="inline-flex items-center justify-center rounded-full border border-[#D8BC74]/40 bg-[#E4C882]/35 px-4 py-1 text-xs font-medium text-zinc-800 shadow-2xs sm:text-sm">{followersCount}</span><span className="mt-1 text-[11px] font-medium text-zinc-500 sm:text-xs">{t("travel_followers", "Followers")}</span></button>
+            <button type="button" onClick={() => setFollowListKind("following")} className="flex min-w-[70px] flex-col items-center"><span className="inline-flex items-center justify-center rounded-full border border-[#D8BC74]/40 bg-[#E4C882]/35 px-4 py-1 text-xs font-medium text-zinc-800 shadow-2xs sm:text-sm">{profile.followingCount || 0}</span><span className="mt-1 text-[11px] font-medium text-zinc-500 sm:text-xs">{t("travel_following", "Following")}</span></button>
             {(
               [
-                [profile.stats.trips, "Trips"],
-                [profileLikes, "Likes"],
-                [profile.stats.reviews, "Reviews"],
+                [profile.stats.trips, t("profile_stat_trips", "Trips")],
+                [profileLikes, t("travel_stat_likes", "Likes")],
+                [profile.stats.reviews, t("profile_stat_reviews", "Reviews")],
               ] as const
             ).map(([value, label]) => (
               <div
@@ -343,13 +345,13 @@ export function PublicTravelProfileClient({
           </div>
           <h2 className="text-base font-medium text-zinc-900">
             {profile.restrictionReason === "FOLLOWERS_ONLY"
-              ? "Followers only profile"
-              : "Private travel profile"}
+              ? t("travel_restricted_followers_title", "Followers only profile")
+              : t("travel_restricted_private_title", "Private travel profile")}
           </h2>
           <p className="mx-auto mt-1 max-w-xs text-xs leading-relaxed text-zinc-500">
             {profile.restrictionReason === "FOLLOWERS_ONLY"
-              ? "Follow this traveler to view their travel photos and destination stamps."
-              : "This traveler’s profile content is private."}
+              ? t("travel_restricted_followers_desc", "Follow this traveler to view their travel photos and destination stamps.")
+              : t("travel_restricted_private_desc", "This traveler’s profile content is private.")}
           </p>
           {profile.restrictionReason === "FOLLOWERS_ONLY" && !isOwner && (
             <button
@@ -358,7 +360,7 @@ export function PublicTravelProfileClient({
               onClick={handleFollowToggle}
               className="mt-5 rounded-full bg-amber-500 px-6 py-2.5 text-xs font-medium text-white shadow-sm transition hover:bg-amber-600"
             >
-              {isFollowing ? "Request sent" : "Follow to view"}
+              {isFollowing ? t("travel_request_sent_btn", "Request sent") : t("travel_follow_to_view_btn", "Follow to view")}
             </button>
           )}
         </section>
@@ -379,10 +381,10 @@ export function PublicTravelProfileClient({
                 id="public-trip-photo-gallery-heading"
                 className="text-lg font-medium text-zinc-900 sm:text-xl"
               >
-                Trip photo gallery
+                {t("travel_gallery_heading", "Trip photo gallery")}
               </h2>
               <p className="mt-0.5 text-xs text-zinc-500">
-                Travel memories shared with the Homyz community.
+                {t("travel_public_gallery_subtitle", "Travel memories shared with the Homyz community.")}
               </p>
             </div>
             {publicPhotos.length > 0 ? (
@@ -392,10 +394,10 @@ export function PublicTravelProfileClient({
                     key={photo.id}
                     className="group relative aspect-square overflow-hidden rounded-2xl border border-zinc-200/80 bg-zinc-100 text-left shadow-2xs transition hover:shadow-md"
                   >
-                    <button type="button" onClick={() => setActivePhotoId(photo.id)} aria-label={`Open ${photo.caption || "travel photo"}`} className="absolute inset-0">
+                    <button type="button" onClick={() => setActivePhotoId(photo.id)} aria-label={t("travel_open_photo_aria", { caption: photo.caption || t("travel_photo_lower", "travel photo") }, `Open ${photo.caption || "travel photo"}`)} className="absolute inset-0">
                     <Image
                       src={photo.thumbnailUrl || photo.mediumUrl || photo.url}
-                      alt={photo.caption || "Travel photo"}
+                      alt={photo.caption || t("travel_custom_stamp_travel_photo", "Travel photo")}
                       fill
                       className="object-cover transition-transform duration-300 group-hover:scale-105"
                       sizes="(max-width: 640px) 50vw, (max-width: 1024px) 25vw, 20vw"
@@ -406,13 +408,13 @@ export function PublicTravelProfileClient({
                         : `♥ ${photo.likesCount}`}
                     </span>
                     </button>
-                    <button type="button" aria-label={photo.isLiked ? "Unlike photo" : "Like photo"} onClick={(event) => { event.stopPropagation(); void toggleGalleryLike(photo.id); }} disabled={pendingPhotoLikeIds.has(photo.id)} className={`absolute right-2 top-2 rounded-full px-2 py-1 text-[11px] font-medium shadow transition-transform active:scale-90 disabled:cursor-not-allowed disabled:opacity-60 ${photo.isLiked ? "bg-rose-500 text-white" : "bg-white/90 text-zinc-700"}`}>♥ {photo.likesCount}</button>
+                    <button type="button" aria-label={photo.isLiked ? t("travel_unlike_photo_aria", "Unlike photo") : t("travel_like_photo_aria", "Like photo")} onClick={(event) => { event.stopPropagation(); void toggleGalleryLike(photo.id); }} disabled={pendingPhotoLikeIds.has(photo.id)} className={`absolute right-2 top-2 rounded-full px-2 py-1 text-[11px] font-medium shadow transition-transform active:scale-90 disabled:cursor-not-allowed disabled:opacity-60 ${photo.isLiked ? "bg-rose-500 text-white" : "bg-white/90 text-zinc-700"}`}>♥ {photo.likesCount}</button>
                   </div>
                 ))}
               </div>
             ) : (
               <div className="rounded-2xl border border-dashed border-zinc-200 bg-zinc-50 py-12 text-center text-xs text-zinc-500">
-                No public photos shared yet.
+                {t("travel_public_no_photos", "No public photos shared yet.")}
               </div>
             )}
           </section>

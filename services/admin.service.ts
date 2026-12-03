@@ -4,7 +4,7 @@ import { prisma } from "@/lib/db/prisma";
 import type { Prisma } from "@/generated/prisma/client";
 import { deleteCache, getOrSetCache } from "@/lib/redis/cache";
 import { keys } from "@/lib/redis/keys";
-import { ListingCoHostStatus, ListingStatus, Role, UserStatus } from "@/generated/prisma/enums";
+import { ListingCoHostStatus, ListingStatus, NotificationType, Role, UserStatus } from "@/generated/prisma/enums";
 import { hashPassword } from "@/lib/auth/password";
 import { sendAdminInvitationEmail } from "@/lib/services/email";
 import { auditService } from "./audit.service";
@@ -27,8 +27,14 @@ import {
   type HostDashboardGrantDetails,
 } from "@/lib/entitlements/host-dashboard";
 import { hostEntitlementService } from "./host-entitlement.service";
+import { notificationService } from "./notification.service";
 
-export type PersonalIdentityStatus = "NOT_STARTED" | "PENDING" | "VERIFIED" | "REJECTED";
+export type PersonalIdentityStatus =
+  | "NOT_SUBMITTED"
+  | "PENDING_REVIEW"
+  | "VERIFIED"
+  | "ACTION_REQUIRED"
+  | "REJECTED";
 
 export interface AdminPersonalInfoData {
   legalFirstName: string;
@@ -45,7 +51,9 @@ export interface AdminPersonalInfoData {
     previewUrl: string;
     reviewedAt?: string;
     reviewedById?: string;
-    rejectionReason?: string;
+    statusReason?: string;
+    submissionId: string;
+    submissionVersion: number;
   } | null;
   residentialAddress: AdminAddressData | null;
   postalAddress: AdminAddressData | null;
@@ -71,19 +79,33 @@ export interface AdminEmergencyContactData {
   preferredLanguage?: string;
 }
 
+export interface IdentityVerificationQueueItem {
+  userId: string;
+  name: string;
+  email: string;
+  role: Role;
+  documentType: "passport" | "license" | "national_id";
+  submittedAt: string;
+  status: PersonalIdentityStatus;
+}
+
 type StoredPersonalInfo = Partial<{
   legalFirstName: string;
   legalLastName: string;
   preferredFirstName: string;
-  identityStatus: PersonalIdentityStatus;
+  identityStatus: PersonalIdentityStatus | "NOT_STARTED" | "PENDING";
+  identityStatusMessage?: string;
   identityDocument: {
     documentType: "passport" | "license" | "national_id";
     fileName: string;
-    fileUrl: string;
+    storagePath?: string;
+    fileUrl?: string;
     uploadedAt: string;
+    submissionId?: string;
+    submissionVersion?: number;
     reviewedAt?: string;
     reviewedById?: string;
-    rejectionReason?: string;
+    statusReason?: string;
   };
   residentialAddress: AdminAddressData;
   postalAddress: AdminAddressData;
@@ -95,6 +117,14 @@ function storedPersonalInfo(value: unknown): StoredPersonalInfo {
   return value && typeof value === "object" && !Array.isArray(value)
     ? (value as StoredPersonalInfo)
     : {};
+}
+
+function normalizePersonalIdentityStatus(
+  status: StoredPersonalInfo["identityStatus"],
+): PersonalIdentityStatus {
+  if (status === "NOT_STARTED" || !status) return "NOT_SUBMITTED";
+  if (status === "PENDING") return "PENDING_REVIEW";
+  return status;
 }
 
 function toAdminPersonalInfo(user: {
@@ -119,7 +149,7 @@ function toAdminPersonalInfo(user: {
     preferredFirstName: info.preferredFirstName || "",
     email: user.email || "",
     phone: user.phone || "",
-    identityStatus: info.identityStatus || "NOT_STARTED",
+    identityStatus: normalizePersonalIdentityStatus(info.identityStatus),
     identityDocument: document
       ? {
           documentType: document.documentType,
@@ -128,7 +158,9 @@ function toAdminPersonalInfo(user: {
           previewUrl: `/api/v1/admin/users/${user.id}/identity-document`,
           reviewedAt: document.reviewedAt,
           reviewedById: document.reviewedById,
-          rejectionReason: document.rejectionReason,
+          statusReason: document.statusReason,
+          submissionId: document.submissionId || `legacy-${document.uploadedAt}-${document.fileName}`,
+          submissionVersion: document.submissionVersion || 1,
         }
       : null,
     residentialAddress: info.residentialAddress || null,
@@ -232,6 +264,41 @@ async function getUserRole(userId: string): Promise<Role | null> {
   return user?.role ?? null;
 }
 
+async function listIdentityVerificationSubmissions(options: {
+  status?: PersonalIdentityStatus | "ALL";
+  search?: string;
+  skip?: number;
+  take?: number;
+} = {}): Promise<{ items: IdentityVerificationQueueItem[]; total: number }> {
+  const users = await prisma.user.findMany({
+    select: { id: true, name: true, email: true, role: true, personalInfo: true },
+    take: 1_000,
+  });
+  const search = options.search?.trim().toLowerCase();
+  const matching = users
+    .map((user) => {
+      const info = storedPersonalInfo(user.personalInfo);
+      const document = info.identityDocument;
+      if (!document) return null;
+      return {
+        userId: user.id,
+        name: user.name || "Unnamed user",
+        email: user.email || "No email",
+        role: user.role,
+        documentType: document.documentType,
+        submittedAt: document.uploadedAt,
+        status: normalizePersonalIdentityStatus(info.identityStatus),
+      } satisfies IdentityVerificationQueueItem;
+    })
+    .filter((item): item is IdentityVerificationQueueItem => item !== null)
+    .filter((item) => !options.status || options.status === "ALL" || item.status === options.status)
+    .filter((item) => !search || `${item.name} ${item.email}`.toLowerCase().includes(search))
+    .sort((left, right) => Date.parse(right.submittedAt) - Date.parse(left.submittedAt));
+  const skip = Math.max(0, options.skip || 0);
+  const take = Math.min(100, Math.max(1, options.take || 25));
+  return { items: matching.slice(skip, skip + take), total: matching.length };
+}
+
 async function getPersonalIdentityDocument(userId: string) {
   const user = await prisma.user.findUnique({
     where: { id: userId },
@@ -242,6 +309,7 @@ async function getPersonalIdentityDocument(userId: string) {
       email: true,
       phone: true,
       personalInfo: true,
+      updatedAt: true,
     },
   });
   if (!user) throw AppError.notFound("User not found");
@@ -251,48 +319,57 @@ async function getPersonalIdentityDocument(userId: string) {
   if (!document) throw AppError.notFound("Identity document not found");
 
   const prefix = "/api/v1/users/personal-info/identity-document/file/";
-  if (!document.fileUrl.startsWith(prefix)) {
+  const storagePath = document.storagePath || document.fileUrl?.slice(prefix.length);
+  if (!storagePath || (document.fileUrl && !document.fileUrl.startsWith(prefix))) {
     throw AppError.notFound("Identity document storage path is invalid");
   }
 
   return {
     user,
     document,
-    storagePath: document.fileUrl.slice(prefix.length),
+    storagePath,
   };
 }
 
 async function reviewPersonalIdentityDocument(
   actor: AuthUser,
   userId: string,
-  status: "VERIFIED" | "REJECTED",
-  rejectionReason?: string,
+  status: "VERIFIED" | "REJECTED" | "ACTION_REQUIRED",
+  statusReason?: string,
+  submissionId?: string,
 ): Promise<AdminPersonalInfoData> {
   const { user, document } = await getPersonalIdentityDocument(userId);
   const info = storedPersonalInfo(user.personalInfo);
+  if (normalizePersonalIdentityStatus(info.identityStatus) !== "PENDING_REVIEW") {
+    throw AppError.conflict("This identity submission has already been reviewed or replaced.");
+  }
+  const currentSubmissionId = document.submissionId || `legacy-${document.uploadedAt}-${document.fileName}`;
+  if (submissionId && submissionId !== currentSubmissionId) {
+    throw AppError.conflict("This identity submission has been replaced. Refresh before reviewing it.");
+  }
   const reviewedAt = new Date().toISOString();
   const updatedInfo: StoredPersonalInfo = {
     ...info,
     identityStatus: status,
+    identityStatusMessage: status === "VERIFIED" ? undefined : statusReason?.trim() || undefined,
     identityDocument: {
       ...document,
       reviewedAt,
       reviewedById: actor.id,
-      rejectionReason:
-        status === "REJECTED" ? rejectionReason?.trim() || "Document rejected" : undefined,
+      statusReason: status === "VERIFIED" ? undefined : statusReason?.trim() || undefined,
     },
   };
 
-  const updated = await prisma.user.update({
-    where: { id: userId },
+  const decision = await prisma.user.updateMany({
+    where: { id: userId, updatedAt: user.updatedAt },
     data: { personalInfo: updatedInfo as unknown as Prisma.InputJsonValue },
-    select: {
-      id: true,
-      name: true,
-      email: true,
-      phone: true,
-      personalInfo: true,
-    },
+  });
+  if (decision.count !== 1) {
+    throw AppError.conflict("This identity submission changed while it was being reviewed. Refresh and try again.");
+  }
+  const updated = await prisma.user.findUniqueOrThrow({
+    where: { id: userId },
+    select: { id: true, name: true, email: true, phone: true, personalInfo: true },
   });
 
   await Promise.all([
@@ -303,16 +380,49 @@ async function reviewPersonalIdentityDocument(
       action:
         status === "VERIFIED"
           ? "PERSONAL_IDENTITY_DOCUMENT_VERIFIED"
-          : "PERSONAL_IDENTITY_DOCUMENT_REJECTED",
+          : status === "ACTION_REQUIRED"
+            ? "PERSONAL_IDENTITY_DOCUMENT_ACTION_REQUIRED"
+            : "PERSONAL_IDENTITY_DOCUMENT_REJECTED",
       resourceType: "UserPersonalInfo",
       resourceId: userId,
-      description: `${status === "VERIFIED" ? "Verified" : "Rejected"} account identity document for ${user.email || userId}`,
+      description: `${status === "VERIFIED" ? "Verified" : status === "ACTION_REQUIRED" ? "Requested additional information for" : "Rejected"} account identity document for ${user.email || userId}`,
       metadata: {
         documentType: document.documentType,
-        rejectionReason: status === "REJECTED" ? rejectionReason?.trim() || null : null,
+        statusReason: status === "VERIFIED" ? null : statusReason?.trim() || null,
       },
     }),
   ]);
+
+  const notification =
+    status === "VERIFIED"
+      ? {
+          title: "Identity verified",
+          message: "Your identity verification is complete. You can continue using Homyz with your verified identity status.",
+        }
+      : status === "ACTION_REQUIRED"
+        ? {
+            title: "Action required for identity verification",
+            message: "Our verification team needs additional information before we can complete your identity review.",
+          }
+        : {
+            title: "Identity verification unsuccessful",
+            message: "Your identity document could not be verified. Review the requested update and submit a new document.",
+          };
+  // Notification delivery is handled by the existing durable outbox. A
+  // delivery failure must not undo an already-audited review decision.
+  await notificationService.create({
+    userId,
+    type: NotificationType.SYSTEM,
+    title: notification.title,
+    message: notification.message,
+    entityId: currentSubmissionId,
+    entityType: "identity_verification",
+    link: "/profile/tab/account_settings",
+    metadata: { status },
+    deduplicationKey: `identity-review:${currentSubmissionId}:${status}`,
+  }).catch((error) => {
+    console.warn("[identity-verification] review notification could not be queued", error);
+  });
 
   return toAdminPersonalInfo(updated);
 }
@@ -2766,6 +2876,7 @@ export const adminService = {
   listAdmins,
   getAdminById,
   getUserRole,
+  listIdentityVerificationSubmissions,
   getPersonalIdentityDocument,
   reviewPersonalIdentityDocument,
   createAdmin,

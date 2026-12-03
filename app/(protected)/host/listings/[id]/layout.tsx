@@ -2,9 +2,6 @@ import { Suspense, type ReactNode } from "react";
 import { forbidden, notFound, redirect } from "next/navigation";
 import { requirePageRole } from "@/lib/permissions/page-guards";
 import { Role } from "@/generated/prisma/enums";
-import { getNonRefundableDiscountPercentage } from "@/services/app-settings.service";
-import { guidebookService } from "@/services/guidebook.service";
-import { listingService } from "@/services/listing.service";
 import { serializeListingForEditor } from "./section-helpers";
 import { ListingEditorRouteWorkspace } from "./listing-editor-route-workspace";
 import HostListingLoading from "./loading";
@@ -36,6 +33,10 @@ async function ListingEditorData({ params }: Pick<HostListingLayoutProps, "param
     requirePageRole([Role.USER, Role.HOST, Role.ADMIN]),
   ]);
 
+  // This service pulls the entire editor data graph. Load it only after the
+  // access check, so an expired session redirects to login without compiling
+  // or evaluating the workspace's server dependencies.
+  const { listingService } = await import("@/services/listing.service");
   const listing = await listingService.getEditorWorkspaceListing(listingId);
 
   if (!listing) {
@@ -62,21 +63,20 @@ async function ListingEditorData({ params }: Pick<HostListingLayoutProps, "param
       ? (nonRefundableEntry as Record<string, number>).percentage
       : null;
 
-  // The profile and guidebook reads are independent of one another. The
-  // global discount setting is only read when the listing does not override
-  // it, avoiding a request that was previously unnecessary in that case.
-  const [initialGuidebooks, hostAbout, fallbackNonRefundableDiscountPercentage] = await Promise.all([
-    guidebookService.getGuidebooksForHost(actor),
-    listingService.getHostAboutProfileData(listing.hostId),
-    listingNonRefundablePercentage === null
-      ? getNonRefundableDiscountPercentage()
-      : Promise.resolve(listingNonRefundablePercentage),
-  ]);
+  // The discount participates in initial pricing, so it remains part of the
+  // critical editor payload. Guidebooks and the host review profile are only
+  // needed in their respective sections and load on demand in the client.
+  // Keeping them out of this request lets every editor route render as soon
+  // as its listing record is available.
+  const fallbackNonRefundableDiscountPercentage = listingNonRefundablePercentage === null
+    ? await import("@/services/app-settings.service").then(({ getNonRefundableDiscountPercentage }) =>
+        getNonRefundableDiscountPercentage(),
+      )
+    : listingNonRefundablePercentage;
 
   const serializedListing = serializeListingForEditor(listing, {
     nonRefundableDiscountPercentage: listingNonRefundablePercentage ?? fallbackNonRefundableDiscountPercentage,
   });
-  serializedListing.hostAbout = hostAbout;
 
-  return <ListingEditorRouteWorkspace listing={serializedListing} initialGuidebooks={initialGuidebooks} />;
+  return <ListingEditorRouteWorkspace listing={serializedListing} />;
 }

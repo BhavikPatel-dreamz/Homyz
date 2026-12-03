@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useLanguage } from "@/lib/i18n/language-context";
 import {
   type DatePeriodPickerState,
 } from "@/components/host/reporting/date-period-picker";
@@ -32,8 +33,8 @@ const fmt = (cents: number | null, currency = "SAR") => {
 
 const isoDate = (date: Date) => date.toISOString().slice(0, 10);
 
-const formatExpenseDate = (value: string) =>
-  new Intl.DateTimeFormat("en-US", {
+const formatExpenseDate = (value: string, locale = "en-US") =>
+  new Intl.DateTimeFormat(locale, {
     timeZone: "UTC",
     year: "numeric",
     month: "short",
@@ -77,6 +78,7 @@ export function HostEarningsAnalyticsClient({
 }: {
   initialData: HostEarningsAnalyticsData;
 }) {
+  const { t, language } = useLanguage();
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -91,6 +93,8 @@ export function HostEarningsAnalyticsClient({
   const [isDiffNoticeExpanded, setIsDiffNoticeExpanded] = useState(false);
 
   const activeRequest = useRef<AbortController | null>(null);
+  const tRef = useRef(t);
+  tRef.current = t;
   const params = useMemo(
     () => new URLSearchParams(searchParams.toString()),
     [searchParams],
@@ -134,7 +138,7 @@ export function HostEarningsAnalyticsClient({
         if (!response.ok) {
           throw new Error(
             payload?.error?.message ||
-              "Unable to load advanced earnings analytics.",
+              tRef.current("host_analytics_err_load", "Unable to load advanced earnings analytics."),
           );
         }
         setData(payload.data ?? payload);
@@ -143,7 +147,7 @@ export function HostEarningsAnalyticsClient({
           setError(
             cause instanceof Error
               ? cause.message
-              : "Unable to load advanced earnings analytics.",
+              : tRef.current("host_analytics_err_load", "Unable to load advanced earnings analytics."),
           );
         }
       } finally {
@@ -246,8 +250,30 @@ export function HostEarningsAnalyticsClient({
   // Category breakdown for recorded costs
   const categoryPalette = ["#D97706", "#F5D061", "#94A3B8", "#1E293B", "#38BDF8"];
   const totalCostVal = data.costs.totalRecordedOperatingCostsCents || 1;
+  const translateCostCategory = (cat: string) => {
+    switch (cat) {
+      case "CLEANING":
+        return t("host_analytics_exp_cat_cleaning", "Cleaning");
+      case "MAINTENANCE":
+        return t("host_analytics_exp_cat_maintenance", "Maintenance");
+      case "GUEST_SUPPLIES":
+        return t("host_analytics_exp_cat_supplies_short", "Supplies");
+      case "UTILITIES":
+        return t("host_analytics_exp_cat_utilities_short", "Utilities");
+      case "LAUNDRY":
+        return t("host_analytics_exp_cat_laundry_short", "Laundry");
+      case "PROPERTY_MANAGEMENT":
+        return t("host_analytics_exp_cat_management_short", "Management");
+      case "REPAIRS":
+        return t("host_analytics_exp_cat_repairs", "Repairs & Improvements");
+      case "OTHER":
+        return t("host_analytics_exp_cat_other_short", "Other");
+      default:
+        return cat.replace(/_/g, " ").toLowerCase().replace(/^\w/, (c) => c.toUpperCase());
+    }
+  };
   const costSegments = data.costs.categoryBreakdown.map((item, idx) => ({
-    label: item.category.replace(/_/g, " ").toLowerCase().replace(/^\w/, (c) => c.toUpperCase()),
+    label: translateCostCategory(item.category),
     amount: item.amountCents,
     percentage: Math.round((item.amountCents / totalCostVal) * 100),
     color: categoryPalette[idx % categoryPalette.length],
@@ -263,9 +289,12 @@ export function HostEarningsAnalyticsClient({
     <div className="w-full min-w-0 space-y-6 sm:space-y-8" aria-busy={loading}>
       {/* ── 1. Page Header & Global Filters ── */}
       <AnalyticsPageHeader
-        eyebrow="DASHBOARD PLUS"
-        title="Advanced Earnings Analytics"
-        subtitle="Understand your revenue, profitability, and financial performance across your listings."
+        eyebrow={t("host_analytics_eyebrow", "DASHBOARD PLUS")}
+        title={t("host_analytics_header_title", "Advanced Earnings Analytics")}
+        subtitle={t(
+          "host_analytics_header_subtitle",
+          "Understand your revenue, profitability, and financial performance across your listings.",
+        )}
         listings={data.listings}
         selectedListingId={data.selectedListingId}
         onListingChange={(id) => void update({ propertyId: id, propertyPage: "1" })}
@@ -299,7 +328,7 @@ export function HostEarningsAnalyticsClient({
             onClick={() => void update({ retry: String(Date.now()) })}
             className="underline underline-offset-4 cursor-pointer"
           >
-            Retry
+            {t("host_dash_retry", "Retry")}
           </button>
         </div>
       )}
@@ -324,10 +353,10 @@ export function HostEarningsAnalyticsClient({
               <polyline points="9 22 9 12 15 12 15 22" />
             </svg>
           }
-          label="Accommodation revenue"
+          label={t("host_analytics_kpi_acc_rev", "Accommodation revenue")}
           value={fmt(data.revenue.eligibleAccommodationRevenueCents, currency)}
           percentageChange={accommodationDelta}
-          subtitle="Completed-stay accommodation subtotal"
+          subtitle={t("host_analytics_kpi_acc_rev_sub", "Completed-stay accommodation subtotal")}
         />
 
         {/* KPI 2: Completed bookings */}
@@ -338,10 +367,10 @@ export function HostEarningsAnalyticsClient({
               <line x1="2" y1="10" x2="22" y2="10" />
             </svg>
           }
-          label="Completed bookings"
+          label={t("host_analytics_kpi_comp_bookings", "Completed bookings")}
           value={data.revenue.qualifyingBookingsCount}
           percentageChange={completedBookingsDelta}
-          subtitle="Eligible completed stays"
+          subtitle={t("host_analytics_kpi_comp_bookings_sub", "Eligible completed stays")}
         />
 
         {/* KPI 3: Revenue per booking */}
@@ -353,10 +382,10 @@ export function HostEarningsAnalyticsClient({
               <line x1="6" y1="20" x2="6" y2="14" />
             </svg>
           }
-          label="Revenue per booking"
+          label={t("host_analytics_kpi_rev_per_booking", "Revenue per booking")}
           value={fmt(data.revenue.revenuePerBookingCents, currency)}
           percentageChange={revenuePerBookingDelta}
-          subtitle="Accommodation ÷ qualifying stays"
+          subtitle={t("host_analytics_kpi_rev_per_booking_sub", "Accommodation ÷ qualifying stays")}
         />
 
         {/* KPI 4: Net per booking */}
@@ -367,10 +396,10 @@ export function HostEarningsAnalyticsClient({
               <path d="M5.5 21a8.38 8.38 0 0 1 13 0" />
             </svg>
           }
-          label="Net per booking"
+          label={t("host_analytics_kpi_net_per_booking", "Net per booking")}
           value={fmt(data.revenue.netPerBookingCents, currency)}
           percentageChange={netPerBookingDelta}
-          subtitle="Net payout ÷ qualifying stays"
+          subtitle={t("host_analytics_kpi_net_per_booking_sub", "Net payout ÷ qualifying stays")}
         />
       </div>
 
@@ -381,22 +410,45 @@ export function HostEarningsAnalyticsClient({
             <span className="text-amber-700 text-sm mt-0.5">ℹ</span>
             <div>
               <p className="font-medium text-zinc-900 text-xs sm:text-sm">
-                Why net earnings can differ from accommodation revenue?
+                {t(
+                  "host_analytics_diff_notice_title",
+                  "Why net earnings can differ from accommodation revenue?",
+                )}
               </p>
               <p className="mt-1 text-zinc-500 font-normal leading-relaxed">
-                Net host earnings come from eligible completed-stay payout snapshots. They can differ from accommodation revenue because of host service fees, cleaning and ancillary fees, host-collected taxes, and other recorded payout components. Recorded operating costs are shown separately in estimated profit.
+                {t(
+                  "host_analytics_diff_notice_desc",
+                  "Net host earnings come from eligible completed-stay payout snapshots. They can differ from accommodation revenue because of host service fees, cleaning and ancillary fees, host-collected taxes, and other recorded payout components. Recorded operating costs are shown separately in estimated profit.",
+                )}
               </p>
               {isDiffNoticeExpanded && (
                 <div className="mt-3 pt-3 border-t border-zinc-200/80 space-y-1.5 text-[11px] text-zinc-600 font-normal">
                   <p>
-                    • Immutable payout snapshots include cleaning fees ({fmt(data.revenue.cleaningFeesCents, currency)}), extra-guest fees ({fmt(data.revenue.extraGuestFeesCents, currency)}), pet fees ({fmt(data.revenue.petFeesCents, currency)}), and host-collected taxes ({fmt(data.revenue.taxesCollectedForHostCents, currency)}).
+                    {t(
+                      "host_analytics_diff_notice_b1",
+                      {
+                        cleaning: fmt(data.revenue.cleaningFeesCents, currency),
+                        extra: fmt(data.revenue.extraGuestFeesCents, currency),
+                        pet: fmt(data.revenue.petFeesCents, currency),
+                        taxes: fmt(data.revenue.taxesCollectedForHostCents, currency),
+                      },
+                      "• Immutable payout snapshots include cleaning fees ({cleaning}), extra-guest fees ({extra}), pet fees ({pet}), and host-collected taxes ({taxes}).",
+                    )}
                   </p>
                   <p>
-                    • Platform deductions include host service fees ({fmt(data.revenue.hostServiceFeesCents, currency)}).
+                    {t(
+                      "host_analytics_diff_notice_b2",
+                      { fees: fmt(data.revenue.hostServiceFeesCents, currency) },
+                      "• Platform deductions include host service fees ({fees}).",
+                    )}
                   </p>
                   {data.revenue.recordedGrossBookingRevenueCents !== null && (
                     <p>
-                      • Total recorded guest booking value: {fmt(data.revenue.recordedGrossBookingRevenueCents, currency)}.
+                      {t(
+                        "host_analytics_diff_notice_b3",
+                        { total: fmt(data.revenue.recordedGrossBookingRevenueCents, currency) },
+                        "• Total recorded guest booking value: {total}.",
+                      )}
                     </p>
                   )}
                 </div>
@@ -408,7 +460,9 @@ export function HostEarningsAnalyticsClient({
             onClick={() => setIsDiffNoticeExpanded(!isDiffNoticeExpanded)}
             className="shrink-0 text-xs font-medium text-zinc-700 hover:text-zinc-950 underline underline-offset-4 cursor-pointer"
           >
-            {isDiffNoticeExpanded ? "Show less" : "Learn more →"}
+            {isDiffNoticeExpanded
+              ? t("host_analytics_show_less", "Show less")
+              : t("host_analytics_learn_more", "Learn more →")}
           </button>
         </div>
       </div>
@@ -434,37 +488,52 @@ export function HostEarningsAnalyticsClient({
                 </svg>
               </div>
               <p className="text-xs font-medium text-zinc-300">
-                Revenue per available night
+                {t("host_analytics_revpan_card_title", "Revenue per available night")}
               </p>
             </div>
             <p className="mt-1 text-[11px] font-normal text-zinc-400">
-              Eligible accommodation revenue ÷ bookable inventory nights
+              {t("host_analytics_revpan_card_formula", "Eligible accommodation revenue ÷ bookable inventory nights")}
             </p>
 
             <div className="mt-5 flex flex-wrap items-baseline gap-x-3 gap-y-2">
               <span className="text-[11px] font-medium uppercase tracking-wider text-amber-400">
-                Current RevPAN
+                {t("host_analytics_revpan_kpi_current", "Current RevPAN")}
               </span>
               <span className="text-3xl sm:text-4xl font-medium tracking-tight text-white">
                 {fmt(data.revpan.valueCents, currency)}
               </span>
-              <PercentageChangeBadge value={revpanDelta} suffix=" vs comparison" />
+              <PercentageChangeBadge
+                value={revpanDelta}
+                suffix={t("host_analytics_vs_comparison_suffix", " vs comparison")}
+              />
             </div>
 
             <p className="mt-2 text-xs text-zinc-400 font-normal">
-              {data.revpan.bookableNights} bookable nights · {data.revpan.bookedNights} booked · {data.revpan.availableNights} unbooked available
+              {t(
+                "host_analytics_revpan_nights_summary",
+                {
+                  bookable: data.revpan.bookableNights,
+                  booked: data.revpan.bookedNights,
+                  available: data.revpan.availableNights,
+                },
+                "{bookable} bookable nights · {booked} booked · {available} unbooked available",
+              )}
             </p>
           </div>
 
           <div className="relative z-10 mt-6 flex flex-col gap-3 border-t border-zinc-800/80 pt-4 sm:flex-row sm:items-center sm:justify-between">
             <span className="text-xs text-zinc-400">
-              Previous RevPAN: {fmt(data.revpan.previousValueCents, currency)}
+              {t(
+                "host_analytics_prev_revpan",
+                { value: fmt(data.revpan.previousValueCents, currency) },
+                "Previous RevPAN: {value}",
+              )}
             </span>
             <Link
               href={`/host/earnings/analytics/revpan?${params.toString()}`}
               className="inline-flex items-center gap-1 rounded-full bg-zinc-800 hover:bg-zinc-700 px-4 py-2 text-xs font-medium text-amber-300 transition cursor-pointer"
             >
-              <span>View RevPAN details</span>
+              <span>{t("host_analytics_view_revpan", "View RevPAN details")}</span>
               <span aria-hidden="true">→</span>
             </Link>
           </div>
@@ -482,7 +551,7 @@ export function HostEarningsAnalyticsClient({
                   </svg>
                 </div>
                 <h3 className="text-sm font-medium text-zinc-900">
-                  Occupancy relationship
+                  {t("host_analytics_occ_title", "Occupancy relationship")}
                 </h3>
               </div>
               <span className="text-xs text-zinc-400 font-normal">
@@ -496,10 +565,17 @@ export function HostEarningsAnalyticsClient({
                   <span className="text-3xl sm:text-4xl font-medium tracking-tight text-zinc-950">
                     {data.revpan.occupancyRatePercentage}%
                   </span>
-                  <PercentageChangeBadge value={occupancyDelta} suffix=" vs comparison" />
+                  <PercentageChangeBadge
+                    value={occupancyDelta}
+                    suffix={t("host_analytics_vs_comparison_suffix", " vs comparison")}
+                  />
                 </div>
                 <p className="mt-2 text-xs text-zinc-500 font-normal leading-relaxed max-w-sm">
-                  Average realized nightly rate: {fmt(data.revenue.averageRealizedNightlyRateCents, currency)}. Occupancy uses the same active-listing, confirmed-booking and blocked-night inventory policy as Host Dashboard.
+                  {t(
+                    "host_analytics_occ_desc",
+                    { rate: fmt(data.revenue.averageRealizedNightlyRateCents, currency) },
+                    "Average realized nightly rate: {rate}. Occupancy uses the same active-listing, confirmed-booking and blocked-night inventory policy as Host Dashboard.",
+                  )}
                 </p>
               </div>
 
@@ -508,18 +584,18 @@ export function HostEarningsAnalyticsClient({
                 <DonutBreakdownChart
                   segments={[
                     {
-                      label: "Occupied",
+                      label: t("host_analytics_revpan_occupied", "Occupied"),
                       percentage: data.revpan.occupancyRatePercentage,
                       color: "#F5D061",
                     },
                     {
-                      label: "Available",
+                      label: t("host_analytics_seg_available", "Available"),
                       percentage: Math.max(0, 100 - data.revpan.occupancyRatePercentage),
                       color: "#F4F4F5",
                     },
                   ]}
                   centerLabel={`${data.revpan.occupancyRatePercentage}%`}
-                  centerSubtitle="Occupancy"
+                  centerSubtitle={t("host_dash_kpi_occupancy", "Occupancy")}
                   size={96}
                   strokeWidth={9}
                 />
@@ -528,8 +604,14 @@ export function HostEarningsAnalyticsClient({
           </div>
 
           <div className="mt-6 flex flex-col gap-2 border-t border-zinc-100 pt-4 text-xs font-normal text-zinc-500 min-[430px]:flex-row min-[430px]:items-center min-[430px]:justify-between">
-            <span>Previous RevPAN: {fmt(data.revpan.previousValueCents, currency)}</span>
-            <span>Policy: bookable eligible inventory</span>
+            <span>
+              {t(
+                "host_analytics_prev_revpan",
+                { value: fmt(data.revpan.previousValueCents, currency) },
+                "Previous RevPAN: {value}",
+              )}
+            </span>
+            <span>{t("host_analytics_revpan_policy", "Policy: bookable eligible inventory")}</span>
           </div>
         </div>
       </div>
@@ -549,7 +631,7 @@ export function HostEarningsAnalyticsClient({
                     </svg>
                   </div>
                   <h3 className="text-sm font-medium text-zinc-900">
-                    Recorded costs
+                    {t("host_analytics_recorded_costs_title", "Recorded costs")}
                   </h3>
                 </div>
                 <p className="mt-1 text-xs text-zinc-500 font-normal">
@@ -563,7 +645,7 @@ export function HostEarningsAnalyticsClient({
                 onClick={() => setIsAddExpenseOpen(true)}
                 className="rounded-full bg-zinc-950 px-3.5 py-1.5 text-xs font-medium text-white hover:bg-black transition cursor-pointer shrink-0"
               >
-                + Add expense
+                {t("host_analytics_add_expense_btn", "+ Add expense")}
               </button>
             </div>
 
@@ -572,7 +654,7 @@ export function HostEarningsAnalyticsClient({
               <div className="space-y-4">
                 <div>
                   <span className="text-[11px] font-normal text-zinc-500 block">
-                    Total recorded costs
+                    {t("host_analytics_total_recorded_costs", "Total recorded costs")}
                   </span>
                   <div className="flex items-baseline gap-2 mt-0.5">
                     <span className="text-xl sm:text-2xl font-medium tracking-tight text-zinc-950">
@@ -584,13 +666,13 @@ export function HostEarningsAnalyticsClient({
                     />
                   </div>
                   <span className="text-[10px] text-zinc-400 font-normal">
-                    vs comparison period
+                    {t("host_analytics_vs_comp_period", "vs comparison period")}
                   </span>
                 </div>
 
                 <div>
                   <span className="text-[11px] font-normal text-zinc-500 block">
-                    Cost per stay
+                    {t("host_analytics_cost_per_stay", "Cost per stay")}
                   </span>
                   <div className="flex items-baseline gap-2 mt-0.5">
                     <span className="text-lg sm:text-xl font-medium tracking-tight text-zinc-950">
@@ -602,7 +684,7 @@ export function HostEarningsAnalyticsClient({
                     />
                   </div>
                   <span className="text-[10px] text-zinc-400 font-normal">
-                    Completed stays
+                    {t("host_reporting_completed_stays", "Completed Stays")}
                   </span>
                 </div>
               </div>
@@ -612,7 +694,7 @@ export function HostEarningsAnalyticsClient({
                 <DonutBreakdownChart
                   segments={costSegments}
                   centerLabel={fmt(data.costs.totalRecordedOperatingCostsCents, currency)}
-                  centerSubtitle="Total costs"
+                  centerSubtitle={t("host_analytics_total_costs_short", "Total costs")}
                   size={96}
                   strokeWidth={8.5}
                   showLegend={true}
@@ -626,11 +708,22 @@ export function HostEarningsAnalyticsClient({
           <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-zinc-100 pt-4 text-xs">
             {data.costs.expenseHistory.length > 0 ? (
               <span className="text-zinc-600 font-normal truncate max-w-xs">
-                Recent: {formatExpenseDate(data.costs.expenseHistory[0].expenseDate)} · {data.costs.expenseHistory[0].category.replace(/_/g, " ")} · {fmt(data.costs.expenseHistory[0].amountCents, currency)}
+                {t(
+                  "host_analytics_recent_expense",
+                  {
+                    date: formatExpenseDate(data.costs.expenseHistory[0].expenseDate, language),
+                    category: translateCostCategory(data.costs.expenseHistory[0].category),
+                    amount: fmt(data.costs.expenseHistory[0].amountCents, currency),
+                  },
+                  "Recent: {date} · {category} · {amount}",
+                )}
               </span>
             ) : (
               <span className="text-zinc-400 font-normal">
-                No recorded expense history. Recorded costs are never assumed to be zero.
+                {t(
+                  "host_analytics_no_expense_history",
+                  "No recorded expense history. Recorded costs are never assumed to be zero.",
+                )}
               </span>
             )}
             <button
@@ -638,7 +731,7 @@ export function HostEarningsAnalyticsClient({
               onClick={() => setIsExpenseHistoryOpen(true)}
               className="font-medium text-zinc-800 hover:text-amber-800 underline underline-offset-4 cursor-pointer shrink-0 ml-2"
             >
-              View all →
+              {t("host_analytics_view_all_arrow", "View all →")}
             </button>
           </div>
         </div>
@@ -653,7 +746,7 @@ export function HostEarningsAnalyticsClient({
                 </svg>
               </div>
               <h3 className="text-sm font-medium text-zinc-900">
-                Estimated profit
+                {t("host_analytics_est_profit_title", "Estimated profit")}
               </h3>
             </div>
             <p className="mt-1 text-xs text-zinc-500 font-normal">
@@ -672,8 +765,8 @@ export function HostEarningsAnalyticsClient({
           </div>
 
           <div className="mt-6 flex flex-wrap items-center justify-between gap-2 border-t border-zinc-100 pt-4 text-xs font-normal text-zinc-400">
-            <span>Formula: Net host earnings − recorded costs</span>
-            <span>Operational estimate</span>
+            <span>{t("host_analytics_profit_formula", "Formula: Net host earnings − recorded costs")}</span>
+            <span>{t("host_analytics_operational_estimate", "Operational estimate")}</span>
           </div>
         </div>
       </div>
@@ -691,7 +784,7 @@ export function HostEarningsAnalyticsClient({
                 </svg>
               </div>
               <h3 className="text-sm font-medium text-zinc-900">
-                Source attribution
+                {t("host_analytics_source_attr_title", "Source attribution")}
               </h3>
             </div>
             <p className="mt-1 text-xs text-zinc-500 font-normal">
@@ -704,13 +797,13 @@ export function HostEarningsAnalyticsClient({
                 <DonutBreakdownChart
                   segments={[
                     {
-                      label: "Unattributed",
+                      label: t("host_analytics_unattributed", "Unattributed"),
                       percentage: unattributedPercentage ?? 0,
                       color: "#F5D061",
                     },
                   ]}
                   centerLabel={unattributedPercentage === null ? "—" : `${unattributedPercentage}%`}
-                  centerSubtitle="Unattributed"
+                  centerSubtitle={t("host_analytics_unattributed", "Unattributed")}
                   size={96}
                   strokeWidth={9}
                 />
@@ -720,7 +813,9 @@ export function HostEarningsAnalyticsClient({
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-1.5">
                     <span className="size-2 rounded-full bg-[#F5D061]" />
-                    <span className="font-medium text-zinc-900">Unattributed</span>
+                    <span className="font-medium text-zinc-900">
+                      {t("host_analytics_unattributed", "Unattributed")}
+                    </span>
                   </div>
                   <span className="font-medium text-zinc-900">
                     {unattributedPercentage === null ? "—" : `${unattributedPercentage}%`}
@@ -728,23 +823,46 @@ export function HostEarningsAnalyticsClient({
                 </div>
                 {unattributedPercentage === null ? (
                   <p className="text-[11px] text-zinc-500 font-normal leading-relaxed">
-                    No eligible completed stays are available for this selected scope.
+                    {t(
+                      "host_analytics_no_eligible_stays",
+                      "No eligible completed stays are available for this selected scope.",
+                    )}
                   </p>
                 ) : (
                   <p className="text-[11px] text-zinc-500 font-normal leading-relaxed">
-                    {unattributedSource?.qualifyingBookingsCount ?? 0} eligible completed stay{unattributedSource?.qualifyingBookingsCount === 1 ? "" : "s"} · {fmt(unattributedSource?.eligibleAccommodationRevenueCents ?? 0, currency)} accommodation · {fmt(unattributedSource?.netHostEarningsCents ?? 0, currency)} net
+                    {(unattributedSource?.qualifyingBookingsCount ?? 0) === 1
+                      ? t(
+                          "host_analytics_source_summary_singular",
+                          {
+                            acc: fmt(unattributedSource?.eligibleAccommodationRevenueCents ?? 0, currency),
+                            net: fmt(unattributedSource?.netHostEarningsCents ?? 0, currency),
+                          },
+                          "1 eligible completed stay · {acc} accommodation · {net} net",
+                        )
+                      : t(
+                          "host_analytics_source_summary_plural",
+                          {
+                            count: unattributedSource?.qualifyingBookingsCount ?? 0,
+                            acc: fmt(unattributedSource?.eligibleAccommodationRevenueCents ?? 0, currency),
+                            net: fmt(unattributedSource?.netHostEarningsCents ?? 0, currency),
+                          },
+                          "{count} eligible completed stays · {acc} accommodation · {net} net",
+                        )}
                   </p>
                 )}
 
                 <div className="rounded-xl bg-zinc-50 p-2.5 border border-zinc-100 text-[11px] text-zinc-500 font-normal">
-                  Detailed source attribution isn&apos;t recorded on these reservations. Channel attribution is never artificially assigned.
+                  {t(
+                    "host_analytics_source_attr_note",
+                    "Detailed source attribution isn't recorded on these reservations. Channel attribution is never artificially assigned.",
+                  )}
                 </div>
               </div>
             </div>
           </div>
 
           <div className="mt-6 pt-4 border-t border-zinc-100 text-xs text-zinc-400 font-normal">
-            Status: Unattributed booking data
+            {t("host_analytics_source_attr_status", "Status: Unattributed booking data")}
           </div>
         </div>
 
@@ -761,7 +879,7 @@ export function HostEarningsAnalyticsClient({
                 </svg>
               </div>
               <h3 className="text-sm font-medium text-zinc-900">
-                Eligible settlement items
+                {t("host_analytics_settlement_items_title", "Eligible settlement items")}
               </h3>
             </div>
             <p className="mt-1 text-xs text-zinc-500 font-normal">
@@ -771,11 +889,11 @@ export function HostEarningsAnalyticsClient({
             {/* Settlement Progress Bars */}
             <div className="mt-5 space-y-3">
               {[
-                { label: "Accommodation", value: data.payoutBreakdown.accommodationCents, color: "bg-amber-400" },
-                { label: "Cleaning fees", value: data.payoutBreakdown.cleaningFeesCents, color: "bg-amber-500" },
-                { label: "Host service fees", value: data.payoutBreakdown.hostServiceFeesCents, color: "bg-zinc-400" },
-                { label: "Host-collected taxes", value: data.payoutBreakdown.taxesCollectedForHostCents, color: "bg-zinc-300" },
-                { label: "Net host payout", value: data.payoutBreakdown.netHostPayoutCents, color: "bg-[#1A1A1A]" },
+                { label: t("host_dash_fee_accommodation", "Accommodation"), value: data.payoutBreakdown.accommodationCents, color: "bg-amber-400" },
+                { label: t("host_dash_fee_cleaning", "Cleaning fees"), value: data.payoutBreakdown.cleaningFeesCents, color: "bg-amber-500" },
+                { label: t("host_analytics_host_service_fees_lower", "Host service fees"), value: data.payoutBreakdown.hostServiceFeesCents, color: "bg-zinc-400" },
+                { label: t("host_dash_fee_taxes", "Host-collected taxes"), value: data.payoutBreakdown.taxesCollectedForHostCents, color: "bg-zinc-300" },
+                { label: t("host_analytics_net_host_payout", "Net host payout"), value: data.payoutBreakdown.netHostPayoutCents, color: "bg-[#1A1A1A]" },
               ].map((item, idx) => {
                 const pct = Math.min(100, Math.max(3, (item.value / maxSettlementItem) * 100));
                 return (
@@ -800,13 +918,13 @@ export function HostEarningsAnalyticsClient({
 
           <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-zinc-100 pt-4 text-xs">
             <span className="text-zinc-400 font-normal">
-              Immutable eligible payout snapshots
+              {t("host_analytics_immutable_snapshots", "Immutable eligible payout snapshots")}
             </span>
             <Link
               href="/host/earnings/transactions"
               className="font-medium text-zinc-800 hover:text-amber-800 underline underline-offset-4 cursor-pointer"
             >
-              View earning transactions →
+              {t("host_analytics_view_earning_tx", "View earning transactions →")}
             </Link>
           </div>
         </div>

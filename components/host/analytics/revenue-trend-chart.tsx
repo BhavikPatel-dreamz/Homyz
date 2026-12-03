@@ -2,6 +2,7 @@
 
 import React, { useState, useMemo } from "react";
 import { PercentageChangeBadge } from "./percentage-change-badge";
+import { useLanguage } from "@/lib/i18n/language-context";
 
 export type TrendMetricMode = "net" | "gross" | "fees";
 
@@ -47,6 +48,7 @@ export function RevenueTrendChart({
   comparisonLabel,
   className = "",
 }: RevenueTrendChartProps) {
+  const { t } = useLanguage();
   const [metricMode, setMetricMode] = useState<TrendMetricMode>("net");
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
 
@@ -143,17 +145,17 @@ export function RevenueTrendChart({
               </svg>
             </div>
             <h2 className="text-sm font-medium text-zinc-800">
-              Actual realized revenue ·{" "}
+              {t("host_analytics_trend_realized_revenue", "Actual realized revenue")} ·{" "}
               <span className="text-zinc-500 font-normal">{periodLabel}</span>
             </h2>
           </div>
 
           <p className="mt-3 text-[11px] font-medium uppercase tracking-wider text-zinc-400">
             {metricMode === "net"
-              ? "Net realized host earnings"
+              ? t("host_analytics_trend_mode_net_desc", "Net realized host earnings")
               : metricMode === "gross"
-                ? "Eligible accommodation revenue"
-                : "Host service fees (platform)"}
+                ? t("host_analytics_trend_mode_gross_desc", "Eligible accommodation revenue")
+                : t("host_analytics_trend_mode_fees_desc", "Host service fees (platform)")}
           </p>
 
           <p className="mt-1 text-3xl sm:text-4xl font-medium tracking-tight text-zinc-950">
@@ -161,8 +163,7 @@ export function RevenueTrendChart({
           </p>
 
           <p className="mt-1 text-xs text-zinc-500 font-normal">
-            Completed-stay settlement eligibility, not a bank-transfer
-            confirmation.
+            {t("host_analytics_trend_settlement_disclaimer", "Completed-stay settlement eligibility, not a bank-transfer confirmation.")}
           </p>
         </div>
 
@@ -170,12 +171,12 @@ export function RevenueTrendChart({
         <div className="flex w-full flex-col items-start rounded-2xl border border-zinc-100 bg-zinc-50/70 p-3.5 sm:w-auto sm:min-w-[220px] sm:items-end">
           <div className="flex items-center gap-1.5">
             <span className="text-xs font-normal text-zinc-500">
-              {comparisonLabel || "Comparison period"}
+              {comparisonLabel || t("host_analytics_trend_comparison_period", "Comparison period")}
             </span>
             <PercentageChangeBadge value={percentageDelta} />
           </div>
           <p className="mt-1.5 text-xs text-zinc-600 font-normal">
-            Previous net earnings:{" "}
+            {t("host_analytics_trend_prev_net", "Previous net earnings:")}{" "}
             <span className="font-medium text-zinc-900">
               {fmtCurrency(previousNetCents, currency)}
             </span>
@@ -186,7 +187,10 @@ export function RevenueTrendChart({
             }`}
           >
             {differenceCents >= 0 ? "+" : ""}
-            {fmtCurrency(differenceCents, currency)} {differenceCents >= 0 ? "increase" : "decrease"}
+            {fmtCurrency(differenceCents, currency)}{" "}
+            {differenceCents >= 0
+              ? t("host_analytics_trend_increase", "increase")
+              : t("host_analytics_trend_decrease", "decrease")}
           </p>
         </div>
       </div>
@@ -204,7 +208,7 @@ export function RevenueTrendChart({
                 : "text-zinc-600 hover:text-zinc-900 hover:bg-zinc-200/50"
             }`}
           >
-            Net Earnings
+            {t("host_analytics_trend_pill_net", "Net Earnings")}
           </button>
           <button
             type="button"
@@ -215,7 +219,7 @@ export function RevenueTrendChart({
                 : "text-zinc-600 hover:text-zinc-900 hover:bg-zinc-200/50"
             }`}
           >
-            Gross Earnings
+            {t("host_analytics_trend_pill_gross", "Gross Earnings")}
           </button>
           <button
             type="button"
@@ -226,7 +230,7 @@ export function RevenueTrendChart({
                 : "text-zinc-600 hover:text-zinc-900 hover:bg-zinc-200/50"
             }`}
           >
-            Fees (Platform)
+            {t("host_analytics_trend_pill_fees", "Fees (Platform)")}
           </button>
         </div>
 
@@ -234,14 +238,14 @@ export function RevenueTrendChart({
         <div className="flex flex-wrap items-center gap-3 text-xs text-zinc-500 font-normal">
           {peakDay && peakDay.value > 0 && (
             <span>
-              Peak Day:{" "}
+              {t("host_reporting_peak_day", "Peak Day:")}{" "}
               <span className="font-medium text-zinc-900">
                 {fmtCurrency(peakDay.value, currency)}
               </span>
             </span>
           )}
           <span>
-            Active Days:{" "}
+            {t("host_reporting_active_days", "Active Days:")}{" "}
             <span className="font-medium text-zinc-900">
               {activeDaysCount}
             </span>
@@ -309,8 +313,9 @@ export function RevenueTrendChart({
                       </p>
                       {point.bookings > 0 && (
                         <p className="text-[10px] font-normal text-zinc-400 mt-0.5 leading-tight">
-                          {point.bookings} booking
-                          {point.bookings === 1 ? "" : "s"}
+                          {point.bookings === 1
+                            ? t("host_analytics_trend_booking_one", { count: point.bookings }, "{count} booking")
+                            : t("host_analytics_trend_booking_many", { count: point.bookings }, "{count} bookings")}
                         </p>
                       )}
                       {pct <= 72 && (

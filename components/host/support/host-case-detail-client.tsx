@@ -4,6 +4,7 @@ import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AttachmentPicker } from "@/components/support/attachment-picker";
+import { useLanguage } from "@/lib/i18n/language-context";
 
 type Status =
   | "OPEN"
@@ -92,16 +93,16 @@ const emptyOffer: OfferFormState = {
   expiresAt: "",
 };
 
-const labels: Record<Status, string> = {
-  OPEN: "Open",
-  IN_REVIEW: "In Review",
-  WAITING_FOR_GUEST: "Waiting for Guest",
-  WAITING_FOR_HOST: "Action Needed from You",
-  WAITING_FOR_ADMIN: "Waiting for Support",
-  RESOLVED: "Resolved",
-  CLOSED: "Closed",
-  REOPENED: "Reopened",
-  ESCALATED: "Escalated",
+const STATUS_META: Record<Status, { key: string; fallback: string }> = {
+  OPEN: { key: "host_res_center_status_open", fallback: "Open" },
+  IN_REVIEW: { key: "host_support_status_in_review", fallback: "In Review" },
+  WAITING_FOR_GUEST: { key: "host_support_status_waiting_guest", fallback: "Waiting for Guest" },
+  WAITING_FOR_HOST: { key: "host_support_status_waiting_host", fallback: "Action Needed from You" },
+  WAITING_FOR_ADMIN: { key: "host_support_status_waiting_admin", fallback: "Waiting for Support" },
+  RESOLVED: { key: "host_res_center_status_resolved", fallback: "Resolved" },
+  CLOSED: { key: "host_res_center_status_closed", fallback: "Closed" },
+  REOPENED: { key: "host_support_status_reopened", fallback: "Reopened" },
+  ESCALATED: { key: "host_support_status_escalated", fallback: "Escalated" },
 };
 
 const mutable = new Set<Status>([
@@ -120,8 +121,8 @@ const date = (value: string) =>
     timeStyle: "short",
   }).format(new Date(value));
 
-const money = (amount: number | null, currency = "USD") => {
-  if (amount === null || Number.isNaN(amount)) return "No payment";
+const money = (amount: number | null, currency = "USD", noPaymentLabel = "No payment") => {
+  if (amount === null || Number.isNaN(amount)) return noPaymentLabel;
   return new Intl.NumberFormat(undefined, {
     style: "currency",
     currency,
@@ -139,12 +140,12 @@ const title = (text: string) =>
     .toLowerCase()
     .replace(/^\w/, (c) => c.toUpperCase());
 
-async function api<T>(url: string, init?: RequestInit): Promise<T> {
+async function api<T>(url: string, init?: RequestInit, fallbackError?: string): Promise<T> {
   const response = await fetch(url, { cache: "no-store", ...init });
   const payload = await response.json().catch(() => null);
   if (!response.ok || !payload?.success) {
     throw new Error(
-      payload?.error?.message || "Support service is temporarily unavailable.",
+      payload?.error?.message || fallbackError || "Support service is temporarily unavailable.",
     );
   }
   return payload.data as T;
@@ -169,25 +170,26 @@ function OfferFields({
   form: OfferFormState;
   onChange: (next: OfferFormState) => void;
 }) {
+  const { t } = useLanguage();
   return (
     <div className="space-y-3">
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="block text-xs font-medium text-zinc-700 sm:text-sm">
-          Resolution Type
+          {t("host_support_case_res_type_label", "Resolution Type")}
           <select
             value={form.offerType}
             onChange={(e) => onChange({ ...form, offerType: e.target.value })}
             className="mt-1 block w-full rounded-xl border border-zinc-200 bg-white p-2.5 text-xs font-normal text-zinc-900 sm:text-sm"
           >
-            <option value="PARTIAL_REFUND">Partial refund</option>
-            <option value="FULL_REFUND">Full refund</option>
-            <option value="EXTRA_SERVICES">Extra services</option>
-            <option value="MUTUAL_CANCELLATION">Mutual cancellation</option>
-            <option value="OTHER">Other settlement</option>
+            <option value="PARTIAL_REFUND">{t("host_support_case_offer_partial_refund", "Partial refund")}</option>
+            <option value="FULL_REFUND">{t("host_support_case_offer_full_refund", "Full refund")}</option>
+            <option value="EXTRA_SERVICES">{t("host_support_case_offer_extra_services", "Extra services")}</option>
+            <option value="MUTUAL_CANCELLATION">{t("host_support_case_offer_mutual_cancel", "Mutual cancellation")}</option>
+            <option value="OTHER">{t("host_support_case_offer_other", "Other settlement")}</option>
           </select>
         </label>
         <label className="block text-xs font-medium text-zinc-700 sm:text-sm">
-          Amount (USD, optional)
+          {t("host_support_case_amount_usd_label", "Amount (USD, optional)")}
           <input
             type="number"
             min="0"
@@ -200,18 +202,18 @@ function OfferFields({
         </label>
       </div>
       <label className="block text-xs font-medium text-zinc-700 sm:text-sm">
-        Offer Details &amp; Proposed Terms
+        {t("host_support_case_offer_details_label", "Offer Details & Proposed Terms")}
         <textarea
           required
           maxLength={2000}
           value={form.description}
           onChange={(e) => onChange({ ...form, description: e.target.value })}
-          placeholder="Explain the proposed resolution terms clearly..."
+          placeholder={t("host_support_case_offer_details_ph", "Explain the proposed resolution terms clearly...")}
           className="mt-1 min-h-20 w-full rounded-xl border border-zinc-200 bg-white p-3 text-xs font-normal text-zinc-900 placeholder:text-zinc-400 sm:text-sm"
         />
       </label>
       <label className="block text-xs font-medium text-zinc-700 sm:text-sm">
-        Offer Expiration (optional)
+        {t("host_support_case_offer_exp_label", "Offer Expiration (optional)")}
         <input
           type="datetime-local"
           value={form.expiresAt}
@@ -230,6 +232,7 @@ export function HostCaseDetailClient({
   caseId: string;
   initialSearchParams?: Record<string, string | string[] | undefined>;
 }) {
+  const { t } = useLanguage();
   const router = useRouter();
   const [active, setActive] = useState<Case | null>(null);
   const [loading, setLoading] = useState(true);
@@ -245,27 +248,71 @@ export function HostCaseDetailClient({
   const replyKey = useRef<string | null>(null);
   const discussionKey = useRef<string | null>(null);
 
+  const getStatusLabel = (status: Status) => {
+    const meta = STATUS_META[status];
+    return t(meta.key, meta.fallback);
+  };
+
+  const getOfferTypeLabel = (offerType: string) => {
+    switch (offerType) {
+      case "PARTIAL_REFUND":
+        return t("host_support_case_offer_partial_refund", "Partial refund");
+      case "FULL_REFUND":
+        return t("host_support_case_offer_full_refund", "Full refund");
+      case "EXTRA_SERVICES":
+        return t("host_support_case_offer_extra_services", "Extra services");
+      case "MUTUAL_CANCELLATION":
+        return t("host_support_case_offer_mutual_cancel", "Mutual cancellation");
+      case "OTHER":
+        return t("host_support_case_offer_other", "Other settlement");
+      default:
+        return title(offerType);
+    }
+  };
+
+  const getOfferStatusLabel = (offerStatus: string) => {
+    switch (offerStatus) {
+      case "ACCEPTED":
+        return t("host_promo_status_accepted", "Accepted");
+      case "REJECTED":
+        return t("host_listings_tab_rejected", "Rejected");
+      case "WITHDRAWN":
+        return t("host_promo_status_withdrawn", "Withdrawn");
+      case "PENDING":
+        return t("dashboard_status_pending", "Pending");
+      case "EXPIRED":
+        return t("host_promo_status_expired", "Expired");
+      default:
+        return offerStatus;
+    }
+  };
+
   const loadCase = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
       const data = await api<Case>(
         `/api/v1/support/cases/${encodeURIComponent(caseId)}`,
+        undefined,
+        t("host_support_err_service_unavail", "Support service is temporarily unavailable."),
       );
       setActive(data);
     } catch (err) {
       setError(
         err instanceof Error
           ? err.message
-          : "Unable to load support case details.",
+          : t("host_support_case_err_load", "Unable to load support case details."),
       );
     } finally {
       setLoading(false);
     }
-  }, [caseId]);
+  }, [caseId, t]);
 
   useEffect(() => {
-    void loadCase();
+    const start = window.setTimeout(() => {
+      void loadCase();
+    }, 0);
+    return () => window.clearTimeout(start);
   }, [loadCase]);
 
   // Construct return link back to the host support dashboard
@@ -280,7 +327,9 @@ export function HostCaseDetailClient({
   const currentView = rawView || rawTab || "all";
 
   const getReturnLabel = () =>
-    currentView === "direct" ? "Return to Resolution Center" : "Return to Support Center";
+    currentView === "direct"
+      ? t("host_support_case_return_res", "Return to Resolution Center")
+      : t("host_support_case_return_support", "Return to Support Center");
 
   const buildReturnHref = () => {
     const params = new URLSearchParams();
@@ -331,12 +380,12 @@ export function HostCaseDetailClient({
           content: reply.trim(),
           idempotencyKey: replyKey.current,
         }),
-      });
+      }, t("host_support_err_service_unavail", "Support service is temporarily unavailable."));
       replyKey.current = null;
       setReply("");
       await loadCase();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Unable to send reply.");
+      setError(err instanceof Error ? err.message : t("host_support_err_send_reply", "Unable to send reply."));
     } finally {
       setSubmitting(false);
     }
@@ -357,7 +406,7 @@ export function HostCaseDetailClient({
           content: discussion.trim(),
           idempotencyKey: discussionKey.current,
         }),
-      });
+      }, t("host_support_err_service_unavail", "Support service is temporarily unavailable."));
       discussionKey.current = null;
       setDiscussion("");
       await loadCase();
@@ -365,7 +414,7 @@ export function HostCaseDetailClient({
       setError(
         err instanceof Error
           ? err.message
-          : "Unable to send discussion message.",
+          : t("host_support_case_err_discussion", "Unable to send discussion message."),
       );
     } finally {
       setSubmitting(false);
@@ -390,7 +439,7 @@ export function HostCaseDetailClient({
           idempotencyKey:
             globalThis.crypto?.randomUUID?.() || `offer-${Date.now()}`,
         }),
-      });
+      }, t("host_support_err_service_unavail", "Support service is temporarily unavailable."));
       setOfferForm(emptyOffer);
       setCountering(null);
       await loadCase();
@@ -398,7 +447,7 @@ export function HostCaseDetailClient({
       setError(
         err instanceof Error
           ? err.message
-          : "Unable to submit resolution offer.",
+          : t("host_support_case_err_submit_offer", "Unable to submit resolution offer."),
       );
     } finally {
       setSubmitting(false);
@@ -409,7 +458,13 @@ export function HostCaseDetailClient({
     offer: Offer,
     action: "ACCEPT" | "REJECT" | "WITHDRAW",
   ) => {
-    if (!window.confirm(`${title(action)} this resolution offer?`)) return;
+    const confirmMsg =
+      action === "ACCEPT"
+        ? t("host_support_case_confirm_accept", "Accept this resolution offer?")
+        : action === "REJECT"
+          ? t("host_support_case_confirm_reject", "Reject this resolution offer?")
+          : t("host_support_case_confirm_withdraw", "Withdraw this resolution offer?");
+    if (!window.confirm(confirmMsg)) return;
     setSubmitting(true);
     setError(null);
     try {
@@ -417,13 +472,13 @@ export function HostCaseDetailClient({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action, expectedVersion: offer.version }),
-      });
+      }, t("host_support_err_service_unavail", "Support service is temporarily unavailable."));
       await loadCase();
     } catch (err) {
       setError(
         err instanceof Error
           ? err.message
-          : "Unable to update resolution offer.",
+          : t("host_support_case_err_update_offer", "Unable to update resolution offer."),
       );
     } finally {
       setSubmitting(false);
@@ -442,12 +497,12 @@ export function HostCaseDetailClient({
           expectedVersion: active.version,
           reason: mediationReason.trim(),
         }),
-      });
+      }, t("host_support_err_service_unavail", "Support service is temporarily unavailable."));
       setMediationReason("");
       await loadCase();
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : "Unable to request mediation.",
+        err instanceof Error ? err.message : t("host_support_case_err_mediation", "Unable to request mediation."),
       );
     } finally {
       setSubmitting(false);
@@ -466,7 +521,7 @@ export function HostCaseDetailClient({
         await api(`/api/v1/support/cases/${active.id}/evidence/upload`, {
           method: "POST",
           body: data,
-        });
+        }, t("host_support_err_service_unavail", "Support service is temporarily unavailable."));
         uploaded += 1;
       }
       setEvidenceFiles([]);
@@ -474,7 +529,7 @@ export function HostCaseDetailClient({
     } catch (err) {
       setEvidenceFiles((current) => current.slice(uploaded));
       setError(
-        err instanceof Error ? err.message : "Unable to upload evidence.",
+        err instanceof Error ? err.message : t("host_support_err_upload_evidence", "Unable to upload evidence."),
       );
     } finally {
       setUploading(false);
@@ -511,9 +566,9 @@ export function HostCaseDetailClient({
       <div className="space-y-6 font-sans">
         <div className="flex items-center justify-between border-b border-zinc-200 pb-5">
           <div>
-            <p className="text-xs font-medium text-zinc-500">Host Operations</p>
+            <p className="text-xs font-medium text-zinc-500">{t("host_res_center_breadcrumb_ops", "Host Operations")}</p>
             <h1 className="mt-1.5 text-2xl font-medium tracking-tight text-zinc-950 sm:text-3xl">
-              Case Not Found
+              {t("host_support_case_not_found_title", "Case Not Found")}
             </h1>
           </div>
           <Link
@@ -528,7 +583,7 @@ export function HostCaseDetailClient({
           className="rounded-2xl border border-red-200 bg-red-50 p-6 text-sm font-normal text-red-800"
         >
           {error ||
-            "This support case could not be found or you do not have permission to view it."}
+            t("host_support_case_not_found_desc", "This support case could not be found or you do not have permission to view it.")}
         </div>
         <div className="pt-2">
           <button
@@ -536,7 +591,7 @@ export function HostCaseDetailClient({
             onClick={() => router.push(buildReturnHref())}
             className="inline-flex items-center justify-center rounded-full bg-zinc-900 px-5 py-2.5 text-sm font-medium text-white hover:bg-black transition-colors shadow-2xs"
           >
-            Return to Support Center
+            {t("host_support_case_return_support", "Return to Support Center")}
           </button>
         </div>
       </div>
@@ -555,8 +610,8 @@ export function HostCaseDetailClient({
           <div className="flex items-center gap-2.5">
             <Link
               href={buildReturnHref()}
-              aria-label="Back to case list"
-              title="Back to case list"
+              aria-label={t("host_support_case_back_aria", "Back to case list")}
+              title={t("host_support_case_back_aria", "Back to case list")}
               className="flex size-8 shrink-0 items-center justify-center rounded-full border border-zinc-900 text-zinc-700 transition-colors hover:bg-zinc-100"
             >
               <svg
@@ -573,18 +628,18 @@ export function HostCaseDetailClient({
               </svg>
             </Link>
             <p className="text-xs font-medium text-zinc-500">
-              Host Operations / Help &amp; Resolution Center
+              {t("host_support_case_breadcrumb", "Host Operations / Help & Resolution Center")}
             </p>
           </div>
           <h1 className="mt-1.5 text-2xl font-medium tracking-tight text-zinc-950 sm:text-3xl">
             {active.subject}
           </h1>
           <p className="mt-1 text-xs font-normal text-zinc-500">
-            Case{" "}
+            {t("host_support_case_prefix", "Case")}{" "}
             <span className="font-mono font-medium text-zinc-700">
               {active.caseNumber}
             </span>{" "}
-            · Created {date(active.createdAt)}
+            · {t("host_support_case_created_at", { date: date(active.createdAt) }, "Created {date}")}
           </p>
         </div>
       </div>
@@ -616,11 +671,10 @@ export function HostCaseDetailClient({
           </span>
           <div>
             <h4 className="font-medium text-amber-950 text-sm">
-              Action Needed: Support requested your input
+              {t("host_support_action_banner_title", "Action Needed: Support requested your input")}
             </h4>
             <p className="mt-0.5 text-xs text-amber-800 font-normal leading-relaxed">
-              StayElite Support has requested additional details or verification
-              regarding this case. Please reply below so we can proceed.
+              {t("host_support_action_banner_desc", "StayElite Support has requested additional details or verification regarding this case. Please reply below so we can proceed.")}
             </p>
           </div>
         </div>
@@ -635,20 +689,20 @@ export function HostCaseDetailClient({
             </span>
             {isDirectResolution && (
               <span className="rounded-md border border-violet-200 bg-violet-50 px-2 py-0.5 text-[11px] font-medium text-violet-800">
-                Direct resolution
+                {t("host_support_case_direct_badge", "Direct resolution")}
               </span>
             )}
           </div>
           <span
             className={`rounded-full px-3 py-1 text-xs font-medium ${badge(active.status)}`}
           >
-            {labels[active.status]}
+            {getStatusLabel(active.status)}
           </span>
         </div>
 
         <dl className="mt-5 grid gap-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
           <div>
-            <dt className="text-zinc-500 font-normal text-xs">Category</dt>
+            <dt className="text-zinc-500 font-normal text-xs">{t("host_category", "Category")}</dt>
             <dd className="mt-0.5 font-medium text-zinc-900">
               {active.category.replaceAll("_", " ")}
               {active.issueType
@@ -658,7 +712,7 @@ export function HostCaseDetailClient({
           </div>
           <div>
             <dt className="text-zinc-500 font-normal text-xs">
-              Related Property / Booking
+              {t("host_support_related_prop_booking", "Related Property / Booking")}
             </dt>
             <dd className="mt-0.5 font-medium text-zinc-900">
               {active.booking?.id ? (
@@ -668,21 +722,21 @@ export function HostCaseDetailClient({
                 >
                   {active.listing?.title ||
                     active.booking.submissionId ||
-                    "Booking Record"}
+                    t("host_support_case_booking_record", "Booking Record")}
                 </Link>
               ) : (
-                active.listing?.title || "Platform Support Request"
+                active.listing?.title || t("host_support_case_platform_req", "Platform Support Request")
               )}
             </dd>
           </div>
           <div>
-            <dt className="text-zinc-500 font-normal text-xs">Created</dt>
+            <dt className="text-zinc-500 font-normal text-xs">{t("host_support_created_label", "Created")}</dt>
             <dd className="mt-0.5 font-normal text-zinc-700">
               {date(active.createdAt)}
             </dd>
           </div>
           <div>
-            <dt className="text-zinc-500 font-normal text-xs">Last Activity</dt>
+            <dt className="text-zinc-500 font-normal text-xs">{t("host_support_case_last_activity", "Last Activity")}</dt>
             <dd className="mt-0.5 font-normal text-zinc-700">
               {date(active.updatedAt)}
             </dd>
@@ -691,17 +745,16 @@ export function HostCaseDetailClient({
 
         <div className="mt-5 rounded-xl bg-zinc-50 border border-zinc-100 p-4">
           <span className="text-xs font-medium text-zinc-500 uppercase tracking-wider block mb-1">
-            Inquiry Description
+            {t("host_support_case_inquiry_desc", "Inquiry Description")}
           </span>
           <p className="whitespace-pre-wrap text-sm leading-6 text-zinc-800 font-normal">
-            {active.description || "No detailed description was provided."}
+            {active.description || t("host_support_case_no_desc", "No detailed description was provided.")}
           </p>
         </div>
 
         {["RESOLVED", "CLOSED"].includes(active.status) && (
           <p className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm font-normal text-emerald-900">
-            This request has been {labels[active.status].toLowerCase()}. Any
-            official resolution appears in the case activity.
+            {t("host_support_closed_notice", { status: getStatusLabel(active.status).toLowerCase() }, "This request has been {status}. Any official resolution appears in the case activity.")}
           </p>
         )}
       </section>
@@ -717,11 +770,10 @@ export function HostCaseDetailClient({
                 <div className="flex items-center justify-between gap-3 border-b border-zinc-100 pb-4">
                   <div>
                     <h2 className="text-lg font-medium text-zinc-950">
-                      Guest–host discussion
+                      {t("host_support_case_discussion_title", "Guest–host discussion")}
                     </h2>
                     <p className="text-xs font-normal text-zinc-500 mt-0.5">
-                      Direct messaging between host and guest. Shared with
-                      authorized case participants.
+                      {t("host_support_case_discussion_desc", "Direct messaging between host and guest. Shared with authorized case participants.")}
                     </p>
                   </div>
                 </div>
@@ -729,8 +781,7 @@ export function HostCaseDetailClient({
                 <div className="mt-5 space-y-3">
                   {!active.messages?.length ? (
                     <p className="text-center text-sm font-normal text-zinc-500 bg-zinc-50 rounded-xl p-6">
-                      No discussion messages yet. Start the conversation with
-                      the booking participant below.
+                      {t("host_support_case_no_discussion", "No discussion messages yet. Start the conversation with the booking participant below.")}
                     </p>
                   ) : (
                     active.messages.map((message) => {
@@ -753,10 +804,10 @@ export function HostCaseDetailClient({
                               className={`text-xs font-medium ${own ? "text-zinc-300" : isSupport ? "text-amber-900" : "text-zinc-600"}`}
                             >
                               {own
-                                ? "You (Host)"
+                                ? t("host_insights_revd_you_host", "You (Host)")
                                 : isSupport
-                                  ? "StayElite Support"
-                                  : `${message.sender?.name || "Guest"}`}
+                                  ? t("host_support_staff_badge", "StayElite Support")
+                                  : `${message.sender?.name || t("host_about_guest_fallback", "Guest")}`}
                             </span>
                             <time
                               className={`text-[11px] font-normal ${own ? "text-zinc-400" : "text-zinc-500"}`}
@@ -779,12 +830,12 @@ export function HostCaseDetailClient({
                     className="mt-6 border-t border-zinc-200 pt-5"
                   >
                     <label className="block text-sm font-medium text-zinc-900">
-                      Message to booking participant
+                      {t("host_support_case_msg_participant", "Message to booking participant")}
                       <textarea
                         value={discussion}
                         maxLength={10000}
                         onChange={(e) => setDiscussion(e.target.value)}
-                        placeholder="Write a message to the booking participant…"
+                        placeholder={t("host_support_case_msg_participant_ph", "Write a message to the booking participant…")}
                         className="mt-2 min-h-24 w-full rounded-xl border border-zinc-200 p-3 text-sm font-normal text-zinc-900 placeholder:text-zinc-400 leading-relaxed focus:border-zinc-900 focus:outline-hidden"
                       />
                     </label>
@@ -794,7 +845,7 @@ export function HostCaseDetailClient({
                         disabled={submitting || !discussion.trim()}
                         className="rounded-full bg-zinc-900 px-5 py-2.5 text-sm font-medium text-white disabled:opacity-50 hover:bg-black transition-colors"
                       >
-                        {submitting ? "Sending…" : "Send message"}
+                        {submitting ? t("host_support_sending", "Sending…") : t("host_support_case_send_msg", "Send message")}
                       </button>
                     </div>
                   </form>
@@ -805,19 +856,17 @@ export function HostCaseDetailClient({
               <section className="rounded-2xl border border-zinc-200 bg-white p-6 shadow-2xs">
                 <div className="border-b border-zinc-100 pb-4">
                   <h2 className="text-lg font-medium text-zinc-950">
-                    Negotiation history &amp; offers
+                    {t("host_support_case_neg_title", "Negotiation history & offers")}
                   </h2>
                   <p className="text-xs font-normal text-zinc-500 mt-0.5">
-                    Official resolution offers. Accept, counter, or propose a
-                    financial agreement.
+                    {t("host_support_case_neg_desc", "Official resolution offers. Accept, counter, or propose a financial agreement.")}
                   </p>
                 </div>
 
                 <div className="mt-5 space-y-4">
                   {!active.resolutionOffers?.length ? (
                     <p className="text-center text-sm font-normal text-zinc-500 bg-zinc-50 rounded-xl p-4">
-                      No offers proposed yet. You can submit a resolution offer
-                      below.
+                      {t("host_support_case_no_offers", "No offers proposed yet. You can submit a resolution offer below.")}
                     </p>
                   ) : (
                     active.resolutionOffers.map((offer) => {
@@ -833,7 +882,7 @@ export function HostCaseDetailClient({
                         >
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <span className="font-medium text-sm text-zinc-950">
-                              {title(offer.offerType)}
+                              {getOfferTypeLabel(offer.offerType)}
                             </span>
                             <span
                               className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${
@@ -846,20 +895,20 @@ export function HostCaseDetailClient({
                                       : "bg-amber-100 text-amber-800"
                               }`}
                             >
-                              {offer.status}
+                              {getOfferStatusLabel(offer.status)}
                             </span>
                           </div>
                           <p className="mt-2 text-sm font-medium text-zinc-900">
-                            {money(offer.amount, offer.currency)} ·{" "}
-                            {offer.proposer?.name || "Participant"} →{" "}
-                            {offer.recipient?.name || "Participant"}
+                            {money(offer.amount, offer.currency, t("host_support_case_no_payment", "No payment"))} ·{" "}
+                            {offer.proposer?.name || t("host_support_case_participant", "Participant")} →{" "}
+                            {offer.recipient?.name || t("host_support_case_participant", "Participant")}
                           </p>
                           <p className="mt-1 text-sm font-normal text-zinc-700 leading-relaxed">
                             {offer.description}
                           </p>
                           {offer.expiresAt && (
                             <p className="mt-2 text-xs font-normal text-zinc-500">
-                              Expires {date(offer.expiresAt)}
+                              {t("host_support_case_expires_at", { date: date(offer.expiresAt) }, "Expires {date}")}
                             </p>
                           )}
                           {offer.status === "PENDING" &&
@@ -875,7 +924,7 @@ export function HostCaseDetailClient({
                                       }
                                       className="rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-medium text-white hover:bg-emerald-800 transition-colors"
                                     >
-                                      Accept
+                                      {t("host_support_case_btn_accept", "Accept")}
                                     </button>
                                     <button
                                       type="button"
@@ -885,7 +934,7 @@ export function HostCaseDetailClient({
                                       }
                                       className="rounded-lg border border-rose-300 bg-white px-3 py-1.5 text-xs font-medium text-rose-800 hover:bg-rose-50 transition-colors"
                                     >
-                                      Reject
+                                      {t("host_support_case_btn_reject", "Reject")}
                                     </button>
                                     <button
                                       type="button"
@@ -902,7 +951,7 @@ export function HostCaseDetailClient({
                                       }}
                                       className="rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 transition-colors"
                                     >
-                                      Counteroffer
+                                      {t("host_support_case_btn_counteroffer", "Counteroffer")}
                                     </button>
                                   </>
                                 )}
@@ -915,7 +964,7 @@ export function HostCaseDetailClient({
                                     }
                                     className="rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 transition-colors"
                                   >
-                                    Withdraw
+                                    {t("host_support_case_btn_withdraw", "Withdraw")}
                                   </button>
                                 )}
                               </div>
@@ -933,8 +982,8 @@ export function HostCaseDetailClient({
                   >
                     <h3 className="font-medium text-sm text-zinc-950">
                       {countering
-                        ? "Counteroffer proposal"
-                        : "Propose a new offer"}
+                        ? t("host_support_case_counter_heading", "Counteroffer proposal")
+                        : t("host_support_case_propose_heading", "Propose a new offer")}
                     </h3>
                     {countering && (
                       <button
@@ -942,7 +991,7 @@ export function HostCaseDetailClient({
                         onClick={() => setCountering(null)}
                         className="mt-1 text-xs font-medium text-zinc-500 underline"
                       >
-                        Cancel counteroffer mode
+                        {t("host_support_case_cancel_counter", "Cancel counteroffer mode")}
                       </button>
                     )}
                     <div className="mt-3">
@@ -954,10 +1003,10 @@ export function HostCaseDetailClient({
                       className="mt-4 rounded-full bg-zinc-900 px-5 py-2.5 text-sm font-medium text-white disabled:opacity-50 hover:bg-black transition-colors"
                     >
                       {submitting
-                        ? "Submitting…"
+                        ? t("host_submitting_btn", "Submitting…")
                         : countering
-                          ? "Send counteroffer"
-                          : "Submit resolution offer"}
+                          ? t("host_support_case_send_counter", "Send counteroffer")
+                          : t("host_support_case_submit_offer", "Submit resolution offer")}
                     </button>
                   </form>
                 )}
@@ -967,17 +1016,15 @@ export function HostCaseDetailClient({
             /* Standard Support Case Communication Thread */
             <section className="rounded-2xl border border-zinc-200 bg-white p-6 shadow-2xs">
               <h3 className="text-lg font-medium text-zinc-900">
-                Support Communication
+                {t("host_support_comm_title", "Support Communication")}
               </h3>
               <p className="text-xs font-normal text-zinc-500 mt-0.5">
-                Direct messages between you and the StayElite Support Operations
-                team.
+                {t("host_support_comm_desc", "Direct messages between you and the StayElite Support Operations team.")}
               </p>
 
               {!active.messages?.length ? (
                 <p className="mt-5 text-sm font-normal text-zinc-500 bg-zinc-50 rounded-xl p-6 text-center">
-                  No replies yet. An operations specialist will review your
-                  request shortly.
+                  {t("host_support_no_replies_yet", "No replies yet. An operations specialist will review your request shortly.")}
                 </p>
               ) : (
                 <div className="mt-5 space-y-4">
@@ -1007,16 +1054,18 @@ export function HostCaseDetailClient({
                                 >
                                   <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10" />
                                 </svg>
-                                <span>StayElite Support</span>
+                                <span>{t("host_support_staff_badge", "StayElite Support")}</span>
                               </span>
                             ) : (
                               <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-medium text-amber-900">
-                                <span>You (Host)</span>
+                                <span>{t("host_insights_revd_you_host", "You (Host)")}</span>
                               </span>
                             )}
                             <span className="font-medium text-zinc-800">
                               {entry.sender?.name ||
-                                (isStaff ? "Support Operations" : "You")}
+                                (isStaff
+                                  ? t("host_support_staff_fallback", "Support Operations")
+                                  : t("host_support_you_fallback", "You"))}
                             </span>
                           </div>
                           <time className="text-zinc-400 font-normal">
@@ -1038,12 +1087,12 @@ export function HostCaseDetailClient({
                   className="mt-6 border-t border-zinc-200 pt-5"
                 >
                   <label className="block text-sm font-medium text-zinc-900">
-                    Reply to StayElite Support
+                    {t("host_support_reply_label", "Reply to StayElite Support")}
                     <textarea
                       value={reply}
                       maxLength={10000}
                       onChange={(e) => setReply(e.target.value)}
-                      placeholder="Type your response or clarification here..."
+                      placeholder={t("host_support_reply_ph", "Type your response or clarification here...")}
                       className="mt-2 min-h-24 w-full rounded-xl border border-zinc-200 p-3 text-sm font-normal text-zinc-900 placeholder:text-zinc-400 leading-relaxed focus:border-zinc-900 focus:outline-hidden"
                     />
                   </label>
@@ -1053,7 +1102,7 @@ export function HostCaseDetailClient({
                       disabled={submitting || !reply.trim()}
                       className="rounded-full bg-zinc-900 px-5 py-2.5 text-sm font-medium text-white disabled:opacity-50 hover:bg-black transition-colors"
                     >
-                      {submitting ? "Sending…" : "Send Reply"}
+                      {submitting ? t("host_support_sending", "Sending…") : t("host_dispute_send_reply", "Send Reply")}
                     </button>
                   </div>
                 </form>
@@ -1067,11 +1116,10 @@ export function HostCaseDetailClient({
           {/* Supporting Evidence Section */}
           <section className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-2xs">
             <h3 className="font-medium text-base text-zinc-900">
-              Evidence &amp; Documents
+              {t("host_support_evidence_title", "Evidence & Documents")}
             </h3>
             <p className="mt-1 text-xs leading-5 text-zinc-500 font-normal">
-              Upload images, receipts, or PDFs up to 15 MB. Files are stored
-              securely and only accessible by authorized case participants.
+              {t("host_support_evidence_desc", "Upload images, receipts, or PDFs up to 15 MB. Files are stored securely and only accessible by authorized case participants.")}
             </p>
 
             <div className="mt-4">
@@ -1080,8 +1128,8 @@ export function HostCaseDetailClient({
                 onChange={setEvidenceFiles}
                 onError={setError}
                 disabled={!mutable.has(active.status) || uploading}
-                label="Select evidence"
-                description="JPG, PNG, WEBP, or PDF files up to 15 MB each."
+                label={t("host_support_select_evidence", "Select evidence")}
+                description={t("host_support_evidence_picker_desc", "JPG, PNG, WEBP, or PDF files up to 15 MB each.")}
               />
               <button
                 type="button"
@@ -1094,10 +1142,12 @@ export function HostCaseDetailClient({
                 className="mt-3 rounded-full bg-zinc-900 px-4 py-2 text-xs font-medium text-white transition-colors hover:bg-black disabled:cursor-not-allowed disabled:opacity-40"
               >
                 {uploading
-                  ? "Uploading…"
-                  : `Upload ${evidenceFiles.length || ""} evidence${
-                      evidenceFiles.length === 1 ? "" : " files"
-                    }`}
+                  ? t("host_support_uploading", "Uploading…")
+                  : evidenceFiles.length === 0
+                    ? t("host_support_upload_evidence_none", "Upload evidence files")
+                    : evidenceFiles.length === 1
+                      ? t("host_support_upload_evidence_single", { count: evidenceFiles.length }, "Upload {count} evidence")
+                      : t("host_support_upload_evidence_plural", { count: evidenceFiles.length }, "Upload {count} evidence files")}
               </button>
             </div>
 
@@ -1119,7 +1169,7 @@ export function HostCaseDetailClient({
               ))}
               {!active.evidence?.length && (
                 <li className="text-xs font-normal text-zinc-400 py-2">
-                  No evidence uploaded.
+                  {t("host_support_no_evidence", "No evidence uploaded.")}
                 </li>
               )}
             </ul>
@@ -1128,17 +1178,15 @@ export function HostCaseDetailClient({
           {/* Request Mediation (For direct resolution or escalated booking disputes) */}
           <section className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-2xs">
             <h3 className="font-medium text-base text-zinc-900">
-              Request mediation
+              {t("host_support_case_mediation_title", "Request mediation")}
             </h3>
             <p className="mt-1 text-xs text-zinc-500 font-normal leading-relaxed">
-              Ask an authorized StayElite administrator to review this
-              negotiation. This does not force a payment or payout.
+              {t("host_support_case_mediation_desc", "Ask an authorized StayElite administrator to review this negotiation. This does not force a payment or payout.")}
             </p>
 
             {active.status === "ESCALATED" ? (
               <div className="mt-3 rounded-xl bg-amber-50 p-3.5 border border-amber-200 text-xs font-normal text-amber-900 leading-relaxed">
-                Mediation is currently active. Support operations will update
-                this case here.
+                {t("host_support_case_mediation_active", "Mediation is currently active. Support operations will update this case here.")}
               </div>
             ) : mutable.has(active.status) ? (
               <div className="mt-3 space-y-3">
@@ -1146,7 +1194,7 @@ export function HostCaseDetailClient({
                   value={mediationReason}
                   onChange={(e) => setMediationReason(e.target.value)}
                   maxLength={2000}
-                  placeholder="Explain why mediation by StayElite Support is needed…"
+                  placeholder={t("host_support_case_mediation_ph", "Explain why mediation by StayElite Support is needed…")}
                   className="min-h-20 w-full rounded-xl border border-zinc-200 p-2.5 text-xs font-normal text-zinc-900 placeholder:text-zinc-400"
                 />
                 <button
@@ -1155,7 +1203,9 @@ export function HostCaseDetailClient({
                   onClick={() => void handleRequestMediation()}
                   className="w-full rounded-full border border-amber-300 bg-amber-50 px-4 py-2 text-xs font-medium text-amber-900 hover:bg-amber-100 transition-colors disabled:opacity-40"
                 >
-                  {submitting ? "Requesting…" : "Request Admin Mediation"}
+                  {submitting
+                    ? t("host_support_case_requesting", "Requesting…")
+                    : t("host_support_case_request_mediation_btn", "Request Admin Mediation")}
                 </button>
               </div>
             ) : null}
@@ -1164,7 +1214,7 @@ export function HostCaseDetailClient({
           {/* Case Activity History */}
           <section className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-2xs">
             <h3 className="font-medium text-base text-zinc-900">
-              Case activity
+              {t("host_support_case_activity_title", "Case activity")}
             </h3>
             <ol className="mt-4 space-y-4 border-l border-zinc-200 pl-4">
               {active.events?.map((event) => (

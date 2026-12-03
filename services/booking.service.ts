@@ -8,7 +8,7 @@ import { CACHE_KEYS, hashFilters } from "@/lib/redis/keys";
 import { CACHE_TTL } from "@/lib/redis/ttl";
 import { invalidateBookingCache } from "@/lib/redis/invalidation";
 import type { CreateBookingInput } from "@/lib/validation/booking";
-import { ADDRESS_COUNTRIES } from "@/lib/location/address-countries";
+import { ADDRESS_COUNTRIES, isSaudiArabia } from "@/lib/location/address-countries";
 
 import { reviveBookingDTO, toBookingDTO, type BookingDTO } from "./mappers";
 
@@ -192,6 +192,11 @@ export type BookingQuote = {
 
 type QuoteListing = Prisma.ListingGetPayload<{ include: { taxes: true } }>;
 
+/** A Saudi listing must retain a current, eligible official licence at every booking boundary. */
+function hasBookableSaudiLicense(listing: Pick<QuoteListing, "country" | "licenseEligibilityStatus">): boolean {
+  return !isSaudiArabia(listing.country) || listing.licenseEligibilityStatus === "ELIGIBLE";
+}
+
 export { parseCutoffHour, parseRequiredAdvanceDays };
 
 export async function getBookingQuote(opts: {
@@ -217,7 +222,7 @@ export async function getBookingQuote(opts: {
         include: { taxes: { where: { isActive: true } } },
       });
 
-  if (!listing || !listing.published || listing.status !== ListingStatus.ACTIVE || listing.isPaused || listing.licenseEligibilityStatus === "EXPIRED") {
+  if (!listing || !listing.published || listing.status !== ListingStatus.ACTIVE || listing.isPaused || !hasBookableSaudiLicense(listing)) {
     throw AppError.notFound("Listing is not available or does not exist");
   }
 
@@ -583,7 +588,7 @@ async function create(
         where: { id: input.listingId },
         include: { taxes: { where: { isActive: true } } },
       });
-  if (!listing || !listing.published || listing.status !== ListingStatus.ACTIVE || listing.isPaused || listing.licenseEligibilityStatus === "EXPIRED") {
+  if (!listing || !listing.published || listing.status !== ListingStatus.ACTIVE || listing.isPaused || !hasBookableSaudiLicense(listing)) {
     throw AppError.notFound("Listing is not available or does not exist");
   }
 
@@ -714,11 +719,12 @@ async function create(
         published: true,
         status: true,
         isPaused: true,
+        country: true,
         licenseEligibilityStatus: true,
         deletedAt: true,
       },
     });
-    if (!currentListing || !currentListing.published || currentListing.status !== ListingStatus.ACTIVE || currentListing.isPaused || currentListing.licenseEligibilityStatus === "EXPIRED" || currentListing.deletedAt) {
+    if (!currentListing || !currentListing.published || currentListing.status !== ListingStatus.ACTIVE || currentListing.isPaused || !hasBookableSaudiLicense(currentListing) || currentListing.deletedAt) {
       throw AppError.conflict("This listing is no longer available");
     }
     if (currentListing.updatedAt.getTime() !== listing.updatedAt.getTime()) {
@@ -1410,7 +1416,7 @@ async function acceptBookingRequest(
       );
     }
 
-    if (!booking.listing.published || booking.listing.status !== ListingStatus.ACTIVE || booking.listing.isPaused || booking.listing.licenseEligibilityStatus === "EXPIRED") {
+    if (!booking.listing.published || booking.listing.status !== ListingStatus.ACTIVE || booking.listing.isPaused || !hasBookableSaudiLicense(booking.listing)) {
       throw new AppError(
         ErrorCode.PROPERTY_NOT_AVAILABLE,
         "This property is no longer available for booking.",

@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
+import { useLanguage } from "@/lib/i18n/language-context";
 import { ModalOverlay } from "@/components/ui/modal-overlay";
 import type { HostPayoutMethod } from "@/services/payout.service";
 import type {
@@ -14,12 +15,8 @@ import {
   BuildingBankIcon,
   CheckCircleIcon,
   AlertTriangleIcon,
-  InfoIcon,
-  TrashIcon,
   ExternalLinkIcon,
   SplitIcon,
-  UsersIcon,
-  PlusIcon,
   XIcon,
 } from "@/components/host/account-settings";
 
@@ -37,11 +34,12 @@ interface PayoutRoutingManagerProps {
 }
 
 export function PayoutRoutingManager({
-  hostId,
+  hostId: _hostId,
   defaultPayoutMethod,
   listings,
   initialRules,
 }: PayoutRoutingManagerProps) {
+  const { t } = useLanguage();
   const [rules, setRules] = useState<PayoutRoutingRuleDTO[]>(initialRules);
   const [actionLoading, setActionLoading] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -88,7 +86,10 @@ export function PayoutRoutingManager({
       );
       const data = await res.json();
       if (!res.ok) {
-        throw new Error(data?.error?.message || "Failed to load eligible recipients.");
+        throw new Error(
+          data?.error?.message ||
+            t("host_settings_routing_err_load_recipients", "Failed to load eligible recipients."),
+        );
       }
 
       const recs: ListingEligibleRecipientDTO[] = data.data || [];
@@ -123,7 +124,7 @@ export function PayoutRoutingManager({
         }
       }
     } catch (err: any) {
-      setErrorMsg(err.message || "Failed to load recipients.");
+      setErrorMsg(err.message || t("host_settings_routing_err_load_recipients_short", "Failed to load recipients."));
     } finally {
       setRecipientsLoading(false);
     }
@@ -204,7 +205,9 @@ export function PayoutRoutingManager({
 
       const data = await res.json();
       if (!res.ok) {
-        throw new Error(data?.error?.message || "Failed to save payout routing rules.");
+        throw new Error(
+          data?.error?.message || t("host_settings_routing_err_save", "Failed to save payout routing rules."),
+        );
       }
 
       const savedRules: PayoutRoutingRuleDTO[] = data.data || [];
@@ -215,10 +218,16 @@ export function PayoutRoutingManager({
         ...savedRules,
       ]);
 
-      setSuccessMsg(`Payout routing rules updated for "${activeListing.title}".`);
+      setSuccessMsg(
+        t(
+          "host_settings_routing_msg_updated",
+          { title: activeListing.title },
+          "Payout routing rules updated for \"{title}\".",
+        ),
+      );
       closeConfigureDrawer();
     } catch (err: any) {
-      setErrorMsg(err.message || "Failed to save routing rules.");
+      setErrorMsg(err.message || t("host_settings_routing_err_save_short", "Failed to save routing rules."));
     } finally {
       setActionLoading(null);
     }
@@ -238,14 +247,22 @@ export function PayoutRoutingManager({
       });
       const data = await res.json();
       if (!res.ok) {
-        throw new Error(data?.error?.message || "Failed to revert routing rules.");
+        throw new Error(
+          data?.error?.message || t("host_settings_routing_err_revert", "Failed to revert routing rules."),
+        );
       }
 
       setRules((prev) => prev.filter((r) => r.listingId !== revertingListing.id));
-      setSuccessMsg(`"${revertingListing.title}" reverted to default account.`);
+      setSuccessMsg(
+        t(
+          "host_settings_routing_msg_reverted",
+          { title: revertingListing.title },
+          "\"{title}\" reverted to default account.",
+        ),
+      );
       setRevertingListing(null);
     } catch (err: any) {
-      setErrorMsg(err.message || "Failed to revert routing rules.");
+      setErrorMsg(err.message || t("host_settings_routing_err_revert", "Failed to revert routing rules."));
     } finally {
       setActionLoading(null);
     }
@@ -262,7 +279,7 @@ export function PayoutRoutingManager({
             onClick={() => setErrorMsg(null)}
             className="text-red-700 hover:text-red-950 text-xs font-medium"
           >
-            Dismiss
+            {t("common_dismiss", "Dismiss")}
           </button>
         </div>
       )}
@@ -275,7 +292,7 @@ export function PayoutRoutingManager({
             onClick={() => setSuccessMsg(null)}
             className="text-emerald-700 hover:text-emerald-950 text-xs font-medium"
           >
-            Dismiss
+            {t("common_dismiss", "Dismiss")}
           </button>
         </div>
       )}
@@ -289,11 +306,16 @@ export function PayoutRoutingManager({
             </div>
             <div>
               <div className="flex items-center gap-2 flex-wrap">
-                <h2 className="text-lg font-medium text-zinc-950">Default Payout Destination</h2>
-                <SettingsStatusBadge label="Account Default" variant="success" />
+                <h2 className="text-lg font-medium text-zinc-950">
+                  {t("host_settings_routing_default_title", "Default Payout Destination")}
+                </h2>
+                <SettingsStatusBadge
+                  label={t("host_settings_routing_default_badge", "Account Default")}
+                  variant="success"
+                />
               </div>
               <p className="mt-1 text-sm text-zinc-600">
-                All booking earnings are disbursed 100% to this account unless specific listing routing rules or co-host splits are defined below.
+                {t("host_settings_routing_default_desc", "All booking earnings are disbursed 100% to this account unless specific listing routing rules or co-host splits are defined below.")}
               </p>
             </div>
           </div>
@@ -301,7 +323,7 @@ export function PayoutRoutingManager({
             href="/host/account-settings/payouts"
             className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-zinc-300 bg-white px-4 py-2 text-xs font-medium text-zinc-800 hover:bg-zinc-50 transition-colors shrink-0 self-start"
           >
-            <span>Manage Methods</span>
+            <span>{t("host_settings_routing_manage_methods", "Manage Methods")}</span>
             <ExternalLinkIcon size={14} />
           </Link>
         </div>
@@ -311,19 +333,19 @@ export function PayoutRoutingManager({
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div>
                 <p className="text-sm font-medium text-zinc-950">
-                  {defaultPayoutMethod.bankName || "Commercial Bank"}
+                  {defaultPayoutMethod.bankName || t("host_settings_wizard_commercial_bank", "Commercial Bank")}
                 </p>
                 <p className="mt-0.5 text-xs text-zinc-600 font-mono">
                   {defaultPayoutMethod.ibanMasked}
                 </p>
                 <p className="mt-1 text-xs text-zinc-500">
-                  Beneficiary: {defaultPayoutMethod.accountHolderName}
+                  {t("host_earnings_beneficiary", { name: defaultPayoutMethod.accountHolderName }, "Beneficiary: {name}")}
                 </p>
               </div>
               <div className="flex items-center gap-2">
                 <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-800 bg-emerald-100/80 px-2.5 py-1 rounded-full">
                   <CheckCircleIcon size={13} />
-                  Verified & Active
+                  {t("host_settings_routing_verified_active", "Verified & Active")}
                 </span>
               </div>
             </div>
@@ -331,12 +353,12 @@ export function PayoutRoutingManager({
             <div className="flex items-center gap-3 text-amber-900">
               <AlertTriangleIcon size={18} className="text-amber-600 shrink-0" />
               <div className="text-xs sm:text-sm">
-                <span>No verified default bank account set. </span>
+                <span>{t("host_settings_routing_no_default_prefix", "No verified default bank account set.")} </span>
                 <Link
                   href="/host/account-settings/payouts/add"
                   className="font-medium underline hover:text-amber-950"
                 >
-                  Add a Saudi IBAN payout method
+                  {t("host_settings_routing_add_iban_link", "Add a Saudi IBAN payout method")}
                 </Link>
               </div>
             </div>
@@ -353,18 +375,20 @@ export function PayoutRoutingManager({
                 <SplitIcon size={20} />
               </div>
               <h2 className="text-lg font-medium text-zinc-950">
-                Listing Routing & Split Rules
+                {t("host_settings_routing_rules_title", "Listing Routing & Split Rules")}
               </h2>
             </div>
             <p className="mt-1 text-sm text-zinc-600">
-              Route reservation revenue from specific listings to dedicated accounts or split earnings with accepted co-hosts.
+              {t("host_settings_routing_rules_desc", "Route reservation revenue from specific listings to dedicated accounts or split earnings with accepted co-hosts.")}
             </p>
           </div>
         </div>
 
         {listings.length === 0 ? (
           <div className="mt-8 rounded-2xl border border-dashed border-zinc-300 p-8 text-center">
-            <p className="text-sm text-zinc-600">No active listings found for your host account.</p>
+            <p className="text-sm text-zinc-600">
+              {t("host_settings_routing_no_listings", "No active listings found for your host account.")}
+            </p>
           </div>
         ) : (
           <div className="mt-6 divide-y divide-zinc-200">
@@ -387,12 +411,16 @@ export function PayoutRoutingManager({
                           <span className="inline-flex items-center gap-1 rounded-full bg-indigo-100 px-2.5 py-0.5 text-xs font-medium text-indigo-900">
                             <SplitIcon size={12} />
                             {activeRules.length > 1
-                              ? `Split (${activeRules.map((r) => `${r.allocationPercentage}%`).join(" / ")})`
-                              : "Listing Dedicated"}
+                              ? t(
+                                  "host_settings_routing_split_badge",
+                                  { splits: activeRules.map((r) => `${r.allocationPercentage}%`).join(" / ") },
+                                  "Split ({splits})",
+                                )
+                              : t("host_settings_routing_dedicated_badge", "Listing Dedicated")}
                           </span>
                         ) : (
                           <span className="inline-flex items-center gap-1 rounded-full bg-zinc-100 px-2.5 py-0.5 text-xs font-medium text-zinc-700">
-                            Default Destination (100%)
+                            {t("host_settings_routing_default_100_badge", "Default Destination (100%)")}
                           </span>
                         )}
                       </div>
@@ -408,14 +436,14 @@ export function PayoutRoutingManager({
                               >
                                 <div className="flex items-center justify-between">
                                   <span className="font-medium text-zinc-900 flex items-center gap-1">
-                                    {r.recipientName || "Recipient"}
+                                    {r.recipientName || t("host_settings_routing_recipient_fallback", "Recipient")}
                                     {r.isCoHost ? (
                                       <span className="rounded bg-amber-100 px-1 py-0.2 text-[10px] font-medium text-amber-900">
-                                        Co-Host
+                                        {t("host_badge_cohost", "Co-host")}
                                       </span>
                                     ) : (
                                       <span className="rounded bg-zinc-200 px-1 py-0.2 text-[10px] font-medium text-zinc-800">
-                                        Host
+                                        {t("host_settings_role_host", "Host")}
                                       </span>
                                     )}
                                   </span>
@@ -424,16 +452,21 @@ export function PayoutRoutingManager({
                                   </span>
                                 </div>
                                 <p className="mt-1 text-zinc-600 font-mono text-[11px]">
-                                  {r.payoutMethodMasked} • {r.bankName || "Commercial Bank"}
+                                  {r.payoutMethodMasked} • {r.bankName || t("host_settings_wizard_commercial_bank", "Commercial Bank")}
                                 </p>
                               </div>
                             ))}
                           </div>
                         ) : (
                           <p className="text-xs text-zinc-500">
-                            Revenues flow 100% to your account default (
-                            {defaultPayoutMethod?.bankName || "Default Bank"},{" "}
-                            {defaultPayoutMethod?.ibanMasked || "SA** ****"}).
+                            {t(
+                              "host_settings_routing_flows_default",
+                              {
+                                bank: defaultPayoutMethod?.bankName || t("host_settings_routing_default_bank", "Default Bank"),
+                                masked: defaultPayoutMethod?.ibanMasked || "SA** ****",
+                              },
+                              "Revenues flow 100% to your account default ({bank}, {masked}).",
+                            )}
                           </p>
                         )}
                       </div>
@@ -445,7 +478,9 @@ export function PayoutRoutingManager({
                         onClick={() => openConfigureDrawer(listing)}
                         className="rounded-full border border-zinc-300 bg-white px-3.5 py-1.5 text-xs font-medium text-zinc-800 hover:bg-zinc-50 transition-colors shadow-2xs"
                       >
-                        {isCustom ? "Edit Routing" : "Configure Routing"}
+                        {isCustom
+                          ? t("host_settings_routing_edit_btn", "Edit Routing")
+                          : t("host_settings_routing_configure_btn", "Configure Routing")}
                       </button>
 
                       {isCustom && (
@@ -453,7 +488,7 @@ export function PayoutRoutingManager({
                           onClick={() => setRevertingListing(listing)}
                           className="rounded-full border border-red-200 bg-red-50/50 px-3.5 py-1.5 text-xs font-medium text-red-700 hover:bg-red-100 transition-colors"
                         >
-                          Revert
+                          {t("host_settings_routing_revert_btn", "Revert")}
                         </button>
                       )}
                     </div>
@@ -475,19 +510,21 @@ export function PayoutRoutingManager({
             role="dialog"
             aria-modal="true"
             onClick={(e) => e.stopPropagation()}
-            className="relative flex flex-col w-full max-w-xl rounded-3xl bg-white shadow-2xl border border-zinc-100 max-h-[min(90vh,780px)] overflow-hidden"
+            className="relative flex flex-col w-full max-w-xl rounded-3xl bg-white shadow-2xl border border-zinc-100 max-h-[min(90vh,780px)] overflow-y-auto p-6"
           >
             <div className="flex items-start justify-between gap-4 border-b border-zinc-200 pb-4">
               <div>
                 <h3 className="text-lg font-medium text-zinc-950">
-                  Configure Payout Routing
+                  {t("host_settings_routing_modal_title", "Configure Payout Routing")}
                 </h3>
                 <p className="mt-0.5 text-xs text-zinc-600">
-                  Listing: <span className="font-medium text-zinc-900">{activeListing.title}</span>
+                  {t("host_settings_routing_modal_listing_prefix", "Listing:")}{" "}
+                  <span className="font-medium text-zinc-900">{activeListing.title}</span>
                 </p>
               </div>
               <button
                 onClick={closeConfigureDrawer}
+                aria-label={t("host_settings_close_dialog_aria", "Close dialog")}
                 className="rounded-full p-1.5 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700 transition-colors"
               >
                 <XIcon size={18} />
@@ -496,16 +533,16 @@ export function PayoutRoutingManager({
 
             {recipientsLoading ? (
               <div className="py-12 text-center text-xs text-zinc-500">
-                Loading eligible recipients and verified accounts...
+                {t("host_settings_routing_loading_recipients", "Loading eligible recipients and verified accounts...")}
               </div>
             ) : (
               <div className="mt-6 space-y-6">
                 <div>
                   <h4 className="text-xs font-medium uppercase tracking-wider text-zinc-500">
-                    Recipients & Revenue Splits
+                    {t("host_settings_routing_recipients_heading", "Recipients & Revenue Splits")}
                   </h4>
                   <p className="mt-0.5 text-xs text-zinc-600">
-                    Select recipients and assign integer percentages. The total allocation must equal exactly 100%.
+                    {t("host_settings_routing_recipients_desc", "Select recipients and assign integer percentages. The total allocation must equal exactly 100%.")}
                   </p>
                 </div>
 
@@ -544,7 +581,9 @@ export function PayoutRoutingManager({
                                     : "bg-amber-100 text-amber-900"
                                 }`}
                               >
-                                {rec.role === "PRIMARY_HOST" ? "Primary Host" : "Co-Host"}
+                                {rec.role === "PRIMARY_HOST"
+                                  ? t("host_settings_routing_role_primary", "Primary Host")
+                                  : t("host_badge_cohost", "Co-host")}
                               </span>
                             </div>
                             <span className="text-xs text-zinc-500">{rec.email}</span>
@@ -562,6 +601,7 @@ export function PayoutRoutingManager({
                               onChange={(e) =>
                                 handlePercentageChange(rec.userId, parseInt(e.target.value) || 0)
                               }
+                              aria-label={t("host_settings_routing_percentage_aria", { name: rec.name }, "Allocation percentage for {name}")}
                               className="w-18 rounded-xl border border-zinc-300 px-2.5 py-1.5 text-right text-sm font-medium text-zinc-950 focus:border-indigo-500 focus:outline-none"
                             />
                             <span className="text-xs font-medium text-zinc-700">%</span>
@@ -573,7 +613,7 @@ export function PayoutRoutingManager({
                       {isIncluded && hasMethods && (
                         <div className="mt-3 pl-6">
                           <label className="text-[11px] font-medium text-zinc-600">
-                            Destination Payout Method:
+                            {t("host_settings_routing_dest_method_label", "Destination Payout Method:")}
                           </label>
                           <select
                             value={currentAlloc?.payoutMethodId}
@@ -582,7 +622,8 @@ export function PayoutRoutingManager({
                           >
                             {rec.verifiedPayoutMethods.map((m) => (
                               <option key={m.id} value={m.id}>
-                                {m.bankName} ({m.ibanMasked}) {m.isDefault ? "— Default" : ""}
+                                {m.bankName} ({m.ibanMasked}){" "}
+                                {m.isDefault ? `— ${t("host_earnings_badge_default", "Default")}` : ""}
                               </option>
                             ))}
                           </select>
@@ -592,7 +633,9 @@ export function PayoutRoutingManager({
                       {!hasMethods && (
                         <div className="mt-2 pl-6 text-xs text-amber-800 flex items-center gap-1.5">
                           <AlertTriangleIcon size={14} className="shrink-0 text-amber-600" />
-                          <span>No verified payout method added. This recipient cannot receive splits.</span>
+                          <span>
+                            {t("host_settings_routing_no_verified_methods", "No verified payout method added. This recipient cannot receive splits.")}
+                          </span>
                         </div>
                       )}
                     </div>
@@ -602,7 +645,9 @@ export function PayoutRoutingManager({
                 {/* Live Percentage Validation Bar */}
                 <div className="rounded-2xl border border-zinc-200 bg-white p-4">
                   <div className="flex items-center justify-between text-xs">
-                    <span className="font-medium text-zinc-900">Total Allocation:</span>
+                    <span className="font-medium text-zinc-900">
+                      {t("host_settings_routing_total_alloc", "Total Allocation:")}
+                    </span>
                     <span
                       className={`font-medium ${
                         totalPercentage === 100
@@ -633,15 +678,24 @@ export function PayoutRoutingManager({
                   <p className="mt-2 text-xs text-zinc-500">
                     {totalPercentage === 100 ? (
                       <span className="text-emerald-700 font-medium flex items-center gap-1">
-                        <CheckCircleIcon size={14} /> Exact 100% allocation. Ready to save.
+                        <CheckCircleIcon size={14} />{" "}
+                        {t("host_settings_routing_alloc_exact", "Exact 100% allocation. Ready to save.")}
                       </span>
                     ) : totalPercentage < 100 ? (
                       <span className="text-amber-700">
-                        Remaining: {100 - totalPercentage}% must be allocated.
+                        {t(
+                          "host_settings_routing_alloc_remaining",
+                          { remaining: 100 - totalPercentage },
+                          "Remaining: {remaining}% must be allocated.",
+                        )}
                       </span>
                     ) : (
                       <span className="text-red-700">
-                        Exceeds 100% by {totalPercentage - 100}%. Total must strictly equal 100%.
+                        {t(
+                          "host_settings_routing_alloc_exceeds",
+                          { excess: totalPercentage - 100 },
+                          "Exceeds 100% by {excess}%. Total must strictly equal 100%.",
+                        )}
                       </span>
                     )}
                   </p>
@@ -653,14 +707,16 @@ export function PayoutRoutingManager({
                     onClick={closeConfigureDrawer}
                     className="rounded-full px-4 py-2 text-xs font-medium text-zinc-700 hover:bg-zinc-100 transition-colors"
                   >
-                    Cancel
+                    {t("host_earnings_btn_cancel", "Cancel")}
                   </button>
                   <button
                     onClick={handleSaveRules}
                     disabled={!isValidAllocation || actionLoading === "SAVE"}
                     className="rounded-full bg-zinc-950 px-5 py-2 text-xs font-medium text-white hover:bg-zinc-800 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
                   >
-                    {actionLoading === "SAVE" ? "Saving..." : "Save Routing Rule"}
+                    {actionLoading === "SAVE"
+                      ? t("host_earnings_btn_saving", "Saving...")
+                      : t("host_settings_routing_save_btn", "Save Routing Rule")}
                   </button>
                 </div>
               </div>
@@ -682,25 +738,28 @@ export function PayoutRoutingManager({
             className="w-full max-w-md rounded-3xl bg-white p-6 shadow-2xl border border-zinc-100"
           >
             <h3 className="text-base font-medium text-zinc-950">
-              Revert to Default Payout Destination?
+              {t("host_settings_routing_revert_modal_title", "Revert to Default Payout Destination?")}
             </h3>
             <p className="mt-2 text-xs sm:text-sm text-zinc-600 leading-relaxed">
-              Are you sure you want to disable custom routing and co-host splits for{" "}
-              <strong className="text-zinc-900">{revertingListing.title}</strong>? All future earnings will route 100% to your account default bank account.
+              {t("host_settings_routing_revert_modal_prefix", "Are you sure you want to disable custom routing and co-host splits for")}{" "}
+              <span className="font-medium text-zinc-900">{revertingListing.title}</span>?{" "}
+              {t("host_settings_routing_revert_modal_suffix", "All future earnings will route 100% to your account default bank account.")}
             </p>
             <div className="mt-6 flex items-center justify-end gap-3">
               <button
                 onClick={() => setRevertingListing(null)}
                 className="rounded-full px-4 py-2 text-xs font-medium text-zinc-700 hover:bg-zinc-100 transition-colors"
               >
-                Keep Custom Rules
+                {t("host_settings_routing_keep_custom", "Keep Custom Rules")}
               </button>
               <button
                 onClick={handleRevertRules}
                 disabled={actionLoading === "REVERT"}
                 className="rounded-full bg-red-600 px-4 py-2 text-xs font-medium text-white hover:bg-red-700 disabled:opacity-50 transition-colors"
               >
-                {actionLoading === "REVERT" ? "Reverting..." : "Yes, Revert to Default"}
+                {actionLoading === "REVERT"
+                  ? t("host_settings_routing_reverting", "Reverting...")
+                  : t("host_settings_routing_confirm_revert", "Yes, Revert to Default")}
               </button>
             </div>
           </div>

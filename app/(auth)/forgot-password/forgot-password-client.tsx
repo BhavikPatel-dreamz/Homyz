@@ -20,7 +20,7 @@ export function ForgotPasswordClient() {
               <Link
                 href="/login"
                 className="flex h-8 w-8 shrink-0 items-center justify-center self-start rounded-full border border-[#727272] bg-[#F3F4F5] text-[#1F1F1F] transition-colors hover:bg-zinc-200 sm:self-auto"
-                aria-label="Go back to login"
+                aria-label={t("auth_go_back_login_aria", "Go back to login")}
               >
                 <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                   <polyline points="15 18 9 12 15 6" />

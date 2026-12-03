@@ -11,6 +11,7 @@ import {
   MAX_PHOTOS_PER_TRIP,
 } from "@/types/travel";
 import { ADDRESS_COUNTRIES, type AddressCountry } from "@/lib/location/address-countries";
+import { useLanguage } from "@/lib/i18n/language-context";
 
 function countryFlag(iso2: string) {
   return iso2
@@ -61,6 +62,7 @@ export function TravelPhotoUploadModal({
   initialDestinationCountry = null,
   replaceTargetPhoto = null,
 }: TravelPhotoUploadModalProps) {
+  const { t } = useLanguage();
   // Step: "dropzone", "preview", "curate", "progress"
   const [step, setStep] = useState<
     "dropzone" | "preview" | "curate" | "progress"
@@ -90,7 +92,7 @@ export function TravelPhotoUploadModal({
   const [coverItemId, setCoverItemId] = useState<string | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [overallPercent, setOverallPercent] = useState<number>(0);
-  const [statusMessage, setStatusMessage] = useState<string>("Uploading...");
+  const [statusMessage, setStatusMessage] = useState<string>(() => t("trip_photos_uploading", "Uploading..."));
   const [hasFailures, setHasFailures] = useState(false);
   const [isDiscardConfirmOpen, setIsDiscardConfirmOpen] = useState(false);
 
@@ -163,25 +165,25 @@ export function TravelPhotoUploadModal({
   const validateNewTripDetails = useCallback(() => {
     let valid = true;
     if (!newTripTitle.trim()) {
-      setTripTitleError("Trip name is required.");
+      setTripTitleError(t("travel_upload_trip_name_required", "Trip name is required."));
       valid = false;
     } else {
       setTripTitleError(null);
     }
     if (!selectedNewTripCountry) {
-      setCountryError("Country is required.");
+      setCountryError(t("travel_upload_country_required", "Country is required."));
       valid = false;
     } else {
       setCountryError(null);
     }
     if (newTripStartDate && newTripEndDate && newTripEndDate < newTripStartDate) {
-      setDateError("End date cannot be before start date.");
+      setDateError(t("travel_trip_date_order_err", "End date cannot be before start date") + ".");
       valid = false;
     } else {
       setDateError(null);
     }
     return valid;
-  }, [newTripEndDate, newTripStartDate, newTripTitle, selectedNewTripCountry]);
+  }, [newTripEndDate, newTripStartDate, newTripTitle, selectedNewTripCountry, t]);
 
   const selectCountry = (country: AddressCountry) => {
     setNewTripCountryCode(country.iso2);
@@ -231,7 +233,7 @@ export function TravelPhotoUploadModal({
       setHasFailures(false);
       setOverallPercent(0);
       setStep("progress");
-      setStatusMessage("Preparing upload...");
+      setStatusMessage(t("travel_upload_preparing", "Preparing upload..."));
 
       // 1. Automatic Trip Creation if needed
       let targetTripId: string | null =
@@ -240,7 +242,7 @@ export function TravelPhotoUploadModal({
           : sessionCreatedTripId;
 
       if (!targetTripId && !replaceTargetPhoto) {
-        setStatusMessage("Creating new trip...");
+        setStatusMessage(t("travel_upload_creating_trip", "Creating new trip..."));
         try {
           const tripRes = await fetch("/api/v1/travel-media/trips", {
             method: "POST",
@@ -254,7 +256,7 @@ export function TravelPhotoUploadModal({
           });
           const tripData = await tripRes.json();
           if (!tripRes.ok) {
-            throw new Error(tripData.error || "Failed to create trip");
+            throw new Error(tripData.error || t("travel_trip_create_failed", "Failed to create trip"));
           }
           const createdTrip: TravelTripDTO = tripData.trip;
           targetTripId = createdTrip.id;
@@ -264,7 +266,7 @@ export function TravelPhotoUploadModal({
         } catch (err: unknown) {
           isUploadingRef.current = false;
           setStep("preview");
-          const msg = err instanceof Error ? err.message : "Failed to create trip";
+          const msg = err instanceof Error ? err.message : t("travel_trip_create_failed", "Failed to create trip");
           setTripTitleError(msg);
           toast.error(msg);
           return;
@@ -300,7 +302,11 @@ export function TravelPhotoUploadModal({
           ),
         );
         setStatusMessage(
-          `Uploading photo ${i + 1} of ${candidateItems.length}...`,
+          t(
+            "travel_upload_photo_progress",
+            { current: i + 1, total: candidateItems.length },
+            `Uploading photo ${i + 1} of ${candidateItems.length}...`,
+          ),
         );
 
         try {
@@ -342,13 +348,13 @@ export function TravelPhotoUploadModal({
                     if (res.photo) {
                       resolve(res.photo);
                     } else {
-                      reject(new Error("Upload response missing photo data"));
+                      reject(new Error(t("travel_upload_missing_photo_data", "Upload response missing photo data")));
                     }
                   } catch {
-                    reject(new Error("Invalid server response"));
+                    reject(new Error(t("travel_upload_invalid_response", "Invalid server response")));
                   }
                 } else {
-                  let errMsg = "Upload failed";
+                  let errMsg = t("travel_upload_failed", "Upload failed");
                   try {
                     const errJson = JSON.parse(xhr.responseText);
                     if (errJson.error) errMsg = errJson.error;
@@ -359,12 +365,12 @@ export function TravelPhotoUploadModal({
 
               xhr.onerror = () => {
                 activeXhrRef.current = null;
-                reject(new Error("Network error during file upload"));
+                reject(new Error(t("travel_upload_network_error", "Network error during file upload")));
               };
 
               xhr.onabort = () => {
                 activeXhrRef.current = null;
-                reject(new Error("Upload cancelled by user"));
+                reject(new Error(t("travel_upload_cancelled", "Upload cancelled by user")));
               };
 
               const formData = new FormData();
@@ -414,7 +420,7 @@ export function TravelPhotoUploadModal({
           if (isAbortedRef.current) break;
           failureCount++;
           const message =
-            err instanceof Error ? err.message : "Upload error";
+            err instanceof Error ? err.message : t("travel_upload_error", "Upload error");
           setItems((prev) =>
             prev.map((it) =>
               it.id === item.id
@@ -436,17 +442,17 @@ export function TravelPhotoUploadModal({
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({ coverPhotoId: selectedCover.id }),
             });
-            if (!coverResponse.ok) throw new Error("Could not set the cover photo");
+            if (!coverResponse.ok) throw new Error(t("travel_upload_cover_set_error", "Could not set the cover photo"));
           } catch {
-            toast.error("Photos were saved, but the selected cover photo could not be set.");
+            toast.error(t("travel_upload_cover_set_failed_toast", "Photos were saved, but the selected cover photo could not be set."));
           }
         }
         setOverallPercent(100);
-        setStatusMessage("Photos saved successfully!");
+        setStatusMessage(t("travel_upload_saved_status", "Photos saved successfully!"));
         toast.success(
           replaceTargetPhoto
-            ? "Photo replaced successfully!"
-            : "Travel photos uploaded successfully!",
+            ? t("travel_upload_replaced_toast", "Photo replaced successfully!")
+            : t("travel_upload_success_toast", "Travel photos uploaded successfully!"),
         );
         setTimeout(() => {
           onSuccess(completedPhotos);
@@ -455,7 +461,7 @@ export function TravelPhotoUploadModal({
       } else {
         setHasFailures(true);
         setStatusMessage(
-          "Some uploads failed. You can retry failed files below.",
+          t("travel_upload_some_failed", "Some uploads failed. You can retry failed files below."),
         );
       }
     },
@@ -471,6 +477,7 @@ export function TravelPhotoUploadModal({
       validateNewTripDetails,
       onSuccess,
       onClose,
+      t,
     ],
   );
 
@@ -490,17 +497,17 @@ export function TravelPhotoUploadModal({
       const ext = file.name.slice(file.name.lastIndexOf(".")).toLowerCase();
       if (!validExtensions.includes(ext)) {
         toast.error(
-          `"${file.name}" is not supported. Use JPG, PNG, WebP, or AVIF.`,
+          t("travel_upload_unsupported_file", { name: file.name }, `"${file.name}" is not supported. Use JPG, PNG, WebP, or AVIF.`),
         );
         continue;
       }
       if (file.size > maxSizeBytes) {
-        toast.error(`"${file.name}" exceeds the 10 MB limit.`);
+        toast.error(t("travel_upload_file_too_large", { name: file.name }, `"${file.name}" exceeds the 10 MB limit.`));
         continue;
       }
       const fingerprint = `${file.name}:${file.size}:${file.lastModified}`;
       if (knownFiles.has(fingerprint)) {
-        toast.info(`"${file.name}" has already been selected.`);
+        toast.info(t("travel_upload_file_duplicate", { name: file.name }, `"${file.name}" has already been selected.`));
         continue;
       }
       knownFiles.add(fingerprint);
@@ -516,8 +523,8 @@ export function TravelPhotoUploadModal({
     if (remainingSlots <= 0) {
       toast.error(
         replaceTargetPhoto
-          ? "You can only select 1 photo to replace."
-          : `Trip capacity reached. Maximum ${MAX_PHOTOS_PER_TRIP} photos per trip.`,
+          ? t("travel_upload_replace_limit", "You can only select 1 photo to replace.")
+          : t("travel_upload_capacity_reached", { max: MAX_PHOTOS_PER_TRIP }, `Trip capacity reached. Maximum ${MAX_PHOTOS_PER_TRIP} photos per trip.`),
       );
       return;
     }
@@ -525,7 +532,7 @@ export function TravelPhotoUploadModal({
     const filesToAdd = validFiles.slice(0, remainingSlots);
     if (validFiles.length > remainingSlots) {
       toast.info(
-        `Added ${remainingSlots} photos (capacity limit is ${MAX_PHOTOS_PER_TRIP} photos per trip).`,
+        t("travel_upload_added_limit_info", { count: remainingSlots, max: MAX_PHOTOS_PER_TRIP }, `Added ${remainingSlots} photos (capacity limit is ${MAX_PHOTOS_PER_TRIP} photos per trip).`),
       );
     }
 
@@ -591,7 +598,11 @@ export function TravelPhotoUploadModal({
   const handlePublish = () => {
     if (!items.length) return;
     if (selectedTrip && items.length > allowedSlots) {
-      toast.error(`This trip has room for ${allowedSlots} more photo${allowedSlots === 1 ? "" : "s"}.`);
+      toast.error(
+        allowedSlots === 1
+          ? t("travel_upload_trip_room_one", { count: allowedSlots }, `This trip has room for ${allowedSlots} more photo.`)
+          : t("travel_upload_trip_room_many", { count: allowedSlots }, `This trip has room for ${allowedSlots} more photos.`),
+      );
       return;
     }
     const isNewTrip = !selectedTripId || selectedTripId === "__NEW__";
@@ -618,7 +629,7 @@ export function TravelPhotoUploadModal({
         <button
           type="button"
           onClick={requestClose}
-          aria-label="Close upload modal"
+          aria-label={t("travel_upload_close_aria", "Close upload modal")}
           disabled={step === "progress" && !hasFailures}
           className="absolute top-5 right-5 size-9 rounded-full bg-zinc-100 text-zinc-600 flex items-center justify-center transition-colors z-10 hover:bg-zinc-200 disabled:cursor-not-allowed disabled:opacity-50"
         >
@@ -627,12 +638,12 @@ export function TravelPhotoUploadModal({
 
         {/* Modal Heading */}
         <div className="border-b border-zinc-100 px-5 pb-5 pt-6 sm:px-8">
-          <p className="text-[11px] font-medium uppercase tracking-[0.18em] text-amber-700">Travel diary</p>
-          <h2 className="mt-1 text-xl sm:text-2xl font-medium text-zinc-900 tracking-tight">Share Your Travel Moments</h2>
+          <p className="text-[11px] font-medium uppercase tracking-[0.18em] text-amber-700">{t("travel_diary_kicker", "Travel diary")}</p>
+          <h2 className="mt-1 text-xl sm:text-2xl font-medium text-zinc-900 tracking-tight">{t("travel_upload_modal_title", "Share Your Travel Moments")}</h2>
           <p className="text-xs sm:text-sm text-zinc-500 mt-1 pr-9">
             {replaceTargetPhoto
-              ? `Replacing a photo in “${replaceTargetPhoto.tripTitle || "Travel Trip"}”.`
-              : "Add up to 5 photos to capture your favorite memories."}
+              ? t("travel_upload_replacing_in_trip", { tripTitle: replaceTargetPhoto.tripTitle || t("travel_trip_fallback_title", "Travel Trip") }, `Replacing a photo in “${replaceTargetPhoto.tripTitle || "Travel Trip"}”.`)
+              : t("travel_upload_modal_subtitle", "Add up to 5 photos to capture your favorite memories.")}
           </p>
         </div>
 
@@ -641,12 +652,12 @@ export function TravelPhotoUploadModal({
           <div className="mx-5 mt-5 rounded-2xl border border-zinc-200 bg-zinc-50/70 p-4 sm:mx-8">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-2">
               <p className="text-xs font-medium text-zinc-700">
-                Trip association
+                {t("travel_upload_trip_association", "Trip association")}
               </p>
               <span className="text-[11px] font-medium text-amber-700 bg-amber-100/80 px-2 py-0.5 rounded-full">
                 {selectedTrip
-                  ? `${selectedTrip.photoCount}/5 photos used (${allowedSlots} slots left)`
-                  : "New trip: 5 slots available"}
+                  ? t("travel_upload_trip_slots_used", { used: selectedTrip.photoCount, left: allowedSlots }, `${selectedTrip.photoCount}/5 photos used (${allowedSlots} slots left)`)
+                  : t("travel_upload_new_trip_slots", "New trip: 5 slots available")}
               </span>
             </div>
 
@@ -654,15 +665,15 @@ export function TravelPhotoUploadModal({
               {/* Trip selector dropdown */}
               <details className="group relative max-w-sm">
                 <summary id="tripSelect" className="flex cursor-pointer list-none items-center justify-between rounded-xl border border-zinc-300 bg-white px-3 py-2.5 text-xs font-medium text-zinc-800 shadow-sm outline-none transition hover:border-zinc-400 focus-visible:ring-2 focus-visible:ring-amber-400 sm:text-sm">
-                  <span className="truncate">{selectedTrip ? `${selectedTrip.title} · ${selectedTrip.photoCount}/${MAX_PHOTOS_PER_TRIP} photos` : "Create New Trip"}</span>
+                  <span className="truncate">{selectedTrip ? t("travel_upload_trip_summary", { title: selectedTrip.title, count: selectedTrip.photoCount, max: MAX_PHOTOS_PER_TRIP }, `${selectedTrip.title} · ${selectedTrip.photoCount}/${MAX_PHOTOS_PER_TRIP} photos`) : t("travel_upload_create_new_trip", "Create New Trip")}</span>
                   <span aria-hidden="true" className="ml-3 text-zinc-400 transition group-open:rotate-180">⌄</span>
                 </summary>
-                <div role="listbox" aria-label="Trip association" className="absolute z-30 mt-2 max-h-60 w-full overflow-y-auto rounded-2xl border border-zinc-200 bg-white p-1.5 shadow-xl">
-                  <button type="button" role="option" aria-selected={selectedTripId === "__NEW__"} onClick={(event) => { setSelectedTripId("__NEW__"); setTripTitleError(null); setCountryError(null); event.currentTarget.closest("details")?.removeAttribute("open"); }} className={`flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-left text-xs sm:text-sm ${selectedTripId === "__NEW__" ? "bg-amber-50 text-zinc-950" : "hover:bg-zinc-50"}`}><span><span className="block font-medium">Create New Trip</span><span className="text-[11px] text-zinc-500">Start a new travel album</span></span><span aria-hidden="true">＋</span></button>
+                <div role="listbox" aria-label={t("travel_upload_trip_association", "Trip association")} className="absolute z-30 mt-2 max-h-60 w-full overflow-y-auto rounded-2xl border border-zinc-200 bg-white p-1.5 shadow-xl">
+                  <button type="button" role="option" aria-selected={selectedTripId === "__NEW__"} onClick={(event) => { setSelectedTripId("__NEW__"); setTripTitleError(null); setCountryError(null); event.currentTarget.closest("details")?.removeAttribute("open"); }} className={`flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-left text-xs sm:text-sm ${selectedTripId === "__NEW__" ? "bg-amber-50 text-zinc-950" : "hover:bg-zinc-50"}`}><span><span className="block font-medium">{t("travel_upload_create_new_trip", "Create New Trip")}</span><span className="text-[11px] text-zinc-500">{t("travel_upload_start_new_album", "Start a new travel album")}</span></span><span aria-hidden="true">＋</span></button>
                   {trips.map((trip) => {
                     const full = trip.remainingCapacity <= 0;
                     const when = trip.startDate ? ` · ${new Date(trip.startDate).toLocaleDateString(undefined, { month: "short", year: "numeric" })}` : "";
-                    return <button key={trip.id} type="button" role="option" aria-selected={selectedTripId === trip.id} disabled={full && selectedTripId !== trip.id} onClick={(event) => { setSelectedTripId(trip.id); setTripTitleError(null); setCountryError(null); event.currentTarget.closest("details")?.removeAttribute("open"); }} className={`flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-left text-xs sm:text-sm ${selectedTripId === trip.id ? "bg-amber-50 text-zinc-950" : "hover:bg-zinc-50"} disabled:cursor-not-allowed disabled:opacity-50`}><span className="min-w-0"><span className="block truncate font-medium">{trip.title}</span><span className="block truncate text-[11px] text-zinc-500">{trip.destination?.countryName || "No country"}{when} · {trip.photoCount}/{MAX_PHOTOS_PER_TRIP} photos</span></span><span className={`shrink-0 text-[11px] font-medium ${full ? "text-rose-600" : "text-amber-700"}`}>{full ? "Full" : `${trip.remainingCapacity} left`}</span></button>;
+                    return <button key={trip.id} type="button" role="option" aria-selected={selectedTripId === trip.id} disabled={full && selectedTripId !== trip.id} onClick={(event) => { setSelectedTripId(trip.id); setTripTitleError(null); setCountryError(null); event.currentTarget.closest("details")?.removeAttribute("open"); }} className={`flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-left text-xs sm:text-sm ${selectedTripId === trip.id ? "bg-amber-50 text-zinc-950" : "hover:bg-zinc-50"} disabled:cursor-not-allowed disabled:opacity-50`}><span className="min-w-0"><span className="block truncate font-medium">{trip.title}</span><span className="block truncate text-[11px] text-zinc-500">{t("travel_upload_trip_option_meta", { country: trip.destination?.countryName || t("travel_upload_no_country", "No country"), when, count: trip.photoCount, max: MAX_PHOTOS_PER_TRIP }, `${trip.destination?.countryName || "No country"}${when} · ${trip.photoCount}/${MAX_PHOTOS_PER_TRIP} photos`)}</span></span><span className={`shrink-0 text-[11px] font-medium ${full ? "text-rose-600" : "text-amber-700"}`}>{full ? t("travel_upload_trip_full_badge", "Full") : t("travel_upload_trip_left_badge", { count: trip.remainingCapacity }, `${trip.remainingCapacity} left`)}</span></button>;
                   })}
                 </div>
               </details>
@@ -671,11 +682,11 @@ export function TravelPhotoUploadModal({
               {selectedTripId === "__NEW__" ? (
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div className="sm:col-span-2">
-                    <label htmlFor="newTripTitle" className="mb-1 block text-xs font-medium text-zinc-700">Trip name <span aria-hidden="true">*</span></label>
+                    <label htmlFor="newTripTitle" className="mb-1 block text-xs font-medium text-zinc-700">{t("travel_upload_trip_name_label", "Trip name")} <span aria-hidden="true">*</span></label>
                     <input
                       id="newTripTitle"
                       type="text"
-                      placeholder="Trip name (required)"
+                      placeholder={t("travel_upload_trip_name_ph", "Trip name (required)")}
                       value={newTripTitle}
                       onChange={(e) => {
                         setNewTripTitle(e.target.value);
@@ -699,7 +710,7 @@ export function TravelPhotoUploadModal({
                   </div>
 
                   <div ref={countryPickerRef} className="relative">
-                    <label htmlFor="newTripCountry" className="mb-1 block text-xs font-medium text-zinc-700">Country <span aria-hidden="true">*</span></label>
+                    <label htmlFor="newTripCountry" className="mb-1 block text-xs font-medium text-zinc-700">{t("host_location_field_country", "Country")} <span aria-hidden="true">*</span></label>
                     <input
                       id="newTripCountry"
                       type="text"
@@ -709,7 +720,7 @@ export function TravelPhotoUploadModal({
                       aria-expanded={isCountryPickerOpen}
                       aria-activedescendant={isCountryPickerOpen ? `trip-country-option-${countryHighlightIndex}` : undefined}
                       aria-invalid={Boolean(countryError)}
-                      placeholder="Search for a country"
+                      placeholder={t("travel_upload_search_country_ph", "Search for a country")}
                       value={isCountryPickerOpen ? countrySearch : (selectedNewTripCountry ? `${countryFlag(selectedNewTripCountry.iso2)} ${selectedNewTripCountry.name}` : "")}
                       onFocus={() => { setIsCountryPickerOpen(true); setCountrySearch(""); setCountryHighlightIndex(0); }}
                       onChange={(e) => { setCountrySearch(e.target.value); setIsCountryPickerOpen(true); setCountryHighlightIndex(0); if (newTripCountryCode) setNewTripCountryCode(""); }}
@@ -722,12 +733,12 @@ export function TravelPhotoUploadModal({
                       className={`w-full rounded-xl border bg-white px-3 py-2 text-xs text-zinc-800 outline-none transition focus:ring-2 sm:text-sm ${countryError ? "border-red-400 ring-1 ring-red-400 focus:ring-red-400" : "border-zinc-300 focus:ring-amber-400"}`}
                     />
                     {isCountryPickerOpen && (
-                      <div id="trip-country-options" role="listbox" aria-label="Country options" className="absolute z-30 mt-1 max-h-52 w-full overflow-y-auto rounded-xl border border-zinc-200 bg-white p-1 shadow-lg">
+                      <div id="trip-country-options" role="listbox" aria-label={t("travel_upload_country_options_aria", "Country options")} className="absolute z-30 mt-1 max-h-52 w-full overflow-y-auto rounded-xl border border-zinc-200 bg-white p-1 shadow-lg">
                         {matchingCountries.length ? matchingCountries.map((country, index) => (
                           <button key={country.iso2} id={`trip-country-option-${index}`} type="button" role="option" aria-selected={country.iso2 === newTripCountryCode} onMouseDown={(event) => event.preventDefault()} onClick={() => selectCountry(country)} className={`flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs text-zinc-700 sm:text-sm ${index === countryHighlightIndex ? "bg-amber-50 text-zinc-950" : "hover:bg-zinc-50"}`}>
                             <span aria-hidden="true">{countryFlag(country.iso2)}</span>{country.name}
                           </button>
-                        )) : <p className="px-2.5 py-3 text-xs text-zinc-500">No countries match your search.</p>}
+                        )) : <p className="px-2.5 py-3 text-xs text-zinc-500">{t("travel_upload_no_countries_match", "No countries match your search.")}</p>}
                       </div>
                     )}
                     {countryError && <p className="mt-1 text-[11px] font-medium text-red-600">{countryError}</p>}
@@ -735,22 +746,22 @@ export function TravelPhotoUploadModal({
 
                   <div className="grid grid-cols-2 gap-2 sm:col-span-2">
                     <div>
-                    <label htmlFor="newTripStartDate" className="mb-1 block text-xs font-medium text-zinc-700">Start date</label>
+                    <label htmlFor="newTripStartDate" className="mb-1 block text-xs font-medium text-zinc-700">{t("travel_upload_start_date_label", "Start date")}</label>
                     <input
                       type="date"
                       id="newTripStartDate"
-                      aria-label="Trip start date"
+                      aria-label={t("travel_upload_trip_start_date_aria", "Trip start date")}
                       value={newTripStartDate}
                       onChange={(e) => { setNewTripStartDate(e.target.value); setDateError(null); }}
                       className="w-full min-w-0 rounded-xl border border-zinc-300 bg-white px-3 py-2 text-xs text-zinc-800 focus:outline-none focus:ring-2 focus:ring-amber-400"
                     />
                     </div>
                     <div>
-                    <label htmlFor="newTripEndDate" className="mb-1 block text-xs font-medium text-zinc-700">End date</label>
+                    <label htmlFor="newTripEndDate" className="mb-1 block text-xs font-medium text-zinc-700">{t("travel_upload_end_date_label", "End date")}</label>
                     <input
                       type="date"
                       id="newTripEndDate"
-                      aria-label="Trip end date"
+                      aria-label={t("travel_upload_trip_end_date_aria", "Trip end date")}
                       value={newTripEndDate}
                       onChange={(e) => { setNewTripEndDate(e.target.value); setDateError(null); }}
                       className="w-full min-w-0 rounded-xl border border-zinc-300 bg-white px-3 py-2 text-xs text-zinc-800 focus:outline-none focus:ring-2 focus:ring-amber-400"
@@ -766,8 +777,10 @@ export function TravelPhotoUploadModal({
                   </span>
                   <span className="text-[11px] text-zinc-500 mt-0.5">
                     {allowedSlots > 0
-                      ? `${allowedSlots} photo slot${allowedSlots === 1 ? "" : "s"} available for this trip`
-                      : "Trip is full (5/5 photos). Select another trip or create a new one."}
+                      ? allowedSlots === 1
+                        ? t("travel_upload_slot_available_one", { count: allowedSlots }, `${allowedSlots} photo slot available for this trip`)
+                        : t("travel_upload_slots_available_many", { count: allowedSlots }, `${allowedSlots} photo slots available for this trip`)
+                      : t("travel_upload_trip_full_desc", "Trip is full (5/5 photos). Select another trip or create a new one.")}
                   </span>
                 </div>
               )}
@@ -824,13 +837,15 @@ export function TravelPhotoUploadModal({
                 </svg>
               </div>
 
-              <span className="text-sm sm:text-base font-medium text-zinc-800">Drag photos here</span>
+              <span className="text-sm sm:text-base font-medium text-zinc-800">{t("travel_upload_drag_photos", "Drag photos here")}</span>
               <span className="text-xs text-zinc-500 mt-1">
-                Or choose from your device
+                {t("travel_upload_or_choose_device", "Or choose from your device")}
               </span>
-              <button type="button" onClick={(event) => { event.stopPropagation(); fileInputRef.current?.click(); }} className="mt-4 rounded-full bg-zinc-900 px-5 py-2.5 text-sm font-medium text-white transition hover:bg-black">Select Photos</button>
+              <button type="button" onClick={(event) => { event.stopPropagation(); fileInputRef.current?.click(); }} className="mt-4 rounded-full bg-zinc-900 px-5 py-2.5 text-sm font-medium text-white transition hover:bg-black">{t("travel_upload_select_photos_btn", "Select Photos")}</button>
               <span className="text-[11px] text-zinc-400 mt-3">
-                JPG, PNG, WebP, AVIF up to 10 MB each • {allowedSlots} photo slot{allowedSlots === 1 ? "" : "s"} remaining
+                {allowedSlots === 1
+                  ? t("travel_upload_file_spec_one", { count: allowedSlots }, `JPG, PNG, WebP, AVIF up to 10 MB each • ${allowedSlots} photo slot remaining`)
+                  : t("travel_upload_file_spec_many", { count: allowedSlots }, `JPG, PNG, WebP, AVIF up to 10 MB each • ${allowedSlots} photo slots remaining`)}
               </span>
             </div>
 
@@ -840,7 +855,7 @@ export function TravelPhotoUploadModal({
                 onClick={requestClose}
                 className="w-full sm:w-48 py-2.5 rounded-full border border-zinc-300 text-zinc-700 text-sm font-medium hover:bg-zinc-100 transition cursor-pointer"
               >
-                Cancel
+                {t("host_cancel", "Cancel")}
               </button>
             </div>
           </div>
@@ -854,8 +869,10 @@ export function TravelPhotoUploadModal({
             {activeItem && (
               <div className="relative mx-auto mb-4 aspect-[4/3] max-w-xl overflow-hidden rounded-3xl bg-zinc-100 shadow-sm">
                 <Image src={activeItem.previewUrl} alt={activeItem.file.name} fill className="object-cover" sizes="(max-width: 640px) 100vw, 560px" />
-                <span className="absolute left-3 top-3 rounded-full bg-black/55 px-3 py-1 text-xs font-medium text-white backdrop-blur-sm">{items.findIndex((item) => item.id === activeItem.id) + 1} of {items.length}</span>
-                {coverItemId === activeItem.id && <span className="absolute bottom-3 left-3 rounded-full bg-amber-300 px-3 py-1 text-xs font-medium text-zinc-900">Cover photo</span>}
+                <span className="absolute left-3 top-3 rounded-full bg-black/55 px-3 py-1 text-xs font-medium text-white backdrop-blur-sm">
+                  {t("travel_upload_index_of", { index: items.findIndex((item) => item.id === activeItem.id) + 1, total: items.length }, `${items.findIndex((item) => item.id === activeItem.id) + 1} of ${items.length}`)}
+                </span>
+                {coverItemId === activeItem.id && <span className="absolute bottom-3 left-3 rounded-full bg-amber-300 px-3 py-1 text-xs font-medium text-zinc-900">{t("travel_upload_cover_photo_badge", "Cover photo")}</span>}
               </div>
             )}
             <div className="grid grid-cols-3 gap-2.5 sm:gap-4 mb-3 max-w-sm mx-auto">
@@ -922,12 +939,14 @@ export function TravelPhotoUploadModal({
                   onClick={() => fileInputRef.current?.click()}
                   className="inline-flex items-center gap-2 text-xs font-medium text-zinc-700 hover:text-zinc-950 transition cursor-pointer py-1.5 px-4 rounded-full border border-dashed border-zinc-300 hover:border-zinc-400"
                 >
-                  + Add another photo ({allowedSlots - items.length} slots remaining)
+                  {t("travel_upload_add_another", { count: allowedSlots - items.length }, `+ Add another photo (${allowedSlots - items.length} slots remaining)`)}
                 </button>
               </div>
             )}
 
-            <p className="mb-4 text-center text-xs font-medium text-zinc-600">{items.length}/{replaceTargetPhoto ? 1 : MAX_PHOTOS_PER_TRIP} Photos selected</p>
+            <p className="mb-4 text-center text-xs font-medium text-zinc-600">
+              {t("travel_upload_selected_ratio", { count: items.length, max: replaceTargetPhoto ? 1 : MAX_PHOTOS_PER_TRIP }, `${items.length}/${replaceTargetPhoto ? 1 : MAX_PHOTOS_PER_TRIP} Photos selected`)}
+            </p>
 
             <div className="flex flex-col sm:flex-row items-center justify-center gap-3 mt-6">
               <button
@@ -935,9 +954,9 @@ export function TravelPhotoUploadModal({
                 onClick={() => setStep("curate")}
                 className="w-full sm:w-auto px-6 py-2.5 rounded-full border border-zinc-300 text-zinc-700 text-sm font-medium hover:bg-zinc-100 transition cursor-pointer"
               >
-                Add Captions & Location →
+                {t("travel_upload_add_captions_btn", "Add Captions & Location →")}
               </button>
-              <p className="text-center text-xs text-zinc-500">Add optional details, choose a cover, then share when you&apos;re ready.</p>
+              <p className="text-center text-xs text-zinc-500">{t("travel_upload_curate_hint", "Add optional details, choose a cover, then share when you're ready.")}</p>
             </div>
           </div>
         )}
@@ -967,7 +986,7 @@ export function TravelPhotoUploadModal({
                   <div className="flex-1 space-y-2">
                     <input
                       type="text"
-                      placeholder="Add location (e.g. Rome, Italy)"
+                      placeholder={t("travel_upload_location_ph", "Add location (e.g. Rome, Italy)")}
                       value={item.location}
                       onChange={(e) => {
                         const val = e.target.value;
@@ -981,7 +1000,7 @@ export function TravelPhotoUploadModal({
                     />
 
                     <textarea
-                      placeholder="Add a caption..."
+                      placeholder={t("travel_upload_caption_ph", "Add a caption...")}
                       rows={2}
                       maxLength={300}
                       value={item.caption}
@@ -1021,7 +1040,7 @@ export function TravelPhotoUploadModal({
                       onClick={() => setCoverItemId(item.id)}
                       className={`inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-medium transition cursor-pointer ${coverItemId === item.id ? "border-amber-400 bg-amber-100 text-amber-900" : "border-zinc-300 bg-white hover:bg-zinc-100 text-zinc-700"}`}
                     >
-                      {coverItemId === item.id ? "Cover photo" : "Set as cover"}
+                      {coverItemId === item.id ? t("travel_upload_cover_photo_badge", "Cover photo") : t("travel_upload_set_as_cover", "Set as cover")}
                     </button>
                     <button
                       type="button"
@@ -1041,7 +1060,7 @@ export function TravelPhotoUploadModal({
                           strokeLinejoin="round"
                         />
                       </svg>
-                      Remove Image
+                      {t("travel_upload_remove_image", "Remove Image")}
                     </button>
                   </div>
                 </div>
@@ -1056,15 +1075,14 @@ export function TravelPhotoUploadModal({
                   onClick={() => fileInputRef.current?.click()}
                   className="inline-flex items-center gap-2 text-xs font-medium text-zinc-700 hover:text-zinc-950 transition cursor-pointer py-1.5 px-4 rounded-full border border-dashed border-zinc-300 hover:border-zinc-400"
                 >
-                  + Add another photo ({allowedSlots - items.length} slots
-                  remaining)
+                  {t("travel_upload_add_another", { count: allowedSlots - items.length }, `+ Add another photo (${allowedSlots - items.length} slots remaining)`)}
                 </button>
               </div>
             )}
 
             <div className="sticky bottom-0 flex items-center justify-between gap-3 mt-6 -mx-5 border-t border-zinc-100 bg-white/95 px-5 pt-4 pb-1 backdrop-blur sm:-mx-8 sm:px-8">
-              <button type="button" onClick={() => setStep("preview")} className="px-4 py-2.5 rounded-full border border-zinc-300 text-zinc-700 text-sm font-medium hover:bg-zinc-100 transition cursor-pointer">Back</button>
-              <button type="button" onClick={handlePublish} disabled={Boolean(selectedTrip && allowedSlots === 0)} className="px-5 py-2.5 rounded-full bg-zinc-900 text-white text-sm font-medium transition hover:bg-black disabled:cursor-not-allowed disabled:opacity-45">{replaceTargetPhoto ? "Replace photo" : selectedTripId === "__NEW__" ? "Create trip & share" : "Share photos"}</button>
+              <button type="button" onClick={() => setStep("preview")} className="px-4 py-2.5 rounded-full border border-zinc-300 text-zinc-700 text-sm font-medium hover:bg-zinc-100 transition cursor-pointer">{t("travel_upload_back_btn", "Back")}</button>
+              <button type="button" onClick={handlePublish} disabled={Boolean(selectedTrip && allowedSlots === 0)} className="px-5 py-2.5 rounded-full bg-zinc-900 text-white text-sm font-medium transition hover:bg-black disabled:cursor-not-allowed disabled:opacity-45">{replaceTargetPhoto ? t("travel_upload_replace_submit_btn", "Replace photo") : selectedTripId === "__NEW__" ? t("travel_upload_create_and_share_btn", "Create trip & share") : t("travel_upload_share_photos_btn", "Share photos")}</button>
             </div>
           </div>
         )}
@@ -1153,26 +1171,26 @@ export function TravelPhotoUploadModal({
                     onClick={() => setStep("curate")}
                     className="px-5 py-2 rounded-full border border-zinc-300 text-zinc-700 text-sm font-medium hover:bg-zinc-100 transition cursor-pointer"
                   >
-                    Edit Selections
+                    {t("travel_upload_edit_selections_btn", "Edit Selections")}
                   </button>
                   <button
                     type="button"
                     onClick={handleRetryFailed}
                     className="px-6 py-2 rounded-full bg-zinc-900 hover:bg-black text-white text-sm font-medium transition cursor-pointer shadow-md"
                   >
-                    Retry Failed
+                    {t("travel_upload_retry_failed_btn", "Retry Failed")}
                   </button>
                 </>
-              ) : <p className="text-xs text-zinc-500">Please keep this window open while your photos are saved.</p>}
+              ) : <p className="text-xs text-zinc-500">{t("travel_upload_keep_open_hint", "Please keep this window open while your photos are saved.")}</p>}
             </div>
           </div>
         )}
         {isDiscardConfirmOpen && (
           <div className="absolute inset-0 z-20 flex items-center justify-center bg-zinc-950/35 p-5 backdrop-blur-[1px]">
             <div role="dialog" aria-modal="true" aria-labelledby="discard-upload-title" className="w-full max-w-sm rounded-2xl bg-white p-5 shadow-2xl">
-              <h3 id="discard-upload-title" className="text-base font-medium text-zinc-900">Discard selected photos?</h3>
-              <p className="mt-2 text-sm leading-5 text-zinc-500">Your selected photos and unsaved trip details will be lost.</p>
-              <div className="mt-5 flex justify-end gap-3"><button type="button" onClick={() => setIsDiscardConfirmOpen(false)} className="rounded-full px-4 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-100">Keep editing</button><button type="button" onClick={onClose} className="rounded-full bg-rose-600 px-4 py-2 text-sm font-medium text-white hover:bg-rose-700">Discard</button></div>
+              <h3 id="discard-upload-title" className="text-base font-medium text-zinc-900">{t("travel_upload_discard_title", "Discard selected photos?")}</h3>
+              <p className="mt-2 text-sm leading-5 text-zinc-500">{t("travel_upload_discard_desc", "Your selected photos and unsaved trip details will be lost.")}</p>
+              <div className="mt-5 flex justify-end gap-3"><button type="button" onClick={() => setIsDiscardConfirmOpen(false)} className="rounded-full px-4 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-100">{t("travel_upload_keep_editing_btn", "Keep editing")}</button><button type="button" onClick={onClose} className="rounded-full bg-rose-600 px-4 py-2 text-sm font-medium text-white hover:bg-rose-700">{t("travel_upload_discard_btn", "Discard")}</button></div>
             </div>
           </div>
         )}

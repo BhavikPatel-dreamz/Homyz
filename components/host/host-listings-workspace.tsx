@@ -61,7 +61,6 @@ function isOptimizableImage(src: string): boolean {
       host === "images.unsplash.com" ||
       host.endsWith(".amazonaws.com") ||
       host.endsWith(".cloudfront.net") ||
-      host === "media.homyz.co" ||
       host === "homyz.co" ||
       host.endsWith(".dynamicdreamz.net")
     );
@@ -856,7 +855,7 @@ export function HostListingsWorkspace({
                     type="button"
                     onClick={handleCancelSearch}
                     className="absolute inset-y-0 right-3 flex items-center text-zinc-400 hover:text-zinc-600"
-                    title="Clear search"
+                    title={t("dashboard_search_clear", "Clear search")}
                   >
                     ✕
                   </button>
@@ -1047,7 +1046,7 @@ export function HostListingsWorkspace({
                     >
                       <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5" />
                     </svg>
-                    <span>Previous</span>
+                    <span>{t("common_previous", "Previous")}</span>
                   </button>
                   <span className="text-sm font-medium text-[#1f1f1f]">
                     {t("host_listings_page_info", { page, totalPages: Math.max(1, totalPages) }, `Page ${page} of ${Math.max(1, totalPages)}`)}
@@ -1063,7 +1062,7 @@ export function HostListingsWorkspace({
                     disabled={page >= totalPages || loading}
                     className="group inline-flex min-h-10 items-center justify-center gap-2 rounded-full border border-zinc-300 bg-white px-5 text-sm font-medium text-[#1F1F1F] shadow-2xs transition-all duration-200 hover:border-[#1F1F1F] hover:bg-[#1F1F1F] hover:text-white disabled:hover:border-zinc-300 disabled:hover:bg-white disabled:hover:text-[#1F1F1F] active:scale-95 disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:border-white dark:hover:bg-white dark:hover:text-[#1F1F1F]"
                   >
-                    <span>Next</span>
+                    <span>{t("common_next", "Next")}</span>
                     <svg
                       className="size-4 shrink-0 transition-transform duration-200 group-hover:translate-x-0.5"
                       fill="none"
@@ -1250,7 +1249,7 @@ export function HostListingsWorkspace({
                         value={formData.city}
                         onChange={(e) => setFormData({ ...formData, city: e.target.value })}
                         required
-                        placeholder="e.g. Miami"
+                        placeholder={t("host_listings_modal_city_ph", "e.g. Miami")}
                         className="w-full rounded-xl border border-[var(--border)] p-2.5 bg-[var(--surface)] text-muted-foreground outline-none"
                       />
                     </div>
@@ -1260,7 +1259,7 @@ export function HostListingsWorkspace({
                         type="text"
                         value={formData.district}
                         onChange={(e) => setFormData({ ...formData, district: e.target.value })}
-                        placeholder="e.g. Florida"
+                        placeholder={t("host_listings_modal_district_ph", "e.g. Florida")}
                         className="w-full rounded-xl border border-[var(--border)] p-2.5 bg-[var(--surface)] text-muted-foreground outline-none"
                       />
                     </div>
@@ -1270,7 +1269,7 @@ export function HostListingsWorkspace({
                         type="text"
                         value={formData.postalCode}
                         onChange={(e) => setFormData({ ...formData, postalCode: e.target.value })}
-                        placeholder="e.g. 33101"
+                        placeholder={t("host_listings_modal_zip_ph", "e.g. 33101")}
                         className="w-full rounded-xl border border-[var(--border)] p-2.5 bg-[var(--surface)] text-muted-foreground outline-none"
                       />
                     </div>
@@ -1280,7 +1279,7 @@ export function HostListingsWorkspace({
                         type="text"
                         value={formData.country}
                         onChange={(e) => setFormData({ ...formData, country: e.target.value })}
-                        placeholder="e.g. United States"
+                        placeholder={t("host_listings_modal_country_ph", "e.g. United States")}
                         className="w-full rounded-xl border border-[var(--border)] p-2.5 bg-[var(--surface)] text-muted-foreground outline-none"
                       />
                     </div>
@@ -1345,12 +1344,12 @@ export function HostListingsWorkspace({
                     <div>
                       <h4 className="font-medium text-muted-foreground">{t("host_listings_modal_photos", "Property Photos Gallery")}</h4>
                       <p className="text-[11px] text-[var(--muted-foreground)]">
-                        Add high quality image URLs. Minimum 5 photos required for Admin review & approval.
+                        {t("host_listings_modal_photos_hint", "Add high quality image URLs. Minimum 5 photos required for Admin review & approval.")}
                       </p>
                     </div>
                     <span className={`px-2.5 py-1 rounded-full text-xs font-medium ${formData.photos.length >= 5 ? "bg-emerald-50 text-emerald-700 border border-emerald-200" : "bg-amber-50 text-amber-800 border border-amber-300"
                       }`}>
-                      {formData.photos.length} / 5 photos minimum
+                      {t("host_listings_modal_photos_min_count", { count: formData.photos.length }, `${formData.photos.length} / 5 photos minimum`)}
                     </span>
                   </div>
 
@@ -1380,12 +1379,13 @@ export function HostListingsWorkspace({
                                   ...formData,
                                   photos: [...formData.photos, data.url],
                                 });
-                                showToast("Photo uploaded successfully!", "success");
+                                showToast(t("host_listings_photo_uploaded", "Photo uploaded successfully!"), "success");
                               } else {
-                                showToast(data.error || "Failed to upload photo.", "error");
+                                showToast(data.error || t("host_listings_photo_upload_failed", "Failed to upload photo."), "error");
                               }
                             } catch (err: unknown) {
-                              showToast(`Upload failed: ${errorMessage(err, "Please try again.")}`, "error");
+                              const msg = errorMessage(err, t("host_please_try_again", "Please try again."));
+                              showToast(t("host_listings_upload_failed_prefix", { error: msg }, `Upload failed: ${msg}`), "error");
                             }
                             e.target.value = "";
                           }}
@@ -1397,7 +1397,7 @@ export function HostListingsWorkspace({
                           type="url"
                           value={formData.newPhotoUrl}
                           onChange={(e) => setFormData({ ...formData, newPhotoUrl: e.target.value })}
-                          placeholder="Or paste image URL (e.g. https://images.unsplash.com/...)"
+                          placeholder={t("host_listings_paste_url_ph", "Or paste image URL (e.g. https://images.unsplash.com/...)")}
                           className="flex-1 rounded-xl border border-[var(--border)] p-2.5 bg-[var(--surface)] text-muted-foreground outline-none"
                         />
                         <button
@@ -1412,7 +1412,7 @@ export function HostListingsWorkspace({
                           }}
                           className="rounded-xl bg-emerald-600 text-white font-medium px-4 py-2 hover:bg-emerald-700 transition-all shrink-0"
                         >
-                          + Add URL
+                          {t("host_listings_add_url_btn", "+ Add URL")}
                         </button>
                       </div>
                     </div>
@@ -1431,13 +1431,13 @@ export function HostListingsWorkspace({
                               setFormData({ ...formData, photos: updated });
                             }}
                             className="bg-rose-600 text-white rounded-full p-1.5 text-xs font-medium"
-                            title="Remove Photo"
+                            title={t("host_listings_remove_photo_title", "Remove Photo")}
                           >
-                            🗑 Remove
+                            🗑 {t("common_remove", "Remove")}
                           </button>
                         </div>
                         <span className="absolute bottom-1.5 left-1.5 bg-black/70 text-white text-[10px] px-1.5 py-0.5 rounded font-mono">
-                          #{idx + 1} {idx === 0 ? "Cover" : ""}
+                          #{idx + 1} {idx === 0 ? t("host_listings_photo_cover_badge", "Cover") : ""}
                         </span>
                       </div>
                     ))}
@@ -1658,10 +1658,10 @@ export function HostListingsWorkspace({
         <ModalOverlay className="fixed inset-0 z-9999 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs">
           <div className="w-full max-w-md max-h-[90dvh] overflow-y-auto rounded-3xl bg-[var(--surface)] p-6 shadow-2xl space-y-4 border border-[var(--border)] font-sans">
             <h3 className="text-base font-medium text-muted-foreground">
-              Calendar Availability: {selectedListingForCal.title}
+              {t("host_listings_calendar_avail_title", { title: selectedListingForCal.title }, "Calendar Availability: {title}")}
             </h3>
             <p className="text-xs text-[var(--muted-foreground)]">
-              Manage blocked dates when your property is unavailable for booking.
+              {t("host_listings_calendar_avail_desc", "Manage blocked dates when your property is unavailable for booking.")}
             </p>
 
             <form onSubmit={handleSaveAvailability} className="space-y-4 text-xs">
@@ -1686,7 +1686,9 @@ export function HostListingsWorkspace({
               </div>
 
               <div className="space-y-2">
-                <span className="font-medium text-muted-foreground block">Blocked Dates List ({tempBlockedDates.length})</span>
+                <span className="font-medium text-muted-foreground block">
+                  {t("host_listings_blocked_dates_list", { count: tempBlockedDates.length }, "Blocked Dates List ({count})")}
+                </span>
                 <div className="max-h-40 overflow-y-auto space-y-1.5 pr-1">
                   {tempBlockedDates.length === 0 ? (
                     <p className="text-xs text-[var(--muted-foreground)] italic">{t("host_listings_modal_no_dates_blocked", "No dates blocked.")}</p>
@@ -1741,11 +1743,11 @@ export function HostListingsWorkspace({
                 type="button"
                 onClick={() => setShowDeleteModal(false)}
                 className="absolute right-5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full flex items-center justify-center hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
-                aria-label="Close"
+                aria-label={t("common_close", "Close")}
               >
                 <Image
                   src="/images/icons/close-icon.svg"
-                  alt="Close"
+                  alt={t("common_close", "Close")}
                   width={12}
                   height={12}
                   className="size-3 object-contain dark:invert"

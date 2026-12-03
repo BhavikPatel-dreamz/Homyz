@@ -60,7 +60,7 @@ export function PublicHostProfileView({ host, stats, reviews, guestStats, guestR
 
   const isAuthenticated = sessionStatus === "authenticated";
   const canReportHost = isAuthenticated && session?.user?.id !== host.id;
-  const hostName = host.name || (host.isHost ? t("public_host_default_name", "Homyz host") : "Homyz traveler");
+  const hostName = host.name || (host.isHost ? t("public_host_default_name", "Homyz host") : t("public_host_default_traveler_name", "Homyz traveler"));
   const profileData = host.publicProfile || {};
   const hostBio = publicText(profileData, "bio");
   const bioTitle = publicText(profileData, "bioTitle");
@@ -84,24 +84,24 @@ export function PublicHostProfileView({ host, stats, reviews, guestStats, guestR
   const guestsShouldKnow = publicText(prompts, "guestsShouldKnow");
   const perfectGuest = publicText(prompts, "perfectGuest");
   const primaryFacts: ProfileFact[] = [
-    work ? { icon: "work", text: t("public_host_my_work", "My work: {work}").replace("{work}", work) } : null,
-    homeUnique ? { icon: "home", text: `What makes my home special: ${homeUnique}` } : null,
-    uselessSkill ? { icon: "skill", text: `Most useless skill: ${uselessSkill}` } : null,
-    languages.length > 0 ? { icon: "language", text: t("public_host_speaks", "Speaks {languages}").replace("{languages}", languages.join(", ")) } : null,
+    work ? { icon: "work", text: t("public_host_my_work", { work }, `My work: ${work}`) } : null,
+    homeUnique ? { icon: "home", text: t("public_host_home_special", { text: homeUnique }, `What makes my home special: ${homeUnique}`) } : null,
+    uselessSkill ? { icon: "skill", text: t("public_host_useless_skill", { skill: uselessSkill }, `Most useless skill: ${uselessSkill}`) } : null,
+    languages.length > 0 ? { icon: "language", text: t("public_host_speaks", { languages: languages.join(", ") }, `Speaks ${languages.join(", ")}`) } : null,
   ].filter((fact): fact is ProfileFact => fact !== null);
   const additionalDetails = [
-    bioTitle && { label: "About", value: bioTitle },
-    location && { label: "Lives in", value: location },
-    education && { label: "Education", value: education },
-    hobbies && { label: "Interests", value: hobbies },
-    funFact && { label: "Fun fact", value: funFact },
-    pets && { label: "Pets", value: pets },
-    decadeBorn && { label: "Born in", value: decadeBorn },
-    favoriteSong && { label: "Favorite song", value: favoriteSong },
-    obsessedWith && { label: "Currently into", value: obsessedWith },
-    guestsShouldKnow && { label: "Good to know", value: guestsShouldKnow },
-    perfectGuest && { label: "A great guest", value: perfectGuest },
-    interests.length > 0 && { label: "Enjoys", value: interests.join(", ") },
+    bioTitle && { label: t("public_host_detail_about", "About"), value: bioTitle },
+    location && { label: t("public_host_detail_lives_in", "Lives in"), value: location },
+    education && { label: t("public_host_detail_education", "Education"), value: education },
+    hobbies && { label: t("public_host_detail_interests", "Interests"), value: hobbies },
+    funFact && { label: t("public_host_detail_fun_fact", "Fun fact"), value: funFact },
+    pets && { label: t("public_host_detail_pets", "Pets"), value: pets },
+    decadeBorn && { label: t("public_host_detail_born_in", "Born in"), value: decadeBorn },
+    favoriteSong && { label: t("public_host_detail_fav_song", "Favorite song"), value: favoriteSong },
+    obsessedWith && { label: t("public_host_detail_currently_into", "Currently into"), value: obsessedWith },
+    guestsShouldKnow && { label: t("public_host_detail_good_to_know", "Good to know"), value: guestsShouldKnow },
+    perfectGuest && { label: t("public_host_detail_great_guest", "A great guest"), value: perfectGuest },
+    interests.length > 0 && { label: t("public_host_detail_enjoys", "Enjoys"), value: interests.join(", ") },
   ].filter((detail): detail is { label: string; value: string } => Boolean(detail));
   const hasPublicDetails = Boolean(hostBio || primaryFacts.length || additionalDetails.length);
   const shownReviewStats = host.isHost ? stats : guestStats;
@@ -136,14 +136,14 @@ export function PublicHostProfileView({ host, stats, reviews, guestStats, guestR
     <div className="mx-auto w-full max-w-[1262px]">
       <h1 className="sr-only">
         {host.isHost
-          ? t("public_host_profile_sr_title", "{name}’s host profile").replace("{name}", hostName)
-          : `${hostName}'s profile`}
+          ? t("public_host_profile_sr_title", { name: hostName }, `${hostName}’s host profile`)
+          : t("public_host_traveler_sr_title", { name: hostName }, `${hostName}'s profile`)}
       </h1>
 
       {/* Public identity & optional public profile details */}
       <section
         className="grid gap-8 border-b border-zinc-200/80 py-7.5 sm:py-12 md:grid-cols-[376px_minmax(0,1fr)] md:gap-16"
-        aria-label="Profile overview"
+        aria-label={t("public_host_overview_aria", "Profile overview")}
       >
         <PublicHostIdentityCard
           name={hostName}
@@ -152,8 +152,8 @@ export function PublicHostProfileView({ host, stats, reviews, guestStats, guestR
           reviewCount={shownReviewStats.reviewCount}
           averageRating={shownReviewStats.averageRating}
           tenure={formatTenure(host.createdAt)}
-          roleLabel={host.isHost ? "Host" : "Guest"}
-          tenureLabel={host.isHost ? "time hosting" : "on Homyz"}
+          roleLabel={host.isHost ? t("public_host_card_host", "Host") : t("public_host_review_author_guest", "Guest")}
+          tenureLabel={host.isHost ? t("public_host_card_tenure_label", "time hosting") : t("public_host_tenure_on_homyz", "on Homyz")}
         />
         <div className="min-w-0 pt-1">
           {hasPublicDetails && <>
@@ -182,7 +182,7 @@ export function PublicHostProfileView({ host, stats, reviews, guestStats, guestR
               aria-expanded={showAllAbout}
               className="mt-7 inline-flex min-h-12 items-center rounded-xl bg-[#f3f3f3] px-5 text-sm font-medium text-[#1f1f1f] transition-colors hover:bg-zinc-200"
             >
-              {showAllAbout ? "Show less" : "Show all"}
+              {showAllAbout ? t("host_about_show_less", "Show less") : t("host_about_show_all", "Show all")}
             </button>
           )}
           {showAllAbout && additionalDetails.length > 0 && (
@@ -209,9 +209,9 @@ export function PublicHostProfileView({ host, stats, reviews, guestStats, guestR
                   <path d="M5.5 20c.7-3.25 3.18-5 6.5-5s5.8 1.75 6.5 5" strokeLinecap="round" />
                 </svg>
               </span>
-              <h2 className="mt-4 text-lg font-medium text-[#1f1f1f]">Public profile</h2>
+              <h2 className="mt-4 text-lg font-medium text-[#1f1f1f]">{t("public_host_empty_title", "Public profile")}</h2>
               <p className="mt-1 max-w-md text-sm leading-6 text-[#727272]">
-                {hostName} has not added any public profile details yet.
+                {t("public_host_empty_desc", { name: hostName }, `${hostName} has not added any public profile details yet.`)}
               </p>
             </div>
           )}
@@ -302,13 +302,13 @@ export function PublicHostProfileView({ host, stats, reviews, guestStats, guestR
 
       {guestReviews.length > 0 && (
         <section className="border-b border-zinc-200/80 py-8 sm:py-12" aria-labelledby="guest-reviews-heading">
-          <h2 id="guest-reviews-heading" className="text-[20px] font-normal text-[#1f1f1f]">Guest feedback</h2>
+          <h2 id="guest-reviews-heading" className="text-[20px] font-normal text-[#1f1f1f]">{t("public_host_guest_feedback_heading", "Guest feedback")}</h2>
           <div className="mt-8 grid gap-6 sm:grid-cols-2 xl:grid-cols-3">
             {guestReviews.map((review) => (
               <article key={review.id} className="rounded-2xl border border-zinc-200 p-5">
                 <div className="flex items-center justify-between gap-3">
-                  <p className="text-sm font-medium text-[#1f1f1f]">{review.author.name || "Host"}</p>
-                  <span className="text-sm text-[#1f1f1f]" aria-label={`${review.rating} out of 5 stars`}>{review.rating.toFixed(1)} <span className="text-[#e9a400]">★</span></span>
+                  <p className="text-sm font-medium text-[#1f1f1f]">{review.author.name || t("public_host_card_host", "Host")}</p>
+                  <span className="text-sm text-[#1f1f1f]" aria-label={t("public_host_review_rating_aria", { rating: review.rating }, `${review.rating} out of 5 stars`)}>{review.rating.toFixed(1)} <span className="text-[#e9a400]">★</span></span>
                 </div>
                 <p className="mt-1 text-xs text-[#727272]">{formatRelativeDate(review.createdAt)}</p>
                 <p className="mt-3 whitespace-pre-line text-sm leading-6 text-[#727272]">{review.comment}</p>
@@ -336,8 +336,12 @@ export function PublicHostProfileView({ host, stats, reviews, guestStats, guestR
               />
               ))}
             </div>
-            {stats.listingCount > listings.length && <p className="mt-5 text-sm text-[#727272]">Showing the latest {listings.length} of {stats.listingCount} public listings.</p>}
-          </> : <p className="mt-3 text-sm text-[#727272]">No public listings currently.</p>}
+            {stats.listingCount > listings.length && (
+              <p className="mt-5 text-sm text-[#727272]">
+                {t("public_host_showing_latest_listings", { shown: listings.length, total: stats.listingCount }, `Showing the latest ${listings.length} of ${stats.listingCount} public listings.`)}
+              </p>
+            )}
+          </> : <p className="mt-3 text-sm text-[#727272]">{t("public_host_no_listings", "No public listings currently.")}</p>}
         </section>
       )}
 
@@ -351,7 +355,7 @@ export function PublicHostProfileView({ host, stats, reviews, guestStats, guestR
             <svg className="size-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden="true">
               <path strokeLinecap="round" strokeLinejoin="round" d="M3 3l1.664 9.526A2 2 0 006.644 14H17m0 0l1 5H6M17 14l1-7H7.5" />
             </svg>
-            Report this host
+            {t("public_host_report_btn", "Report this host")}
           </button>
         </div>
       )}

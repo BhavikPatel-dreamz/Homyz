@@ -7,56 +7,40 @@ import { prisma } from "@/lib/db/prisma";
 import { AppError } from "@/lib/api/errors";
 import { checkRateLimitAsync } from "@/lib/services/rate-limit";
 import { isEmailDeliveryConfigured, sendOperationalNotificationEmail } from "@/lib/services/email";
+import { renderTransactionalEmail } from "@/lib/email/transactional-template";
 import { notificationService } from "@/services/notification.service";
+import {
+  enqueueTransactionalNotification,
+  type TransactionalNotificationInput,
+  type TransactionalNotificationRecipient,
+} from "@/services/transactional-notification.service";
 import { NotificationDeliveryChannel, NotificationDeliveryStatus, NotificationOutboxStatus, NotificationType } from "@/generated/prisma/enums";
 import type { AuthUser } from "@/lib/auth/types";
 
-const DEFAULT_MAX_ATTEMPTS = 5;
 const LEASE_MS = 90_000;
 const MAX_BATCH_SIZE = 50;
 
-export type OutboxRecipient = { userId: string; title: string; message: string; link?: string | null; type?: NotificationType };
-export type SupportNotificationOutboxInput = {
-  eventType: string;
-  entityType: string;
-  entityId: string;
-  idempotencyKey: string;
-  recipients: OutboxRecipient[];
-  eventVersion?: number;
-};
+export type OutboxRecipient = TransactionalNotificationRecipient;
+export type SupportNotificationOutboxInput = TransactionalNotificationInput;
 
 type Payload = { recipients: OutboxRecipient[] };
 
-function escapeEmailHtml(value: string) {
-  return value.replace(/[&<>"']/g, (character) => ({
-    "&": "&amp;",
-    "<": "&lt;",
-    ">": "&gt;",
-    '"': "&quot;",
-    "'": "&#39;",
-  })[character]!);
-}
-
-function supportEmail(recipient: OutboxRecipient) {
-  // Outbox links are generated on the server. Accept only an application path
-  // here so a future producer cannot turn operational email into an open link.
-  const path = recipient.link?.startsWith("/") ? recipient.link : null;
-  const url = path ? new URL(path, process.env.APP_URL ?? "http://localhost:3000").toString() : null;
-  const text = [
-    "StayElite Support",
-    "",
-    recipient.message,
-    ...(url ? ["", `View your support update: ${url}`] : []),
-    "",
-    "This is an operational support notification. Do not reply with sensitive evidence by email.",
-  ].join("\n");
-  const title = escapeEmailHtml(recipient.title);
-  const message = escapeEmailHtml(recipient.message).replace(/\n/g, "<br />");
-  const action = url
-    ? `<p style="margin:24px 0"><a href="${escapeEmailHtml(url)}" style="display:inline-block;background:#18181b;border-radius:8px;color:#fff;padding:10px 16px;text-decoration:none">View support update</a></p>`
-    : "";
-  const html = `<main style="max-width:560px;margin:0 auto;padding:32px;font-family:Arial,sans-serif;color:#18181b"><p style="font-weight:700">StayElite Support</p><h1 style="font-size:20px">${title}</h1><p style="line-height:1.6">${message}</p>${action}<p style="border-top:1px solid #e4e4e7;padding-top:16px;color:#71717a;font-size:12px">This is an operational support notification. Do not reply with sensitive evidence by email.</p></main>`;
-  return { subject: `StayElite Support: ${recipient.title}`, text, html };
+function notificationEmail(event: { eventType: string }, recipient: OutboxRecipient) {
+  const isMessage = recipient.type === NotificationType.MESSAGE;
+  return renderTransactionalEmail({
+    subject: recipient.title,
+    title: recipient.title,
+    // Email should alert the recipient without exposing private conversation
+    // contents in an inbox preview.
+    message: isMessage
+      ? "You have a new message on Homyz. Open the conversation to read it."
+      : recipient.message,
+    actionLabel: isMessage ? "Open conversation" : "View details",
+    actionUrl: recipient.link,
+    footerNote: event.eventType.startsWith("SUPPORT_")
+      ? "This is an operational Homyz support notification. Do not reply with sensitive evidence by email."
+      : "This is an operational Homyz notification.",
+  });
 }
 
 function cleanRecipients(recipients: OutboxRecipient[]) {
@@ -74,21 +58,7 @@ export async function enqueueSupportNotification(
   tx: Prisma.TransactionClient,
   input: SupportNotificationOutboxInput,
 ) {
-  const recipients = cleanRecipients(input.recipients);
-  if (!recipients.length) return null;
-  return tx.notificationOutbox.upsert({
-    where: { idempotencyKey: input.idempotencyKey },
-    create: {
-      eventType: input.eventType,
-      entityType: input.entityType,
-      entityId: input.entityId,
-      eventVersion: input.eventVersion ?? 1,
-      payload: { recipients } as Prisma.InputJsonValue,
-      idempotencyKey: input.idempotencyKey,
-      maxAttempts: DEFAULT_MAX_ATTEMPTS,
-    },
-    update: {},
-  });
+  return enqueueTransactionalNotification(tx, input);
 }
 
 function retryDelayMs(attempt: number) {
@@ -99,6 +69,7 @@ function errorCode(error: unknown) {
   const message = error instanceof Error ? error.message : "UNKNOWN";
   if (message.startsWith("EMAIL_PROVIDER_REJECTED:")) return "EMAIL_REJECTED";
   if (message.includes("EMAIL_PROVIDER_NOT_CONFIGURED")) return "EMAIL_NOT_CONFIGURED";
+  if (message.includes("EMAIL_RECIPIENT_NOT_ELIGIBLE")) return "EMAIL_RECIPIENT_NOT_ELIGIBLE";
   if (/timeout|timed out|network|ECONN/i.test(message)) return "AMBIGUOUS_PROVIDER_OUTCOME";
   return "DELIVERY_FAILED";
 }
@@ -162,10 +133,7 @@ async function deliverInApp(event: { id: string; eventType: string; entityId: st
   }
 }
 
-async function deliverEmail(event: { id: string }, recipient: OutboxRecipient) {
-  if (!isEmailDeliveryConfigured()) return;
-  const user = await prisma.user.findUnique({ where: { id: recipient.userId }, select: { email: true, status: true } });
-  if (!user?.email || user.status !== "ACTIVE") return;
+async function deliverEmail(event: { id: string; eventType: string }, recipient: OutboxRecipient) {
   const delivery = await prisma.notificationDelivery.upsert({
     where: { outboxEventId_recipientUserId_channel: { outboxEventId: event.id, recipientUserId: recipient.userId, channel: NotificationDeliveryChannel.EMAIL } },
     create: { outboxEventId: event.id, recipientUserId: recipient.userId, channel: NotificationDeliveryChannel.EMAIL },
@@ -177,16 +145,31 @@ async function deliverEmail(event: { id: string }, recipient: OutboxRecipient) {
     delivery.status === NotificationDeliveryStatus.PERMANENTLY_FAILED
   ) return;
   const attempt = delivery.attemptCount + 1;
+
+  // A missing provider or ineligible recipient is an observable terminal
+  // delivery failure. Never silently mark the parent outbox event delivered
+  // when no email can be attempted.
+  if (!isEmailDeliveryConfigured()) {
+    await prisma.notificationDelivery.update({ where: { id: delivery.id }, data: { status: NotificationDeliveryStatus.PERMANENTLY_FAILED, attemptCount: attempt, lastAttemptedAt: new Date(), failureReason: "EMAIL_NOT_CONFIGURED" } });
+    await recordAttempt(delivery.id, attempt, NotificationDeliveryStatus.PERMANENTLY_FAILED, { errorCode: "EMAIL_NOT_CONFIGURED", errorMessage: "Email provider is not configured." });
+    throw new Error("EMAIL_PROVIDER_NOT_CONFIGURED");
+  }
+  const user = await prisma.user.findUnique({ where: { id: recipient.userId }, select: { email: true, status: true } });
+  if (!user?.email || user.status !== "ACTIVE") {
+    await prisma.notificationDelivery.update({ where: { id: delivery.id }, data: { status: NotificationDeliveryStatus.PERMANENTLY_FAILED, attemptCount: attempt, lastAttemptedAt: new Date(), failureReason: "EMAIL_RECIPIENT_NOT_ELIGIBLE" } });
+    await recordAttempt(delivery.id, attempt, NotificationDeliveryStatus.PERMANENTLY_FAILED, { errorCode: "EMAIL_RECIPIENT_NOT_ELIGIBLE", errorMessage: "Recipient has no active email destination." });
+    throw new Error("EMAIL_RECIPIENT_NOT_ELIGIBLE");
+  }
   await prisma.notificationDelivery.update({ where: { id: delivery.id }, data: { status: NotificationDeliveryStatus.SENDING, attemptCount: attempt, lastAttemptedAt: new Date() } });
   try {
-    const result = await sendOperationalNotificationEmail({ to: user.email, ...supportEmail(recipient) });
+    const result = await sendOperationalNotificationEmail({ to: user.email, ...notificationEmail(event, recipient) });
     await prisma.notificationDelivery.update({ where: { id: delivery.id }, data: { status: NotificationDeliveryStatus.SENT, providerMessageId: result.providerMessageId, sentAt: new Date(), failureReason: null } });
     await recordAttempt(delivery.id, attempt, NotificationDeliveryStatus.SENT, { providerId: result.providerMessageId });
   } catch (error) {
     const code = errorCode(error);
     // A network timeout can have been accepted upstream. Do not automatically
     // resend an ambiguous request; dead-letter it for provider reconciliation.
-    const permanent = code === "AMBIGUOUS_PROVIDER_OUTCOME" || code === "EMAIL_REJECTED";
+    const permanent = code === "AMBIGUOUS_PROVIDER_OUTCOME" || code === "EMAIL_REJECTED" || code === "EMAIL_NOT_CONFIGURED" || code === "EMAIL_RECIPIENT_NOT_ELIGIBLE";
     await prisma.notificationDelivery.update({ where: { id: delivery.id }, data: { status: permanent ? NotificationDeliveryStatus.PERMANENTLY_FAILED : NotificationDeliveryStatus.RETRY_PENDING, failureReason: code } });
     await recordAttempt(delivery.id, attempt, permanent ? NotificationDeliveryStatus.PERMANENTLY_FAILED : NotificationDeliveryStatus.RETRY_PENDING, { errorCode: code, errorMessage: error instanceof Error ? error.message : "Email failure" });
     throw error;
@@ -204,7 +187,7 @@ async function processClaimed(event: { id: string; eventType: string; entityId: 
     return "delivered" as const;
   } catch (error) {
     const code = errorCode(error);
-    const dead = event.attemptCount >= event.maxAttempts || code === "AMBIGUOUS_PROVIDER_OUTCOME" || code === "EMAIL_REJECTED";
+    const dead = event.attemptCount >= event.maxAttempts || code === "AMBIGUOUS_PROVIDER_OUTCOME" || code === "EMAIL_REJECTED" || code === "EMAIL_NOT_CONFIGURED" || code === "EMAIL_RECIPIENT_NOT_ELIGIBLE";
     await prisma.notificationOutbox.updateMany({ where: { id: event.id, status: NotificationOutboxStatus.PROCESSING, processingLeaseId: event.processingLeaseId }, data: { status: dead ? NotificationOutboxStatus.DEAD_LETTER : NotificationOutboxStatus.RETRY_PENDING, nextAttemptAt: dead ? new Date() : new Date(Date.now() + retryDelayMs(event.attemptCount)), processingLeaseId: null, leaseExpiresAt: null, lastErrorCode: code, lastError: (error instanceof Error ? error.message : "Unknown delivery failure").slice(0, 2_000) } });
     return dead ? "deadLetter" as const : "retry" as const;
   }
@@ -277,4 +260,4 @@ export async function retryNotificationOutboxEvent(actor: AuthUser, id: string) 
   return updated;
 }
 
-export const notificationOutboxService = { enqueueSupportNotification, processNotificationOutboxBatch, getNotificationOutboxSummary, retryNotificationOutboxEvent };
+export const notificationOutboxService = { enqueueSupportNotification, enqueueTransactionalNotification, processNotificationOutboxBatch, getNotificationOutboxSummary, retryNotificationOutboxEvent };

@@ -100,13 +100,17 @@ function dateKey(date: Date): string {
   return `${y}-${m}-${d}`;
 }
 
-function formatCancellationCutoff(checkInStr: string): string {
-  if (!checkInStr) return "soon";
+function formatCancellationCutoff(
+  checkInStr: string,
+  t: (key: string, fallback?: string) => string,
+  language: string,
+): string {
+  if (!checkInStr) return t("book_soon", "soon");
   const checkIn = new Date(`${checkInStr}T00:00:00`);
-  if (isNaN(checkIn.getTime())) return "soon";
+  if (isNaN(checkIn.getTime())) return t("book_soon", "soon");
   const cutoff = new Date(checkIn);
   cutoff.setDate(cutoff.getDate() - 3);
-  return cutoff.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  return cutoff.toLocaleDateString(language || "en-US", { month: "short", day: "numeric" });
 }
 
 export function BookingCheckoutClient({
@@ -123,7 +127,7 @@ export function BookingCheckoutClient({
   initialCampaign = null,
 }: BookingCheckoutClientProps) {
   const { currency: displayCurrency, formatPrice } = useCurrency();
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const router = useRouter();
   const searchParams = useSearchParams();
   const { data: session, status: sessionStatus } = useSession();
@@ -499,8 +503,8 @@ export function BookingCheckoutClient({
       const timer = window.setTimeout(() => {
         setQuote(null);
         setQuoteError(!checkIn || !checkOut
-          ? "Choose valid check-in and check-out dates to continue."
-          : "Checkout date must be after check-in date.");
+          ? t("book_err_choose_valid_dates", "Choose valid check-in and check-out dates to continue.")
+          : t("book_err_checkout_after_checkin", "Checkout date must be after check-in date."));
         setIsQuoteLoading(false);
       }, 0);
       return () => window.clearTimeout(timer);
@@ -526,7 +530,7 @@ export function BookingCheckoutClient({
       .then(({ ok, data }) => {
         if (!isCurrent) return;
         if (!ok || data.error || !data.data) {
-          setQuoteError(data.error?.message || "Selected dates are not available.");
+          setQuoteError(data.error?.message || t("book_err_dates_unavailable", "Selected dates are not available."));
           return;
         }
         setQuote((current) => {
@@ -536,7 +540,12 @@ export function BookingCheckoutClient({
             && current.guests === guestsCount
             && current.pets === petsCount;
           if (sameSelection && (current.guestTotal !== data.data.guestTotal || current.currency !== data.data.currency)) {
-            setQuoteNotice("The price changed since the property page. Review the updated total before continuing.");
+            setQuoteNotice(
+              t(
+                "book_notice_price_changed",
+                "The price changed since the property page. Review the updated total before continuing.",
+              ),
+            );
           } else {
             setQuoteNotice(null);
           }
@@ -554,7 +563,7 @@ export function BookingCheckoutClient({
       })
       .catch((err) => {
         if (!isCurrent || err?.name === "AbortError") return;
-        setQuoteError("Unable to calculate price quotation.");
+        setQuoteError(t("book_err_quote_calc", "Unable to calculate price quotation."));
       })
       .finally(() => {
         if (isCurrent) setIsQuoteLoading(false);
@@ -575,7 +584,7 @@ export function BookingCheckoutClient({
     const normalizedCouponCode = rawCouponCode.trim().toUpperCase();
     if (!normalizedCouponCode) return;
     if (!checkIn || !checkOut || checkIn >= checkOut) {
-      setCouponError("Choose valid dates before applying a coupon.");
+      setCouponError(t("book_err_coupon_dates", "Choose valid dates before applying a coupon."));
       return;
     }
     setIsCouponLoading(true);
@@ -598,7 +607,7 @@ export function BookingCheckoutClient({
       });
       const payload = await response.json();
       if (!response.ok || payload.error || !payload.data) {
-        setCouponError(payload.error?.message || "Invalid coupon code");
+        setCouponError(payload.error?.message || t("book_err_coupon_invalid", "Invalid coupon code"));
         return;
       }
       setCouponCode(normalizedCouponCode);
@@ -606,10 +615,10 @@ export function BookingCheckoutClient({
       setQuote(payload.data);
       setAuthoritativeBookingMode(payload.data.bookingMode);
       setCouponNotice(options.automatic
-        ? "Campaign coupon applied automatically. Your price has been updated."
-        : "Coupon applied. Your price has been updated.");
+        ? t("book_notice_campaign_coupon_applied", "Campaign coupon applied automatically. Your price has been updated.")
+        : t("book_notice_coupon_applied", "Coupon applied. Your price has been updated."));
     } catch {
-      setCouponError("Unable to validate this coupon. Try again.");
+      setCouponError(t("book_err_coupon_validate", "Unable to validate this coupon. Try again."));
     } finally {
       setIsCouponLoading(false);
     }
@@ -645,15 +654,15 @@ export function BookingCheckoutClient({
     setAppliedCouponCode(null);
     setCouponCode("");
     setCouponError(null);
-    setCouponNotice("Coupon removed. Your price has been restored.");
+    setCouponNotice(t("book_notice_coupon_removed", "Coupon removed. Your price has been restored."));
     setQuoteRefreshKey((current) => current + 1);
   };
 
   const checkoutTotalLabel = quote
     ? formatMoney(quote.guestTotal, 2)
     : isQuoteLoading
-      ? "Calculating…"
-      : "Unavailable";
+      ? t("book_calculating", "Calculating…")
+      : t("book_unavailable", "Unavailable");
   const partNowAmount = quote ? Math.ceil(quote.guestTotal / 2) : 0;
   const partLaterAmount = quote ? quote.guestTotal - partNowAmount : 0;
   const paymentTimingOptions = getAvailablePaymentTimingOptions();
@@ -687,7 +696,7 @@ export function BookingCheckoutClient({
 
   const handlePaymentTimingChange = (nextTiming: PaymentTiming) => {
     if (!paymentTimingOptions.some((option) => option.type === nextTiming)) {
-      setPaymentTimingError("This payment option is no longer available for this booking.");
+      setPaymentTimingError(t("book_err_payment_option_unavailable", "This payment option is no longer available for this booking."));
       return;
     }
     if (paymentPlan !== nextTiming) {
@@ -701,7 +710,7 @@ export function BookingCheckoutClient({
   const handleStep1Next = () => {
     if (step1FinalizingRef.current) return;
     if (!paymentPlan || !paymentTimingOptions.some((option) => option.type === paymentPlan)) {
-      setPaymentTimingError("Please choose when you want to pay.");
+      setPaymentTimingError(t("book_err_choose_payment_timing", "Please choose when you want to pay."));
       window.requestAnimationFrame(() => paymentTimingGroupRef.current?.focus());
       return;
     }
@@ -728,7 +737,7 @@ export function BookingCheckoutClient({
         cvc: rawCardCvc,
       });
       if (!validation.valid) {
-        setCardError(validation.error || "Please enter valid card details.");
+        setCardError(validation.error || t("book_err_card_invalid", "Please enter valid card details."));
         return;
       }
       setCardError(null);
@@ -777,18 +786,18 @@ export function BookingCheckoutClient({
     if (firstIncompleteStep) {
       setActiveStep(firstIncompleteStep);
       focusStepHeading(firstIncompleteStep);
-      setSubmitError("Complete each checkout step before submitting.");
+      setSubmitError(t("book_err_complete_steps", "Complete each checkout step before submitting."));
       return;
     }
     const selectedPaymentTiming = paymentPlan;
     if (!selectedPaymentTiming || !paymentTimingOptions.some((option) => option.type === selectedPaymentTiming)) {
       setActiveStep(1);
-      setPaymentTimingError("Please choose when you want to pay.");
+      setPaymentTimingError(t("book_err_choose_payment_timing", "Please choose when you want to pay."));
       focusStepHeading(1);
       return;
     }
     if (isQuoteLoading || quoteError || !quote) {
-      setSubmitError("Refresh the current price and availability before submitting your request.");
+      setSubmitError(t("book_err_refresh_quote", "Refresh the current price and availability before submitting your request."));
       setQuoteRefreshKey((current) => current + 1);
       return;
     }
@@ -885,11 +894,11 @@ export function BookingCheckoutClient({
         } else if (data.error?.code === "BOOKING_MODE_CHANGED") {
           setQuoteRefreshKey((current) => current + 1);
         }
-        setSubmitError(data.error?.message || "Failed to submit the booking request. Please try again.");
+        setSubmitError(data.error?.message || t("book_err_submit_failed", "Failed to submit the booking request. Please try again."));
       } else if (!data.data?.id) {
-        setSubmitError("The booking was created, but its confirmation details were unavailable. View your bookings to continue.");
+        setSubmitError(t("book_err_confirmation_missing", "The booking was created, but its confirmation details were unavailable. View your bookings to continue."));
       } else if (isInstantBook && data.data.status !== "CONFIRMED") {
-        setSubmitError("Instant Book did not return a confirmed reservation. Please review your bookings before trying again.");
+        setSubmitError(t("book_err_instant_not_confirmed", "Instant Book did not return a confirmed reservation. Please review your bookings before trying again."));
       } else {
         setCompletedSteps((current) => new Set(current).add(4));
         try {
@@ -902,13 +911,13 @@ export function BookingCheckoutClient({
         } catch {}
       }
     } catch {
-      setSubmitError("An unexpected network error occurred. Please try again.");
+      setSubmitError(t("book_err_network", "An unexpected network error occurred. Please try again."));
     } finally {
       setIsSubmitting(false);
     }
   };
 
-  const hostName = listing.host?.name || "Host";
+  const hostName = listing.host?.name || t("book_host", "Host");
   const hostCreatedAt = listing.host?.createdAt ? new Date(listing.host.createdAt) : null;
   const hostYears = hostCreatedAt && !Number.isNaN(hostCreatedAt.getTime())
     ? Math.max(0, new Date().getFullYear() - hostCreatedAt.getFullYear())
@@ -980,7 +989,7 @@ export function BookingCheckoutClient({
         <div className="hidden lg:block">
           <AppHeader showBottomBorder={true} />
         </div>
-        <main className="w-full flex-1 py-12 lg:py-24" aria-busy="true" aria-label="Loading checkout">
+        <main className="w-full flex-1 py-12 lg:py-24" aria-busy="true" aria-label={t("book_loading_checkout_aria", "Loading checkout")}>
           <Container>
             <div className="mx-auto max-w-[1263px] animate-pulse">
               <div className="mb-10 h-10 w-56 rounded-lg bg-zinc-100" />
@@ -1084,7 +1093,7 @@ export function BookingCheckoutClient({
                             <span className="min-w-0 flex-1">
                               <span className="block text-sm font-normal text-zinc-900">
                                 {option.type === FULL_PAYMENT_TIMING ? (
-                                  <>{t("book_pay_in_full", "Pay in full")} (<strong className="font-medium">{checkoutTotalLabel}</strong>)</>
+                                  <>{t("book_pay_in_full", "Pay in full")} (<span className="font-medium">{checkoutTotalLabel}</span>)</>
                                 ) : option.type === PARTIAL_PAYMENT_TIMING ? (
                                   <>{t("book_pay_part_now", "Pay part now, part later")}</>
                                 ) : (
@@ -1165,7 +1174,7 @@ export function BookingCheckoutClient({
                         <p className="mt-1 text-base font-normal text-[#1F1F1F]">
                           {paymentPlan
                             ? getPaymentTimingSummary(paymentPlan, checkoutTotalLabel)
-                            : "Payment timing required"}
+                            : t("book_payment_timing_required", "Payment timing required")}
                         </p>
                       </div>
                       <button
@@ -1218,10 +1227,10 @@ export function BookingCheckoutClient({
                       <div role="status" className="mb-6 rounded-2xl border border-amber-200 bg-amber-50/80 p-4 text-xs sm:text-sm text-amber-900 shadow-2xs">
                         <div className="flex items-center gap-2 font-medium">
                           <span className="inline-block size-2 rounded-full bg-amber-500 animate-pulse" />
-                          <span>Test payment mode: {t("book_mock_payment_notice", "This is a mock payment step. No real money will be charged.")}</span>
+                          <span>{t("book_test_payment_mode_label", "Test payment mode:")} {t("book_mock_payment_notice", "This is a mock payment step. No real money will be charged.")}</span>
                         </div>
                         <p className="mt-1 text-xs text-amber-800 leading-relaxed">
-                          No payment is processed in test mode. No real payment will be processed. Do not enter a real card. Use mock test card <span className="font-mono font-medium">4242 4242 4242 4242</span>, expiry <span className="font-mono font-medium">12/30</span>, CVC <span className="font-mono font-medium">123</span>.
+                          {t("checkout_test_mode_notice", "No payment is processed in test mode. No real payment will be processed. Do not enter a real card. Use mock test card")} <span className="font-mono font-medium">4242 4242 4242 4242</span>, {t("book_test_expiry_label", "expiry")} <span className="font-mono font-medium">12/30</span>, {t("book_test_cvc_label", "CVC")} <span className="font-mono font-medium">123</span>.
                         </p>
                       </div>
 
@@ -1277,7 +1286,7 @@ export function BookingCheckoutClient({
                                     type="text"
                                     inputMode="numeric"
                                     autoComplete="off"
-                                    placeholder="MM/YY"
+                                    placeholder={t("book_expiration_placeholder", "MM/YY")}
                                     maxLength={5}
                                     value={rawCardExpiry}
                                     onChange={(event) => handleExpiryChange(event.target.value)}
@@ -1294,7 +1303,7 @@ export function BookingCheckoutClient({
                                     type="password"
                                     inputMode="numeric"
                                     autoComplete="off"
-                                    placeholder="CVC"
+                                    placeholder={t("book_cvc_placeholder", "CVC")}
                                     maxLength={4}
                                     value={rawCardCvc}
                                     onChange={(event) => handleCvcChange(event.target.value)}
@@ -1328,7 +1337,7 @@ export function BookingCheckoutClient({
                             />
                             <div className="flex flex-row-reverse items-center gap-3 sm:flex-row">
                               <Image src="/images/icons/ApplePay.svg" alt="" width={19} height={24} className="h-6 w-[19px]" />
-                              <span className="text-base font-medium text-[#1f1f1f]">Apple Pay</span>
+                              <span className="text-base font-medium text-[#1f1f1f]">{t("checkout_pay_apple", "Apple Pay")}</span>
                             </div>
                           </label>
 
@@ -1346,7 +1355,7 @@ export function BookingCheckoutClient({
                             />
                             <div className="flex flex-row-reverse items-center gap-3 sm:flex-row">
                               <Image src="/images/icons/G.svg" alt="" width={20} height={20} className="size-5" />
-                              <span className="text-base font-medium text-[#1f1f1f]">Google Pay</span>
+                              <span className="text-base font-medium text-[#1f1f1f]">{t("checkout_pay_google", "Google Pay")}</span>
                             </div>
                           </label>
 
@@ -1363,7 +1372,7 @@ export function BookingCheckoutClient({
                               className="mt-0.5 size-6 shrink-0 cursor-pointer appearance-none rounded-full border border-[#1F1F1F] bg-white checked:border-[7px] checked:border-[#1F1F1F] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1F1F1F]"
                             />
                             <div className="flex flex-col items-start gap-1 sm:flex-row sm:items-center sm:gap-3">
-                              <span className="text-base font-medium text-[#1f1f1f]">Local gateways (mada)</span>
+                              <span className="text-base font-medium text-[#1f1f1f]">{t("book_local_gateways_mada", "Local gateways (mada)")}</span>
                               <span className="text-xs text-zinc-500">{t("checkout_payment_deferred", "(mock/deferred)")}</span>
                             </div>
                           </label>
@@ -1498,15 +1507,20 @@ export function BookingCheckoutClient({
                       </div>
 
                       <div className="mt-4 rounded-2xl border border-zinc-200 bg-zinc-50 p-4">
-                        <label htmlFor="checkout-trip-purpose" className="block text-sm font-medium text-[#1f1f1f]">What brings you here? <span className="font-normal text-zinc-500">Optional</span></label>
-                        <p className="mt-1 text-xs text-zinc-500">This is used only for aggregated host insights. You can leave it unknown.</p>
+                        <label htmlFor="checkout-trip-purpose" className="block text-sm font-medium text-[#1f1f1f]">
+                          {t("book_trip_purpose_label", "What brings you here?")}{" "}
+                          <span className="font-normal text-zinc-500">{t("book_optional", "Optional")}</span>
+                        </label>
+                        <p className="mt-1 text-xs text-zinc-500">
+                          {t("book_trip_purpose_hint", "This is used only for aggregated host insights. You can leave it unknown.")}
+                        </p>
                         <select id="checkout-trip-purpose" value={tripPurpose} onChange={(event) => setTripPurpose(event.target.value as typeof tripPurpose)} className="mt-3 w-full rounded-xl border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 focus:border-zinc-900 focus:outline-none">
-                          <option value="">Prefer not to say / Unknown</option>
-                          <option value="BUSINESS">Business</option>
-                          <option value="FAMILY">Family</option>
-                          <option value="LEISURE">Leisure</option>
-                          <option value="OTHER">Other</option>
-                          <option value="PREFER_NOT_TO_SAY">Prefer not to say</option>
+                          <option value="">{t("book_trip_purpose_unknown", "Prefer not to say / Unknown")}</option>
+                          <option value="BUSINESS">{t("book_trip_purpose_business", "Business")}</option>
+                          <option value="FAMILY">{t("book_trip_purpose_family", "Family")}</option>
+                          <option value="LEISURE">{t("book_trip_purpose_leisure", "Leisure")}</option>
+                          <option value="OTHER">{t("book_trip_purpose_other", "Other")}</option>
+                          <option value="PREFER_NOT_TO_SAY">{t("book_trip_purpose_prefer_not", "Prefer not to say")}</option>
                         </select>
                       </div>
 
@@ -1607,13 +1621,13 @@ export function BookingCheckoutClient({
                           message={hostMessage}
                           quote={quote}
                           paymentTiming={getPaymentTimingSummary(paymentPlan, formatMoney(quote.guestTotal, 2))}
-                          paymentMethod={checkoutDraft.paymentMethod?.displayLabel || "Payment method selected"}
+                          paymentMethod={checkoutDraft.paymentMethod?.displayLabel || t("book_payment_method_selected", "Payment method selected")}
                           formatMoney={formatBookingMoney}
                         />
                       )}
 
                       {!bookingSuccess && isQuoteLoading && (
-                        <div role="status" aria-live="polite" className="mt-5 space-y-3" aria-label="Refreshing review details">
+                        <div role="status" aria-live="polite" className="mt-5 space-y-3" aria-label={t("book_refreshing_review_aria", "Refreshing review details")}>
                           <p className="text-sm font-medium text-zinc-600">{t("book_refreshing_availability", "Refreshing availability and price…")}</p>
                           <div className="h-20 animate-pulse rounded-2xl bg-zinc-100" />
                           <div className="h-32 animate-pulse rounded-2xl bg-zinc-100" />
@@ -1667,7 +1681,7 @@ export function BookingCheckoutClient({
                   actions={summaryActions}
                   isBreakdownOpen={isBreakdownModalOpen}
                   onBreakdownOpenChange={setIsBreakdownModalOpen}
-                  cancellationCutoff={formatCancellationCutoff(checkIn)}
+                  cancellationCutoff={formatCancellationCutoff(checkIn, t, language)}
                   coupon={{
                     code: couponCode,
                     appliedCode: appliedCouponCode,
@@ -1710,7 +1724,7 @@ export function BookingCheckoutClient({
               <button
                 type="button"
                 onClick={() => setIsDatesModalOpen(false)}
-                aria-label="Close date selector"
+                aria-label={t("book_close_date_selector_aria", "Close date selector")}
                 className="flex h-8 w-8 items-center justify-center rounded-full hover:bg-zinc-100 text-zinc-500 cursor-pointer"
               >
                 ✕
@@ -1795,7 +1809,7 @@ export function BookingCheckoutClient({
               <button
                 type="button"
                 onClick={() => setIsGuestsModalOpen(false)}
-                aria-label="Close guest selector"
+                aria-label={t("book_close_guest_selector_aria", "Close guest selector")}
                 className="flex h-8 w-8 items-center justify-center rounded-full hover:bg-zinc-100 text-zinc-500 cursor-pointer"
               >
                 ✕
@@ -1814,7 +1828,7 @@ export function BookingCheckoutClient({
                     type="button"
                     disabled={adultsCount <= 1}
                     onClick={() => updateAdults(-1)}
-                    aria-label="Remove one adult"
+                    aria-label={t("book_remove_adult_aria", "Remove one adult")}
                     className="flex h-8 w-8 items-center justify-center rounded-full border border-zinc-300 disabled:opacity-40 hover:border-zinc-900 cursor-pointer"
                   >
                     −
@@ -1826,7 +1840,7 @@ export function BookingCheckoutClient({
                     type="button"
                     disabled={!canAddCapacityGuest}
                     onClick={() => updateAdults(1)}
-                    aria-label="Add one adult"
+                    aria-label={t("book_add_adult_aria", "Add one adult")}
                     className="flex h-8 w-8 items-center justify-center rounded-full border border-zinc-300 disabled:opacity-40 hover:border-zinc-900 cursor-pointer"
                   >
                     +
@@ -1841,9 +1855,9 @@ export function BookingCheckoutClient({
                   <p className="text-xs text-zinc-500">{t("book_children_desc", "Ages 2–12")}{!allowsChildren ? ` · ${t("book_not_allowed", "Not allowed")}` : ""}</p>
                 </div>
                 <div className="flex items-center gap-3">
-                  <button type="button" disabled={childrenCount <= 0} onClick={() => updateChildren(-1)} aria-label="Remove one child" className="flex size-8 items-center justify-center rounded-full border border-zinc-300 hover:border-zinc-900 disabled:cursor-not-allowed disabled:opacity-40">−</button>
+                  <button type="button" disabled={childrenCount <= 0} onClick={() => updateChildren(-1)} aria-label={t("book_remove_child_aria", "Remove one child")} className="flex size-8 items-center justify-center rounded-full border border-zinc-300 hover:border-zinc-900 disabled:cursor-not-allowed disabled:opacity-40">−</button>
                   <span className="w-6 text-center text-sm font-medium tabular-nums" aria-live="polite">{childrenCount}</span>
-                  <button type="button" disabled={!allowsChildren || !canAddCapacityGuest} onClick={() => updateChildren(1)} aria-label="Add one child" className="flex size-8 items-center justify-center rounded-full border border-zinc-300 hover:border-zinc-900 disabled:cursor-not-allowed disabled:opacity-40">+</button>
+                  <button type="button" disabled={!allowsChildren || !canAddCapacityGuest} onClick={() => updateChildren(1)} aria-label={t("book_add_child_aria", "Add one child")} className="flex size-8 items-center justify-center rounded-full border border-zinc-300 hover:border-zinc-900 disabled:cursor-not-allowed disabled:opacity-40">+</button>
                 </div>
               </div>
 
@@ -1854,9 +1868,9 @@ export function BookingCheckoutClient({
                   <p className="text-xs text-zinc-500">{t("book_infants_desc", "Under 2")}{!allowsInfants ? ` · ${t("book_not_allowed", "Not allowed")}` : ""}</p>
                 </div>
                 <div className="flex items-center gap-3">
-                  <button type="button" disabled={infantsCount <= 0} onClick={() => updateInfants(-1)} aria-label="Remove one infant" className="flex size-8 items-center justify-center rounded-full border border-zinc-300 hover:border-zinc-900 disabled:cursor-not-allowed disabled:opacity-40">−</button>
+                  <button type="button" disabled={infantsCount <= 0} onClick={() => updateInfants(-1)} aria-label={t("book_remove_infant_aria", "Remove one infant")} className="flex size-8 items-center justify-center rounded-full border border-zinc-300 hover:border-zinc-900 disabled:cursor-not-allowed disabled:opacity-40">−</button>
                   <span className="w-6 text-center text-sm font-medium tabular-nums" aria-live="polite">{infantsCount}</span>
-                  <button type="button" disabled={!allowsInfants || infantsCount >= 5} onClick={() => updateInfants(1)} aria-label="Add one infant" className="flex size-8 items-center justify-center rounded-full border border-zinc-300 hover:border-zinc-900 disabled:cursor-not-allowed disabled:opacity-40">+</button>
+                  <button type="button" disabled={!allowsInfants || infantsCount >= 5} onClick={() => updateInfants(1)} aria-label={t("book_add_infant_aria", "Add one infant")} className="flex size-8 items-center justify-center rounded-full border border-zinc-300 hover:border-zinc-900 disabled:cursor-not-allowed disabled:opacity-40">+</button>
                 </div>
               </div>
 
@@ -1871,7 +1885,7 @@ export function BookingCheckoutClient({
                     type="button"
                     disabled={petsCount <= 0}
                     onClick={() => updatePets(-1)}
-                    aria-label="Remove one pet"
+                    aria-label={t("book_remove_pet_aria", "Remove one pet")}
                     className="flex h-8 w-8 items-center justify-center rounded-full border border-zinc-300 disabled:opacity-40 hover:border-zinc-900 cursor-pointer"
                   >
                     −
@@ -1883,7 +1897,7 @@ export function BookingCheckoutClient({
                     type="button"
                     disabled={!allowsPets || petsCount >= maximumPets}
                     onClick={() => updatePets(1)}
-                    aria-label="Add one pet"
+                    aria-label={t("book_add_pet_aria", "Add one pet")}
                     className="flex h-8 w-8 items-center justify-center rounded-full border border-zinc-300 disabled:opacity-40 hover:border-zinc-900 cursor-pointer"
                   >
                     +
@@ -1941,7 +1955,7 @@ export function BookingCheckoutClient({
               <button
                 type="button"
                 onClick={() => setIsPolicyModalOpen(false)}
-                aria-label="Close cancellation policy"
+                aria-label={t("book_close_policy_aria", "Close cancellation policy")}
                 className="flex h-8 w-8 items-center justify-center rounded-full hover:bg-zinc-100 text-zinc-500 cursor-pointer"
               >
                 ✕

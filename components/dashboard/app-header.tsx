@@ -138,7 +138,7 @@ export function AppHeader({ showBottomBorder, showSearchBar, user: initialUser }
   }, [isHostRoute, menuOpen]);
 
   const logoHref = isHostRoute ? "/host/today" : "/";
-  const logoAriaLabel = "Homyz home";
+  const logoAriaLabel = t("header_homyz_home_aria", "Homyz home");
   const isListingRoute = showSearchBar === true;
   const routeHasHeaderDivider = !["/", "/dashboard"].some(
     (route) => pathname === route || pathname?.startsWith(`${route}/`),
@@ -336,7 +336,7 @@ export function AppHeader({ showBottomBorder, showSearchBar, user: initialUser }
                       >
                         {tab.label}
                         <span className="rounded-full bg-zinc-100 px-1.5 py-0.5 text-[9px] font-medium text-zinc-500 uppercase tracking-wide">
-                          Soon
+                          {t("header_badge_soon", "Soon")}
                         </span>
                       </span>
                     );
@@ -413,7 +413,7 @@ export function AppHeader({ showBottomBorder, showSearchBar, user: initialUser }
           <div className={`${isHostRoute ? "flex-1 justify-end" : "ml-auto"} flex min-w-0 items-center gap-2 sm:gap-2.5 xl:gap-3`} ref={menuRef}>
             {sessionLoading ? (
               <div
-                aria-label="Loading account"
+                aria-label={t("header_loading_account_aria", "Loading account")}
                 className="hidden h-12 w-[168px] shrink-0 animate-pulse rounded-full bg-zinc-100 min-[992px]:block"
               />
             ) : isHost ? (
@@ -458,14 +458,14 @@ export function AppHeader({ showBottomBorder, showSearchBar, user: initialUser }
                   type="button"
                   onClick={() => setMenuOpen((prev) => !prev)}
                   className="relative hidden h-9 w-9 shrink-0 overflow-hidden rounded-full transition-opacity hover:opacity-80 min-[992px]:block cursor-pointer"
-                  title="Host menu"
-                  aria-label="Host menu"
+                  title={t("header_host_menu_aria", "Host menu")}
+                  aria-label={t("header_host_menu_aria", "Host menu")}
                 >
-                  <Image src={user.image} alt={user.name || "User avatar"} fill className="object-cover" sizes="36px" priority onError={() => setFailedAvatarUrl(user.image ?? null)} />
+                  <Image src={user.image} alt={user.name || t("header_user_avatar_alt", "User avatar")} fill className="object-cover" sizes="36px" priority onError={() => setFailedAvatarUrl(user.image ?? null)} />
                 </button>
               ) : (
-                <Link href="/profile" className="relative hidden h-9 w-9 shrink-0 overflow-hidden rounded-full transition-opacity hover:opacity-80 min-[992px]:block" title="Profile">
-                  <Image src={user.image} alt={user.name || "User avatar"} fill className="object-cover" sizes="36px" priority onError={() => setFailedAvatarUrl(user.image ?? null)} />
+                <Link href="/profile" className="relative hidden h-9 w-9 shrink-0 overflow-hidden rounded-full transition-opacity hover:opacity-80 min-[992px]:block" title={t("header_profile", "Profile")}>
+                  <Image src={user.image} alt={user.name || t("header_user_avatar_alt", "User avatar")} fill className="object-cover" sizes="36px" priority onError={() => setFailedAvatarUrl(user.image ?? null)} />
                 </Link>
               )
             ) : user ? (
@@ -474,8 +474,8 @@ export function AppHeader({ showBottomBorder, showSearchBar, user: initialUser }
                   type="button"
                   onClick={() => setMenuOpen((prev) => !prev)}
                   className="hidden h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#F3F4F5] text-[#727272] transition-colors hover:bg-zinc-200 min-[992px]:flex cursor-pointer"
-                  title="Host menu"
-                  aria-label="Host menu"
+                  title={t("header_host_menu_aria", "Host menu")}
+                  aria-label={t("header_host_menu_aria", "Host menu")}
                 >
                   <svg className="h-5 w-5" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                     <path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z" />
@@ -501,13 +501,13 @@ export function AppHeader({ showBottomBorder, showSearchBar, user: initialUser }
               onClick={() => setMenuOpen(!menuOpen)}
               disabled={sessionLoading}
               className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#F3F4F5] transition-colors hover:bg-zinc-200 disabled:cursor-wait md:h-9 md:w-9"
-              aria-label={sessionLoading ? "Loading account" : "Open menu"}
+              aria-label={sessionLoading ? t("header_loading_account_aria", "Loading account") : t("header_open_menu", "Open menu")}
               aria-expanded={menuOpen}
             >
               <Image src="/images/icons/menu-icon.svg" alt="" width={18} height={16} className="h-4 w-[18px] md:h-[14px] md:w-4" />
               {unreadCount !== null && unreadCount > 0 && (
                 <span
-                  aria-label={`${unreadCount} unread notifications`}
+                  aria-label={t("header_unread_notifications_aria", { count: unreadCount }, "{count} unread notifications")}
                   className="absolute -top-1 -right-1 flex h-4 min-w-4 min-h-5 items-center justify-center leading-tight rounded-full bg-rose-500 text-[10px] font-medium text-white shadow-xs px-1 pt-1"
                 >
                   {unreadCount > 99 ? "99+" : unreadCount}
@@ -636,7 +636,7 @@ export function AppHeader({ showBottomBorder, showSearchBar, user: initialUser }
                       <div className="flex items-center justify-between gap-5">
                         <p className="text-sm text-[#727272] truncate mt-0.5">{user.email}</p>
                         <span className="mt-2 inline-block rounded-full bg-amber-100 px-2.5 py-0.5 text-[10px] font-medium text-amber-800">
-                          {isHost ? "TRAVELER" : (role || "USER")}
+                          {isHost ? t("header_role_traveler", "TRAVELER") : (role || t("header_role_user", "USER"))}
                         </span>
                       </div>
                     </div>
@@ -727,7 +727,7 @@ export function AppHeader({ showBottomBorder, showSearchBar, user: initialUser }
                               <Image src="/images/icons/trip.svg" alt="" width={18} height={18} className="size-[18px] object-contain" />
                             </span>
                             <span className="flex flex-1 items-center justify-between">
-                              <span>Travel Profile</span>
+                              <span>{t("header_travel_profile", "Travel Profile")}</span>
                             </span>
                           </Link>
                         </div>
@@ -748,7 +748,7 @@ export function AppHeader({ showBottomBorder, showSearchBar, user: initialUser }
                             <span>{t("header_notifications") || "Notifications"}</span>
                             {unreadCount !== null && unreadCount > 0 && (
                               <span
-                                aria-label={`${unreadCount} unread notifications`}
+                                aria-label={t("header_unread_notifications_aria", { count: unreadCount }, "{count} unread notifications")}
                                 className="ml-auto flex h-5 min-w-5 items-center justify-center rounded-full bg-rose-500 px-1.5 text-[10px] font-medium text-white shadow-xs"
                               >
                                 {unreadCount > 99 ? "99+" : unreadCount}
@@ -898,6 +898,7 @@ export function AppHeader({ showBottomBorder, showSearchBar, user: initialUser }
               <h3 className="text-lg font-medium text-[#1F1F1F]">{t("header_languages_currency")}</h3>
               <button
                 type="button"
+                aria-label={t("booking_details_close_dialog_aria", "Close dialog")}
                 onClick={() => setLangModalOpen(false)}
                 className="w-8 h-8 rounded-full bg-zinc-100 hover:bg-zinc-200 text-zinc-600 flex items-center justify-center transition-colors cursor-pointer"
               >
@@ -950,6 +951,7 @@ export function AppHeader({ showBottomBorder, showSearchBar, user: initialUser }
             <div className="mt-6 border-t border-zinc-100 pt-4 flex justify-end">
               <button
                 type="button"
+                aria-label={t("booking_details_close_dialog_aria", "Close dialog")}
                 onClick={() => setLangModalOpen(false)}
                 className="rounded-full bg-zinc-900 hover:bg-zinc-800 text-white font-medium text-xs px-6 py-2.5 transition-all cursor-pointer"
               >

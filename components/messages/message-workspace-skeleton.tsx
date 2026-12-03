@@ -1,3 +1,7 @@
+"use client";
+
+import { useLanguage } from "@/lib/i18n/language-context";
+
 function ConversationRows() {
   return (
     <div className="divide-y divide-zinc-100">
@@ -45,10 +49,11 @@ export function HostConversationRowsSkeleton({ count = 6 }: { count?: number }) 
 }
 
 export function HostChatThreadSkeleton() {
+  const { t } = useLanguage();
   return (
     <div
       aria-busy="true"
-      aria-label="Loading conversation messages"
+      aria-label={t("messages_skeleton_thread_aria", "Loading conversation messages")}
       className="flex-1 flex flex-col min-h-0 bg-white"
     >
       {/* Mobile/Tablet Thread Header Skeleton */}
@@ -129,10 +134,11 @@ export function HostChatThreadSkeleton() {
 }
 
 export function HostRightSidebarSkeleton() {
+  const { t } = useLanguage();
   return (
     <div
       aria-busy="true"
-      aria-label="Loading reservation details"
+      aria-label={t("messages_skeleton_reservation_aria", "Loading reservation details")}
       className="flex h-full w-full flex-col gap-3 p-4 sm:p-5 overflow-y-auto bg-white"
     >
       {/* 1. Header Section */}
@@ -199,8 +205,9 @@ export function HostRightSidebarSkeleton() {
 
 /** Mirrors the inbox-and-thread geometry used by the guest messages workspace. */
 export function GuestMessagesSkeleton() {
+  const { t } = useLanguage();
   return (
-    <div aria-busy="true" aria-label="Loading messages" className="grid h-[calc(100vh-190px)] min-h-[600px] grid-cols-1 gap-6 md:grid-cols-[340px_minmax(0,1fr)] lg:grid-cols-[380px_minmax(0,1fr)]">
+    <div aria-busy="true" aria-label={t("loading_messages_aria", "Loading messages")} className="grid h-[calc(100vh-190px)] min-h-[600px] grid-cols-1 gap-6 md:grid-cols-[340px_minmax(0,1fr)] lg:grid-cols-[380px_minmax(0,1fr)]">
       <section className="flex min-h-0 flex-col overflow-hidden border border-zinc-300 bg-white shadow-xs">
         <div className="space-y-3 border-b border-zinc-100 p-4">
           <div className="flex items-center justify-between">
@@ -223,8 +230,9 @@ export function GuestMessagesSkeleton() {
 
 /** Mirrors the host three-column inbox while preserving its desktop breakpoints. */
 export function HostMessagesSkeleton() {
+  const { t } = useLanguage();
   return (
-    <div aria-busy="true" aria-label="Loading host messages" className="messages-workspace mx-auto box-border flex w-full max-w-[1600px] min-w-0 flex-1 px-4 sm:px-6 lg:px-8">
+    <div aria-busy="true" aria-label={t("loading_host_messages_aria", "Loading host messages")} className="messages-workspace mx-auto box-border flex w-full max-w-[1600px] min-w-0 flex-1 px-4 sm:px-6 lg:px-8">
       <div className="grid min-h-[680px] min-w-0 flex-1 grid-cols-1 overflow-hidden bg-white lg:h-[calc(100svh-132px)] lg:grid-cols-[300px_minmax(0,1fr)] lg:border lg:border-zinc-300 xl:grid-cols-[320px_minmax(0,1fr)_340px]">
         <section className="hidden min-h-0 flex-col overflow-hidden border-r border-zinc-300 lg:flex">
           <div className="space-y-3 border-b border-zinc-200 p-4 pb-4 pt-4 lg:pb-8 lg:pt-5 xl:pt-12">

@@ -305,7 +305,7 @@ export function UnifiedGuestHeader({ showBottomBorder }: UnifiedGuestHeaderProps
             {/* Left: Back button */}
             <button
               type="button"
-              aria-label="Back"
+              aria-label={t("book_back_button", "Back")}
               onClick={() => {
                 if (typeof window !== "undefined" && window.history.length > 1) {
                   router.back();
@@ -324,7 +324,7 @@ export function UnifiedGuestHeader({ showBottomBorder }: UnifiedGuestHeaderProps
             {/* Center: Search Summary Pill (Truncates gracefully with ellipsis) */}
             <button
               type="button"
-              aria-label="Edit search"
+              aria-label={t("header_edit_search_aria", "Edit search")}
               onClick={() => setIsMobileSearchOpen(true)}
               className="flex-1 min-w-0 h-[54px] sm:h-[58px] rounded-full border border-zinc-200/90 bg-white shadow-[0_2px_8px_rgba(0,0,0,0.08)] hover:shadow-md transition-all px-3 sm:px-4 flex flex-col justify-center items-center text-center cursor-pointer select-none active:scale-[0.99] overflow-hidden"
             >
@@ -339,7 +339,7 @@ export function UnifiedGuestHeader({ showBottomBorder }: UnifiedGuestHeaderProps
             {/* Right: Filter / Sliders Button */}
             <button
               type="button"
-              aria-label="Filters"
+              aria-label={t("host_nav_filters", "Filters")}
               onClick={() => {
                 window.dispatchEvent(new CustomEvent("homyz:open-filters"));
               }}
@@ -378,13 +378,13 @@ export function UnifiedGuestHeader({ showBottomBorder }: UnifiedGuestHeaderProps
           <div className={`flex items-center ${showHomepageMasthead ? "basis-1/3" : "min-w-[140px] lg:min-w-[180px]"}`}>
             {showHomepageMasthead ? (
               <span className="tagline-cursive select-none whitespace-nowrap text-[15px] font-medium tracking-wide text-[#1F1F1F] lg:text-base">
-                Stay like a homie.
+                {t("header_tagline", "Stay like a homie.")}
               </span>
             ) : (
               <Link
                 href="/"
                 className="flex items-center gap-2.5 transition-opacity hover:opacity-85 focus-visible:outline-none"
-                aria-label="Homyz home"
+                aria-label={t("header_homyz_home_aria", "Homyz home")}
               >
                 <BrandLogo
                   src={branding.mobileLogoUrl}
@@ -415,7 +415,7 @@ export function UnifiedGuestHeader({ showBottomBorder }: UnifiedGuestHeaderProps
             <Link
               href="/"
               className="absolute left-1/2 top-1/2 flex -translate-x-1/2 -translate-y-1/2 transition-opacity hover:opacity-85 focus-visible:outline-none"
-              aria-label="Homyz home"
+              aria-label={t("header_homyz_home_aria", "Homyz home")}
             >
               <BrandLogo
                 src={branding.guestHeaderLogoUrl}
@@ -479,7 +479,7 @@ export function UnifiedGuestHeader({ showBottomBorder }: UnifiedGuestHeaderProps
             {/* User Avatar Circle Button (Airbnb Style) */}
             <button
               type="button"
-              aria-label="User profile"
+              aria-label={t("header_user_profile_aria", "User profile")}
               aria-expanded={menuOpen}
               onClick={() => setMenuOpen((prev) => !prev)}
               className="size-9 rounded-full overflow-hidden shrink-0 transition-transform duration-150 hover:scale-105 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400 cursor-pointer"
@@ -488,7 +488,7 @@ export function UnifiedGuestHeader({ showBottomBorder }: UnifiedGuestHeaderProps
                 <div className="relative size-full">
                   <Image
                     src={user.image}
-                    alt={user.name || "User avatar"}
+                    alt={user.name || t("header_user_avatar_alt", "User avatar")}
                     fill
                     sizes="36px"
                     className="object-cover"
@@ -512,7 +512,7 @@ export function UnifiedGuestHeader({ showBottomBorder }: UnifiedGuestHeaderProps
             {/* Circular Hamburger Menu Button with Notification Dot (Airbnb Style) */}
             <button
               type="button"
-              aria-label="User menu"
+              aria-label={t("header_user_menu_aria", "User menu")}
               aria-expanded={menuOpen}
               onClick={() => setMenuOpen((prev) => !prev)}
               className="relative size-10 rounded-full bg-zinc-100 hover:bg-zinc-200/90 flex items-center justify-center text-zinc-700 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400"
@@ -525,7 +525,7 @@ export function UnifiedGuestHeader({ showBottomBorder }: UnifiedGuestHeaderProps
 
               {unreadCount !== null && unreadCount > 0 && (
                 <span
-                  aria-label={`${unreadCount} unread notifications`}
+                  aria-label={t("header_unread_notifications_aria", { count: unreadCount }, "{count} unread notifications")}
                   className="absolute top-1 right-1 size-2.5 rounded-full bg-[#E51D52] ring-2 ring-white"
                 />
               )}
@@ -582,7 +582,7 @@ export function UnifiedGuestHeader({ showBottomBorder }: UnifiedGuestHeaderProps
                         className="flex items-center gap-3 px-3 py-2 text-sm font-medium hover:bg-zinc-50 rounded-xl transition-colors"
                       >
                         <Image src="/images/icons/trip.svg" alt="" width={16} height={16} className="size-4 object-contain" />
-                        <span>Travel Profile</span>
+                        <span>{t("header_travel_profile", "Travel Profile")}</span>
                       </Link>
                     </div>
 
@@ -745,6 +745,7 @@ export function UnifiedGuestHeader({ showBottomBorder }: UnifiedGuestHeaderProps
               <h3 className="text-base font-medium text-[#1F1F1F]">{t("header_languages_currency", "Language & Currency")}</h3>
               <button
                 type="button"
+                aria-label={t("booking_details_close_dialog_aria", "Close dialog")}
                 onClick={() => setLangModalOpen(false)}
                 className="size-8 rounded-full bg-zinc-100 hover:bg-zinc-200 text-zinc-600 flex items-center justify-center transition-colors cursor-pointer"
               >
@@ -803,6 +804,7 @@ export function UnifiedGuestHeader({ showBottomBorder }: UnifiedGuestHeaderProps
             <div className="mt-6 border-t border-zinc-100 pt-4 flex justify-end">
               <button
                 type="button"
+                aria-label={t("booking_details_close_dialog_aria", "Close dialog")}
                 onClick={() => setLangModalOpen(false)}
                 className="rounded-full bg-zinc-900 hover:bg-zinc-800 text-white font-medium text-xs px-6 py-2.5 transition-all cursor-pointer"
               >

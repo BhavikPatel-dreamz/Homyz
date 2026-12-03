@@ -110,7 +110,7 @@ export function HomyzAuthForm({
       redirect: false,
     });
     if (!res || res.error) {
-      setError(res?.error || "Could not establish session. Please try again.");
+      setError(res?.error || t("auth_err_establish_session", "Could not establish session. Please try again."));
       return;
     }
     const session = await getSession();
@@ -133,7 +133,7 @@ export function HomyzAuthForm({
     });
     const data = await res.json();
     if (!res.ok || !data.success) {
-      setError(data.error?.message || "Failed to send verification code. Please try again.");
+      setError(data.error?.message || t("auth_err_send_otp", "Failed to send verification code. Please try again."));
       return false;
     }
 
@@ -143,8 +143,16 @@ export function HomyzAuthForm({
     const devCode = data.data?.devCode;
     setOtpMessage(
       devCode
-        ? `Verification code sent to ${identifier}. Verification code: ${devCode}`
-        : `Enter the 6-digit verification code sent to ${identifier}.`,
+        ? t(
+            "auth_otp_sent_dev",
+            { identifier, code: devCode },
+            "Verification code sent to {identifier}. Verification code: {code}",
+          )
+        : t(
+            "auth_otp_sent_prompt",
+            { identifier },
+            "Enter the 6-digit verification code sent to {identifier}.",
+          ),
     );
     return true;
   }
@@ -153,9 +161,23 @@ export function HomyzAuthForm({
     if (pending) return;
     setError(null);
 
+    const providerLabel =
+      providerName === "google"
+        ? t("auth_provider_google", "Google")
+        : providerName === "apple"
+          ? t("auth_provider_apple", "Apple")
+          : providerName === "facebook"
+            ? t("auth_provider_facebook", "Facebook")
+            : providerName.charAt(0).toUpperCase() + providerName.slice(1);
+
     if (providers[providerName] === false && !providers.demoSocialEnabled) {
-      const display = providerName.charAt(0).toUpperCase() + providerName.slice(1);
-      setError(`${display} sign-in is not configured in this environment. Please continue with phone or email.`);
+      setError(
+        t(
+          "auth_err_provider_not_configured",
+          { provider: providerLabel },
+          "{provider} sign-in is not configured in this environment. Please continue with phone or email.",
+        ),
+      );
       return;
     }
 
@@ -170,13 +192,25 @@ export function HomyzAuthForm({
             window.location.assign(getPostAuthDestination(await getSession()));
             return;
           }
-          setError(`Failed to authenticate with ${providerName}.`);
+          setError(
+            t(
+              "auth_err_provider_auth_failed",
+              { provider: providerLabel },
+              "Failed to authenticate with {provider}.",
+            ),
+          );
           return;
         }
 
         await signIn(providerName, { callbackUrl: targetCallbackUrl });
       } catch {
-        setError(`Unable to start ${providerName} sign-in. Please try again.`);
+        setError(
+          t(
+            "auth_err_provider_start_failed",
+            { provider: providerLabel },
+            "Unable to start {provider} sign-in. Please try again.",
+          ),
+        );
       }
     });
   }
@@ -187,13 +221,22 @@ export function HomyzAuthForm({
     setError(null);
 
     if (!cleanPhoneDigits) {
-      setError("Phone number is required. Only digits are allowed.");
+      setError(t("auth_err_phone_required_digits", "Phone number is required. Only digits are allowed."));
       return;
     }
 
     if (!isPhoneValid) {
       setError(
-        `Please enter a valid phone number for ${selectedPhoneCountry?.name || "the selected country"} (${minPhoneLen}–${maxPhoneLen} digits, e.g. ${selectedPhoneCountry?.placeholder || "5XX XXX XXX"}).`,
+        t(
+          "auth_err_phone_invalid_country",
+          {
+            country: selectedPhoneCountry?.name || t("auth_selected_country_fallback", "the selected country"),
+            min: minPhoneLen,
+            max: maxPhoneLen,
+            example: selectedPhoneCountry?.placeholder || "5XX XXX XXX",
+          },
+          "Please enter a valid phone number for {country} ({min}–{max} digits, e.g. {example}).",
+        ),
       );
       return;
     }
@@ -204,7 +247,7 @@ export function HomyzAuthForm({
           const ok = await requestUnifiedOtp(normalizedPhoneInput, "SMS");
           if (ok) setPhoneOtpSent(true);
         } catch {
-          setError("Unable to connect. Please check your internet connection and try again.");
+          setError(t("auth_err_unable_connect", "Unable to connect. Please check your internet connection and try again."));
         }
       });
       return;
@@ -225,7 +268,7 @@ export function HomyzAuthForm({
         });
         const data = await res.json();
         if (!res.ok || !data.success) {
-          setError(data.error?.message || "Invalid verification code. Please try again.");
+          setError(data.error?.message || t("auth_err_invalid_otp", "Invalid verification code. Please try again."));
           return;
         }
 
@@ -236,7 +279,7 @@ export function HomyzAuthForm({
         }
         await finalizeSessionAndRedirect(data.data.signInToken, data.data.redirectTo);
       } catch {
-        setError("Verification failed. Please try again.");
+        setError(t("auth_err_verification_failed", "Verification failed. Please try again."));
       }
     });
   }
@@ -249,7 +292,7 @@ export function HomyzAuthForm({
 
     const trimmedEmail = email.trim().toLowerCase();
     if (!trimmedEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
-      const msg = "Please enter a valid email address (e.g. name@example.com).";
+      const msg = t("auth_err_email_invalid", "Please enter a valid email address (e.g. name@example.com).");
       setFieldErrors({ email: msg });
       setError(msg);
       return;
@@ -257,8 +300,9 @@ export function HomyzAuthForm({
 
     if (usePasswordLogin) {
       if (!password) {
-        setFieldErrors({ password: "Password is required." });
-        setError("Password is required.");
+        const pwdReq = t("auth_err_password_required", "Password is required.");
+        setFieldErrors({ password: pwdReq });
+        setError(pwdReq);
         return;
       }
 
@@ -273,9 +317,14 @@ export function HomyzAuthForm({
           const msg =
             res?.error && res.error !== "CredentialsSignin" && res.error !== "Error"
               ? res.error
-              : "Incorrect email or password. Please check your credentials and try again.";
+              : t(
+                  "auth_err_invalid_credentials",
+                  "Incorrect email or password. Please check your credentials and try again.",
+                );
           setError(msg);
-          setFieldErrors({ password: "Incorrect email or password" });
+          setFieldErrors({
+            password: t("auth_err_invalid_credentials_short", "Incorrect email or password"),
+          });
           return;
         }
 
@@ -291,7 +340,7 @@ export function HomyzAuthForm({
           const ok = await requestUnifiedOtp(trimmedEmail, "EMAIL");
           if (ok) setEmailOtpSent(true);
         } catch {
-          setError("Unable to send verification code. Please try again.");
+          setError(t("auth_finish_err_send_otp_retry", "Unable to send verification code. Please try again."));
         }
       });
       return;
@@ -312,7 +361,7 @@ export function HomyzAuthForm({
         });
         const data = await res.json();
         if (!res.ok || !data.success) {
-          setError(data.error?.message || "Invalid verification code. Please try again.");
+          setError(data.error?.message || t("auth_err_invalid_otp", "Invalid verification code. Please try again."));
           return;
         }
 
@@ -323,7 +372,7 @@ export function HomyzAuthForm({
         }
         await finalizeSessionAndRedirect(data.data.signInToken, data.data.redirectTo);
       } catch {
-        setError("Verification failed. Please try again.");
+        setError(t("auth_err_verification_failed", "Verification failed. Please try again."));
       }
     });
   }
@@ -339,9 +388,9 @@ export function HomyzAuthForm({
             <AuthHeading
               title={
                 phoneOtpSent
-                  ? "Confirm your number"
+                  ? t("auth_confirm_number_title", "Confirm your number")
                   : emailOtpSent && !usePasswordLogin
-                    ? "Confirm your email"
+                    ? t("auth_confirm_email_title", "Confirm your email")
                     : t("auth_login_or_signup", "Log in or sign up")
               }
               onBack={() => {
@@ -363,14 +412,14 @@ export function HomyzAuthForm({
 
             <div className="pl-0 sm:pl-13.5 mb-2 sm:mb-4 lg:mb-6 font-['Poppins'] font-normal text-sm sm:text-[17px] lg:text-lg leading-relaxed text-[#727272]">
               {phoneOtpSent || (emailOtpSent && !usePasswordLogin)
-                ? "Enter the 6-digit code to continue. We’ll sign you in or set up your account."
-                : "Welcome to Homyz — enter your details to sign in or create an account."}
+                ? t("auth_otp_subtitle", "Enter the 6-digit code to continue. We’ll sign you in or set up your account.")
+                : t("auth_welcome_subtitle", "Welcome to Homyz — enter your details to sign in or create an account.")}
             </div>
 
             <AuthHeroImage
               mobile
               src={inputMethod === "email" ? "/images/auth-traveler-street.jpg" : undefined}
-              alt={inputMethod === "email" ? "Traveler carrying a backpack on a city street" : undefined}
+              alt={inputMethod === "email" ? t("auth_hero_email_alt", "Traveler carrying a backpack on a city street") : undefined}
             />
 
             {error && (
@@ -439,7 +488,7 @@ export function HomyzAuthForm({
                         disabled={pending || !isPhoneValid}
                         fullWidth
                         isLoading={pending}
-                        loadingText="Sending code..."
+                        loadingText={t("auth_sending_code", "Sending code...")}
                         className="auth-action-button"
                       >
                         {t("auth_continue", "Continue")}
@@ -453,7 +502,7 @@ export function HomyzAuthForm({
                         </div>
                       )}
                       <div className="flex items-center justify-between text-sm text-[#727272]">
-                        <span>Code sent to <span className="font-medium text-[#1F1F1F]">{normalizedPhoneInput}</span></span>
+                        <span>{t("auth_code_sent_to", "Code sent to")} <span className="font-medium text-[#1F1F1F]">{normalizedPhoneInput}</span></span>
                         <button
                           type="button"
                           onClick={() => {
@@ -463,7 +512,7 @@ export function HomyzAuthForm({
                           }}
                           className="font-medium text-[#1F1F1F] underline cursor-pointer"
                         >
-                          Change
+                          {t("auth_change", "Change")}
                         </button>
                       </div>
                       <div className="flex flex-col gap-2">
@@ -486,14 +535,14 @@ export function HomyzAuthForm({
                         disabled={pending || otpCode.length < 6}
                         fullWidth
                         isLoading={pending}
-                        loadingText="Verifying..."
+                        loadingText={t("auth_verifying", "Verifying...")}
                         className="auth-action-button"
                       >
                         {t("auth_continue", "Continue")}
                       </Button>
                       <div className="text-center text-sm text-[#727272]">
                         {resendSeconds > 0 ? (
-                          <span>Resend code in {resendSeconds}s</span>
+                          <span>{t("auth_resend_code_in", { seconds: resendSeconds }, "Resend code in {seconds}s")}</span>
                         ) : (
                           <button
                             type="button"
@@ -501,7 +550,7 @@ export function HomyzAuthForm({
                             onClick={() => startTransition(() => { void requestUnifiedOtp(normalizedPhoneInput, "SMS"); })}
                             className="font-medium text-[#1F1F1F] underline cursor-pointer disabled:opacity-50"
                           >
-                            Resend code
+                            {t("auth_resend_code", "Resend code")}
                           </button>
                         )}
                       </div>
@@ -528,7 +577,7 @@ export function HomyzAuthForm({
                           }}
                           className="text-xs font-medium text-[#1F1F1F] underline cursor-pointer"
                         >
-                          Change
+                          {t("auth_change", "Change")}
                         </button>
                       )}
                     </div>
@@ -541,7 +590,7 @@ export function HomyzAuthForm({
                         if (error) setError(null);
                       }}
                       readOnly={emailOtpSent && !usePasswordLogin}
-                      placeholder="emailexample@gmail.com"
+                      placeholder={t("auth_email_placeholder", "emailexample@gmail.com")}
                       required
                       autoComplete="email"
                       suppressHydrationWarning
@@ -559,7 +608,7 @@ export function HomyzAuthForm({
                       )}
                       <div className="flex flex-col gap-2">
                         <label className={authLabelClass}>
-                          Verification code *
+                          {t("auth_verification_code", "Verification code")} *
                         </label>
                         <input
                           type="text"
@@ -574,7 +623,7 @@ export function HomyzAuthForm({
                       </div>
                       <div className="flex items-center justify-between text-sm text-[#727272]">
                         {resendSeconds > 0 ? (
-                          <span>Resend code in {resendSeconds}s</span>
+                          <span>{t("auth_resend_code_in", { seconds: resendSeconds }, "Resend code in {seconds}s")}</span>
                         ) : (
                           <button
                             type="button"
@@ -582,7 +631,7 @@ export function HomyzAuthForm({
                             onClick={() => startTransition(() => { void requestUnifiedOtp(email.trim().toLowerCase(), "EMAIL"); })}
                             className="font-medium text-[#1F1F1F] underline cursor-pointer"
                           >
-                            Resend code
+                            {t("auth_resend_code", "Resend code")}
                           </button>
                         )}
                         <button
@@ -593,7 +642,7 @@ export function HomyzAuthForm({
                           }}
                           className="font-medium text-[#1F1F1F] underline cursor-pointer"
                         >
-                          Log in with password instead
+                          {t("auth_login_with_password", "Log in with password instead")}
                         </button>
                       </div>
                     </div>
@@ -621,11 +670,47 @@ export function HomyzAuthForm({
                         />
                         <button
                           type="button"
-                          onClick={() => setShowPassword(!showPassword)}
-                          className="absolute right-4 top-1/2 -translate-y-1/2 text-xs font-medium text-[#727272] hover:text-zinc-700 transition-colors cursor-pointer"
-                          aria-label="Toggle password visibility"
+                          onClick={() => setShowPassword((isVisible) => !isVisible)}
+                          className="absolute right-2 top-1/2 inline-flex size-10 -translate-y-1/2 items-center justify-center rounded-md text-[#727272] transition-colors hover:text-[#1F1F1F] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1F1F1F] cursor-pointer"
+                          aria-label={
+                            showPassword
+                              ? t("auth_hide_password", "Hide password")
+                              : t("auth_show_password", "Show password")
+                          }
+                          aria-pressed={showPassword}
                         >
-                          {showPassword ? "Hide" : "Show"}
+                          {showPassword ? (
+                            <svg
+                              aria-hidden="true"
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth="1.8"
+                              className="size-5"
+                            >
+                              <path
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                                d="M3 3l18 18M10.6 10.6a2 2 0 002.8 2.8M9.9 4.2A10.9 10.9 0 0112 4c5.1 0 9.3 3.3 10.8 8a11.6 11.6 0 01-4.2 5.8M6.2 6.2A11.5 11.5 0 001.2 12C2.7 16.7 6.9 20 12 20c1 0 2-.1 2.9-.4"
+                              />
+                            </svg>
+                          ) : (
+                            <svg
+                              aria-hidden="true"
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth="1.8"
+                              className="size-5"
+                            >
+                              <path
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                                d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12z"
+                              />
+                              <circle cx="12" cy="12" r="2.5" />
+                            </svg>
+                          )}
                         </button>
                       </div>
                       {fieldErrors.password && <p className={authFieldErrorClass}>{fieldErrors.password}</p>}
@@ -638,7 +723,7 @@ export function HomyzAuthForm({
                           }}
                           className="text-xs sm:text-sm font-medium text-[#1F1F1F] underline cursor-pointer"
                         >
-                          Use verification code instead
+                          {t("auth_use_otp_instead", "Use verification code instead")}
                         </button>
                         <Link
                           href="/forgot-password"
@@ -687,7 +772,7 @@ export function HomyzAuthForm({
 
           <AuthHeroImage
             src={inputMethod === "email" ? "/images/auth-traveler-street.jpg" : undefined}
-            alt={inputMethod === "email" ? "Traveler carrying a backpack on a city street" : undefined}
+            alt={inputMethod === "email" ? t("auth_hero_email_alt", "Traveler carrying a backpack on a city street") : undefined}
           />
         </div>
       </main>

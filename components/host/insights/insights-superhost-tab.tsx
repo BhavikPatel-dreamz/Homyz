@@ -3,6 +3,7 @@
 import Link from "next/link";
 import React from "react";
 import type { HostInsightsData } from "@/services/host-insights.service";
+import { useLanguage } from "@/lib/i18n/language-context";
 
 interface Props {
   data: HostInsightsData["superhost"];
@@ -26,6 +27,7 @@ const criterionHref: Record<string, string> = {
 };
 
 export function InsightsSuperhostTab({ data }: Props) {
+  const { t } = useLanguage();
   const {
     officialStatus,
     isQualified,
@@ -70,12 +72,12 @@ export function InsightsSuperhostTab({ data }: Props) {
                 </svg>
                 <span>
                   {officialStatus
-                    ? "Official Superhost"
+                    ? t("host_dash_official_superhost", "Official Superhost")
                     : isBlocked
-                      ? "Assessment needs review"
+                      ? t("host_insights_sh_badge_review", "Assessment needs review")
                       : isQualified
-                        ? "Eligible at next assessment"
-                        : "Superhost in progress"}
+                        ? t("host_insights_sh_badge_eligible", "Eligible at next assessment")
+                        : t("host_insights_sh_badge_progress", "Superhost in progress")}
                 </span>
               </span>
             </div>
@@ -84,13 +86,13 @@ export function InsightsSuperhostTab({ data }: Props) {
               className="mt-3 text-2xl sm:text-3xl font-medium tracking-tight text-[#1F1F1F]"
             >
               {officialStatus
-                ? "You are a Superhost"
+                ? t("host_insights_sh_heading_official", "You are a Superhost")
                 : isBlocked
-                  ? "Qualification cannot be determined yet"
-                  : `${metCount} of ${criteria.length} criteria completed`}
+                  ? t("host_insights_sh_heading_blocked", "Qualification cannot be determined yet")
+                  : t("host_insights_sh_heading_progress", { met: metCount, total: criteria.length }, "{met} of {total} criteria completed")}
             </h2>
             <p className="mt-2 text-xs sm:text-sm font-normal leading-relaxed text-[#727272]">
-              Assessment period: {formatDate(windowStart)} – {formatDate(windowEnd)} · Next evaluation:{" "}
+              {t("host_insights_sh_period_line", { start: formatDate(windowStart), end: formatDate(windowEnd) }, "Assessment period: {start} – {end} · Next evaluation:")}{" "}
               <span className="font-medium text-[#1F1F1F]">{formatDate(nextEvaluationAt)}</span>
             </p>
           </div>
@@ -101,13 +103,13 @@ export function InsightsSuperhostTab({ data }: Props) {
               <span className="text-3xl sm:text-4xl font-medium tracking-tight text-[#1F1F1F]">
                 {isBlocked ? "—" : `${Math.round((metCount / criteria.length) * 100)}%`}
               </span>
-              <p className="text-xs font-normal text-[#727272]">Progress to Superhost</p>
+              <p className="text-xs font-normal text-[#727272]">{t("host_insights_sh_progress_label", "Progress to Superhost")}</p>
             </div>
             <Link
               href="/host/insights/superhost/history"
               className="group inline-flex items-center gap-1.5 rounded-full border border-[#D7D7D7] bg-[#1F1F1F] hover:bg-white hover:text-[#1f1f1f] px-4 py-2 text-xs font-medium text-white transition hover:border-[#1F1F1F] self-start sm:self-auto"
             >
-              <span>Assessment history</span>
+              <span>{t("host_insights_sh_history_link", "Assessment history")}</span>
               <svg
                 className="size-3.5 transition-transform duration-200 group-hover:translate-x-0.5"
                 viewBox="0 0 24 24"
@@ -138,7 +140,9 @@ export function InsightsSuperhostTab({ data }: Props) {
               </div>
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-medium text-[#1F1F1F]">
-                  {isBlocked ? "Assessment needs resolution:" : "Actions needed before next assessment:"}
+                  {isBlocked
+                    ? t("host_insights_sh_gaps_blocked", "Assessment needs resolution:")
+                    : t("host_insights_sh_gaps_actions", "Actions needed before next assessment:")}
                 </p>
                 <ul className="mt-1.5 space-y-1 text-xs font-normal text-[#727272] leading-relaxed">
                   {gaps.map((gap, index) => (
@@ -158,17 +162,17 @@ export function InsightsSuperhostTab({ data }: Props) {
       <section className="space-y-5" aria-labelledby="superhost-criteria-heading">
         <div className="flex flex-col gap-2 border-b border-[#E5E5E5] pb-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <p className="text-xs sm:text-sm font-normal text-[#727272]">Quarterly evaluation</p>
+            <p className="text-xs sm:text-sm font-normal text-[#727272]">{t("host_insights_sh_quarterly_eval", "Quarterly evaluation")}</p>
             <h2 id="superhost-criteria-heading" className="mt-1 text-xl sm:text-2xl font-medium tracking-tight text-[#1F1F1F]">
-              Superhost qualification criteria
+              {t("host_insights_sh_criteria_title", "Superhost qualification criteria")}
             </h2>
             <p className="mt-1 text-xs sm:text-sm font-normal text-[#727272]">
-              Six authoritative host-level criteria, assessed automatically each quarter.
+              {t("host_insights_sh_criteria_desc", "Six authoritative host-level criteria, assessed automatically each quarter.")}
             </p>
           </div>
           <div className="inline-flex self-start sm:self-auto items-center gap-1.5 rounded-full border border-[#EDEDED] bg-white px-3 py-1 text-xs font-medium text-[#727272] shadow-2xs">
             <span className="size-1.5 rounded-full bg-emerald-500 animate-pulse" />
-            <span>Automatic quarterly review</span>
+            <span>{t("host_insights_sh_auto_review", "Automatic quarterly review")}</span>
           </div>
         </div>
 
@@ -198,12 +202,12 @@ export function InsightsSuperhostTab({ data }: Props) {
                           <svg className="size-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                             <polyline points="20 6 9 17 4 12" />
                           </svg>
-                          <span>Pass</span>
+                          <span>{t("host_insights_sh_status_pass", "Pass")}</span>
                         </>
                       ) : isBlockedCriterion ? (
-                        <span>Blocked</span>
+                        <span>{t("host_insights_sh_status_blocked", "Blocked")}</span>
                       ) : (
-                        <span>Not met</span>
+                        <span>{t("host_insights_sh_status_not_met", "Not met")}</span>
                       )}
                     </span>
                   </div>
@@ -216,11 +220,11 @@ export function InsightsSuperhostTab({ data }: Props) {
                 <div className="mt-5 space-y-2.5 rounded-2xl border border-[#EDEDED] bg-[#FAFAFB] p-3.5">
                   <div className="flex items-baseline justify-between gap-3 text-xs">
                     <span className="font-medium text-[#1F1F1F]">{criterion.currentValue}</span>
-                    <span className="text-right text-[#727272]">Target: {criterion.targetValue}</span>
+                    <span className="text-right text-[#727272]">{t("host_insights_sh_target_label", { target: criterion.targetValue }, "Target: {target}")}</span>
                   </div>
                   {criterion.progressPercentage === null ? (
                     <p className="mt-1 text-xs font-normal text-amber-900">
-                      Progress is unavailable until this criterion is resolved.
+                      {t("host_insights_sh_progress_unavailable", "Progress is unavailable until this criterion is resolved.")}
                     </p>
                   ) : (
                     <div className="h-2 w-full overflow-hidden rounded-full bg-[#EDEDED]">
@@ -236,10 +240,10 @@ export function InsightsSuperhostTab({ data }: Props) {
 
                 {/* Footer divider with action link */}
                 <div className="mt-4 flex items-center justify-between border-t border-[#EDEDED] pt-3 text-xs font-normal text-[#727272]">
-                  <span>{isMet ? "Requirement satisfied" : "Action recommended"}</span>
+                  <span>{isMet ? t("host_insights_sh_req_satisfied", "Requirement satisfied") : t("host_insights_sh_action_rec", "Action recommended")}</span>
                   {href ? (
                     <span className="ml-2 inline-flex items-center gap-1 font-medium text-[#1F1F1F] group-hover:underline">
-                      <span>View details</span>
+                      <span>{t("host_dash_view_superhost_details", "View details")}</span>
                       <svg
                         className="size-3 transition-transform duration-200 group-hover:translate-x-0.5"
                         viewBox="0 0 24 24"
@@ -283,15 +287,15 @@ export function InsightsSuperhostTab({ data }: Props) {
       <section className="rounded-3xl border border-white bg-[#F3F4F5] p-5 sm:p-8 shadow-[0_2px_4px_0px_#00000040]">
         <div className="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between border-b border-black/5 pb-4">
           <div>
-            <p className="text-xs sm:text-sm font-normal text-[#727272]">Perks & recognition</p>
+            <p className="text-xs sm:text-sm font-normal text-[#727272]">{t("host_insights_sh_perks_eyebrow", "Perks & recognition")}</p>
             <h2 className="mt-1 text-xl sm:text-2xl font-medium tracking-tight text-[#1F1F1F]">
-              Superhost benefits on Homyz
+              {t("host_insights_sh_benefits_title", "Superhost benefits on Homyz")}
             </h2>
             <p className="mt-1 text-xs sm:text-sm font-normal text-[#727272]">
-              Exclusive advantages granted to verified Superhosts across the platform.
+              {t("host_insights_sh_benefits_desc", "Exclusive advantages granted to verified Superhosts across the platform.")}
             </p>
           </div>
-          <span className="text-xs font-normal text-[#727272]">Verified Homyz features</span>
+          <span className="text-xs font-normal text-[#727272]">{t("host_insights_sh_verified_features", "Verified Homyz features")}</span>
         </div>
 
         <div className="mt-6 grid grid-cols-1 min-[480px]:grid-cols-2 lg:grid-cols-4 gap-4">

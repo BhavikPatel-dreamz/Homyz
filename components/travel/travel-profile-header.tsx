@@ -13,6 +13,7 @@ import { TravelProfileShareModal } from "./travel-profile-share-modal";
 import { TravelPrivacySettingsModal } from "./travel-privacy-settings-modal";
 import { toast } from "@/components/ui/toast";
 import { updateTravelProfileAction } from "@/actions/travel/travelProfile";
+import { useLanguage } from "@/lib/i18n/language-context";
 
 export function TravelProfileHeader({
   profile: initialProfile,
@@ -25,6 +26,7 @@ export function TravelProfileHeader({
   isOwner?: boolean;
   onPhotosUploaded?: (photos: TravelPhotoDTO[]) => void;
 }) {
+  const { t } = useLanguage();
   const [profile, setProfile] = useState<TravelProfileDTO>(initialProfile);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [isShareModalOpen, setIsShareModalOpen] = useState(false);
@@ -49,12 +51,12 @@ export function TravelProfileHeader({
       });
       const data = await res.json().catch(() => null);
       if (!res.ok || !data?.coverUrl) {
-        throw new Error(data?.error || "Failed to upload cover banner");
+        throw new Error(data?.error || t("travel_cover_upload_error", "Failed to upload cover banner"));
       }
       setProfile((prev) => ({ ...prev, coverUrl: data.coverUrl }));
-      toast.success("Cover banner updated successfully!");
+      toast.success(t("travel_cover_updated_toast", "Cover banner updated successfully!"));
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to upload cover banner");
+      toast.error(err instanceof Error ? err.message : t("travel_cover_upload_error", "Failed to upload cover banner"));
     } finally {
       setIsUploadingCover(false);
       e.target.value = "";
@@ -76,14 +78,14 @@ export function TravelProfileHeader({
       });
       const data = await res.json().catch(() => null);
       if (!res.ok || !data?.url) {
-        throw new Error(data?.error || "Failed to upload profile photo");
+        throw new Error(data?.error || t("travel_avatar_upload_error", "Failed to upload profile photo"));
       }
 
       const saveRes = await updateTravelProfileAction({
         avatarUrl: data.url,
       });
       if (!saveRes.ok) {
-        throw new Error(saveRes.error || "Failed to save profile photo");
+        throw new Error(saveRes.error || t("travel_avatar_save_error", "Failed to save profile photo"));
       }
 
       setProfile((prev) => ({
@@ -91,20 +93,20 @@ export function TravelProfileHeader({
         user: { ...prev.user, image: data.url },
       }));
       setFailedAvatarUrl(null);
-      toast.success("Profile photo updated successfully!");
+      toast.success(t("travel_avatar_updated_toast", "Profile photo updated successfully!"));
       if (typeof window !== "undefined") {
         window.dispatchEvent(new CustomEvent("homyz:profile-updated", { detail: { image: data.url } }));
       }
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to upload profile photo");
+      toast.error(err instanceof Error ? err.message : t("travel_avatar_upload_error", "Failed to upload profile photo"));
     } finally {
       setIsUploadingAvatar(false);
       e.target.value = "";
     }
   };
 
-  const displayName = profile.displayName || profile.user.name || "Name, Surname";
-  const homeLocation = profile.homeLocation || "Town, Country";
+  const displayName = profile.displayName || profile.user.name || t("travel_default_name_fallback", "Name, Surname");
+  const homeLocation = profile.homeLocation || t("travel_default_location_fallback", "Town, Country");
 
   return (
     <div className="w-full">
@@ -113,7 +115,7 @@ export function TravelProfileHeader({
         {profile.coverUrl ? (
           <Image
             src={profile.coverUrl}
-            alt={`${displayName}'s travel cover banner`}
+            alt={t("travel_cover_banner_alt", { name: displayName }, `${displayName}'s travel cover banner`)}
             fill
             priority
             className="object-cover"
@@ -123,7 +125,7 @@ export function TravelProfileHeader({
           <div className="relative w-full h-full">
             <Image
               src="/images/auth-traveler-water.jpg"
-              alt="Default travel scenery cover"
+              alt={t("travel_default_cover_alt", "Default travel scenery cover")}
               fill
               priority
               className="object-cover"
@@ -136,14 +138,14 @@ export function TravelProfileHeader({
         {/* Update Cover Button (Owner only) */}
         {isOwner && (
           <label
-            aria-label="Update cover image"
+            aria-label={t("travel_update_cover_aria", "Update cover image")}
             className="absolute top-4 right-4 z-10 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-black/60 hover:bg-black/80 backdrop-blur-xs text-white text-xs font-medium cursor-pointer transition shadow-md"
           >
             <svg className="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
               <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
               <circle cx="12" cy="13" r="4" />
             </svg>
-            <span>{isUploadingCover ? "Uploading..." : "Update Cover"}</span>
+            <span>{isUploadingCover ? t("trip_photos_uploading", "Uploading...") : t("travel_update_cover_btn", "Update Cover")}</span>
             <input
               type="file"
               accept="image/jpeg,image/png,image/webp,image/avif"
@@ -181,7 +183,7 @@ export function TravelProfileHeader({
               {/* Avatar Change Photo Button (Owner only) */}
               {isOwner && (
                 <label
-                  title="Change profile photo"
+                  title={t("travel_change_avatar_title", "Change profile photo")}
                   className="absolute bottom-1 right-1 z-10 size-8 rounded-full bg-zinc-900/90 hover:bg-black border-2 border-white text-white flex items-center justify-center cursor-pointer transition shadow-md"
                 >
                   {isUploadingAvatar ? (
@@ -238,7 +240,7 @@ export function TravelProfileHeader({
                 <svg className="size-3.5 text-zinc-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                   <path strokeLinecap="round" strokeLinejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
                 </svg>
-                <span>Edit Profile</span>
+                <span>{t("travel_edit_profile_btn", "Edit Profile")}</span>
               </button>
             )}
 
@@ -251,7 +253,7 @@ export function TravelProfileHeader({
               <svg className="size-3.5 text-zinc-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                 <path strokeLinecap="round" strokeLinejoin="round" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z" />
               </svg>
-              <span>Share Profile</span>
+              <span>{t("travel_share_profile_btn", "Share Profile")}</span>
             </button>
 
             {/* Privacy Controls (Phase 5) */}
@@ -262,7 +264,7 @@ export function TravelProfileHeader({
                 className="inline-flex shrink-0 whitespace-nowrap h-9 sm:h-10 items-center gap-1.5 rounded-full bg-[#f3f4f6] hover:bg-zinc-200 border border-zinc-200/60 px-3.5 sm:px-4 text-xs sm:text-sm font-medium text-zinc-800 transition cursor-pointer shadow-2xs"
               >
                 <span className="text-xs">🔒</span>
-                <span>Privacy</span>
+                <span>{t("travel_privacy_btn", "Privacy")}</span>
               </button>
             )}
 
@@ -277,7 +279,7 @@ export function TravelProfileHeader({
                   <path d="M12 16V4m0 0l-4 4m4-4l4 4" strokeLinecap="round" strokeLinejoin="round" />
                   <path d="M4 14v4a2 2 0 002 2h12a2 2 0 002-2v-4" strokeLinecap="round" strokeLinejoin="round" />
                 </svg>
-                <span>Upload</span>
+                <span>{t("host_upload", "Upload")}</span>
               </button>
             )}
           </div>
@@ -291,7 +293,7 @@ export function TravelProfileHeader({
               {stats.trips}
             </div>
             <span className="text-xs sm:text-sm font-medium text-zinc-800 mt-1.5">
-              Trips
+              {t("profile_stat_trips", "Trips")}
             </span>
           </div>
 
@@ -301,7 +303,7 @@ export function TravelProfileHeader({
               {stats.likes}
             </div>
             <span className="text-xs sm:text-sm font-medium text-zinc-800 mt-1.5">
-              Likes
+              {t("travel_stat_likes", "Likes")}
             </span>
           </div>
 
@@ -311,7 +313,7 @@ export function TravelProfileHeader({
               {stats.reviews}
             </div>
             <span className="text-xs sm:text-sm font-medium text-zinc-800 mt-1.5">
-              Reviews
+              {t("profile_stat_reviews", "Reviews")}
             </span>
           </div>
         </div>

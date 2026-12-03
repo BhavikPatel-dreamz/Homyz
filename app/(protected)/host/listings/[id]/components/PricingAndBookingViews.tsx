@@ -351,7 +351,7 @@ export function PricingAndBookingViews({
                           type="button"
                           role="switch"
                           aria-checked={weeklyEnabled}
-                          aria-label="Toggle weekly discount"
+                          aria-label={t("host_pricing_toggle_weekly_aria", "Toggle weekly discount")}
                           onClick={() => {
                             const next = !weeklyEnabled;
                             setWeeklyEnabled?.(next);
@@ -414,7 +414,7 @@ export function PricingAndBookingViews({
                           type="button"
                           role="switch"
                           aria-checked={monthlyEnabled}
-                          aria-label="Toggle monthly discount"
+                          aria-label={t("host_pricing_toggle_monthly_aria", "Toggle monthly discount")}
                           onClick={() => {
                             const next = !monthlyEnabled;
                             setMonthlyEnabled?.(next);
@@ -489,7 +489,7 @@ export function PricingAndBookingViews({
                           type="button"
                           role="switch"
                           aria-checked={newListingEnabled}
-                          aria-label="Toggle new listing promotion"
+                          aria-label={t("host_pricing_toggle_new_listing_aria", "Toggle new listing promotion")}
                           onClick={() => {
                             const next = !newListingEnabled;
                             setNewListingEnabled?.(next);
@@ -553,7 +553,7 @@ export function PricingAndBookingViews({
                           type="button"
                           role="switch"
                           aria-checked={lastMinuteEnabled}
-                          aria-label="Toggle last-minute discount"
+                          aria-label={t("host_pricing_toggle_last_minute_aria", "Toggle last-minute discount")}
                           onClick={() => {
                             const next = !lastMinuteEnabled;
                             setLastMinuteEnabled(next);
@@ -642,7 +642,7 @@ export function PricingAndBookingViews({
                           type="button"
                           role="switch"
                           aria-checked={earlyBirdEnabled}
-                          aria-label="Toggle early-bird discount"
+                          aria-label={t("host_pricing_toggle_early_bird_aria", "Toggle early-bird discount")}
                           onClick={() => {
                             const next = !earlyBirdEnabled;
                             setEarlyBirdEnabled?.(next);
@@ -730,7 +730,7 @@ export function PricingAndBookingViews({
                           type="button"
                           role="switch"
                           aria-checked={customPromoEnabled}
-                          aria-label="Toggle custom promotion"
+                          aria-label={t("host_pricing_toggle_custom_promo_aria", "Toggle custom promotion")}
                           onClick={() => {
                             const next = !customPromoEnabled;
                             setCustomPromoEnabled?.(next);

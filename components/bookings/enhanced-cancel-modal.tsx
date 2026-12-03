@@ -98,7 +98,7 @@ export function EnhancedCancelModal({
           type="button"
           onClick={onClose}
           disabled={submitting}
-          aria-label="Close dialog"
+          aria-label={t("booking_details_close_dialog_aria", "Close dialog")}
           className="absolute right-5 top-5 flex h-9 w-9 items-center justify-center rounded-full text-[#727272] hover:bg-zinc-100 hover:text-zinc-800 disabled:opacity-50"
         >
           <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">

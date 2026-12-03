@@ -447,7 +447,7 @@ export function HeroSection({ onSearch, isSearching: externalIsSearching = false
 
   const handleUseCurrentLocation = useCallback(() => {
     if (typeof window === "undefined" || !navigator.geolocation) {
-      setLocationError("Geolocation is not supported by your browser");
+      setLocationError(t("home_err_geolocation_unsupported", "Geolocation is not supported by your browser"));
       return;
     }
     setIsLocating(true);
@@ -456,7 +456,7 @@ export function HeroSection({ onSearch, isSearching: externalIsSearching = false
     navigator.geolocation.getCurrentPosition(
       async (pos) => {
         const { latitude, longitude } = pos.coords;
-        let placeName = "Nearby stays";
+        let placeName = t("home_nearby_stays", "Nearby stays");
         let city = "";
         let country = "";
         let countryCode = "";
@@ -505,14 +505,14 @@ export function HeroSection({ onSearch, isSearching: externalIsSearching = false
           setInternalIsSearching(false);
         }
         if (err.code === 1 /* PERMISSION_DENIED */) {
-          setLocationError("Location permission was denied. Please type your destination.");
+          setLocationError(t("home_err_location_denied", "Location permission was denied. Please type your destination."));
         } else {
-          setLocationError("Unable to retrieve location. Please type your destination.");
+          setLocationError(t("home_err_location_unavailable", "Unable to retrieve location. Please type your destination."));
         }
       },
       { timeout: 8000, maximumAge: 60000, enableHighAccuracy: false },
     );
-  }, [isMobileSearchOpen]);
+  }, [isMobileSearchOpen, t]);
 
 
   const handleClearDestination = useCallback((e?: React.MouseEvent) => {
@@ -847,11 +847,11 @@ export function HeroSection({ onSearch, isSearching: externalIsSearching = false
                     <div className="text-sm font-medium text-[#1F1F1F] truncate">
                       {highlightMatch(primaryCity.fullLabel || primaryCity.name, destination)}
                     </div>
-                    <div className="text-sm text-[#727272] truncate">{primaryCity.subtitle || `All stays in ${primaryCity.name}`}</div>
+                    <div className="text-sm text-[#727272] truncate">{primaryCity.subtitle || t("home_all_stays_in", { name: primaryCity.name ?? "" }, "All stays in {name}")}</div>
                   </div>
                 </div>
                 <span className="shrink-0 rounded-full bg-amber-100/70 px-2 py-1.25 text-xs leading-tight font-normal text-amber-900">
-                  City
+                  {t("home_badge_city", "City")}
                 </span>
               </button>
             </div>
@@ -887,7 +887,7 @@ export function HeroSection({ onSearch, isSearching: externalIsSearching = false
                         </div>
                       </div>
                       <span className="shrink-0 rounded-full px-3 py-1.25 text-xs leading-tight font-normal bg-amber-100/70 text-amber-900">
-                        {p.badge || (p.locationType ? p.locationType.charAt(0).toUpperCase() + p.locationType.slice(1) : "Neighborhood")}
+                        {p.badge || (p.locationType ? p.locationType.charAt(0).toUpperCase() + p.locationType.slice(1) : t("home_badge_neighborhood", "Neighborhood"))}
                       </span>
                     </button>
                   );
@@ -926,7 +926,7 @@ export function HeroSection({ onSearch, isSearching: externalIsSearching = false
                         </div>
                       </div>
                       <span className="shrink-0 rounded-full px-3 py-1.25 text-xs leading-tight font-normal bg-blue-100/70 text-blue-900">
-                        {d.badge || "District"}
+                        {d.badge || t("home_badge_district", "District")}
                       </span>
                     </button>
                   );
@@ -963,11 +963,11 @@ export function HeroSection({ onSearch, isSearching: externalIsSearching = false
                     </div>
                     {isStayBadge ? (
                       <span className="shrink-0 rounded-full px-3 py-1.25 text-xs leading-tight font-normal bg-emerald-100 text-emerald-900">
-                        Available Stays
+                        {t("home_available_stays", "Available Stays")}
                       </span>
                     ) : (
                         <span className="shrink-0 rounded-full px-3 py-1.25 text-xs leading-tight font-normal bg-zinc-100 text-zinc-700">
-                        {c.badge || (c.locationType ? c.locationType.charAt(0).toUpperCase() + c.locationType.slice(1) : "Destination")}
+                        {c.badge || (c.locationType ? c.locationType.charAt(0).toUpperCase() + c.locationType.slice(1) : t("home_badge_destination", "Destination"))}
                       </span>
                     )}
                   </button>
@@ -980,7 +980,7 @@ export function HeroSection({ onSearch, isSearching: externalIsSearching = false
           {properties.length > 0 && (
             <div>
               <p className="px-2 pt-1 pb-1.5 text-sm font-normal text-[#1f1f1f]">
-                Available Stays
+                {t("home_available_stays", "Available Stays")}
               </p>
               <div className="space-y-1">
                 {properties.map((p) => {
@@ -1009,7 +1009,7 @@ export function HeroSection({ onSearch, isSearching: externalIsSearching = false
                         </div>
                       </div>
                       <span className="shrink-0 rounded-full px-3 py-1.25 text-xs leading-tight font-normal bg-emerald-100/80 text-emerald-900">
-                        Stay
+                        {t("home_badge_stay", "Stay")}
                       </span>
                     </button>
                   );
@@ -1139,7 +1139,7 @@ export function HeroSection({ onSearch, isSearching: externalIsSearching = false
             <div className="flex shrink-0 items-center gap-2">
               <button
                 type="button"
-                aria-label={`Remove ${label.toLowerCase()}`}
+                aria-label={t("home_remove_guest_aria", { label: label.toLowerCase() }, "Remove {label}")}
                 disabled={mobileGuests[key] === 0}
                 onClick={() => setMobileGuests((counts) => ({ ...counts, [key]: Math.max(0, counts[key] - 1) }))}
                 className="flex h-8 w-8 items-center justify-center rounded-full border border-[#444] disabled:border-[#aaa] disabled:text-[#999] hover:bg-white disabled:hover:bg-transparent"
@@ -1153,7 +1153,7 @@ export function HeroSection({ onSearch, isSearching: externalIsSearching = false
               </span>
               <button
                 type="button"
-                aria-label={`Add ${label.toLowerCase()}`}
+                aria-label={t("home_add_guest_aria", { label: label.toLowerCase() }, "Add {label}")}
                 onClick={() => setMobileGuests((counts) => ({ ...counts, [key]: counts[key] + 1 }))}
                 className="flex h-8 w-8 items-center justify-center rounded-full border border-[#444] hover:bg-white"
               >
@@ -1175,7 +1175,7 @@ export function HeroSection({ onSearch, isSearching: externalIsSearching = false
         <div className="relative aspect-[358/512] w-full overflow-hidden rounded-[28px] bg-[#e5e5e5] shadow-xs">
           <Image
             src={mobileHeroSrc}
-            alt="Traveler with backpack planning journey"
+            alt={t("home_hero_image_alt", "Traveler with backpack planning journey")}
             fill
             priority
             className="object-cover"
@@ -1202,7 +1202,7 @@ export function HeroSection({ onSearch, isSearching: externalIsSearching = false
         {/* Background Travel Imagery */}
         <div className="absolute inset-0 z-0 overflow-hidden rounded-[32px] lg:rounded-[40px]">
           <Image
-            alt="Traveler with backpack planning journey"
+            alt={t("home_hero_image_alt", "Traveler with backpack planning journey")}
             className="object-cover"
             style={{ objectPosition: branding.homepageHeroDesktopPosition }}
             src={desktopHeroSrc}
@@ -1262,7 +1262,7 @@ export function HeroSection({ onSearch, isSearching: externalIsSearching = false
                   data-form-type="other"
                   data-lpignore="true"
                   data-1p-ignore="true"
-                  placeholder="Start your search"
+                  placeholder={t("home_start_search", "Start your search")}
                   value={destination}
                   onFocus={() => setDesktopPanel("where")}
                   onClick={(e) => {
@@ -1301,7 +1301,7 @@ export function HeroSection({ onSearch, isSearching: externalIsSearching = false
                     type="button"
                     onClick={handleClearDestination}
                     className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-zinc-200/80 hover:bg-zinc-300 text-zinc-600 hover:text-[#1F1F1F] text-xs transition-colors cursor-pointer"
-                    aria-label="Clear destination"
+                    aria-label={t("home_clear_destination_aria", "Clear destination")}
                   >
                     ✕
                   </button>
@@ -1379,7 +1379,7 @@ export function HeroSection({ onSearch, isSearching: externalIsSearching = false
               <button
                 type="submit"
                 disabled={isSearching}
-                aria-label={isSearching ? "Searching..." : t("home_search_btn")}
+                aria-label={isSearching ? t("home_searching_aria", "Searching...") : t("home_search_btn")}
                 className="ml-1 flex h-[48px] w-[48px] shrink-0 items-center justify-center rounded-full bg-[#fcdf9c] text-[#1F1F1F] shadow-sm transition-all hover:bg-[#f3cf77] hover:scale-105 active:scale-95 cursor-pointer disabled:opacity-90 disabled:cursor-not-allowed disabled:hover:scale-100"
               >
                 {isSearching ? (
@@ -1403,10 +1403,10 @@ export function HeroSection({ onSearch, isSearching: externalIsSearching = false
                 role="region"
                 aria-label={
                   desktopPanel === "where"
-                    ? "Suggested destinations"
+                    ? t("home_search_suggested_destinations", "Suggested destinations")
                     : desktopPanel === "who"
-                      ? "Guests"
-                      : "Choose dates"
+                      ? t("book_guests_modal_title", "Guests")
+                      : t("home_choose_dates_aria", "Choose dates")
                 }
                 className={`absolute top-full z-[70] mt-3 max-h-[min(600px,75dvh)] max-w-full origin-top overflow-y-auto rounded-[16px] bg-[#F3F4F5] p-5 shadow-[0_20px_50px_rgba(0,0,0,0.18)] animate-in fade-in slide-in-from-top-2 zoom-in-95 transition-[width,left,right] duration-200 ease-out ${desktopPanel === "where"
                   ? "left-0 w-[400px] sm:w-[480px]"
@@ -1468,7 +1468,7 @@ export function HeroSection({ onSearch, isSearching: externalIsSearching = false
                 type="button"
                 onClick={() => setIsMobileSearchOpen(false)}
                 className="flex h-8 w-8 items-center justify-center rounded-full text-[#1f1f1f] hover:bg-[#727272] transition-colors cursor-pointer"
-                aria-label="Close search"
+                aria-label={t("home_close_search_aria", "Close search")}
               >
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" className="h-6 w-6">
                   <line x1="18" y1="6" x2="6" y2="18" />
@@ -1532,7 +1532,7 @@ export function HeroSection({ onSearch, isSearching: externalIsSearching = false
                       type="button"
                       onClick={handleClearDestination}
                       className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-zinc-200 hover:bg-zinc-300 text-zinc-600 hover:text-[#1F1F1F] text-xs mr-1 transition-colors cursor-pointer"
-                      aria-label="Clear destination"
+                      aria-label={t("home_clear_destination_aria", "Clear destination")}
                     >
                       ✕
                     </button>
@@ -1542,7 +1542,7 @@ export function HeroSection({ onSearch, isSearching: externalIsSearching = false
                     disabled={isSearching}
                     onClick={handleMobileSubmit}
                     className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#FCDF9C] text-[#1F1F1F] transition-transform active:scale-95 cursor-pointer hover:brightness-95 disabled:opacity-90 disabled:cursor-not-allowed"
-                    aria-label={isSearching ? "Searching..." : "Search"}
+                    aria-label={isSearching ? t("home_searching_aria", "Searching...") : t("header_search_btn", "Search")}
                   >
                     {isSearching ? (
                       <svg className="h-4 w-4 animate-spin text-[#1F1F1F]" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">

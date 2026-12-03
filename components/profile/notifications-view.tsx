@@ -217,7 +217,7 @@ export function NotificationsView({ initialData }: NotificationsViewProps) {
         take: 20,
       });
       if (!res.ok) {
-        setError(res.error || "Failed to load more notifications.");
+        setError(res.error || t("profile_notif_error_load_more", "Failed to load more notifications."));
         return;
       }
       const nextPage = res.data;
@@ -229,7 +229,7 @@ export function NotificationsView({ initialData }: NotificationsViewProps) {
       setTotal(nextPage.total);
       publishUnreadNotificationCount(nextPage.unreadCount);
     } catch {
-      setError("An unexpected error occurred while fetching notifications.");
+      setError(t("profile_notif_error_unexpected", "An unexpected error occurred while fetching notifications."));
     } finally {
       setLoadingMore(false);
     }
@@ -253,13 +253,13 @@ export function NotificationsView({ initialData }: NotificationsViewProps) {
           setNotifications(previousNotifications);
           setUnreadCount(previousUnreadCount);
           publishUnreadNotificationCount(previousUnreadCount);
-          setError(res.error || "Failed to mark notifications as read.");
+          setError(res.error || t("profile_notif_error_mark_all", "Failed to mark notifications as read."));
         }
       } catch {
         setNotifications(previousNotifications);
         setUnreadCount(previousUnreadCount);
         publishUnreadNotificationCount(previousUnreadCount);
-        setError("Failed to mark notifications as read.");
+        setError(t("profile_notif_error_mark_all", "Failed to mark notifications as read."));
       }
     });
   };
@@ -301,7 +301,7 @@ export function NotificationsView({ initialData }: NotificationsViewProps) {
         setNotifications(previousNotifications);
         setUnreadCount(previousUnreadCount);
         publishUnreadNotificationCount(previousUnreadCount);
-        setError("Failed to update the notification. Please try again.");
+        setError(t("profile_notif_error_update_retry", "Failed to update the notification. Please try again."));
       }
     });
   };
@@ -340,7 +340,7 @@ export function NotificationsView({ initialData }: NotificationsViewProps) {
             );
             setUnreadCount((prev) => prev + 1);
             publishUnreadNotificationCount(unreadCount);
-            setError(res.error || "Failed to update the notification.");
+            setError(res.error || t("profile_notif_error_update", "Failed to update the notification."));
           }
         } catch {
           setNotifications((prev) =>
@@ -348,7 +348,7 @@ export function NotificationsView({ initialData }: NotificationsViewProps) {
           );
           setUnreadCount((prev) => prev + 1);
           publishUnreadNotificationCount(unreadCount);
-          setError("Failed to update the notification.");
+          setError(t("profile_notif_error_update", "Failed to update the notification."));
         }
       });
     }

@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useLanguage } from "@/lib/i18n/language-context";
 import { ModalOverlay } from "@/components/ui/modal-overlay";
 import type { HostPayoutMethod } from "@/services/payout.service";
 import {
@@ -37,11 +38,27 @@ function resolveStatusVariant(status: HostPayoutMethod["status"]): BadgeVariant 
 
 export function PayoutMethodsManager({ initialMethods }: PayoutMethodsManagerProps) {
   const router = useRouter();
+  const { t } = useLanguage();
   const [methods, setMethods] = useState<HostPayoutMethod[]>(initialMethods);
   const [actionLoading, setActionLoading] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [methodToDelete, setMethodToDelete] = useState<HostPayoutMethod | null>(null);
+
+  const getStatusLabel = (status: HostPayoutMethod["status"]) => {
+    switch (status) {
+      case "VERIFIED":
+        return t("host_earnings_badge_verified", "Verified");
+      case "PENDING_VERIFICATION":
+        return t("host_earnings_badge_pending_verif", "Pending Verification");
+      case "REJECTED":
+        return t("host_earnings_badge_rejected", "Rejected");
+      case "DISABLED":
+        return t("host_settings_payout_status_disabled", "Disabled");
+      default:
+        return status.replace("_", " ");
+    }
+  };
 
   const handleSetDefault = async (methodId: string) => {
     setActionLoading(methodId);
@@ -54,7 +71,7 @@ export function PayoutMethodsManager({ initialMethods }: PayoutMethodsManagerPro
       });
       const data = await res.json();
       if (!res.ok) {
-        throw new Error(data?.error?.message || "Failed to set default payout method.");
+        throw new Error(data?.error?.message || t("host_settings_payout_err_set_default", "Failed to set default payout method."));
       }
 
       setMethods((prev) =>
@@ -63,10 +80,10 @@ export function PayoutMethodsManager({ initialMethods }: PayoutMethodsManagerPro
           isDefault: m.id === methodId,
         })),
       );
-      setSuccessMsg("Default payout method updated successfully.");
+      setSuccessMsg(t("host_settings_payout_msg_default_updated", "Default payout method updated successfully."));
       router.refresh();
     } catch (err: any) {
-      setErrorMsg(err.message || "An unexpected error occurred.");
+      setErrorMsg(err.message || t("host_settings_err_unexpected", "An unexpected error occurred."));
     } finally {
       setActionLoading(null);
     }
@@ -85,15 +102,15 @@ export function PayoutMethodsManager({ initialMethods }: PayoutMethodsManagerPro
       });
       const data = await res.json();
       if (!res.ok) {
-        throw new Error(data?.error?.message || "Failed to remove payout method.");
+        throw new Error(data?.error?.message || t("host_settings_payout_err_remove", "Failed to remove payout method."));
       }
 
       setMethods((prev) => prev.filter((m) => m.id !== methodId));
-      setSuccessMsg("Payout method removed successfully.");
+      setSuccessMsg(t("host_settings_payout_msg_removed", "Payout method removed successfully."));
       setMethodToDelete(null);
       router.refresh();
     } catch (err: any) {
-      setErrorMsg(err.message || "An unexpected error occurred while deleting.");
+      setErrorMsg(err.message || t("host_settings_payout_err_deleting", "An unexpected error occurred while deleting."));
     } finally {
       setActionLoading(null);
     }
@@ -102,14 +119,14 @@ export function PayoutMethodsManager({ initialMethods }: PayoutMethodsManagerPro
   if (methods.length === 0) {
     return (
       <SettingsEmptyState
-        title="No payout methods registered yet"
-        description="To receive revenue from your completed guest bookings, add a verified Saudi IBAN bank account."
+        title={t("host_settings_payout_empty_title", "No payout methods registered yet")}
+        description={t("host_settings_payout_empty_desc", "To receive revenue from your completed guest bookings, add a verified Saudi IBAN bank account.")}
         action={{
-          label: "Add payout method",
+          label: t("host_settings_payout_empty_action", "Add payout method"),
           href: "/host/account-settings/payouts/add",
         }}
         secondaryAction={{
-          label: "Learn about payouts",
+          label: t("host_settings_payout_empty_learn", "Learn about payouts"),
           href: "/host/earnings",
         }}
       />
@@ -158,11 +175,11 @@ export function PayoutMethodsManager({ initialMethods }: PayoutMethodsManagerPro
                     </p>
                     {method.isDefault && (
                       <span className="rounded-full bg-zinc-900 px-2 py-0.5 text-[10px] font-medium text-white">
-                        Default
+                        {t("host_earnings_badge_default", "Default")}
                       </span>
                     )}
                     <SettingsStatusBadge
-                      label={method.status.replace("_", " ")}
+                      label={getStatusLabel(method.status)}
                       variant={resolveStatusVariant(method.status)}
                       dot
                     />
@@ -173,13 +190,17 @@ export function PayoutMethodsManager({ initialMethods }: PayoutMethodsManagerPro
                   </p>
 
                   <p className="mt-0.5 text-xs text-zinc-500">
-                    Beneficiary: <span className="font-medium text-zinc-700">{method.accountHolderName}</span> · Currency: {method.currency} · Country: {method.country || "SA"}
+                    {t("host_settings_payout_beneficiary_prefix", "Beneficiary:")}{" "}
+                    <span className="font-medium text-zinc-700">{method.accountHolderName}</span> ·{" "}
+                    {t("host_settings_payout_currency_label", "Currency:")} {method.currency} ·{" "}
+                    {t("host_settings_payout_country_label", "Country:")} {method.country || "SA"}
                   </p>
 
                   {/* Rejection Notice Banner */}
                   {method.status === "REJECTED" && (
                     <div className="mt-2 rounded-xl border border-rose-200 bg-rose-50 p-2 text-xs text-rose-700">
-                      <strong>Verification notice:</strong> {method.rejectionReason || "Details could not be verified by compliance review."}
+                      <span className="font-medium">{t("host_settings_payout_verif_notice", "Verification notice:")}</span>{" "}
+                      {method.rejectionReason || t("host_settings_payout_verif_rejected_default", "Details could not be verified by compliance review.")}
                     </div>
                   )}
                 </div>
@@ -194,7 +215,7 @@ export function PayoutMethodsManager({ initialMethods }: PayoutMethodsManagerPro
                     disabled={Boolean(actionLoading)}
                     className="rounded-full border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-800 hover:bg-zinc-50 transition-colors disabled:opacity-50"
                   >
-                    Set as Default
+                    {t("host_settings_payout_set_default", "Set as Default")}
                   </button>
                 )}
 
@@ -202,7 +223,7 @@ export function PayoutMethodsManager({ initialMethods }: PayoutMethodsManagerPro
                   href={`/host/account-settings/payouts/methods/${method.id}`}
                   className="rounded-full border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-800 hover:bg-zinc-50 transition-colors"
                 >
-                  Details
+                  {t("host_dash_btn_details", "Details")}
                 </Link>
 
                 <button
@@ -210,7 +231,8 @@ export function PayoutMethodsManager({ initialMethods }: PayoutMethodsManagerPro
                   onClick={() => setMethodToDelete(method)}
                   disabled={Boolean(actionLoading)}
                   className="flex size-7 items-center justify-center rounded-full text-zinc-400 hover:bg-rose-50 hover:text-rose-600 transition-colors disabled:opacity-50"
-                  title="Remove payout method"
+                  title={t("host_settings_payout_remove_title", "Remove payout method")}
+                  aria-label={t("host_settings_payout_remove_title", "Remove payout method")}
                 >
                   <TrashIcon size={15} />
                 </button>
@@ -236,13 +258,14 @@ export function PayoutMethodsManager({ initialMethods }: PayoutMethodsManagerPro
               <TrashIcon size={22} />
             </div>
             <h3 className="mt-4 text-lg font-medium text-zinc-950">
-              Remove Payout Method?
+              {t("host_settings_payout_remove_modal_title", "Remove Payout Method?")}
             </h3>
             <p className="mt-2 text-xs sm:text-sm text-zinc-600 leading-relaxed">
-              Are you sure you want to remove <strong>{methodToDelete.bankName}</strong> ({methodToDelete.ibanMasked})?
+              {t("host_settings_payout_remove_confirm_prefix", "Are you sure you want to remove")}{" "}
+              <span className="font-medium text-zinc-900">{methodToDelete.bankName}</span> ({methodToDelete.ibanMasked})?
               {methodToDelete.isDefault && (
                 <span className="block mt-2 text-amber-700 font-medium bg-amber-50 p-2.5 rounded-xl border border-amber-200/80">
-                  ⚠️ This is currently your default payout method. If removed, another active account will become your default.
+                  {t("host_settings_payout_remove_default_warn", "⚠️ This is currently your default payout method. If removed, another active account will become your default.")}
                 </span>
               )}
             </p>
@@ -253,7 +276,7 @@ export function PayoutMethodsManager({ initialMethods }: PayoutMethodsManagerPro
                 onClick={() => setMethodToDelete(null)}
                 className="rounded-full border border-zinc-200 px-4 py-2 text-xs font-medium text-zinc-700 hover:bg-zinc-50 transition-colors"
               >
-                Cancel
+                {t("host_earnings_btn_cancel", "Cancel")}
               </button>
               <button
                 type="button"
@@ -261,7 +284,9 @@ export function PayoutMethodsManager({ initialMethods }: PayoutMethodsManagerPro
                 disabled={Boolean(actionLoading)}
                 className="rounded-full bg-rose-600 px-5 py-2 text-xs font-medium text-white hover:bg-rose-700 transition-colors disabled:opacity-50"
               >
-                {actionLoading === methodToDelete.id ? "Removing..." : "Confirm Removal"}
+                {actionLoading === methodToDelete.id
+                  ? t("host_settings_payout_removing", "Removing...")
+                  : t("host_settings_payout_confirm_removal", "Confirm Removal")}
               </button>
             </div>
           </div>

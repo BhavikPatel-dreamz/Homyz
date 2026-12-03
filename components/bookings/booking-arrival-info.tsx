@@ -26,10 +26,10 @@ interface BookingArrivalInfoProps {
   isConfirmedOrCurrent: boolean;
 }
 
-function formatDate(val: Date | string): string {
+function formatDate(val: Date | string, language: string): string {
   const d = new Date(val);
   if (isNaN(d.getTime())) return "";
-  return d.toLocaleDateString("en-US", {
+  return d.toLocaleDateString(language || "en-US", {
     weekday: "short",
     month: "short",
     day: "numeric",
@@ -40,6 +40,7 @@ function formatDate(val: Date | string): string {
 }
 
 function CopyBadge({ text, label }: { text: string; label: string }) {
+  const { t } = useLanguage();
   const [copied, setCopied] = useState(false);
 
   const handleCopy = () => {
@@ -53,9 +54,9 @@ function CopyBadge({ text, label }: { text: string; label: string }) {
       type="button"
       onClick={handleCopy}
       className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors ${copied ? "border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 hover:border-emerald-300" : "border-zinc-300 bg-white text-zinc-700 hover:border-zinc-400 hover:bg-zinc-50"}`}
-      title={`Copy ${label}`}
+      title={t("booking_details_copy_aria", { label }, "Copy {label}")}
     >
-      <span>{copied ? "Copied!" : "Copy"}</span>
+      <span>{copied ? t("booking_details_copied", "Copied!") : t("booking_details_copy", "Copy")}</span>
       <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
       </svg>
@@ -85,7 +86,7 @@ export function BookingArrivalInfo({
   lockboxCode,
   isConfirmedOrCurrent,
 }: BookingArrivalInfoProps) {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const fullAddress = [address, apartment, city, country]
     .filter((v): v is string => Boolean(v?.trim()))
     .join(", ");
@@ -103,11 +104,11 @@ export function BookingArrivalInfo({
     checkInMethod === "SMART_LOCK"
       ? t("host_method_smart_lock_label", "Smart lock self check-in")
       : checkInMethod === "KEYPAD"
-        ? "Keypad digital lock"
+        ? t("booking_details_method_keypad", "Keypad digital lock")
         : checkInMethod === "LOCKBOX"
-          ? "Lockbox key collection"
+          ? t("booking_details_method_lockbox", "Lockbox key collection")
           : checkInMethod === "HOST_MEET"
-            ? "Host greeting in person"
+            ? t("booking_details_method_host_meet", "Host greeting in person")
             : checkInMethod || t("host_amenity_self_check_in", "Self check-in");
 
   return (
@@ -138,14 +139,14 @@ export function BookingArrivalInfo({
             </div>
             {directionsUrl && (
               <div className="flex items-center gap-2 shrink-0">
-                <CopyBadge text={fullAddress} label="address" />
+                <CopyBadge text={fullAddress} label={t("booking_details_address", "Address")} />
                 <a
                   href={directionsUrl}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-1.5 rounded-lg bg-[#1F1F1F] px-3.5 py-1.5 text-xs font-medium text-white hover:bg-[#D9D9D9] hover:text-[#1f1f1f] transition-colors"
                 >
-                  <span>Google Maps</span>
+                  <span>{t("booking_details_google_maps", "Google Maps")}</span>
                   <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
                   </svg>
@@ -160,14 +161,14 @@ export function BookingArrivalInfo({
           <div className="rounded-xl border border-white bg-white shadow-[0_2px_4px_0px_#00000040] p-4">
             <p className="min-w-0 text-sm font-medium text-[#727272] mb-1.5">{t("booking_details_check_in_window", "Check-in Window")}</p>
             <p className="mt-1 text-base font-medium text-[#1F1F1F]">
-              {checkInStart ? `${checkInStart}` : "3:00 PM"}
-              {checkInEnd ? ` – ${checkInEnd}` : " onwards"}
+              {checkInStart ? `${checkInStart}` : t("booking_details_default_checkin_time", "3:00 PM")}
+              {checkInEnd ? ` – ${checkInEnd}` : ` ${t("booking_details_onwards", "onwards")}`}
             </p>
           </div>
           <div className="rounded-xl border border-white bg-white shadow-[0_2px_4px_0px_#00000040] p-4">
             <p className="min-w-0 text-sm font-medium text-[#727272] mb-1.5">{t("booking_details_check_out_time", "Check-out Time")}</p>
             <p className="mt-1 text-base font-medium text-[#1F1F1F]">
-              {checkOutTime || "11:00 AM"}
+              {checkOutTime || t("booking_details_default_checkout_time", "11:00 AM")}
             </p>
           </div>
         </div>
@@ -187,7 +188,7 @@ export function BookingArrivalInfo({
                 </h3>
                 <p className="mt-1 text-xs text-amber-800 leading-relaxed">
                   {isConfirmedOrCurrent
-                    ? t("booking_details_access_protected_desc", { date: formatDate(arrivalReleaseDateTime) }, `To ensure host security, access door codes, lockbox combinations, and Wi-Fi credentials will unlock automatically 48 hours before check-in (${formatDate(arrivalReleaseDateTime)}).`)
+                    ? t("booking_details_access_protected_desc", { date: formatDate(arrivalReleaseDateTime, language) }, `To ensure host security, access door codes, lockbox combinations, and Wi-Fi credentials will unlock automatically 48 hours before check-in (${formatDate(arrivalReleaseDateTime, language)}).`)
                     : t("booking_details_access_protected_pending", "Check-in instructions and access codes will be provided once your booking is confirmed.")}
                 </p>
               </div>
@@ -213,14 +214,14 @@ export function BookingArrivalInfo({
                         <div className="flex items-center gap-2 rounded-xl bg-white border border-emerald-200 px-3.5 py-2">
                           <span className="text-xs text-[#727272] font-medium">{t("booking_details_door_code", "Door code:")}</span>
                           <span className="font-mono text-sm font-medium text-[#1F1F1F]">{doorCode}</span>
-                          <CopyBadge text={doorCode} label="door code" />
+                          <CopyBadge text={doorCode} label={t("booking_details_door_code_label", "door code")} />
                         </div>
                       )}
                       {lockboxCode && (
                         <div className="flex items-center gap-2 rounded-xl bg-white border border-emerald-200 px-3.5 py-2">
                           <span className="text-xs text-[#727272] font-medium">{t("booking_details_lockbox_code", "Lockbox code:")}</span>
                           <span className="font-mono text-sm font-medium text-[#1F1F1F]">{lockboxCode}</span>
-                          <CopyBadge text={lockboxCode} label="lockbox code" />
+                          <CopyBadge text={lockboxCode} label={t("booking_details_lockbox_code_label", "lockbox code")} />
                         </div>
                       )}
                     </div>
@@ -247,7 +248,7 @@ export function BookingArrivalInfo({
                             <span className="block text-[11px] text-[#727272] uppercase tracking-wider font-medium">{t("booking_details_network", "Network")}</span>
                             <span className="font-medium text-sm text-[#1F1F1F]">{wifiNetwork}</span>
                           </div>
-                          <CopyBadge text={wifiNetwork} label="network" />
+                          <CopyBadge text={wifiNetwork} label={t("booking_details_network", "Network")} />
                         </div>
                       )}
                       {wifiPassword && (
@@ -256,7 +257,7 @@ export function BookingArrivalInfo({
                             <span className="block text-[11px] text-[#727272] uppercase tracking-wider font-medium">{t("booking_details_password", "Password")}</span>
                             <span className="font-mono font-medium text-sm text-[#1F1F1F]">{wifiPassword}</span>
                           </div>
-                          <CopyBadge text={wifiPassword} label="password" />
+                          <CopyBadge text={wifiPassword} label={t("booking_details_password", "Password")} />
                         </div>
                       )}
                     </div>

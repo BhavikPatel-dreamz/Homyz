@@ -94,7 +94,7 @@ export function CancelBookingModal({
           type="button"
           onClick={onClose}
           disabled={submitting}
-          aria-label="Close dialog"
+          aria-label={t("booking_details_close_dialog_aria", "Close dialog")}
           className="absolute right-5 top-5 flex h-9 w-9 items-center justify-center rounded-full text-[#727272] hover:bg-zinc-100 hover:text-[#1f1f1f] disabled:opacity-50"
         >
           <svg
@@ -237,7 +237,7 @@ export function ReceiptModal({
   onClose,
 }: ReceiptModalProps) {
   const { formatPrice } = useCurrency();
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const [invoice, setInvoice] = useState<TaxInvoiceData | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -315,7 +315,7 @@ export function ReceiptModal({
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close dialog"
+            aria-label={t("booking_details_close_dialog_aria", "Close dialog")}
             className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[#727272] hover:bg-zinc-100 hover:text-[#1f1f1f]"
           >
             <svg
@@ -378,7 +378,7 @@ export function ReceiptModal({
                 <span className="text-[#727272] block">{t("booking_details_issue_date", "Issue Date")}</span>
                 <span className="font-medium">
                   {invoice.issueDate
-                    ? new Date(invoice.issueDate).toLocaleDateString("en-US", {
+                    ? new Date(invoice.issueDate).toLocaleDateString(language || "en-US", {
                         year: "numeric",
                         month: "long",
                         day: "numeric",
@@ -403,11 +403,11 @@ export function ReceiptModal({
                   {t("booking_details_supplier", "Host / Supplier")}
                 </span>
                 <p className="font-medium text-[#1F1F1F]">
-                  {invoice.supplier?.name || "Host"}
+                  {invoice.supplier?.name || t("book_host", "Host")}
                 </p>
                 {invoice.supplier?.taxId && (
                   <p className="text-[#727272] text-sm">
-                    VAT: {invoice.supplier.taxId}
+                    {t("booking_details_vat_label", "VAT:")} {invoice.supplier.taxId}
                   </p>
                 )}
                 {invoice.supplier?.address && (
@@ -421,7 +421,7 @@ export function ReceiptModal({
                   {t("booking_details_guest_label", "Guest")}
                 </span>
                 <p className="font-medium text-[#1F1F1F]">
-                  {invoice.guest?.name || "Guest"}
+                  {invoice.guest?.name || t("booking_details_guest_label", "Guest")}
                 </p>
                 <p className="text-[#727272] text-sm">
                   {invoice.guest?.email || ""}
@@ -435,7 +435,7 @@ export function ReceiptModal({
                 {t("booking_details_property_stay", "Property & Stay")}
               </span>
               <p className="font-medium text-[#1F1F1F]">
-                {invoice.property?.title || "Property Stay"}
+                {invoice.property?.title || t("booking_details_property_stay_fallback", "Property Stay")}
               </p>
               {invoice.property && (
                 <p className="text-[#727272]">
@@ -595,7 +595,7 @@ export function ContactHostModal({
         <button
           type="button"
           onClick={onClose}
-          aria-label="Close dialog"
+          aria-label={t("booking_details_close_dialog_aria", "Close dialog")}
           className="absolute right-5 top-5 flex h-9 w-9 items-center justify-center rounded-full text-[#727272] hover:bg-zinc-100 hover:text-[#1f1f1f]"
         >
           <svg

@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { useRouter } from "next/navigation";
 
 import { BackButton } from "@/components/ui/back-button";
 import { useLanguage, type TranslationKey } from "@/lib/i18n/language-context";
@@ -33,6 +34,9 @@ type LicenseManagement = {
     verificationSource: string;
     verificationMethod: string | null;
     verificationError: string | null;
+    latestVerificationStatus?: string | null;
+    latestVerificationOutcome?: string | null;
+    lastAttemptedAt?: string | null;
   };
   linkedProperties: Array<{
     id: string;
@@ -47,32 +51,37 @@ type LicenseManagement = {
     newStatus: string;
     providerResultCategory: string;
     errorReason: string | null;
+    requestId?: string | null;
     createdAt: string;
   }>;
 };
 
 type ApiEnvelope<T> = { success: true; data: T } | { success: false; error?: { message?: string } };
 
-function normalizeLicenseManagement(data: any): LicenseManagement | null {
+function normalizeLicenseManagement(data: unknown): LicenseManagement | null {
   if (!data || typeof data !== "object") return null;
-  if (data.license && typeof data.license === "object") {
+  const record = data as Record<string, unknown>;
+  if (record.license && typeof record.license === "object") {
+    const license = record.license as LicenseManagement["license"];
     return {
-      listing: data.listing || {
+      listing: (record.listing as LicenseManagement["listing"] | undefined) || {
         id: "",
         title: "",
         country: "Saudi Arabia",
         status: "",
         published: false,
         approvalMethod: null,
-        eligibilityStatus: data.license?.eligibilityStatus || "PENDING",
+        eligibilityStatus: license.eligibilityStatus || "PENDING",
         licenseUnlistingReason: null,
       },
-      license: data.license,
-      linkedProperties: Array.isArray(data.linkedProperties) ? data.linkedProperties : [],
-      verificationHistory: Array.isArray(data.verificationHistory) ? data.verificationHistory : [],
+      license,
+      linkedProperties: Array.isArray(record.linkedProperties) ? record.linkedProperties as LicenseManagement["linkedProperties"] : [],
+      verificationHistory: Array.isArray(record.verificationHistory) ? record.verificationHistory as LicenseManagement["verificationHistory"] : [],
     };
   }
-  if (data.licenseNumber || data.status) {
+  const licenseNumber = typeof record.licenseNumber === "string" ? record.licenseNumber : "";
+  const licenseStatus = typeof record.status === "string" ? record.status : "PENDING";
+  if (licenseNumber || licenseStatus !== "PENDING") {
     return {
       listing: {
         id: "",
@@ -81,22 +90,22 @@ function normalizeLicenseManagement(data: any): LicenseManagement | null {
         status: "",
         published: false,
         approvalMethod: null,
-        eligibilityStatus: data.eligibilityStatus || "PENDING",
+        eligibilityStatus: typeof record.eligibilityStatus === "string" ? record.eligibilityStatus : "PENDING",
         licenseUnlistingReason: null,
       },
       license: {
-        number: data.licenseNumber || "",
-        status: data.status || "PENDING",
-        issueDate: data.issueDate ?? null,
-        expiryDate: data.expiryDate ?? null,
-        lastVerifiedAt: data.lastVerifiedAt ?? (data.status === "ACTIVE" ? new Date().toISOString() : null),
-        eligibilityStatus: data.eligibilityStatus || "PENDING",
-        licenseCategory: data.licenseCategory ?? null,
-        facilityName: data.facilityName ?? null,
-        verifiedEntity: data.verifiedEntity ?? null,
-        verificationSource: data.verificationSource || data.source || "GOVERNMENT_API",
-        verificationMethod: data.verificationMethod ?? null,
-        verificationError: data.error ?? data.verificationError ?? null,
+        number: licenseNumber,
+        status: licenseStatus,
+        issueDate: typeof record.issueDate === "string" ? record.issueDate : null,
+        expiryDate: typeof record.expiryDate === "string" ? record.expiryDate : null,
+        lastVerifiedAt: typeof record.lastVerifiedAt === "string" ? record.lastVerifiedAt : (licenseStatus === "ACTIVE" ? new Date().toISOString() : null),
+        eligibilityStatus: typeof record.eligibilityStatus === "string" ? record.eligibilityStatus : "PENDING",
+        licenseCategory: typeof record.licenseCategory === "string" ? record.licenseCategory : null,
+        facilityName: typeof record.facilityName === "string" ? record.facilityName : null,
+        verifiedEntity: typeof record.verifiedEntity === "string" ? record.verifiedEntity : null,
+        verificationSource: typeof record.verificationSource === "string" ? record.verificationSource : (typeof record.source === "string" ? record.source : "GOVERNMENT_API"),
+        verificationMethod: typeof record.verificationMethod === "string" ? record.verificationMethod : null,
+        verificationError: typeof record.error === "string" ? record.error : (typeof record.verificationError === "string" ? record.verificationError : null),
       },
       linkedProperties: [],
       verificationHistory: [],
@@ -125,6 +134,8 @@ function statusPresentation(
   if (!license) return { label: t("host_license_status_none", "No license added"), tone: "zinc" as const };
   const expiresAt = license.expiryDate ? new Date(license.expiryDate) : null;
   const daysToExpiry = expiresAt ? Math.ceil((expiresAt.getTime() - Date.now()) / 86_400_000) : null;
+  if (license.latestVerificationOutcome === "GOVERNMENT_NOT_FOUND") return { label: t("host_license_status_not_found", "License not found"), tone: "rose" as const };
+  if (license.latestVerificationStatus === "UNAVAILABLE" || license.status === "UNAVAILABLE") return { label: t("host_license_status_failed", "Verification unavailable"), tone: "amber" as const };
   if (license.status === "ACTIVE" && license.eligibilityStatus === "ELIGIBLE" && (daysToExpiry === null || daysToExpiry > 30)) {
     return { label: t("host_license_status_active", "Verified / active"), tone: "emerald" as const };
   }
@@ -133,8 +144,22 @@ function statusPresentation(
   }
   if (license.status === "EXPIRED" || license.eligibilityStatus === "EXPIRED") return { label: t("host_license_status_expired", "Expired"), tone: "rose" as const };
   if (["REVOKED", "SUSPENDED", "INVALID"].includes(license.status)) return { label: t("host_license_status_restricted", "Invalid / restricted"), tone: "rose" as const };
-  if (license.status === "UNAVAILABLE") return { label: t("host_license_status_failed", "Verification failed"), tone: "rose" as const };
   return { label: t("host_license_status_pending", "Pending verification"), tone: "amber" as const };
+}
+
+function verificationNotice(
+  management: LicenseManagement | null,
+  t: (key: TranslationKey, valuesOrFallback?: Record<string, string | number | boolean> | string, fallback?: string) => string,
+): { type: "success" | "error"; message: string } {
+  const license = management?.license;
+  if (!license) return { type: "error", message: t("host_license_err_verify_failed", "License verification failed.") };
+  if (license.latestVerificationStatus === "UNAVAILABLE" || license.status === "UNAVAILABLE") {
+    return { type: "error", message: license.verificationError || t("host_license_err_provider_unavailable", "Saudi license verification is currently unavailable. Your last confirmed result was kept; please try again.") };
+  }
+  if (license.eligibilityStatus !== "ELIGIBLE") {
+    return { type: "error", message: license.verificationError || t("host_license_err_not_eligible", "This Saudi license is not eligible for publishing. Review the official result and try again after it is corrected.") };
+  }
+  return { type: "success", message: t("host_license_success_verified", "License verification completed. Review the official details below.") };
 }
 
 const toneClasses = {
@@ -158,9 +183,12 @@ export function LicenseRegulationsView({
   setActiveSection: (section: string) => void;
 }) {
   const { t } = useLanguage();
+  const router = useRouter();
   const cached = licenseCache.get(listingId);
   const [management, setManagement] = React.useState<LicenseManagement | null>(cached ?? null);
   const [licenseNumber, setLicenseNumber] = React.useState(cached?.license.number ?? "");
+  // Initial loading only reads the local licence record. It never reaches the
+  // Ministry; verification is exclusively initiated by one of the buttons.
   const [isLoading, setIsLoading] = React.useState(!licenseCache.has(listingId));
   const [isSaving, setIsSaving] = React.useState(false);
   const [isVerifying, setIsVerifying] = React.useState(false);
@@ -189,19 +217,19 @@ export function LicenseRegulationsView({
   }, [listingId, t]);
 
   React.useEffect(() => {
-    // Defer the request until after the effect commits; the request callback,
-    // not the effect itself, owns state updates.
+    if (licenseCache.has(listingId)) return;
     const timer = window.setTimeout(() => { void load(); }, 0);
     return () => window.clearTimeout(timer);
-  }, [load]);
+  }, [listingId, load]);
 
-  const save = async () => {
+  const saveAndVerify = async () => {
     const nextNumber = licenseNumber.trim();
     if (!nextNumber) {
       setNotice({ type: "error", message: t("host_license_err_enter_before_save", "Enter a Saudi license number before saving.") });
       return;
     }
-    if (presentation === "admin" && !adminReason.trim()) {
+    const changingLicense = nextNumber !== (management?.license?.number ?? "");
+    if (presentation === "admin" && changingLicense && !adminReason.trim()) {
       setNotice({ type: "error", message: t("host_license_err_enter_reason", "Enter a reason before changing this license record.") });
       return;
     }
@@ -228,7 +256,9 @@ export function LicenseRegulationsView({
       setManagement(normalized);
       setLicenseNumber(normalized?.license.number ?? "");
       setAdminReason("");
-      setNotice({ type: "success", message: t("host_license_success_saved", "License saved. Verify it to restore publishing eligibility.") });
+      router.refresh();
+      licenseCache.set(listingId, normalized);
+      setNotice(verificationNotice(normalized, t));
     } catch (error) {
       setNotice({ type: "error", message: error instanceof Error ? error.message : t("host_license_err_save", "Unable to save license information.") });
     } finally {
@@ -253,7 +283,9 @@ export function LicenseRegulationsView({
       const normalized = normalizeLicenseManagement(payload.data);
       setManagement(normalized);
       setLicenseNumber(normalized?.license.number ?? "");
-      setNotice({ type: "success", message: t("host_license_success_verified", "License verification completed. Review the official details below.") });
+      licenseCache.set(listingId, normalized);
+      router.refresh();
+      setNotice(verificationNotice(normalized, t));
     } catch (error) {
       setNotice({ type: "error", message: error instanceof Error ? error.message : t("host_license_err_verify_failed", "License verification failed.") });
     } finally {
@@ -276,6 +308,8 @@ export function LicenseRegulationsView({
     [t("host_license_detail_issue_date", "Issue date"), formattedDate(license.issueDate, notAvailable)],
     [t("host_license_detail_expiry_date", "Expiration date"), formattedDate(license.expiryDate, notAvailable)],
     [t("host_license_detail_last_verified", "Last verified"), formattedDate(license.lastVerifiedAt, notAvailable)],
+    [t("host_license_detail_last_attempt", "Latest verification attempt"), formattedDate(license.lastAttemptedAt, notAvailable)],
+    [t("host_license_detail_latest_outcome", "Latest verification outcome"), humanize(license.latestVerificationOutcome, notAvailable)],
     [t("host_license_detail_source", "Verification source"), humanize(license.verificationSource, notAvailable)],
     [t("host_license_detail_approval_method", "Approval method"), listing?.approvalMethod === "SAUDI_LICENSE_AUTOMATIC" ? t("host_license_approval_auto", "Automatic Saudi license approval") : t("host_license_approval_manual", "Manual review")],
     [t("host_license_detail_publishing_status", "Publishing status"), listing?.published ? t("host_license_status_listed", "Listed") : t("host_license_status_unlisted", "Unlisted")],
@@ -300,7 +334,7 @@ export function LicenseRegulationsView({
       </div>
 
       <p className="max-w-2xl text-sm leading-6 text-[#727272]">
-        {t("host_license_readonly_notice", "Saudi government fields are read-only and update only after verification. Saving a different license number never verifies it automatically.")}
+        {t("host_license_readonly_notice", "Official Saudi government fields are read-only. Save & Verify calls the Ministry only when you click it.")}
       </p>
 
       {notice && (
@@ -336,19 +370,19 @@ export function LicenseRegulationsView({
           </label>
           <button
             type="button"
-            onClick={save}
-            disabled={!canManage || isSaving || isVerifying || licenseNumber.trim() === (management?.license?.number ?? "") || (presentation === "admin" && !adminReason.trim())}
-            className="min-h-12 rounded-full border border-zinc-900 px-5 text-sm font-medium transition hover:bg-zinc-900 hover:text-white disabled:cursor-not-allowed disabled:border-zinc-200 disabled:text-zinc-400 disabled:hover:bg-transparent disabled:hover:text-zinc-400"
+            onClick={saveAndVerify}
+            disabled={!canManage || isSaving || isVerifying || !licenseNumber.trim() || (presentation === "admin" && licenseNumber.trim() !== (management?.license?.number ?? "") && !adminReason.trim())}
+            className="min-h-12 rounded-full bg-[#FCDF9C] px-5 text-sm font-medium text-[#1F1F1F] transition hover:bg-[#1F1F1F] hover:text-white disabled:cursor-not-allowed disabled:bg-zinc-200 disabled:text-zinc-500"
           >
-            {isSaving ? t("host_license_btn_saving", "Saving…") : t("host_license_btn_save", "Save")}
+            {isSaving ? t("host_license_btn_verifying", "Verifying your Saudi tourism license…") : t("host_license_btn_save_verify", "Save & Verify")}
           </button>
           <button
             type="button"
             onClick={verify}
             disabled={!canManage || isSaving || isVerifying || !management?.license?.number}
-            className="min-h-12 rounded-full bg-[#FCDF9C] px-5 text-sm font-medium text-[#1F1F1F] transition hover:bg-[#1F1F1F] hover:text-white disabled:cursor-not-allowed disabled:bg-zinc-200 disabled:text-zinc-500"
+            className="min-h-12 rounded-full border border-zinc-900 px-5 text-sm font-medium transition hover:bg-zinc-900 hover:text-white disabled:cursor-not-allowed disabled:border-zinc-200 disabled:text-zinc-400 disabled:hover:bg-transparent disabled:hover:text-zinc-400"
           >
-            {isVerifying ? t("host_license_btn_verifying", "Verifying…") : management ? t("host_license_btn_reverify", "Reverify license") : t("host_license_btn_verify", "Verify license")}
+            {isVerifying ? t("host_license_btn_verifying", "Verifying your Saudi tourism license…") : t("host_license_btn_reverify", "Verify again")}
           </button>
         </div>
         {presentation === "admin" && canManage && (
@@ -365,6 +399,17 @@ export function LicenseRegulationsView({
         )}
         {!canManage && <p className="mt-3 text-xs text-[#727272]">{t("host_license_readonly_role_notice", "You can view this license record, but your role cannot change or verify it.")}</p>}
       </div>
+
+      {!management && (
+        <button
+          type="button"
+          onClick={() => { void load(); }}
+          disabled={isLoading}
+          className="min-h-11 rounded-full border border-zinc-300 px-4 text-sm font-medium transition hover:border-zinc-900 disabled:cursor-not-allowed disabled:text-zinc-400"
+        >
+          {isLoading ? t("host_license_btn_loading_saved", "Loading saved license…") : t("host_license_btn_load_saved", "Load saved license")}
+        </button>
+      )}
 
       {!isLoading && management && (
         <>
@@ -426,6 +471,7 @@ export function LicenseRegulationsView({
                       {formattedDate(entry.createdAt, notAvailable)}
                       {entry.previousStatus ? ` · ${t("host_license_history_previous_status", "Previous status: ")}${humanize(entry.previousStatus, notAvailable)}` : ""}
                     </p>
+                    {presentation === "admin" && entry.requestId && <p className="mt-0.5 text-xs text-[#727272]">{t("host_license_history_request_id", "Provider request ID: ")}{entry.requestId}</p>}
                     {entry.errorReason && <p className="mt-1 text-xs text-rose-700">{entry.errorReason}</p>}
                   </li>
                 ))}
@@ -437,7 +483,7 @@ export function LicenseRegulationsView({
 
       {!isLoading && !management && (
         <div className="rounded-2xl border border-dashed border-zinc-300 bg-zinc-50 p-6 text-sm text-[#727272]">
-          {t("host_license_empty_state", "No Saudi license has been added. Save a license number, then verify it with the government provider.")}
+          {t("host_license_empty_state", "No Saudi license has been added. Enter the license number, then select Save & Verify to check it with the Saudi Ministry of Tourism.")}
         </div>
       )}
     </section>

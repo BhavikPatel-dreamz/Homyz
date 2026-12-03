@@ -147,9 +147,9 @@ export function AirbnbOrgStaysView({
         </p>
         <p className="text-sm text-[#727272] dark:text-[#727272]">
           {t("host_org_stays_notice_p2_part1") || "Turning this setting "}
-          <strong className="text-zinc-700 dark:text-zinc-200">
+          <span className="font-medium text-zinc-700 dark:text-zinc-200">
             {isEnabled ? (t("host_org_stays_on_upper") || "ON") : (t("host_org_stays_off_upper") || "OFF")}
-          </strong>
+          </span>
           {t("host_org_stays_notice_p2_part2") || " pauses your listing's enrollment in the program and may affect the listing's booking flow or available platform services for emergency relief stays. Regular guest bookings remain unaffected."}
         </p>
       </div>
@@ -167,7 +167,8 @@ export function AirbnbOrgStaysView({
                   : "bg-zinc-200 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 border border-zinc-300 dark:border-zinc-700"
                 }`}
             >
-              [ {isEnabled ? "ON" : "OFF"} ]
+              [ {isEnabled ? (t("host_org_stays_on_upper") || "ON") : (t("host_org_stays_off_upper") || "OFF")} ]
+              {/* [ {isEnabled ? "ON" : "OFF"} ] */}
             </span>
           </div>
           <p className="text-sm text-[#E01563] dark:text-rose-400 font-medium tracking-tight pt-0.5">

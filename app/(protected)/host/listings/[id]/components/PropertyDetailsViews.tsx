@@ -790,20 +790,20 @@ export function PropertyDetailsViews({
                                 setListingFloor?.(next);
                               }
                             }}
-                            aria-label="Decrease floors"
+                            aria-label={t("host_decrease_floors_aria", "Decrease floors")}
                             className="group w-8 h-8 rounded-full border border-[#1F1F1F] dark:border-zinc-700 bg-white dark:bg-zinc-800 flex items-center justify-center text-xl font-normal text-[#1F1F1F] dark:text-zinc-100 hover:bg-[#1F1F1F] hover:text-white dark:hover:bg-zinc-700 dark:hover:border-zinc-600 cursor-pointer transition-all duration-300 disabled:opacity-40 disabled:cursor-not-allowed"
                           >
-                            <Image src="/images/icons/minus-icon.svg" alt="Decrease floors" width={14} height={14} className="size-4 object-contain dark:invert group-hover:invert" />
+                            <Image src="/images/icons/minus-icon.svg" alt={t("host_decrease_floors_aria", "Decrease floors")} width={14} height={14} className="size-4 object-contain dark:invert group-hover:invert" />
                           </button>
                           <span className="w-6 text-center text-base font-normal text-[#1F1F1F] dark:text-zinc-100 tabular-nums">{buildingFloors || 1}</span>
                           <button
                             type="button"
                             disabled={(buildingFloors || 1) >= 200}
                             onClick={() => setBuildingFloors?.(Math.min(200, (buildingFloors || 1) + 1))}
-                            aria-label="Increase floors"
+                            aria-label={t("host_increase_floors_aria", "Increase floors")}
                             className="group w-8 h-8 rounded-full border border-[#1F1F1F] dark:border-zinc-700 bg-white dark:bg-zinc-800 flex items-center justify-center text-xl font-normal text-[#1F1F1F] dark:text-zinc-100 hover:bg-[#1F1F1F] hover:text-white dark:hover:bg-zinc-700 dark:hover:border-zinc-600 cursor-pointer transition-all duration-300 disabled:opacity-40 disabled:cursor-not-allowed"
                           >
-                            <Image src="/images/icons/Plus.svg" alt="Increase floors" width={14} height={14} className="size-4 object-contain dark:invert group-hover:invert" />
+                            <Image src="/images/icons/Plus.svg" alt={t("host_increase_floors_aria", "Increase floors")} width={14} height={14} className="size-4 object-contain dark:invert group-hover:invert" />
                           </button>
                         </div>
                       </div>
@@ -814,7 +814,7 @@ export function PropertyDetailsViews({
                       <div>
                         <label className="text-base font-normal text-[#1f1f1f] dark:text-zinc-200">{t("host_which_floor", "Which floor is the listing on?")}</label>
                         {(listingFloor ?? 1) === 0 && (
-                          <p className="text-xs text-[#727272] dark:text-zinc-400 font-normal">Ground floor (0)</p>
+                          <p className="text-xs text-[#727272] dark:text-zinc-400 font-normal">{t("host_ground_floor_hint", "Ground floor (0)")}</p>
                         )}
                       </div>
                       <div className="flex items-center sm:gap-3 gap-1 min-w-[86px]">
@@ -822,20 +822,20 @@ export function PropertyDetailsViews({
                           type="button"
                           disabled={(listingFloor ?? 0) <= 0}
                           onClick={() => setListingFloor?.(Math.max(0, (listingFloor ?? 1) - 1))}
-                          aria-label="Decrease floor"
+                          aria-label={t("host_decrease_floor_aria", "Decrease floor")}
                           className="group w-8 h-8 rounded-full border border-[#1F1F1F] dark:border-zinc-700 bg-white dark:bg-zinc-800 flex items-center justify-center text-xl font-normal text-[#1F1F1F] dark:text-zinc-100 hover:bg-[#1F1F1F] hover:text-white dark:hover:bg-zinc-700 dark:hover:border-zinc-600 cursor-pointer transition-all duration-300 disabled:opacity-40 disabled:cursor-not-allowed"
                         >
-                          <Image src="/images/icons/minus-icon.svg" alt="Decrease floor" width={14} height={14} className="size-4 object-contain dark:invert group-hover:invert" />
+                          <Image src="/images/icons/minus-icon.svg" alt={t("host_decrease_floor_aria", "Decrease floor")} width={14} height={14} className="size-4 object-contain dark:invert group-hover:invert" />
                         </button>
                         <span className="w-6 text-center text-base font-normal text-[#1F1F1F] dark:text-zinc-100 tabular-nums">{listingFloor ?? 1}</span>
                         <button
                           type="button"
                           disabled={(listingFloor ?? 0) >= normalizedFloorCap}
                           onClick={() => setListingFloor?.(Math.min(normalizedFloorCap, (listingFloor ?? 0) + 1))}
-                          aria-label="Increase floor"
+                          aria-label={t("host_increase_floor_aria", "Increase floor")}
                           className="group w-8 h-8 rounded-full border border-[#1F1F1F] dark:border-zinc-700 bg-white dark:bg-zinc-800 flex items-center justify-center text-xl font-normal text-[#1F1F1F] dark:text-zinc-100 hover:bg-[#1F1F1F] hover:text-white dark:hover:bg-zinc-700 dark:hover:border-zinc-600 cursor-pointer transition-all duration-300 disabled:opacity-40 disabled:cursor-not-allowed"
                         >
-                          <Image src="/images/icons/Plus.svg" alt="Increase floor" width={14} height={14} className="size-4 object-contain dark:invert group-hover:invert" />
+                          <Image src="/images/icons/Plus.svg" alt={t("host_increase_floor_aria", "Increase floor")} width={14} height={14} className="size-4 object-contain dark:invert group-hover:invert" />
                         </button>
                       </div>
                     </div>
@@ -850,7 +850,7 @@ export function PropertyDetailsViews({
                         <button
                           type="button"
                           onClick={() => setElevatorAvailable?.(false)}
-                          aria-label="No"
+                          aria-label={t("common_no", "No")}
                           className={`group w-8 h-8 rounded-full border flex items-center justify-center cursor-pointer transition-all duration-300 ${elevatorAvailable === false
                             ? "bg-[#FCDF9C] dark:bg-amber-400 border-[#FCDF9C] dark:border-amber-400 hover:bg-[#1f1f1f] hover:border-[#1f1f1f] dark:hover:bg-[#1f1f1f] dark:hover:border-[#1f1f1f]"
                             : "bg-white dark:bg-zinc-800 border-[#1F1F1F] dark:border-zinc-700 hover:bg-[#1f1f1f] hover:border-[#1f1f1f] dark:hover:bg-[#1f1f1f] dark:hover:border-[#1f1f1f]"
@@ -858,7 +858,7 @@ export function PropertyDetailsViews({
                         >
                           <Image
                             src="/images/icons/close-icon.svg"
-                            alt="No"
+                            alt={t("common_no", "No")}
                             width={12}
                             height={12}
                             className={`size-3 object-contain transition-all duration-300 group-hover:brightness-0 group-hover:invert ${elevatorAvailable === false ? "" : "dark:invert"
@@ -868,7 +868,7 @@ export function PropertyDetailsViews({
                         <button
                           type="button"
                           onClick={() => setElevatorAvailable?.(true)}
-                          aria-label="Yes"
+                          aria-label={t("common_yes", "Yes")}
                           className={`group w-8 h-8 rounded-full border flex items-center justify-center cursor-pointer transition-all duration-300 ${elevatorAvailable === true
                             ? "bg-[#FCDF9C] dark:bg-amber-400 border-[#FCDF9C] dark:border-amber-400 hover:bg-[#1f1f1f] hover:border-[#1f1f1f] dark:hover:bg-[#1f1f1f] dark:hover:border-[#1f1f1f]"
                             : "bg-white dark:bg-zinc-800 border-[#1F1F1F] dark:border-zinc-700 hover:bg-[#1f1f1f] hover:border-[#1f1f1f] dark:hover:bg-[#1f1f1f] dark:hover:border-[#1f1f1f]"
@@ -876,7 +876,7 @@ export function PropertyDetailsViews({
                         >
                           <Image
                             src="/images/icons/right-mark.svg"
-                            alt="Yes"
+                            alt={t("common_yes", "Yes")}
                             width={12}
                             height={12}
                             className={`size-3 object-contain transition-all duration-300 group-hover:brightness-0 group-hover:invert ${elevatorAvailable === true ? "" : "dark:invert"
@@ -901,20 +901,20 @@ export function PropertyDetailsViews({
                             type="button"
                             disabled={(buildingFloors || 1) <= 1}
                             onClick={() => setBuildingFloors?.(Math.max(1, (buildingFloors || 1) - 1))}
-                            aria-label="Decrease floors"
+                            aria-label={t("host_decrease_floors_aria", "Decrease floors")}
                             className="group w-8 h-8 rounded-full border border-[#1F1F1F] dark:border-zinc-700 bg-white dark:bg-zinc-800 flex items-center justify-center text-xl font-normal text-[#1F1F1F] dark:text-zinc-100 hover:bg-[#1F1F1F] hover:text-white dark:hover:bg-zinc-700 dark:hover:border-zinc-600 cursor-pointer transition-all duration-300 disabled:opacity-40 disabled:cursor-not-allowed"
                           >
-                            <Image src="/images/icons/minus-icon.svg" alt="Decrease floors" width={14} height={14} className="size-4 object-contain dark:invert group-hover:invert" />
+                            <Image src="/images/icons/minus-icon.svg" alt={t("host_decrease_floors_aria", "Decrease floors")} width={14} height={14} className="size-4 object-contain dark:invert group-hover:invert" />
                           </button>
                           <span className="w-6 text-center text-base font-normal text-[#1F1F1F] dark:text-zinc-100 tabular-nums">{buildingFloors || 1}</span>
                           <button
                             type="button"
                             disabled={(buildingFloors || 1) >= 200}
                             onClick={() => setBuildingFloors?.(Math.min(200, (buildingFloors || 1) + 1))}
-                            aria-label="Increase floors"
+                            aria-label={t("host_increase_floors_aria", "Increase floors")}
                             className="group w-8 h-8 rounded-full border border-[#1F1F1F] dark:border-zinc-700 bg-white dark:bg-zinc-800 flex items-center justify-center text-xl font-normal text-[#1F1F1F] dark:text-zinc-100 hover:bg-[#1F1F1F] hover:text-white dark:hover:bg-zinc-700 dark:hover:border-zinc-600 cursor-pointer transition-all duration-300 disabled:opacity-40 disabled:cursor-not-allowed"
                           >
-                            <Image src="/images/icons/Plus.svg" alt="Increase floors" width={14} height={14} className="size-4 object-contain dark:invert group-hover:invert" />
+                            <Image src="/images/icons/Plus.svg" alt={t("host_increase_floors_aria", "Increase floors")} width={14} height={14} className="size-4 object-contain dark:invert group-hover:invert" />
                           </button>
                         </div>
                       </div>
@@ -929,7 +929,7 @@ export function PropertyDetailsViews({
                           <button
                             type="button"
                             onClick={() => setPrivateEntrance?.(false)}
-                            aria-label="No"
+                            aria-label={t("common_no", "No")}
                             className={`group w-8 h-8 rounded-full border flex items-center justify-center cursor-pointer transition-all duration-300 ${privateEntrance === false
                               ? "bg-[#FCDF9C] dark:bg-amber-400 border-[#FCDF9C] dark:border-amber-400 hover:bg-[#1f1f1f] hover:border-[#1f1f1f] dark:hover:bg-[#1f1f1f] dark:hover:border-[#1f1f1f]"
                               : "bg-white dark:bg-zinc-800 border-[#1F1F1F] dark:border-zinc-700 hover:bg-[#1f1f1f] hover:border-[#1f1f1f] dark:hover:bg-[#1f1f1f] dark:hover:border-[#1f1f1f]"
@@ -937,7 +937,7 @@ export function PropertyDetailsViews({
                           >
                             <Image
                               src="/images/icons/close-icon.svg"
-                              alt="No"
+                              alt={t("common_no", "No")}
                               width={12}
                               height={12}
                               className={`size-3 object-contain transition-all duration-300 group-hover:brightness-0 group-hover:invert ${privateEntrance === false ? "" : "dark:invert"
@@ -947,7 +947,7 @@ export function PropertyDetailsViews({
                           <button
                             type="button"
                             onClick={() => setPrivateEntrance?.(true)}
-                            aria-label="Yes"
+                            aria-label={t("common_yes", "Yes")}
                             className={`group w-8 h-8 rounded-full border flex items-center justify-center cursor-pointer transition-all duration-300 ${privateEntrance === true
                               ? "bg-[#FCDF9C] dark:bg-amber-400 border-[#FCDF9C] dark:border-amber-400 hover:bg-[#1f1f1f] hover:border-[#1f1f1f] dark:hover:bg-[#1f1f1f] dark:hover:border-[#1f1f1f]"
                               : "bg-white dark:bg-zinc-800 border-[#1F1F1F] dark:border-zinc-700 hover:bg-[#1f1f1f] hover:border-[#1f1f1f] dark:hover:bg-[#1f1f1f] dark:hover:border-[#1f1f1f]"
@@ -955,7 +955,7 @@ export function PropertyDetailsViews({
                           >
                             <Image
                               src="/images/icons/right-mark.svg"
-                              alt="Yes"
+                              alt={t("common_yes", "Yes")}
                               width={12}
                               height={12}
                               className={`size-3 object-contain transition-all duration-300 group-hover:brightness-0 group-hover:invert ${privateEntrance === true ? "" : "dark:invert"
@@ -1023,7 +1023,7 @@ export function PropertyDetailsViews({
                         step="any"
                         value={propertySize}
                         onChange={(e) => setPropertySize?.(e.target.value)}
-                        placeholder="e.g. 120.5"
+                        placeholder={t("host_property_size_placeholder", "e.g. 120.5")}
                         min={0.1}
                         max={100000}
                         className="min-h-[56px] w-full rounded-lg border border-[#727272] dark:border-zinc-700 bg-white dark:bg-zinc-800 px-4 text-base font-normal text-[#1F1F1F] dark:text-zinc-100 placeholder:text-[#727272] dark:placeholder:text-zinc-400 outline-none transition-colors shadow-2xs focus:border-[#1F1F1F] dark:focus:border-zinc-500 sm:h-11 sm:px-3"
@@ -1069,7 +1069,7 @@ export function PropertyDetailsViews({
                   <span className="text-xs uppercase tracking-wider text-[#727272] dark:text-zinc-400 font-medium">
                     {classificationRules.categoryCode
                       ? getPropertyCategoryLabel(classificationRules.categoryCode, t)
-                      : "Category"}
+                      : t("host_category_fallback", "Category")}
                   </span>
                   <span className="text-base font-medium text-[#1F1F1F] dark:text-zinc-100">
                     {classificationRules.selectedPropertyType && classificationRules.selectedListingTypeCode
@@ -1079,11 +1079,15 @@ export function PropertyDetailsViews({
                           placeCategory: classificationRules.categoryCode,
                           t,
                         })
-                      : "Complete your selections"}
+                      : t("host_complete_selections", "Complete your selections")}
                   </span>
                   {classificationRules.showsTotalPropertyRooms && totalPropertyRoomsRange && (
                     <span className="text-xs text-[#727272] dark:text-zinc-400 font-normal">
-                      {getTotalPropertyRoomsRangeLabel(totalPropertyRoomsRange)} total property rooms
+                      {t(
+                        "host_total_property_rooms_summary",
+                        { count: getTotalPropertyRoomsRangeLabel(totalPropertyRoomsRange) },
+                        "{count} total property rooms",
+                      )}
                     </span>
                   )}
                 </div>
@@ -1157,18 +1161,18 @@ export function PropertyDetailsViews({
                         type="button"
                         onClick={() => setEditGuests(Math.max(1, editGuests - 1))}
                         className={`group ${activeSection === "guests" ? "size-14 sm:size-16" : "size-8"} rounded-full border border-[#1f1f1f] dark:border-zinc-700 bg-white dark:bg-zinc-800 flex items-center justify-center text-[#1f1f1f] dark:text-zinc-100 hover:text-white hover:bg-[#1f1f1f] dark:hover:bg-zinc-700 dark:hover:border-zinc-600 cursor-pointer transition-all shrink-0`}
-                        aria-label="Decrease guests"
+                        aria-label={t("host_decrease_guests_aria", "Decrease guests")}
                       >
-                        <Image src="/images/icons/minus-icon.svg" alt="Decrease guests" width={14} height={14} className="size-4 object-contain dark:invert group-hover:invert" />
+                        <Image src="/images/icons/minus-icon.svg" alt={t("host_decrease_guests_aria", "Decrease guests")} width={14} height={14} className="size-4 object-contain dark:invert group-hover:invert" />
                       </button>
                       <span className={`${activeSection === "guests" ? "flex w-[97px] min-h-[110px] items-center justify-center rounded-full bg-[#FCDF9C] dark:bg-amber-400 text-[#1F1F1F] dark:text-zinc-950 text-[42px]" : "w-5 text-center text-base text-[#1F1F1F] dark:text-zinc-100"} font-normal`}>{editGuests}</span>
                       <button
                         type="button"
                         onClick={() => setEditGuests(Math.min(MAX_GUEST_CAPACITY, editGuests + 1))}
                         className={`group ${activeSection === "guests" ? "size-14 sm:size-16" : "size-8"} rounded-full border border-[#1f1f1f] dark:border-zinc-700 bg-white dark:bg-zinc-800 flex items-center justify-center text-[#1f1f1f] dark:text-zinc-100 hover:text-white hover:bg-[#1f1f1f] dark:hover:bg-zinc-700 dark:hover:border-zinc-600 cursor-pointer transition-all shrink-0`}
-                        aria-label="Increase guests"
+                        aria-label={t("host_increase_guests_aria", "Increase guests")}
                       >
-                        <Image src="/images/icons/Plus.svg" alt="Increase guests" width={14} height={14} className="size-4 object-contain dark:invert group-hover:invert" />
+                        <Image src="/images/icons/Plus.svg" alt={t("host_increase_guests_aria", "Increase guests")} width={14} height={14} className="size-4 object-contain dark:invert group-hover:invert" />
                       </button>
                     </div>
                   </div>
@@ -1757,7 +1761,7 @@ export function PropertyDetailsViews({
                   </div>
                   {amenitiesScrollThumb.visible && (
                     <div ref={amenitiesScrollTrackRef} className="absolute inset-y-0 right-0 hidden w-[22px] rounded-[30px] bg-[#F3F4F5] dark:bg-zinc-800 lg:block">
-                      <button type="button" aria-label="Scroll amenities up" onClick={() => scrollAmenitiesByPage("up")} className="absolute left-0 top-1 z-10 flex size-[22px] items-center justify-center rounded-full text-[#727272] transition hover:bg-white/70 hover:text-[#1f1f1f] dark:text-zinc-300 dark:hover:bg-zinc-700">
+                      <button type="button" aria-label={t("host_amenities_scroll_up_aria", "Scroll amenities up")} onClick={() => scrollAmenitiesByPage("up")} className="absolute left-0 top-1 z-10 flex size-[22px] items-center justify-center rounded-full text-[#727272] transition hover:bg-white/70 hover:text-[#1f1f1f] dark:text-zinc-300 dark:hover:bg-zinc-700">
                         <svg aria-hidden="true" className="size-3" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="m18 15-6-6-6 6" /></svg>
                       </button>
                       <div
@@ -1765,7 +1769,7 @@ export function PropertyDetailsViews({
                         className={`absolute left-0 top-0 w-[22px] touch-none select-none rounded-[30px] border border-white bg-[#DDDDDE] shadow-[0_2px_4px_rgba(0,0,0,0.25)] will-change-transform dark:border-zinc-700 dark:bg-zinc-600 ${isAmenitiesScrollbarDragging ? "cursor-grabbing" : "cursor-grab"}`}
                         style={{ height: `${amenitiesScrollThumb.height}px`, transform: `translate3d(0, ${amenitiesScrollThumb.top}px, 0)` }}
                       />
-                      <button type="button" aria-label="Scroll amenities down" onClick={() => scrollAmenitiesByPage("down")} className="absolute bottom-1 left-0 z-10 flex size-[22px] items-center justify-center rounded-full text-[#727272] transition hover:bg-white/70 hover:text-[#1f1f1f] dark:text-zinc-300 dark:hover:bg-zinc-700">
+                      <button type="button" aria-label={t("host_amenities_scroll_down_aria", "Scroll amenities down")} onClick={() => scrollAmenitiesByPage("down")} className="absolute bottom-1 left-0 z-10 flex size-[22px] items-center justify-center rounded-full text-[#727272] transition hover:bg-white/70 hover:text-[#1f1f1f] dark:text-zinc-300 dark:hover:bg-zinc-700">
                         <svg aria-hidden="true" className="size-3" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="m6 9 6 6 6-6" /></svg>
                       </button>
                     </div>
@@ -1833,7 +1837,7 @@ export function PropertyDetailsViews({
                     </div>
                     {mainAmenitiesScrollThumb.visible && (
                       <div ref={mainAmenitiesScrollTrackRef} className="absolute inset-y-0 right-0 hidden w-[22px] rounded-[30px] bg-[#F3F4F5] dark:bg-zinc-800 lg:block">
-                        <button type="button" aria-label="Scroll amenities up" onClick={() => scrollMainAmenitiesByPage("up")} className="absolute left-0 top-1 z-10 flex size-[22px] items-center justify-center rounded-full text-[#727272] transition hover:bg-white/70 hover:text-[#1f1f1f] dark:text-zinc-300 dark:hover:bg-zinc-700">
+                        <button type="button" aria-label={t("host_amenities_scroll_up_aria", "Scroll amenities up")} onClick={() => scrollMainAmenitiesByPage("up")} className="absolute left-0 top-1 z-10 flex size-[22px] items-center justify-center rounded-full text-[#727272] transition hover:bg-white/70 hover:text-[#1f1f1f] dark:text-zinc-300 dark:hover:bg-zinc-700">
                           <svg aria-hidden="true" className="size-3" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="m18 15-6-6-6 6" /></svg>
                         </button>
                         <div
@@ -1841,7 +1845,7 @@ export function PropertyDetailsViews({
                           className={`absolute left-0 top-0 w-[22px] touch-none select-none rounded-[30px] border border-white bg-[#DDDDDE] shadow-[0_2px_4px_rgba(0,0,0,0.25)] will-change-transform dark:border-zinc-700 dark:bg-zinc-600 ${isMainAmenitiesScrollbarDragging ? "cursor-grabbing" : "cursor-grab"}`}
                           style={{ height: `${mainAmenitiesScrollThumb.height}px`, transform: `translate3d(0, ${mainAmenitiesScrollThumb.top}px, 0)` }}
                         />
-                        <button type="button" aria-label="Scroll amenities down" onClick={() => scrollMainAmenitiesByPage("down")} className="absolute bottom-1 left-0 z-10 flex size-[22px] items-center justify-center rounded-full text-[#727272] transition hover:bg-white/70 hover:text-[#1f1f1f] dark:text-zinc-300 dark:hover:bg-zinc-700">
+                        <button type="button" aria-label={t("host_amenities_scroll_down_aria", "Scroll amenities down")} onClick={() => scrollMainAmenitiesByPage("down")} className="absolute bottom-1 left-0 z-10 flex size-[22px] items-center justify-center rounded-full text-[#727272] transition hover:bg-white/70 hover:text-[#1f1f1f] dark:text-zinc-300 dark:hover:bg-zinc-700">
                           <svg aria-hidden="true" className="size-3" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="m6 9 6 6 6-6" /></svg>
                         </button>
                       </div>

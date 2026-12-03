@@ -222,7 +222,7 @@ export const ThingsToKnowSection = React.memo(function ThingsToKnowSection({
                 {t("listing_detail_cancellation_policy", "Cancellation policy")}
               </h3>
               {isCancellationUpdating && (
-                <span className="inline-block h-3.5 w-3.5 animate-spin rounded-full border border-zinc-300 border-t-[#1f1f1f]" aria-label="Updating cancellation policy" />
+                <span className="inline-block h-3.5 w-3.5 animate-spin rounded-full border border-zinc-300 border-t-[#1f1f1f]" aria-label={t("listing_detail_updating_cancellation_aria", "Updating cancellation policy")} />
               )}
             </div>
             <div className="space-y-1 text-[14px] font-normal leading-5 text-[#727272]">

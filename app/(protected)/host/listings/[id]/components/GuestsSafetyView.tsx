@@ -441,7 +441,7 @@ export function GuestsSafetyView({
                     </button>
                   </div>
                   <AllowDenyButtons
-                    label="not suitable for children"
+                    label={t("host_safety_allow_label_children", "not suitable for children")}
                     value={draftState.considerations.unsuitableChildren}
                     onChange={(val) =>
                       handleToggleQuestion("considerations", "unsuitableChildren", "unsuitableChildrenDetails", val)
@@ -485,7 +485,7 @@ export function GuestsSafetyView({
                     </button>
                   </div>
                   <AllowDenyButtons
-                    label="not suitable for infants"
+                    label={t("host_safety_allow_label_infants", "not suitable for infants")}
                     value={draftState.considerations.unsuitableInfants}
                     onChange={(val) =>
                       handleToggleQuestion("considerations", "unsuitableInfants", "unsuitableInfantsDetails", val)
@@ -522,7 +522,7 @@ export function GuestsSafetyView({
                     </p>
                   </div>
                   <AllowDenyButtons
-                    label="pool without gate"
+                    label={t("host_safety_allow_label_pool", "pool without gate")}
                     value={draftState.considerations.poolNoGate}
                     onChange={(val) =>
                       handleToggleQuestion("considerations", "poolNoGate", "poolNoGateDetails", val)
@@ -559,7 +559,7 @@ export function GuestsSafetyView({
                     </p>
                   </div>
                   <AllowDenyButtons
-                    label="nearby water"
+                    label={t("host_safety_allow_label_water", "nearby water")}
                     value={draftState.considerations.nearbyWater}
                     onChange={(val) =>
                       handleToggleQuestion("considerations", "nearbyWater", "nearbyWaterDetails", val)
@@ -596,7 +596,7 @@ export function GuestsSafetyView({
                     </p>
                   </div>
                   <AllowDenyButtons
-                    label="climbing play structure"
+                    label={t("host_safety_allow_label_climbing", "climbing play structure")}
                     value={draftState.considerations.climbingStructure}
                     onChange={(val) =>
                       handleToggleQuestion("considerations", "climbingStructure", "climbingStructureDetails", val)
@@ -633,7 +633,7 @@ export function GuestsSafetyView({
                     </p>
                   </div>
                   <AllowDenyButtons
-                    label="heights without rails"
+                    label={t("host_safety_allow_label_heights", "heights without rails")}
                     value={draftState.considerations.heightsNoRails}
                     onChange={(val) =>
                       handleToggleQuestion("considerations", "heightsNoRails", "heightsNoRailsDetails", val)
@@ -677,7 +677,7 @@ export function GuestsSafetyView({
                     </button>
                   </div>
                   <AllowDenyButtons
-                    label="dangerous animals"
+                    label={t("host_safety_allow_label_animals", "dangerous animals")}
                     value={draftState.considerations.dangerousAnimals}
                     onChange={(val) =>
                       handleToggleQuestion("considerations", "dangerousAnimals", "dangerousAnimalsDetails", val)
@@ -721,7 +721,7 @@ export function GuestsSafetyView({
                     </button>
                   </div>
                   <AllowDenyButtons
-                    label="other safety or regulatory notes"
+                    label={t("host_safety_allow_label_special", "other safety or regulatory notes")}
                     value={draftState.considerations.specialConsiderations}
                     onChange={(val) =>
                       handleToggleQuestion("considerations", "specialConsiderations", "specialConsiderationsDetails", val)

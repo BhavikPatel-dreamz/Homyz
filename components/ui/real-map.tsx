@@ -5,6 +5,7 @@ import Image from "next/image";
 import { MAP_CONFIG } from "@/components/listings/search-map";
 import { reverseGeocodeLocation } from "@/lib/location/geocoding";
 import { trackListingEvent } from "@/lib/analytics/listing-analytics";
+import { useLanguage } from "@/lib/i18n/language-context";
 
 interface LeafletMapInstance {
   remove: () => void;
@@ -62,6 +63,21 @@ interface RealMapProps {
   className?: string;
 }
 
+const DEFAULT_COORDINATES = { lat: 24.7136, lng: 46.6753 };
+
+function hasValidCoordinates(lat: unknown, lng: unknown): boolean {
+  return (
+    typeof lat === "number" &&
+    typeof lng === "number" &&
+    Number.isFinite(lat) &&
+    Number.isFinite(lng) &&
+    lat >= -90 &&
+    lat <= 90 &&
+    lng >= -180 &&
+    lng <= 180
+  );
+}
+
 export function RealMap({
   address = "",
   city = "Riyadh",
@@ -72,12 +88,18 @@ export function RealMap({
   showExactLocation = true,
   allowLocationEditing = true,
   lazyLoad = false,
-  ariaLabel = "Property location map",
+  ariaLabel,
   onLocationChange,
   onLocationError,
   zoomControlsPlacement = "top-right",
   className = "h-[220px] w-full rounded-3xl overflow-hidden border border-zinc-200 shadow-xs relative",
 }: RealMapProps) {
+  const { t } = useLanguage();
+  const tRef = useRef(t);
+  useEffect(() => {
+    tRef.current = t;
+  }, [t]);
+  const resolvedAriaLabel = ariaLabel ?? t("ui_map_property_location_aria", "Property location map");
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const mapInstanceRef = useRef<LeafletMapInstance | null>(null);
   const markerRef = useRef<LeafletMarkerInstance | null>(null);
@@ -86,11 +108,15 @@ export function RealMap({
   const didRunForwardGeocodeRef = useRef(false);
   const [shouldLoadMap, setShouldLoadMap] = useState(!lazyLoad);
   const [mapLoadError, setMapLoadError] = useState(false);
+  const initialCoordinates = hasValidCoordinates(initialLat, initialLng)
+    ? { lat: initialLat as number, lng: initialLng as number }
+    : DEFAULT_COORDINATES;
 
-  // Default to Riyadh coordinates (24.7136, 46.6753) if not provided
+  // Default to Riyadh coordinates if the saved/geocoded value is missing or
+  // malformed. Leaflet throws on NaN coordinates, which must never take down
+  // the surrounding listing editor.
   const [coords, setCoords] = useState<{ lat: number; lng: number }>({
-    lat: initialLat || 24.7136,
-    lng: initialLng || 46.6753,
+    ...initialCoordinates,
   });
 
   const [isLoadingGeocode, setIsLoadingGeocode] = useState(false);
@@ -142,6 +168,10 @@ export function RealMap({
   // Reverse geocode when map pin changes position with debouncing & caching
   const handlePositionChange = useCallback(
     (newLat: number, newLng: number) => {
+      if (!hasValidCoordinates(newLat, newLng)) {
+        onLocationError?.(tRef.current("ui_map_invalid_coordinates", "We couldn't use that map location. Please choose another point."));
+        return;
+      }
       setCoords({ lat: newLat, lng: newLng });
       // Keep the visual pin responsive before the reverse-geocoding request
       // completes. This also persists the selected point if that request is
@@ -233,17 +263,20 @@ export function RealMap({
           { signal: controller.signal, headers: { "User-Agent": "HomyzApp/1.0" } }
         );
         if (!response.ok) {
-          throw new Error("We couldn't find that address. Move the pin or refine the address and try again.");
+          throw new Error(tRef.current("ui_map_address_not_found", "We couldn't find that address. Move the pin or refine the address and try again."));
         }
         const data = await response.json();
         if (data && data.length > 0) {
           const newLat = parseFloat(data[0].lat);
           const newLng = parseFloat(data[0].lon);
+          if (!hasValidCoordinates(newLat, newLng)) {
+            throw new Error(tRef.current("ui_map_address_not_found", "We couldn't find that address. Move the pin or refine the address and try again."));
+          }
           setCoords({ lat: newLat, lng: newLng });
         }
       } catch (err) {
         if (!controller.signal.aborted) {
-          onLocationError?.(err instanceof Error ? err.message : "We couldn't resolve that address.");
+          onLocationError?.(err instanceof Error ? err.message : tRef.current("ui_map_address_resolve_err", "We couldn't resolve that address."));
         }
       } finally {
         setIsLoadingGeocode(false);
@@ -259,6 +292,9 @@ export function RealMap({
   // Load Leaflet CSS and Initialize Map
   useEffect(() => {
     if (!shouldLoadMap || !mapContainerRef.current) return;
+    if (!hasValidCoordinates(coords.lat, coords.lng)) {
+      return;
+    }
 
     // Load Leaflet CSS dynamically if not already loaded
     if (!document.getElementById("leaflet-css")) {
@@ -297,7 +333,7 @@ export function RealMap({
       // Custom Homyz Yellow Pin Icon
       const customPinIcon = L.divIcon({
         className: "homyz-custom-pin",
-        html: `<div style="width: 40px; height: 40px; border-radius: 9999px; background-color: #FEE08B; border: 2px solid white; box-shadow: 0 4px 12px rgba(0,0,0,0.15); display: flex; items-center: center; justify-content: center; font-size: 18px; font-weight: bold; color: #09090b;">🏠</div>`,
+        html: `<div style="width: 40px; height: 40px; border-radius: 9999px; background-color: #FEE08B; border: 2px solid white; box-shadow: 0 4px 12px rgba(0,0,0,0.15); display: flex; items-center: center; justify-content: center; font-size: 18px; font-weight: 500; color: #09090b;">🏠</div>`,
         iconSize: [40, 40],
         iconAnchor: [20, 20],
       });
@@ -356,6 +392,9 @@ export function RealMap({
   // Update map center & marker when coords or showExactLocation changes
   useEffect(() => {
     if (!mapInstanceRef.current) return;
+    if (!hasValidCoordinates(coords.lat, coords.lng)) {
+      return;
+    }
 
     const targetZoom = mapInstanceRef.current.getZoom() || (showExactLocation ? 14 : 13);
     if (typeof mapInstanceRef.current.flyTo === "function") {
@@ -396,17 +435,17 @@ export function RealMap({
 
   return (
     <div className={className}>
-      <div ref={mapContainerRef} className="w-full h-full z-0" role="img" aria-label={ariaLabel} aria-busy={!shouldLoadMap} />
+      <div ref={mapContainerRef} className="w-full h-full z-0" role="img" aria-label={resolvedAriaLabel} aria-busy={!shouldLoadMap} />
 
       {!shouldLoadMap && !mapLoadError && (
         <div className="absolute inset-0 flex items-center justify-center bg-zinc-100 text-xs text-[#727272]">
-          Loading map…
+          {t("ui_map_loading", "Loading map…")}
         </div>
       )}
 
       {mapLoadError && (
         <div role="status" className="absolute inset-0 flex items-center justify-center bg-zinc-100 px-4 text-center text-xs text-zinc-600">
-          Map details are temporarily unavailable.
+          {t("ui_map_unavailable", "Map details are temporarily unavailable.")}
         </div>
       )}
 
@@ -414,14 +453,14 @@ export function RealMap({
       {isLoadingGeocode && (
         <div className="absolute top-3 left-3 bg-white/95 dark:bg-zinc-800/95 backdrop-blur-md px-3 py-1.5 rounded-full border border-zinc-200 dark:border-zinc-700 text-[11px] font-medium text-zinc-700 dark:text-zinc-200 shadow-xs z-10 flex items-center gap-2">
           <span className="w-2.5 h-2.5 rounded-full bg-amber-400 animate-ping" />
-          Updating address details...
+          {t("ui_map_updating_address", "Updating address details...")}
         </div>
       )}
 
       {/* Privacy Note for Approximate Location Mode */}
       {!showExactLocation && !allowLocationEditing && shouldLoadMap && !mapLoadError && (
         <div className="absolute bottom-3 left-3 z-10 rounded-full border border-zinc-200/90 bg-white/95 px-3 py-1.5 text-[11px] font-medium text-zinc-700 shadow-sm backdrop-blur-xs">
-          Approximate location · Exact location provided after booking
+          {t("ui_map_approximate_note", "Approximate location · Exact location provided after booking")}
         </div>
       )}
 
@@ -433,7 +472,7 @@ export function RealMap({
           type="button"
           onClick={handleZoomIn}
           className="w-8 h-8 flex items-center justify-center bg-white dark:bg-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-700 text-zinc-800 dark:text-zinc-100 border border-transparent dark:border-zinc-700 cursor-pointer rounded-full transition-colors text-2xl font-normal shadow-md"
-          title="Zoom in"
+          title={t("ui_map_zoom_in", "Zoom in")}
         >
           +
         </button>
@@ -441,9 +480,9 @@ export function RealMap({
           type="button"
           onClick={handleZoomOut}
           className="w-8 h-8 flex items-center justify-center bg-white dark:bg-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-700 text-zinc-800 dark:text-zinc-100 border border-transparent dark:border-zinc-700 cursor-pointer rounded-full transition-colors text-2xl font-normal shadow-md"
-          title="Zoom out"
+          title={t("ui_map_zoom_out", "Zoom out")}
         >
-          <Image src="/images/icons/minus-icon.svg" alt="Zoom out" width={14} height={14} className="size-3.5 object-contain dark:invert" />
+          <Image src="/images/icons/minus-icon.svg" alt={t("ui_map_zoom_out", "Zoom out")} width={14} height={14} className="size-3.5 object-contain dark:invert" />
         </button>
       </div>}
     </div>

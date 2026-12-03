@@ -1,5 +1,6 @@
 "use client";
 
+import { useLanguage } from "@/lib/i18n/language-context";
 import { ReviewIcon } from "./review-icon";
 
 interface ReviewStatsProps {
@@ -11,8 +12,9 @@ interface ReviewStatsProps {
 
 /** A compact, consistent summary for the listing title area. */
 export function ReviewStats({ averageRating, totalReviews, className = "", layout = "horizontal" }: ReviewStatsProps) {
+  const { t } = useLanguage();
   if (averageRating === null || totalReviews === 0) {
-    return <span className={`${className} text-sm text-zinc-600`}>No reviews yet</span>;
+    return <span className={`${className} text-sm text-zinc-600`}>{t("reviews_stats_no_reviews", "No reviews yet")}</span>;
   }
 
   const summary = (
@@ -20,7 +22,7 @@ export function ReviewStats({ averageRating, totalReviews, className = "", layou
       <ReviewIcon name="star" className="h-4 w-4 fill-zinc-900 text-[#1F1F1F]" />
       <span>{averageRating.toFixed(1)}</span>
       <span aria-hidden="true">·</span>
-      <span>{totalReviews} {totalReviews === 1 ? "review" : "reviews"}</span>
+      <span>{totalReviews} {totalReviews === 1 ? t("reviews_count_singular", "review") : t("reviews_count_plural", "reviews")}</span>
     </>
   );
 

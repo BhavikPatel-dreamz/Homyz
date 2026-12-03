@@ -1,6 +1,7 @@
 "use client";
 
 import { DragEvent, useId, useRef } from "react";
+import { useLanguage } from "@/lib/i18n/language-context";
 
 const MAX_FILES = 5;
 const MAX_SIZE_BYTES = 15 * 1024 * 1024;
@@ -40,11 +41,14 @@ export function AttachmentPicker({
   onChange,
   disabled = false,
   onError,
-  label = "Attach supporting evidence",
-  description = "Photos and PDF documents up to 15 MB each",
+  label,
+  description,
 }: AttachmentPickerProps) {
+  const { t } = useLanguage();
   const inputId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
+  const resolvedLabel = label ?? t("support_attach_default_label", "Attach supporting evidence");
+  const resolvedDescription = description ?? t("support_attach_default_desc", "Photos and PDF documents up to 15 MB each");
 
   const addFiles = (nextFiles: File[]) => {
     onError?.(null);
@@ -56,24 +60,24 @@ export function AttachmentPicker({
         !ACCEPTED_TYPES.has(file.type) &&
         !ACCEPTED_EXTENSIONS.test(file.name)
       ) {
-        onError?.(`${file.name} is not a supported image or PDF file.`);
+        onError?.(t("support_attach_err_unsupported", { name: file.name }, `${file.name} is not a supported image or PDF file.`));
         continue;
       }
       if (!file.size) {
-        onError?.(`${file.name} is empty.`);
+        onError?.(t("support_attach_err_empty", { name: file.name }, `${file.name} is empty.`));
         continue;
       }
       if (file.size > MAX_SIZE_BYTES) {
-        onError?.(`${file.name} is larger than the 15 MB limit.`);
+        onError?.(t("support_attach_err_too_large", { name: file.name }, `${file.name} is larger than the 15 MB limit.`));
         continue;
       }
       const key = fileKey(file);
       if (known.has(key)) {
-        onError?.(`${file.name} is already selected.`);
+        onError?.(t("support_attach_err_duplicate", { name: file.name }, `${file.name} is already selected.`));
         continue;
       }
       if (merged.length >= MAX_FILES) {
-        onError?.("You can attach up to five files.");
+        onError?.(t("support_attach_err_max_files", "You can attach up to five files."));
         break;
       }
       known.add(key);
@@ -99,13 +103,13 @@ export function AttachmentPicker({
         onDrop={onDrop}
         className="block cursor-pointer rounded-xl border border-dashed border-zinc-300 bg-zinc-50 p-3.5 text-sm text-zinc-600 transition-colors hover:border-zinc-500 disabled:cursor-not-allowed disabled:opacity-60 sm:p-4"
       >
-        <span className="block text-sm font-medium text-zinc-950">{label}</span>
+        <span className="block text-sm font-medium text-zinc-950">{resolvedLabel}</span>
         <span className="mt-1 block text-xs text-zinc-500">
-          Drag files here or use the button below
+          {t("support_attach_drag_hint", "Drag files here or use the button below")}
         </span>
-        <span className="mt-1 block text-xs text-zinc-500">{description}</span>
+        <span className="mt-1 block text-xs text-zinc-500">{resolvedDescription}</span>
         <span className="mt-2 block text-xs font-medium text-zinc-700">
-          {files.length} / {MAX_FILES} files selected
+          {t("support_attach_selected_count", { count: files.length, max: MAX_FILES }, `${files.length} / ${MAX_FILES} files selected`)}
         </span>
         <button
           type="button"
@@ -113,7 +117,7 @@ export function AttachmentPicker({
           onClick={openFileDialog}
           className="mt-3 rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-xs font-medium text-zinc-900 transition-colors hover:bg-zinc-100 disabled:cursor-not-allowed disabled:opacity-50"
         >
-          Choose files
+          {t("support_attach_choose_files", "Choose files")}
         </button>
         <input
           ref={inputRef}
@@ -131,7 +135,7 @@ export function AttachmentPicker({
       </div>
 
       {files.length > 0 && (
-        <ul className="space-y-2" aria-label="Selected attachments">
+        <ul className="space-y-2" aria-label={t("support_attach_selected_aria", "Selected attachments")}>
           {files.map((file) => (
             <li
               key={fileKey(file)}
@@ -160,9 +164,9 @@ export function AttachmentPicker({
                   )
                 }
                 className="shrink-0 text-xs font-medium text-zinc-700 underline underline-offset-2 hover:text-zinc-950 disabled:opacity-50"
-                aria-label={`Remove ${file.name}`}
+                aria-label={t("support_attach_remove_aria", { name: file.name }, `Remove ${file.name}`)}
               >
-                Remove
+                {t("support_attach_remove", "Remove")}
               </button>
             </li>
           ))}

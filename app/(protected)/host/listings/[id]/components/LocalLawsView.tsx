@@ -484,27 +484,27 @@ export function LocalLawsView({
                       <li className="flex items-start gap-2.5">
                         <span className="w-1.5 h-1.5 rounded-full bg-zinc-900 dark:bg-zinc-300 mt-2 shrink-0" />
                         <div>
-                          <strong className="font-medium text-[#1F1F1F] dark:text-zinc-100">
+                          <span className="font-medium text-[#1F1F1F] dark:text-zinc-100">
                             {t("host_local_laws_art1_sec5_tip1_bold")}
-                          </strong>{" "}
+                          </span>{" "}
                           {t("host_local_laws_art1_sec5_tip1_text", { city: cityDisplay })}
                         </div>
                       </li>
                       <li className="flex items-start gap-2.5">
                         <span className="w-1.5 h-1.5 rounded-full bg-zinc-900 dark:bg-zinc-300 mt-2 shrink-0" />
                         <div>
-                          <strong className="font-medium text-[#1F1F1F] dark:text-zinc-100">
+                          <span className="font-medium text-[#1F1F1F] dark:text-zinc-100">
                             {t("host_local_laws_art1_sec5_tip2_bold")}
-                          </strong>{" "}
+                          </span>{" "}
                           {t("host_local_laws_art1_sec5_tip2_text")}
                         </div>
                       </li>
                       <li className="flex items-start gap-2.5">
                         <span className="w-1.5 h-1.5 rounded-full bg-zinc-900 dark:bg-zinc-300 mt-2 shrink-0" />
                         <div>
-                          <strong className="font-medium text-[#1F1F1F] dark:text-zinc-100">
+                          <span className="font-medium text-[#1F1F1F] dark:text-zinc-100">
                             {t("host_local_laws_art1_sec5_tip3_bold")}
-                          </strong>{" "}
+                          </span>{" "}
                           {t("host_local_laws_art1_sec5_tip3_text")}
                         </div>
                       </li>

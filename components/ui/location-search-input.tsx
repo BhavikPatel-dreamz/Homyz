@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useRef, useId } from "react";
+import { useLanguage } from "@/lib/i18n/language-context";
 import { searchLocations, StructuredLocation, POPULAR_GLOBAL_DESTINATIONS } from "@/lib/location/geocoding";
 
 type LocationSearchInputProps = {
@@ -14,6 +15,7 @@ export function LocationSearchInput({
   onChange,
   disabled = false,
 }: LocationSearchInputProps) {
+  const { t } = useLanguage();
   const [isOpen, setIsOpen] = useState(false);
   const [suggestions, setSuggestions] = useState<StructuredLocation[]>(POPULAR_GLOBAL_DESTINATIONS);
   const [loading, setLoading] = useState(false);
@@ -77,7 +79,7 @@ export function LocationSearchInput({
   return (
     <div ref={containerRef} className="relative w-full">
       <label htmlFor={inputId} className="block text-sm font-normal text-[#1F1F1F] mb-1.5">
-        Location
+        {t("profile_photos_location", "Location")}
       </label>
 
       <div className="relative">
@@ -107,7 +109,7 @@ export function LocationSearchInput({
           }}
           onFocus={() => setIsOpen(true)}
           onKeyDown={handleKeyDown}
-          placeholder="Search a place... (e.g. Paris, France)"
+          placeholder={t("ui_location_placeholder", "Search a place... (e.g. Paris, France)")}
           className={`w-full pl-9 pr-9 py-2.5 rounded-lg border bg-white text-sm text-[#1F1F1F] placeholder-zinc-400 transition-all shadow-2xs min-h-[45px] outline-none ${
             isOpen ? "border-[#1F1F1F]" : "border-zinc-200 hover:border-zinc-300"
           } ${disabled ? "opacity-60 cursor-not-allowed" : ""}`}
@@ -121,7 +123,7 @@ export function LocationSearchInput({
               setIsOpen(true);
             }}
             className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 rounded-full bg-zinc-100 hover:bg-zinc-200 text-[#727272] text-[11px] flex items-center justify-center transition-colors cursor-pointer"
-            title="Clear location"
+            title={t("ui_location_clear", "Clear location")}
           >
             ✕
           </button>
@@ -137,11 +139,11 @@ export function LocationSearchInput({
                 <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="3" className="opacity-25" />
                 <path fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z" className="opacity-75" />
               </svg>
-              <span>Searching places...</span>
+              <span>{t("ui_location_searching", "Searching places...")}</span>
             </div>
           ) : suggestions.length === 0 ? (
             <div className="px-4 py-3 text-xs text-[#727272] italic text-center">
-              No places found
+              {t("ui_location_empty", "No places found")}
             </div>
           ) : (
             suggestions.map((dest, index) => {

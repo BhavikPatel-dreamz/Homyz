@@ -3,6 +3,7 @@
 import React, { useRef } from "react";
 import Image from "next/image";
 import type { CountryHighlightDTO } from "@/types/travel";
+import { useLanguage } from "@/lib/i18n/language-context";
 
 interface TravelCountryCarouselProps {
   highlights: CountryHighlightDTO[];
@@ -13,6 +14,7 @@ export function TravelCountryCarousel({
   highlights,
   onSelectCountry,
 }: TravelCountryCarouselProps) {
+  const { t } = useLanguage();
   const scrollRef = useRef<HTMLDivElement | null>(null);
 
   // Highlights are derived only from saved memories and verified stays. Do not
@@ -23,11 +25,10 @@ export function TravelCountryCarousel({
     return (
       <section className="my-8 rounded-2xl border border-dashed border-zinc-200 bg-zinc-50/70 px-5 py-6 text-center">
         <p className="text-sm font-medium text-zinc-800">
-          Your destinations will appear here
+          {t("travel_destinations_empty_title", "Your destinations will appear here")}
         </p>
         <p className="mt-1 text-xs text-zinc-500">
-          Add a location to a travel memory or complete a Homyz stay to build
-          your travel map.
+          {t("travel_destinations_empty_desc", "Add a location to a travel memory or complete a Homyz stay to build your travel map.")}
         </p>
       </section>
     );
@@ -47,7 +48,7 @@ export function TravelCountryCarousel({
         <button
           type="button"
           onClick={() => scroll("left")}
-          aria-label="Scroll left"
+          aria-label={t("travel_scroll_left_aria", "Scroll left")}
           className="absolute left-0 top-1/2 -translate-y-1/2 z-10 size-7 sm:size-8 rounded-full bg-white/90 hover:bg-white text-zinc-700 shadow-md border border-zinc-200 flex items-center justify-center transition cursor-pointer"
         >
           ‹
@@ -65,7 +66,7 @@ export function TravelCountryCarousel({
               key={item.country}
               type="button"
               onClick={() => onSelectCountry?.(item.country)}
-              aria-label={`Open ${item.country} travel story`}
+              aria-label={t("travel_open_story_aria", { country: item.country }, `Open ${item.country} travel story`)}
               className="flex flex-col items-center shrink-0 group cursor-pointer focus:outline-none transition transform hover:scale-105"
             >
               {/* Circular Highlight with Gradient Ring Border (Screenshot 1) */}
@@ -92,7 +93,7 @@ export function TravelCountryCarousel({
                 {/* Verified Destination Badge Indicator */}
                 {item.isVerified && (
                   <span
-                    title="Verified Destination (Completed Homyz Stay)"
+                    title={t("travel_verified_destination_title", "Verified Destination (Completed Homyz Stay)")}
                     className="absolute bottom-0 right-0 z-10 size-5 sm:size-6 rounded-full bg-blue-600 border-2 border-white text-white flex items-center justify-center text-[10px] sm:text-xs font-medium shadow"
                   >
                     ✓
@@ -115,7 +116,7 @@ export function TravelCountryCarousel({
         <button
           type="button"
           onClick={() => scroll("right")}
-          aria-label="Scroll right"
+          aria-label={t("travel_scroll_right_aria", "Scroll right")}
           className="absolute right-0 top-1/2 -translate-y-1/2 z-10 size-7 sm:size-8 rounded-full bg-white/90 hover:bg-white text-zinc-700 shadow-md border border-zinc-200 flex items-center justify-center transition cursor-pointer"
         >
           ›

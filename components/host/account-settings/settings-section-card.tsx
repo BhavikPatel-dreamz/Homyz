@@ -1,5 +1,8 @@
+"use client";
+
 import React from "react";
 import Link from "next/link";
+import { useLanguage } from "@/lib/i18n/language-context";
 import { ChevronRightIcon, ExternalLinkIcon } from "./icons";
 import { SettingsStatusBadge, type BadgeVariant } from "./settings-status-badge";
 
@@ -30,6 +33,7 @@ export function SettingsSectionCard({
   actionLabel,
   className = "",
 }: SettingsSectionCardProps) {
+  const { t } = useLanguage();
   const content = (
     <div
       className={`relative flex h-full flex-col justify-between rounded-3xl border border-zinc-200/90 bg-white p-6 shadow-xs transition-all duration-200 sm:p-7 ${
@@ -63,7 +67,7 @@ export function SettingsSectionCard({
           <span className="text-xs text-zinc-500">{footerNote}</span>
         ) : (
           <span className="text-xs font-medium text-zinc-600 group-hover:text-zinc-900">
-            {actionLabel || "Manage settings"}
+            {actionLabel || t("host_settings_manage_settings", "Manage settings")}
           </span>
         )}
         <div className="flex items-center gap-1 text-xs font-medium text-zinc-600 transition-all duration-150 group-hover:translate-x-0.5 group-hover:text-zinc-900">
@@ -85,7 +89,7 @@ export function SettingsSectionCard({
         target="_blank"
         rel="noopener noreferrer"
         className="group block h-full outline-none"
-        aria-label={`${title}: ${description} (opens in new tab)`}
+        aria-label={t("host_settings_card_opens_new_tab_aria", { title, description }, "{title}: {description} (opens in new tab)")}
       >
         {content}
       </a>

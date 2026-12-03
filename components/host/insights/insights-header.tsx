@@ -4,6 +4,7 @@ import React from "react";
 import type { DateRangePreset } from "@/lib/dashboard/reporting-filter";
 import type { InsightsTab } from "@/services/host-insights.service";
 import { PropertySelector } from "@/components/host/reporting/property-selector";
+import { useLanguage } from "@/lib/i18n/language-context";
 
 interface InsightsHeaderProps {
   activeTab: InsightsTab;
@@ -18,15 +19,15 @@ interface InsightsHeaderProps {
   periodLabel: string;
 }
 
-const PERIOD_OPTIONS: Array<{ id: DateRangePreset; label: string }> = [
-  { id: "this_month", label: "This month" },
-  { id: "last_month", label: "Last month" },
-  { id: "last_30_days", label: "Last 30 days" },
-  { id: "last_3_months", label: "Last 3 months" },
-  { id: "last_6_months", label: "Last 6 months" },
-  { id: "last_12_months", label: "Last 12 months" },
-  { id: "year_to_date", label: "Year to date" },
-  { id: "custom", label: "Custom range" },
+const PERIOD_OPTIONS: Array<{ id: DateRangePreset; key: string; fallback: string }> = [
+  { id: "this_month", key: "host_insights_period_this_month", fallback: "This month" },
+  { id: "last_month", key: "host_insights_period_last_month", fallback: "Last month" },
+  { id: "last_30_days", key: "host_insights_period_last_30_days", fallback: "Last 30 days" },
+  { id: "last_3_months", key: "host_insights_period_last_3_months", fallback: "Last 3 months" },
+  { id: "last_6_months", key: "host_insights_period_last_6_months", fallback: "Last 6 months" },
+  { id: "last_12_months", key: "host_insights_period_last_12_months", fallback: "Last 12 months" },
+  { id: "year_to_date", key: "host_insights_period_ytd", fallback: "Year to date" },
+  { id: "custom", key: "host_insights_period_custom", fallback: "Custom range" },
 ];
 
 export function InsightsHeader({
@@ -41,18 +42,22 @@ export function InsightsHeader({
   onCustomDateChange,
   periodLabel,
 }: InsightsHeaderProps) {
+  const { t } = useLanguage();
   const isSuperhostTab = activeTab === "superhost";
-  const selectedPeriodLabel = PERIOD_OPTIONS.find((opt) => opt.id === selectedPeriod)?.label || "Select period";
+  const selectedPeriodOpt = PERIOD_OPTIONS.find((opt) => opt.id === selectedPeriod);
+  const selectedPeriodLabel = selectedPeriodOpt
+    ? t(selectedPeriodOpt.key, selectedPeriodOpt.fallback)
+    : t("host_insights_select_period", "Select period");
 
   return (
     <div className="flex flex-col gap-5 border-b border-[#E5E5E5] pb-6 lg:flex-row lg:items-end lg:justify-between">
       <div className="min-w-0 max-w-lg xl:max-w-xl">
-        <p className="text-xs sm:text-sm font-medium text-[#727272]">Host Analytics</p>
+        <p className="text-xs sm:text-sm font-medium text-[#727272]">{t("host_insights_eyebrow", "Host Analytics")}</p>
         <h1 className="mt-1 text-2xl min-[480px]:text-3xl sm:text-4xl font-medium tracking-tight text-[#1F1F1F]">
-          Insights
+          {t("host_nav_insights", "Insights")}
         </h1>
         <p className="mt-1.5 text-xs sm:text-sm font-normal text-[#727272] leading-relaxed">
-          Track guest feedback, hosting performance, and key opportunities {periodLabel}.
+          {t("host_insights_header_subtitle", { periodLabel }, "Track guest feedback, hosting performance, and key opportunities {periodLabel}.")}
         </p>
       </div>
 
@@ -98,7 +103,7 @@ export function InsightsHeader({
                       {selectedPeriodLabel}
                     </p>
                     <p className="truncate text-xs font-normal text-[#727272]">
-                      Reporting period
+                      {t("host_insights_reporting_period", "Reporting period")}
                     </p>
                   </div>
                 </div>
@@ -116,12 +121,12 @@ export function InsightsHeader({
                 <select
                   value={selectedPeriod}
                   onChange={(e) => onPeriodChange(e.target.value as DateRangePreset)}
-                  aria-label="Insights reporting period"
+                  aria-label={t("host_insights_period_aria", "Insights reporting period")}
                   className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
                 >
                   {PERIOD_OPTIONS.map((opt) => (
                     <option key={opt.id} value={opt.id}>
-                      {opt.label}
+                      {t(opt.key, opt.fallback)}
                     </option>
                   ))}
                 </select>
@@ -131,24 +136,24 @@ export function InsightsHeader({
             {selectedPeriod === "custom" && (
               <div className="flex flex-col sm:flex-row sm:items-center gap-2 w-full sm:w-auto">
                 <div className="flex h-11 sm:h-12 w-full sm:w-auto items-center justify-between gap-1.5 rounded-full border border-[#D7D7D7] bg-white px-3.5 shadow-2xs hover:border-[#1F1F1F] focus-within:border-[#1F1F1F]">
-                  <span className="text-[11px] font-normal text-[#727272]">From:</span>
+                  <span className="text-[11px] font-normal text-[#727272]">{t("host_insights_from_colon", "From:")}</span>
                   <input
                     type="date"
                     value={startDate || ""}
                     onChange={(e) => onCustomDateChange(e.target.value, endDate || "")}
                     className="bg-transparent text-xs sm:text-sm font-medium text-[#1F1F1F] focus:outline-none cursor-pointer"
-                    aria-label="Custom start date"
+                    aria-label={t("host_insights_custom_start_aria", "Custom start date")}
                   />
                 </div>
-                <span className="text-xs text-[#727272] self-center">to</span>
+                <span className="text-xs text-[#727272] self-center">{t("host_insights_to_word", "to")}</span>
                 <div className="flex h-11 sm:h-12 w-full sm:w-auto items-center justify-between gap-1.5 rounded-full border border-[#D7D7D7] bg-white px-3.5 shadow-2xs hover:border-[#1F1F1F] focus-within:border-[#1F1F1F]">
-                  <span className="text-[11px] font-normal text-[#727272]">To:</span>
+                  <span className="text-[11px] font-normal text-[#727272]">{t("host_insights_to_colon", "To:")}</span>
                   <input
                     type="date"
                     value={endDate || ""}
                     onChange={(e) => onCustomDateChange(startDate || "", e.target.value)}
                     className="bg-transparent text-xs sm:text-sm font-medium text-[#1F1F1F] focus:outline-none cursor-pointer"
-                    aria-label="Custom end date"
+                    aria-label={t("host_insights_custom_end_aria", "Custom end date")}
                   />
                 </div>
               </div>
@@ -157,7 +162,7 @@ export function InsightsHeader({
         ) : (
           <div className="inline-flex h-11 sm:h-12 items-center gap-2.5 rounded-full border border-[#EDEDED] bg-white px-4 py-2 text-xs font-medium text-[#727272] shadow-2xs">
             <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
-            <span>12-Month Assessment Window</span>
+            <span>{t("host_insights_assessment_window", "12-Month Assessment Window")}</span>
           </div>
         )}
       </div>

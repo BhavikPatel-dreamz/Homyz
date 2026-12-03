@@ -895,7 +895,7 @@ export function CalendarSettingsPanel({
 
           <section className="border-y border-[#E7E7E7] py-5 dark:border-zinc-800">
             <h3 className="text-base font-medium text-[#1f1f1f] dark:text-zinc-100">
-              Trip length
+              {t("host_calendar_trip_length_heading", "Trip length")}
             </h3>
             <div className="mt-5 space-y-3">
               {renderAvailabilityNumberRow({

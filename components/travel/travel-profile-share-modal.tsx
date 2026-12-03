@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from "react";
 import Image from "next/image";
 import { TravelProfileVisibility } from "@/types/travel";
+import { useLanguage } from "@/lib/i18n/language-context";
 
 interface TravelProfileShareModalProps {
   isOpen: boolean;
@@ -23,6 +24,7 @@ export function TravelProfileShareModal({
   avatarUrl,
   visibility = TravelProfileVisibility.PUBLIC,
 }: TravelProfileShareModalProps) {
+  const { t } = useLanguage();
   const [copied, setCopied] = useState(false);
   const [canNativeShare, setCanNativeShare] = useState(false);
 
@@ -73,8 +75,8 @@ export function TravelProfileShareModal({
     if (canNativeShare) {
       try {
         await navigator.share({
-          title: `${displayName}'s Travel Profile — Homyz`,
-          text: `Check out ${displayName}'s travel memories, verified destinations, and travel stamps on Homyz!`,
+          title: t("travel_share_native_title", { name: displayName }, `${displayName}'s Travel Profile — Homyz`),
+          text: t("travel_share_native_text", { name: displayName }, `Check out ${displayName}'s travel memories, verified destinations, and travel stamps on Homyz!`),
           url: canonicalUrl,
         });
       } catch {
@@ -85,7 +87,9 @@ export function TravelProfileShareModal({
     }
   };
 
-  const shareText = encodeURIComponent(`Check out ${displayName}'s travel profile on Homyz!`);
+  const shareText = encodeURIComponent(
+    t("travel_share_social_text", { name: displayName }, `Check out ${displayName}'s travel profile on Homyz!`),
+  );
   const encodedUrl = encodeURIComponent(canonicalUrl);
 
   const socialLinks = [
@@ -127,7 +131,7 @@ export function TravelProfileShareModal({
         <button
           type="button"
           onClick={onClose}
-          aria-label="Close share modal"
+          aria-label={t("travel_close_share_modal_aria", "Close share modal")}
           className="absolute top-4 right-4 size-8 rounded-full bg-zinc-100 hover:bg-zinc-200 text-zinc-500 hover:text-zinc-800 flex items-center justify-center transition cursor-pointer"
         >
           ✕
@@ -150,7 +154,7 @@ export function TravelProfileShareModal({
         </div>
 
         <h3 id="share-modal-title" className="text-lg font-medium text-zinc-900 text-center">
-          Share {displayName}&apos;s Profile
+          {t("travel_share_profile_heading", { name: displayName }, `Share ${displayName}'s Profile`)}
         </h3>
         <p className="text-xs text-zinc-500 text-center mt-0.5">
           @{handle}
@@ -161,13 +165,15 @@ export function TravelProfileShareModal({
           <div className="w-full mt-4 p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-left flex items-start gap-3">
             <span className="text-base leading-none">⚠️</span>
             <div className="text-xs text-amber-800">
-              <strong className="block font-medium">
-                {visibility === TravelProfileVisibility.PRIVATE ? "Profile is Private" : "Followers Only"}
-              </strong>
+              <span className="block font-medium">
+                {visibility === TravelProfileVisibility.PRIVATE
+                  ? t("travel_share_profile_private_title", "Profile is Private")
+                  : t("travel_visibility_followers_only", "Followers Only")}
+              </span>
               <span>
                 {visibility === TravelProfileVisibility.PRIVATE
-                  ? "Only you can view this profile. Sharing this link will not grant access to unauthorized visitors."
-                  : "Only approved followers can view your travel content. Other visitors will see a restricted profile."}
+                  ? t("travel_share_profile_private_desc", "Only you can view this profile. Sharing this link will not grant access to unauthorized visitors.")
+                  : t("travel_share_profile_followers_desc", "Only approved followers can view your travel content. Other visitors will see a restricted profile.")}
               </span>
             </div>
           </div>
@@ -176,7 +182,7 @@ export function TravelProfileShareModal({
         {/* Copyable Link Input */}
         <div className="w-full mt-5">
           <label className="block text-xs font-medium text-zinc-600 mb-1.5">
-            Profile Link
+            {t("travel_share_profile_link_label", "Profile Link")}
           </label>
           <div className="flex items-center gap-2 p-1.5 rounded-xl border border-zinc-200 bg-zinc-50 focus-within:border-zinc-400 transition">
             <input
@@ -194,7 +200,7 @@ export function TravelProfileShareModal({
                   : "bg-zinc-900 hover:bg-black text-white shadow-2xs"
               }`}
             >
-              {copied ? "Copied!" : "Copy Link"}
+              {copied ? t("travel_copied_bang", "Copied!") : t("travel_copy_link", "Copy Link")}
             </button>
           </div>
         </div>
@@ -207,14 +213,14 @@ export function TravelProfileShareModal({
             className="w-full mt-3 py-2.5 px-4 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-medium transition shadow-sm cursor-pointer flex items-center justify-center gap-2"
           >
             <span>📱</span>
-            <span>Share via Device</span>
+            <span>{t("travel_share_via_device", "Share via Device")}</span>
           </button>
         )}
 
         {/* Social Share Grid */}
         <div className="w-full mt-5 pt-4 border-t border-zinc-100">
           <p className="text-[11px] font-medium text-zinc-500 uppercase tracking-wider text-center mb-3">
-            Share to Socials
+            {t("travel_share_to_socials", "Share to Socials")}
           </p>
           <div className="grid grid-cols-4 gap-2">
             {socialLinks.map((social) => (

@@ -6,8 +6,6 @@ import { requireApiAuth } from "@/lib/permissions/guards";
 import { readPrivateMedia } from "@/lib/storage/media";
 import { personalInfoService } from "@/services/personal-info.service";
 
-const ROUTE_PREFIX = "/api/v1/users/personal-info/identity-document/file/";
-
 function contentTypeFor(fileName: string): string {
   switch (path.extname(fileName).toLowerCase()) {
     case ".jpg":
@@ -30,10 +28,8 @@ export const GET = apiHandler(async (req, context) => {
     context as { params: Promise<{ path: string[] }> }
   ).params;
   const storagePath = Array.isArray(segments) ? segments.join("/") : "";
-  const personalInfo = await personalInfoService.getPersonalInfo(actor.id);
-  const document = personalInfo.identityDocument;
-
-  if (!document || document.fileUrl !== `${ROUTE_PREFIX}${storagePath}`) {
+  const documentStoragePath = await personalInfoService.getIdentityDocumentStoragePath(actor.id);
+  if (!documentStoragePath || documentStoragePath !== storagePath) {
     throw AppError.notFound("Identity document not found");
   }
 

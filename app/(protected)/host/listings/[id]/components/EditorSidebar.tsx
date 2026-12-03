@@ -233,14 +233,14 @@ function AdminEditorSidebar({
               {t("editor_listing_nav", "Listing navigation")}
             </p>
           </div>
-          <p className="truncate text-sm font-medium text-[var(--foreground)]" title={listing.title || "Untitled listing"}>
-            {listing.title || "Untitled listing"}
+          <p className="truncate text-sm font-medium text-[var(--foreground)]" title={listing.title || t("host_untitled_listing", "Untitled listing")}>
+            {listing.title || t("host_untitled_listing", "Untitled listing")}
           </p>
         </div>
       </div>
 
       {/* Navigation list */}
-      <nav className="mt-2.5 flex-1 min-h-0 overflow-y-auto px-0.5 pb-2 custom-scrollbar space-y-3.5" aria-label="Admin listing sections">
+      <nav className="mt-2.5 flex-1 min-h-0 overflow-y-auto px-0.5 pb-2 custom-scrollbar space-y-3.5" aria-label={t("host_editor_admin_sections_aria", "Admin listing sections")}>
         {ADMIN_EDITOR_SECTIONS.map((section) => (
           <div key={section.group} className="space-y-0.5">
             <div className="flex items-center justify-between px-2.5 pt-1.5 pb-1">
@@ -488,8 +488,8 @@ export function EditorSidebar({
             <div className="flex min-w-0 items-center gap-2.5">
               <Link
                 href={routeBase || "/host/listings"}
-                aria-label="Back to listings"
-                title="Back to listings"
+                aria-label={t("host_back_to_listings_aria", "Back to listings")}
+                title={t("host_back_to_listings_aria", "Back to listings")}
                 className="inline-flex size-9 shrink-0 items-center justify-center rounded-full border border-zinc-300 bg-white text-[#1F1F1F] transition hover:border-[#1F1F1F] hover:bg-[#1F1F1F] hover:text-white dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700"
               >
                 <svg aria-hidden="true" viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
@@ -503,7 +503,7 @@ export function EditorSidebar({
             {mobileOpen && (
               <button
                 type="button"
-                aria-label="Back to listings"
+                aria-label={t("host_back_to_listings_aria", "Back to listings")}
                 onClick={onMobileClose}
                 className="flex h-10 w-10 items-center justify-center text-[#1F1F1F] dark:text-zinc-100 lg:hidden"
               >
@@ -586,7 +586,7 @@ export function EditorSidebar({
 
           <button
             type="button"
-            aria-label="Listing preferences"
+            aria-label={t("host_editor_preferences_aria", "Listing preferences")}
             onClick={() => {
               setEditorTab("preferences");
               // Do not navigate away from the mobile picker until a card is
@@ -847,7 +847,7 @@ export function EditorSidebar({
                       ? "border-zinc-900 dark:border-zinc-200 bg-zinc-50 dark:bg-zinc-800/80 shadow-xs"
                       : "border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 hover:border-zinc-300 dark:hover:border-zinc-700"
                       }`}
-                    aria-label="Photo tour preview"
+                    aria-label={t("host_editor_photo_tour_preview_aria", "Photo tour preview")}
                   >
                     <div className="mb-3">
                       <h3 className="text-base font-medium text-zinc-900 dark:text-zinc-100">
@@ -961,7 +961,7 @@ export function EditorSidebar({
                     {editPhotos.length < 5 && (
                       <div className="mt-3 flex items-center gap-1.5 text-xs font-medium text-amber-700 dark:text-amber-400">
                         <span className="size-2 rounded-full bg-amber-500 shrink-0" />
-                        <span>You have tasks</span>
+                        <span>{t("host_editor_you_have_tasks", "You have tasks")}</span>
                       </div>
                     )}
                   </div>

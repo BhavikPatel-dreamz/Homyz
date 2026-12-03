@@ -59,11 +59,11 @@ export function DatePopover() {
   };
 
   const toleranceOptions = [
-    { label: "Exact dates", value: 0 },
-    { label: "± 1 day", value: 1 },
-    { label: "± 2 days", value: 2 },
-    { label: "± 3 days", value: 3 },
-    { label: "± 7 days", value: 7 },
+    { label: t("home_when_exact_dates", "Exact dates"), value: 0 },
+    { label: t("home_when_plus_minus_day", { count: 1 }, "± {count} day"), value: 1 },
+    { label: t("home_when_plus_minus_days", { count: 2 }, "± {count} days"), value: 2 },
+    { label: t("home_when_plus_minus_days", { count: 3 }, "± {count} days"), value: 3 },
+    { label: t("home_when_plus_minus_days", { count: 7 }, "± {count} days"), value: 7 },
   ];
 
   const stayOptions = [
@@ -75,7 +75,7 @@ export function DatePopover() {
   return (
     <div
       role="dialog"
-      aria-label="Choose dates"
+      aria-label={t("home_choose_dates_aria", "Choose dates")}
       className="w-[740px] max-w-[calc(100vw-2rem)] rounded-[32px] bg-white p-6 shadow-[0_16px_40px_rgba(0,0,0,0.12)] border border-zinc-100 animate-in fade-in zoom-in-95 duration-200"
     >
       {/* Mode Switcher Tabs ("Dates" vs "Flexible") */}
@@ -126,7 +126,7 @@ export function DatePopover() {
                     {offset === 0 ? (
                       <button
                         type="button"
-                        aria-label="Previous month"
+                        aria-label={t("home_prev_month_aria", "Previous month")}
                         disabled={monthOffset <= 0}
                         onClick={() => setMonthOffset((prev) => Math.max(0, prev - 1))}
                         className="size-8 rounded-full hover:bg-zinc-100 flex items-center justify-center text-zinc-700 disabled:opacity-20 disabled:cursor-not-allowed transition-colors cursor-pointer"
@@ -144,7 +144,7 @@ export function DatePopover() {
                     {offset === 1 ? (
                       <button
                         type="button"
-                        aria-label="Next month"
+                        aria-label={t("home_next_month_aria", "Next month")}
                         onClick={() => setMonthOffset((prev) => prev + 1)}
                         className="size-8 rounded-full hover:bg-zinc-100 flex items-center justify-center text-zinc-700 transition-colors cursor-pointer"
                       >
