@@ -32,6 +32,10 @@ export const GET = apiHandler(async (req, context) => {
   if (!documentStoragePath || documentStoragePath !== storagePath) {
     throw AppError.notFound("Identity document not found");
   }
+  const document = (await personalInfoService.getPersonalInfo(actor.id)).identityDocument;
+  if (!document) {
+    throw AppError.notFound("Identity document not found");
+  }
 
   let body: Buffer;
   try {

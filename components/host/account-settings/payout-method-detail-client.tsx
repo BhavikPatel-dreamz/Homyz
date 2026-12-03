@@ -73,7 +73,7 @@ export function PayoutMethodDetailClient({
       case "DISABLED":
         return t("host_settings_payout_status_disabled", "Disabled");
       default:
-        return status.replace("_", " ");
+        return t("host_settings_payout_status_unknown", "Unknown");
     }
   };
 
@@ -473,4 +473,3 @@ export function PayoutMethodDetailClient({
     </div>
   );
 }
-

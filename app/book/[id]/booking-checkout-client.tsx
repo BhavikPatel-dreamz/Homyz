@@ -1975,7 +1975,7 @@ export function BookingCheckoutClient({
               ) : (
                 <div className="p-4 rounded-2xl bg-zinc-50 border border-zinc-100">
                   <h4 className="font-medium text-[#1F1F1F] mb-1">
-                    {t("book_full_refund_before", { cutoff: formatCancellationCutoff(checkIn) }, `Full refund before ${formatCancellationCutoff(checkIn)}`)}
+                    {t("book_full_refund_before", `Full refund before ${formatCancellationCutoff(checkIn, t, language)}`)}
                   </h4>
                   <p className="text-xs text-[#727272]">
                     {t("book_full_refund_desc", "Cancel up to 72 hours before check-in for a full refund minus processing fees.")}

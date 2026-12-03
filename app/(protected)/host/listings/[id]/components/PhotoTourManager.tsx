@@ -707,7 +707,7 @@ export function PhotoTourManager({
     const curIdx = activeModal.photoIndex;
     const curAssignment = assignmentByUrl.get(curUrl);
     const curRoomName = curAssignment?.roomLabel
-      ? getRoomDisplayName({ name: curAssignment.roomLabel, type: curAssignment.roomType })
+      ? getRoomDisplayName({ name: curAssignment.roomLabel ?? undefined, type: curAssignment.roomType ?? undefined })
       : curAssignment?.roomType
         ? getCategoryLabel(curAssignment.roomType)
         : t("photo_tour_additional_photos", "Additional photos");
@@ -2184,7 +2184,7 @@ export function PhotoTourManager({
                 const isCover = idx === 0;
                 const assignment = assignmentByUrl.get(url);
                 const roomLabel = assignment?.roomLabel
-                  ? getRoomDisplayName({ name: assignment.roomLabel, type: assignment.roomType })
+                  ? getRoomDisplayName({ name: assignment.roomLabel ?? undefined, type: assignment.roomType ?? undefined })
                   : assignment?.roomType
                     ? getCategoryLabel(assignment.roomType)
                     : t("photo_tour_additional_photos", "Additional photos");
@@ -2335,7 +2335,7 @@ export function PhotoTourManager({
                       {(() => {
                         const curAssignment = assignmentByUrl.get(activeModal.photoUrl);
                         const curRoomName = curAssignment?.roomLabel
-      ? getRoomDisplayName({ name: curAssignment.roomLabel, type: curAssignment.roomType })
+      ? getRoomDisplayName({ name: curAssignment.roomLabel ?? undefined, type: curAssignment.roomType ?? undefined })
       : curAssignment?.roomType
         ? getCategoryLabel(curAssignment.roomType)
         : t("photo_tour_additional_photos", "Additional photos");

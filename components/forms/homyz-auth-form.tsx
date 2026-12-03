@@ -166,9 +166,7 @@ export function HomyzAuthForm({
         ? t("auth_provider_google", "Google")
         : providerName === "apple"
           ? t("auth_provider_apple", "Apple")
-          : providerName === "facebook"
-            ? t("auth_provider_facebook", "Facebook")
-            : providerName.charAt(0).toUpperCase() + providerName.slice(1);
+          : t("auth_provider_facebook", "Facebook");
 
     if (providers[providerName] === false && !providers.demoSocialEnabled) {
       setError(

@@ -37,7 +37,7 @@ async function runPersonalInformationTests() {
   assert(typeof personalInfoService.updatePreferredFirstName === "function", "personalInfoService.updatePreferredFirstName must be a function");
   assert(typeof personalInfoService.updateEmail === "function", "personalInfoService.updateEmail must be a function");
   assert(typeof personalInfoService.updatePhone === "function", "personalInfoService.updatePhone must be a function");
-  assert(typeof personalInfoService.updateIdentityStatus === "function", "personalInfoService.updateIdentityStatus must be a function");
+  assert(!("updateIdentityStatus" in personalInfoService), "identity status remains restricted to the administrative review workflow");
   assert(typeof personalInfoService.updateResidentialAddress === "function", "personalInfoService.updateResidentialAddress must be a function");
   assert(typeof personalInfoService.updatePostalAddress === "function", "personalInfoService.updatePostalAddress must be a function");
   assert(typeof personalInfoService.updateEmergencyContact === "function", "personalInfoService.updateEmergencyContact must be a function");
@@ -177,4 +177,3 @@ runPersonalInformationTests().catch((err) => {
   console.error(err);
   process.exit(1);
 });
-

@@ -352,18 +352,19 @@ export class PersonalInfoService {
     const existingInfo = parseStoredPersonalInfo(user.personalInfo);
     const submissionVersion = (existingInfo.identityDocument?.submissionVersion || 0) + 1;
     const previousSubmissions = existingInfo.identitySubmissionHistory || [];
+    const submission: StoredIdentityDocumentData = {
+      documentType: input.documentType,
+      fileName: input.fileName,
+      storagePath: input.storagePath,
+      uploadedAt: new Date().toISOString(),
+      submissionId: randomUUID(),
+      submissionVersion,
+    };
     const updatedInfo: StoredPersonalInfo = {
       ...existingInfo,
       identityStatus: "PENDING_REVIEW",
       identityStatusMessage: undefined,
-      identityDocument: {
-        documentType: input.documentType,
-        fileName: input.fileName,
-        storagePath: input.storagePath,
-        uploadedAt: new Date().toISOString(),
-        submissionId: randomUUID(),
-        submissionVersion,
-      },
+      identityDocument: submission,
       // Preserve previous documents and decisions for authorized review. The
       // current document is intentionally kept separate and is the only one
       // exposed to the account owner.
@@ -380,7 +381,6 @@ export class PersonalInfoService {
     });
 
     await invalidateUserCache(userId);
-    const submission = updatedInfo.identityDocument;
     await Promise.all([
       notificationService.create({
         userId,

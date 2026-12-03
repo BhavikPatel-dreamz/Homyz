@@ -27,6 +27,11 @@ import { HOST_MESSAGE_MAX_LENGTH } from "@/lib/booking/host-message";
 import { bookingDateKey, parseBookingDate } from "@/lib/booking/booking-date";
 import { moderationService } from "./moderation.service";
 import { recordInquiryAnalyticsEvent } from "./listing-analytics.service";
+import {
+  publishConversationRead,
+  publishConversationUpdated,
+  publishMessageCreated,
+} from "@/lib/messaging/realtime";
 
 export type MessageAttachmentDTO = {
   id: string;
@@ -359,6 +364,20 @@ function toConversationDTO(
     activeSpecialOffer: activeOffer ? toSpecialOfferDTO(activeOffer) : null,
     specialOffers: specialOffersList,
   };
+}
+
+function emitMessageCreated(
+  conversation: { id: string; guestId: string; hostId: string },
+  message: any,
+): void {
+  publishMessageCreated({
+    conversationId: conversation.id,
+    guestId: conversation.guestId,
+    hostId: conversation.hostId,
+    guestMessage: toMessageDTO(message, conversation.guestId),
+    hostMessage: toMessageDTO(message, conversation.hostId),
+    senderId: message.senderId ?? null,
+  });
 }
 
 /**
@@ -1284,7 +1303,9 @@ async function sendMessage(
     },
   });
 
-  return toMessageDTO(messageWithAttachments || message, actor.id);
+  const persistedMessage = messageWithAttachments || message;
+  emitMessageCreated(conversation, persistedMessage);
+  return toMessageDTO(persistedMessage, actor.id);
 }
 
 /**
@@ -1340,6 +1361,18 @@ async function markConversationRead(
     });
   } catch (err) {
     console.error("Failed to mark notifications read for conversation:", err);
+  }
+
+  if (updateResult.count > 0) {
+    const otherParticipantId = conversation.guestId === actor.id
+      ? conversation.hostId
+      : conversation.guestId;
+    publishConversationRead({
+      conversationId,
+      readerId: actor.id,
+      otherParticipantId,
+      readAt: now.toISOString(),
+    });
   }
 
   return { markedRead: updateResult.count };
@@ -1463,6 +1496,7 @@ async function createInquiryConversation(
   }
 
   const fullConversation = await getConversationById(actor, conversation.id);
+  emitMessageCreated(conversation, message);
   return {
     conversation: fullConversation,
     message: toMessageDTO(message, actor.id),
@@ -1689,6 +1723,11 @@ async function recordBookingStatusMessage(params: {
       ...(existingStatusEvent ? {} : { lastMessageAt: now }),
     },
   });
+
+  publishConversationUpdated({
+    conversationId: conversation.id,
+    participantIds: [conversation.guestId, conversation.hostId],
+  });
 }
 
 /**
@@ -1751,6 +1790,10 @@ async function preApproveInquiry(
     console.error("Failed to notify guest of pre-approval:", err);
   }
 
+  publishConversationUpdated({
+    conversationId,
+    participantIds: [conversation.guestId, conversation.hostId],
+  });
   return getConversationById(actor, conversationId);
 }
 
@@ -1879,6 +1922,11 @@ async function sendSpecialOffer(
     console.error("Failed to notify guest of special offer:", err);
   }
 
+  emitMessageCreated(conversation, message);
+  publishConversationUpdated({
+    conversationId: conversation.id,
+    participantIds: [conversation.guestId, conversation.hostId],
+  });
   return {
     specialOffer: toSpecialOfferDTO(offer),
     message: toMessageDTO(message, actor.id),
@@ -1967,6 +2015,11 @@ async function acceptSpecialOffer(
     },
   });
 
+  publishConversationUpdated({
+    conversationId,
+    participantIds: [conversation.guestId, conversation.hostId],
+  });
+
   return {
     specialOffer: toSpecialOfferDTO(updatedOffer),
     checkoutUrl,
@@ -2034,6 +2087,10 @@ async function declineInquiry(
     console.error("Failed to notify guest of inquiry decline:", err);
   }
 
+  publishConversationUpdated({
+    conversationId,
+    participantIds: [conversation.guestId, conversation.hostId],
+  });
   return getConversationById(actor, conversationId);
 }
 

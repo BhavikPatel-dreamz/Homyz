@@ -10,6 +10,8 @@ import { formatConversationListDate, formatMessageTime } from "@/lib/messages/me
 import { useCurrency } from "@/lib/currency-context";
 import { useLanguage, type TranslationKey } from "@/lib/i18n/language-context";
 import { ReportContentModal } from "@/components/moderation/report-content-modal";
+import { useMessagingRealtime } from "@/components/messages/use-messaging-realtime";
+import type { MessagingRealtimeEvent } from "@/lib/messaging/realtime-events";
 import type {
   ConversationDTO,
   MessageDTO,
@@ -317,6 +319,67 @@ export function GuestMessagesWorkspace({
     });
   }, [fetchMessages, hasMoreMessages, loadingOlderMessages, nextMessageCursor, selectedId]);
 
+  const handleRealtimeEvent = useCallback((event: MessagingRealtimeEvent) => {
+    if (event.type === "message.created") {
+      const existing = conversationCacheRef.current.get(event.conversationId)
+        ?? conversationsRef.current.find((conversation) => conversation.id === event.conversationId);
+      if (!existing) {
+        void fetchConversations();
+      } else {
+        const updated = {
+          ...existing,
+          lastMessage: event.message,
+          lastMessageAt: event.message.createdAt,
+          unreadCount: Math.max(0, existing.unreadCount + event.unreadDelta),
+        };
+        conversationCacheRef.current.set(updated.id, updated);
+        setConversations((previous) => [
+          updated,
+          ...previous.filter((conversation) => conversation.id !== updated.id),
+        ]);
+      }
+      if (selectedIdRef.current === event.conversationId) {
+        setMessages((previous) => {
+          const byId = new Map(previous.map((message) => [message.id, message]));
+          byId.set(event.message.id, event.message);
+          return [...byId.values()].sort((left, right) =>
+            left.createdAt.localeCompare(right.createdAt) || left.id.localeCompare(right.id),
+          );
+        });
+        if (event.unreadDelta) {
+          const cached = conversationCacheRef.current.get(event.conversationId);
+          if (cached?.unreadCount) {
+            conversationCacheRef.current.set(event.conversationId, { ...cached, unreadCount: 0 });
+            setConversations((previous) => previous.map((conversation) =>
+              conversation.id === event.conversationId ? { ...conversation, unreadCount: 0 } : conversation,
+            ));
+            void fetch(`/api/v1/messages/conversations/${event.conversationId}/read`, { method: "POST" });
+          }
+        }
+      }
+      return;
+    }
+
+    if (event.type === "conversation.read") {
+      if (selectedIdRef.current === event.conversationId) {
+        setMessages((previous) => previous.map((message) =>
+          message.isOwn && !message.readAt ? { ...message, readAt: event.readAt } : message,
+        ));
+      }
+      return;
+    }
+
+    // Offers, pre-approvals, declines, and booking-status system messages are
+    // less frequent than chat messages. Refresh only their affected thread.
+    void fetchConversations();
+    if (selectedIdRef.current === event.conversationId) {
+      void fetchConversationDetail(event.conversationId);
+      void fetchMessages(event.conversationId, { background: true });
+    }
+  }, [fetchConversationDetail, fetchConversations, fetchMessages]);
+
+  useMessagingRealtime(handleRealtimeEvent);
+
   useEffect(() => {
     if (!didInitializeConversationRefreshRef.current) {
       didInitializeConversationRefreshRef.current = true;
@@ -379,20 +442,6 @@ export function GuestMessagesWorkspace({
 
     prevMessagesCountRef.current = newCount;
   }, [messages, selectedId, loadingMessages, scrollToBottom]);
-
-  // Background polling (every 4.5s)
-  useEffect(() => {
-    const interval = setInterval(() => {
-      if (document.visibilityState === "visible") {
-        fetchConversations();
-        if (selectedId) {
-          fetchMessages(selectedId, { background: true });
-        }
-      }
-    }, 4500);
-
-    return () => clearInterval(interval);
-  }, [selectedId, fetchConversations, fetchMessages]);
 
   const handleSelectConversation = (id: string) => {
     if (id === selectedId) return;
@@ -569,7 +618,19 @@ export function GuestMessagesWorkspace({
       if (!res.ok) throw new Error("Failed to send message");
       const json = await res.json();
       if (json.success && json.data) {
-        setMessages((prev) => prev.map((m) => (m.id === tempId ? json.data : m)));
+        // The SSE event may arrive before this POST response. In that case the
+        // persisted message is already present, so replacing the optimistic row
+        // would create two children with the same message id.
+        setMessages((prev) => {
+          const persisted = json.data as MessageDTO;
+          const withoutOptimistic = prev.filter((message) => message.id !== tempId);
+          if (withoutOptimistic.some((message) => message.id === persisted.id)) {
+            return withoutOptimistic;
+          }
+          return [...withoutOptimistic, persisted].sort((left, right) =>
+            left.createdAt.localeCompare(right.createdAt) || left.id.localeCompare(right.id),
+          );
+        });
         fetchConversations();
       }
     } catch (err) {

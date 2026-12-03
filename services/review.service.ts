@@ -923,7 +923,9 @@ export const reviewService = {
       await triggerGuestFavoriteReevaluation(listingId);
     }
 
-    await Promise.all(expiredReviews.map((review) =>
+    await Promise.all(expiredReviews
+      .filter((review): review is typeof review & { targetUserId: string } => Boolean(review.targetUserId))
+      .map((review) =>
       notificationService.create({
         userId: review.targetUserId,
         type: NotificationType.SYSTEM,

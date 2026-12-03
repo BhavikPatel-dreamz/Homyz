@@ -10,7 +10,12 @@ import type {
   ProposedPriceChange,
 } from "./autopilot-contracts";
 
-// Durable stores for Auto-Pilot configurations and execution batches
+// These process-local stores are only sufficient for advisory recommendations.
+// Automatic price execution is intentionally unavailable until a durable
+// configuration/audit model and a verified scheduler are deployed together.
+const AUTOMATIC_PRICING_EXECUTION_ENABLED = false;
+
+// Ephemeral stores for Auto-Pilot configuration and advisory batches.
 const autoPilotConfigStore = new Map<string, AutoPilotConfig>();
 const executionBatchStore = new Map<string, AutoPilotExecutionBatch>();
 // Concurrency lock to prevent simultaneous worker runs on the same listing
@@ -87,7 +92,11 @@ export const pricingAutoPilotService = {
     }
 
     const nextMode = (updates.operatingMode || (updates as any).mode) ?? current.operatingMode;
-    const isEnablingAutoMode = nextMode === "AUTOMATIC_WITHIN_LIMITS";
+    if (nextMode === "AUTOMATIC_WITHIN_LIMITS" && !AUTOMATIC_PRICING_EXECUTION_ENABLED) {
+      throw AppError.conflict(
+        "Automatic pricing is unavailable until durable Auto-Pilot storage and scheduler verification are enabled.",
+      );
+    }
 
     const updated: AutoPilotConfig = {
       ...current,
@@ -99,7 +108,7 @@ export const pricingAutoPilotService = {
       enabled: updates.enabled ?? current.enabled,
       status: (updates.enabled ?? current.enabled) ? "ACTIVE" : "DISABLED",
       updatedAt: new Date().toISOString(),
-      optedInAt: isEnablingAutoMode ? new Date().toISOString() : current.optedInAt,
+      optedInAt: current.optedInAt,
     };
 
     autoPilotConfigStore.set(listingId, updated);
@@ -128,7 +137,12 @@ export const pricingAutoPilotService = {
       optedInAt: null,
     };
 
-    const nextMode: any = updates.operatingMode || (updates as any).mode || current.operatingMode;
+    const requestedMode = updates.operatingMode || (updates as any).mode || current.operatingMode;
+    // This compatibility helper is used by advisory tests and internal callers.
+    // Do not allow it to bypass the durable-execution gate above.
+    const nextMode = requestedMode === "AUTOMATIC_WITHIN_LIMITS" && !AUTOMATIC_PRICING_EXECUTION_ENABLED
+      ? "RECOMMENDATIONS_ONLY"
+      : requestedMode;
     const updated: AutoPilotConfig = {
       ...current,
       ...updates,
@@ -277,7 +291,11 @@ export const pricingAutoPilotService = {
           };
           proposals.push(proposal);
 
-          if (config.operatingMode === "AUTOMATIC_WITHIN_LIMITS" && config.enabled) {
+          if (
+            AUTOMATIC_PRICING_EXECUTION_ENABLED &&
+            config.operatingMode === "AUTOMATIC_WITHIN_LIMITS" &&
+            config.enabled
+          ) {
             appliedChanges.push({
               date: dateKey,
               dateKey,
@@ -291,7 +309,10 @@ export const pricingAutoPilotService = {
         }
 
         const batchId = `batch_ap_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
-        const isAuto = config.operatingMode === "AUTOMATIC_WITHIN_LIMITS" && config.enabled;
+        const isAuto =
+          AUTOMATIC_PRICING_EXECUTION_ENABLED &&
+          config.operatingMode === "AUTOMATIC_WITHIN_LIMITS" &&
+          config.enabled;
         const isApproval = config.operatingMode === "APPROVAL_REQUIRED";
 
         let appliedBatch: any = undefined;
@@ -416,6 +437,7 @@ export const pricingAutoPilotService = {
           proposedChanges.push(change);
 
           if (
+            AUTOMATIC_PRICING_EXECUTION_ENABLED &&
             config.enabled &&
             config.status === "ACTIVE" &&
             config.operatingMode === "AUTOMATIC_WITHIN_LIMITS"
@@ -428,6 +450,7 @@ export const pricingAutoPilotService = {
 
       const batchId = `batch_ap_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
       const isAutoMode =
+        AUTOMATIC_PRICING_EXECUTION_ENABLED &&
         config.enabled &&
         config.status === "ACTIVE" &&
         config.operatingMode === "AUTOMATIC_WITHIN_LIMITS";

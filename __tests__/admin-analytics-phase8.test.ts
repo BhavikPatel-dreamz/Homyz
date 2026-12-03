@@ -19,7 +19,7 @@ describe("Phase 8 — Host Pricing Auto-Pilot, ERP Account Mapping, Distributed 
     assert.ok(content.includes("100% success rate"), "Must document 100% success rate");
   });
 
-  it("8.1: Host Pricing Auto-Pilot Operating Modes (A, B, C)", async () => {
+  it("8.1: Host Pricing Auto-Pilot keeps automatic execution disabled until durable storage exists", async () => {
     const listingId = "lst_test_modes_01";
     const baseListing = {
       id: listingId,
@@ -68,11 +68,13 @@ describe("Phase 8 — Host Pricing Auto-Pilot, ERP Account Mapping, Distributed 
     assert.equal(approvedBatch?.status, "APPLIED");
     assert.equal(approvedBatch?.approvedBy, "usr_host_123");
 
-    // 3. Mode C: AUTOMATIC_WITHIN_LIMITS
-    pricingAutoPilotService.saveConfig(listingId, {
+    // A request for Mode C cannot bypass the durable-execution gate. It is
+    // converted to advisory mode and must never apply a price automatically.
+    const configModeC = pricingAutoPilotService.saveConfig(listingId, {
       enabled: true,
       mode: "AUTOMATIC_WITHIN_LIMITS",
     });
+    assert.equal(configModeC.operatingMode, "RECOMMENDATIONS_ONLY");
 
     const resultC = await pricingAutoPilotService.executeAutoPilot(
       listingId,
@@ -80,8 +82,8 @@ describe("Phase 8 — Host Pricing Auto-Pilot, ERP Account Mapping, Distributed 
       ["2026-11-22"],
       new Set()
     );
-    assert.equal(resultC.mode, "AUTOMATIC_WITHIN_LIMITS");
-    assert.equal(resultC.appliedBatch?.status, "APPLIED", "Mode C batch should be automatically applied");
+    assert.equal(resultC.mode, "RECOMMENDATIONS_ONLY");
+    assert.equal(resultC.appliedBatch, undefined, "Automatic pricing must remain disabled");
   });
 
   it("8.2: Pricing Constraints, Floor/Ceiling Clamping, Booking Protection & Manual Overrides", async () => {
@@ -148,7 +150,7 @@ describe("Phase 8 — Host Pricing Auto-Pilot, ERP Account Mapping, Distributed 
     // 1. Pause and Resume
     pricingAutoPilotService.saveConfig(listingId, {
       enabled: true,
-      mode: "AUTOMATIC_WITHIN_LIMITS",
+      mode: "APPROVAL_REQUIRED",
       protectManualOverrides: false,
     });
 
@@ -164,7 +166,7 @@ describe("Phase 8 — Host Pricing Auto-Pilot, ERP Account Mapping, Distributed 
 
     pricingAutoPilotService.resumeAutoPilot(listingId);
 
-    // 2. Apply a batch
+    // 2. Create a host-approval batch; no automatic price change is allowed.
     const execResult = await pricingAutoPilotService.executeAutoPilot(
       listingId,
       baseListing,
@@ -173,6 +175,7 @@ describe("Phase 8 — Host Pricing Auto-Pilot, ERP Account Mapping, Distributed 
     );
     const batchId = execResult.appliedBatch?.batchId;
     assert.ok(batchId, "Batch must be created");
+    pricingAutoPilotService.approveBatch(batchId!, "usr_host_123");
 
     // Simulate current prices after batch ran:
     // 2026-12-01 kept the batch price, but host manually intervened on 2026-12-02 setting $300

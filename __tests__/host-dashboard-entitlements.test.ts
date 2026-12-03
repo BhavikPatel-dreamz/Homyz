@@ -1,10 +1,18 @@
-import test from "node:test";
+import { before, test } from "node:test";
 import assert from "node:assert/strict";
-import { Role } from "@/generated/prisma/enums";
-import {
-  assertHostDashboardFeatureAccess,
-  resolveHostDashboardEntitlements,
-} from "@/lib/entitlements/host-dashboard";
+
+// These are pure-policy tests. Supply an inert connection string before
+// importing the entitlement module so Prisma is never pointed at a real DB.
+process.env.DATABASE_URL ??= "postgresql://test:test@127.0.0.1:5432/homyz_test?schema=public";
+
+let Role: typeof import("@/generated/prisma/enums").Role;
+let assertHostDashboardFeatureAccess: typeof import("@/lib/entitlements/host-dashboard").assertHostDashboardFeatureAccess;
+let resolveHostDashboardEntitlements: typeof import("@/lib/entitlements/host-dashboard").resolveHostDashboardEntitlements;
+
+before(async () => {
+  ({ Role } = await import("@/generated/prisma/enums"));
+  ({ assertHostDashboardFeatureAccess, resolveHostDashboardEntitlements } = await import("@/lib/entitlements/host-dashboard"));
+});
 
 const now = new Date("2026-10-23T12:00:00.000Z");
 

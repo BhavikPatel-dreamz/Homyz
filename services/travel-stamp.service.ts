@@ -878,41 +878,41 @@ export async function getTravelStampPickerPage(
   const conditions: Prisma.TravelStampWhereInput[] = [];
 
   if (country && country.toLowerCase() !== "all") {
+    const destinationIds = await prisma.destination.findMany({
+      where: {
+        OR: [
+          { countryName: { equals: country, mode: "insensitive" } },
+          { countryCode: { equals: country, mode: "insensitive" } },
+        ],
+      },
+      select: { id: true },
+    });
     conditions.push({
       OR: [
         { country: { equals: country, mode: "insensitive" } },
         { countryCode: { equals: country, mode: "insensitive" } },
-        {
-          destination: {
-            is: { countryName: { equals: country, mode: "insensitive" } },
-          },
-        },
-        {
-          destination: {
-            is: { countryCode: { equals: country, mode: "insensitive" } },
-          },
-        },
+        ...(destinationIds.length ? [{ destinationId: { in: destinationIds.map((destination) => destination.id) } }] : []),
       ],
     });
   }
 
   if (search) {
+    const destinationIds = await prisma.destination.findMany({
+      where: {
+        OR: [
+          { countryName: { contains: search, mode: "insensitive" } },
+          { cityName: { contains: search, mode: "insensitive" } },
+        ],
+      },
+      select: { id: true },
+    });
     conditions.push({
       OR: [
         { displayName: { contains: search, mode: "insensitive" } },
         { title: { contains: search, mode: "insensitive" } },
         { city: { contains: search, mode: "insensitive" } },
         { country: { contains: search, mode: "insensitive" } },
-        {
-          destination: {
-            is: { countryName: { contains: search, mode: "insensitive" } },
-          },
-        },
-        {
-          destination: {
-            is: { cityName: { contains: search, mode: "insensitive" } },
-          },
-        },
+        ...(destinationIds.length ? [{ destinationId: { in: destinationIds.map((destination) => destination.id) } }] : []),
       ],
     });
   }
@@ -925,11 +925,6 @@ export async function getTravelStampPickerPage(
       orderBy: [{ displayOrder: "asc" }, { displayName: "asc" }, { id: "asc" }],
       skip: (page - 1) * limit,
       take: limit,
-      include: {
-        destination: {
-          select: { countryName: true, countryCode: true, cityName: true },
-        },
-      },
     }),
   ]);
   const collected = stamps.length
@@ -949,13 +944,10 @@ export async function getTravelStampPickerPage(
       description: stamp.description,
       countryName:
         stamp.country ||
-        stamp.destination?.countryName ||
         stamp.countryCode ||
-        stamp.destination?.countryCode ||
         null,
       cityName:
         stamp.city ||
-        stamp.destination?.cityName ||
         (stamp.category === "CITY" ? stamp.displayName : null),
       iconUrl: stamp.iconUrl || stamp.imageUrl,
       category: stamp.category,
@@ -974,7 +966,7 @@ export async function getTravelStampPickerPage(
 /** Database-driven country options, without loading the stamp catalog into the client. */
 export async function getTravelStampPickerCountries(userId: string): Promise<string[]> {
   await ensureStampCatalog();
-  const [catalogCountries, destinationCountries] = await Promise.all([
+  const [catalogCountries, stampDestinationIds] = await Promise.all([
     prisma.travelStamp.findMany({
       where: {
         isActive: true,
@@ -986,13 +978,28 @@ export async function getTravelStampPickerCountries(userId: string): Promise<str
       distinct: ["country"],
       orderBy: { country: "asc" },
     }),
-    prisma.destination.findMany({
-      where: { stamps: { some: { isActive: true } } },
-      select: { countryName: true },
-      distinct: ["countryName"],
-      orderBy: { countryName: "asc" },
+    prisma.travelStamp.findMany({
+      where: {
+        isActive: true,
+        isUserSelectable: true,
+        destinationId: { not: null },
+        OR: [{ isCustom: false }, { ownerId: userId }],
+      },
+      select: { destinationId: true },
+      distinct: ["destinationId"],
     }),
   ]);
+  const destinationIds = stampDestinationIds
+    .map((stamp) => stamp.destinationId)
+    .filter((destinationId): destinationId is string => Boolean(destinationId));
+  const destinationCountries = destinationIds.length
+    ? await prisma.destination.findMany({
+        where: { id: { in: destinationIds } },
+        select: { countryName: true },
+        distinct: ["countryName"],
+        orderBy: { countryName: "asc" },
+      })
+    : [];
   return [
     ...new Set([
       ...catalogCountries

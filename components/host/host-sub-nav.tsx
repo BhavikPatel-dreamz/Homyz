@@ -8,6 +8,7 @@ import Image from "next/image";
 import styles from "./host-mobile-nav.module.css";
 import { useLanguage } from "@/lib/i18n/language-context";
 import { useUnreadNotificationCount } from "@/lib/notifications/unread-count-store";
+import { useMessagingRealtime } from "@/components/messages/use-messaging-realtime";
 
 export interface HostSubNavProps {
   activeTab?: "today" | "calendar" | "listing" | "messages" | "resolution";
@@ -167,12 +168,15 @@ export function HostSubNav({
       if (document.visibilityState === "visible") void loadUnreadMessages();
     };
     const handleMessagesUpdated = (event: Event) => {
-      const unreadTotal = (event as CustomEvent<{ unreadTotal?: number }>).detail?.unreadTotal;
+      const detail = (event as CustomEvent<{ unreadTotal?: number; unreadDelta?: number }>).detail;
+      const unreadTotal = detail?.unreadTotal;
+      const unreadDelta = detail?.unreadDelta;
       if (typeof unreadTotal === "number") setUnreadMessageCount(unreadTotal);
+      else if (typeof unreadDelta === "number") {
+        setUnreadMessageCount((count) => Math.max(0, count + unreadDelta));
+      }
       else void loadUnreadMessages();
     };
-    const interval = window.setInterval(() => void loadUnreadMessages(), 30_000);
-
     refreshForViewport();
     mobileViewport.addEventListener("change", refreshForViewport);
     document.addEventListener("visibilitychange", handleVisibilityChange);
@@ -180,12 +184,17 @@ export function HostSubNav({
     return () => {
       isMounted = false;
       activeController?.abort();
-      window.clearInterval(interval);
       mobileViewport.removeEventListener("change", refreshForViewport);
       document.removeEventListener("visibilitychange", handleVisibilityChange);
       window.removeEventListener("homyz:messages-updated", handleMessagesUpdated);
     };
   }, []);
+
+  useMessagingRealtime((event) => {
+    if (event.type === "message.created" && event.unreadDelta) {
+      setUnreadMessageCount((count) => count + event.unreadDelta);
+    }
+  });
 
   let activeTab = explicitActiveTab;
   if (!activeTab && pathname) {

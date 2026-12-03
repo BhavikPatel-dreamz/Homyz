@@ -75,6 +75,51 @@ function toContext(id: string, versionId: string, payload: CampaignPayload, appe
 }
 
 class CampaignPublicService {
+  /**
+   * Returns only public campaign presentation metadata.  Eligibility and
+   * financial application remain scoped to the listing endpoints, which have
+   * the visitor and listing context required to make those decisions.
+   */
+  async listPublicCampaigns(limit = 50): Promise<PublicCampaignContext[]> {
+    const campaigns = await prisma.cmsContent.findMany({
+      where: {
+        type: CmsContentTypeEnum.PROMOTIONAL_CAMPAIGN,
+        status: CmsContentStatus.PUBLISHED,
+        publication: { isNot: null },
+      },
+      select: {
+        id: true,
+        metadata: true,
+        publication: { select: { version: { select: { id: true, payload: true } } } },
+      },
+      orderBy: { updatedAt: "desc" },
+      take: Math.min(Math.max(1, limit), 50),
+    });
+
+    return campaigns.flatMap((campaign) => {
+      const publication = campaign.publication;
+      if (!publication) return [];
+      try {
+        const payload = validateCampaignPayload(publication.version.payload);
+        const metadata = metadataRecord(campaign.metadata);
+        if (getCampaignEffectiveStatus({
+          publicationState: CmsContentStatus.PUBLISHED,
+          paused: metadata.paused === true,
+          schedule: payload.schedule,
+        }) !== "ACTIVE") {
+          return [];
+        }
+        if (payload.campaignType !== "MARKETING" && !financialCampaignDiscountsEnabled()) {
+          return [];
+        }
+        return [toContext(campaign.id, publication.version.id, payload, hasCampaignAppearanceConfig(publication.version.payload))];
+      } catch {
+        // A legacy invalid revision must never become a public campaign.
+        return [];
+      }
+    });
+  }
+
   async getPublishedCampaignResults(input: {
     campaignId: string;
     visitorCountry?: string | null;

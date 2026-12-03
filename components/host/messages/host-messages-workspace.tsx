@@ -5,6 +5,8 @@ import Image from "next/image";
 import Link from "next/link";
 import { useSearchParams, useRouter } from "next/navigation";
 import { ModalOverlay } from "@/components/ui/modal-overlay";
+import { useMessagingRealtime } from "@/components/messages/use-messaging-realtime";
+import type { MessagingRealtimeEvent } from "@/lib/messaging/realtime-events";
 import { useScrollbarDrag } from "@/components/ui/use-scrollbar-drag";
 import { BackButton } from "@/components/ui/back-button";
 import { useLanguage, type TranslationKey } from "@/lib/i18n/language-context";
@@ -727,6 +729,75 @@ export function HostMessagesWorkspace({
     });
   }, [fetchMessages, hasMoreMessages, loadingOlderMessages, nextMessageCursor, selectedId]);
 
+  const handleRealtimeEvent = useCallback((event: MessagingRealtimeEvent) => {
+    if (event.type === "message.created") {
+      const existing = conversationCacheRef.current.get(event.conversationId)
+        ?? conversationsRef.current.find((conversation) => conversation.id === event.conversationId);
+      if (!existing) {
+        void fetchConversations();
+      } else {
+        const updated = {
+          ...existing,
+          lastMessage: event.message,
+          lastMessageAt: event.message.createdAt,
+          unreadCount: Math.max(0, existing.unreadCount + event.unreadDelta),
+        };
+        conversationCacheRef.current.set(updated.id, updated);
+        setConversations((previous) => [
+          updated,
+          ...previous.filter((conversation) => conversation.id !== updated.id),
+        ]);
+      }
+      if (selectedIdRef.current === event.conversationId) {
+        setMessages((previous) => {
+          const byId = new Map(previous.map((message) => [message.id, message]));
+          byId.set(event.message.id, event.message);
+          const updated = [...byId.values()].sort((left, right) =>
+            left.createdAt.localeCompare(right.createdAt) || left.id.localeCompare(right.id),
+          );
+          messagesCacheRef.current.set(event.conversationId, updated);
+          return updated;
+        });
+        if (event.unreadDelta) {
+          const cached = conversationCacheRef.current.get(event.conversationId);
+          if (cached?.unreadCount) {
+            const clearedUnreadCount = cached.unreadCount;
+            conversationCacheRef.current.set(event.conversationId, { ...cached, unreadCount: 0 });
+            setConversations((previous) => previous.map((conversation) =>
+              conversation.id === event.conversationId ? { ...conversation, unreadCount: 0 } : conversation,
+            ));
+            window.dispatchEvent(new CustomEvent("homyz:messages-updated", {
+              detail: { unreadDelta: -clearedUnreadCount },
+            }));
+            void fetch(`/api/v1/messages/conversations/${event.conversationId}/read`, { method: "POST" });
+          }
+        }
+      }
+      return;
+    }
+
+    if (event.type === "conversation.read") {
+      if (selectedIdRef.current === event.conversationId) {
+        setMessages((previous) => {
+          const updated = previous.map((message) =>
+            message.isOwn && !message.readAt ? { ...message, readAt: event.readAt } : message,
+          );
+          messagesCacheRef.current.set(event.conversationId, updated);
+          return updated;
+        });
+      }
+      return;
+    }
+
+    void fetchConversations();
+    if (selectedIdRef.current === event.conversationId) {
+      void fetchConversationDetail(event.conversationId);
+      void fetchMessages(event.conversationId, { background: true });
+    }
+  }, [fetchConversationDetail, fetchConversations, fetchMessages]);
+
+  useMessagingRealtime(handleRealtimeEvent);
+
   // Initial and reactive fetch for conversations
   useEffect(() => {
     if (!didInitializeConversationRefreshRef.current) {
@@ -808,20 +879,6 @@ export function HostMessagesWorkspace({
 
     prevMessagesCountRef.current = newCount;
   }, [messages, selectedId, loadingMessages, scrollToBottom]);
-
-  // Background polling (every 4 seconds when tab is active and visible)
-  useEffect(() => {
-    const interval = setInterval(() => {
-      if (document.visibilityState === "visible") {
-        fetchConversations();
-        if (selectedId) {
-          fetchMessages(selectedId, { background: true });
-        }
-      }
-    }, 4500);
-
-    return () => clearInterval(interval);
-  }, [selectedId, fetchConversations, fetchMessages]);
 
   // Handle select conversation
   const handleSelectConversation = (id: string) => {
@@ -1024,7 +1081,15 @@ export function HostMessagesWorkspace({
       const json = await res.json();
       if (json.success && json.data) {
         setMessages((prev) => {
-          const updated = prev.map((m) => (m.id === tempId ? json.data : m));
+          // The stream can deliver the persisted message before this response.
+          // Remove the temporary row instead of producing duplicate React keys.
+          const persisted = json.data as MessageDTO;
+          const withoutOptimistic = prev.filter((message) => message.id !== tempId);
+          const updated = withoutOptimistic.some((message) => message.id === persisted.id)
+            ? withoutOptimistic
+            : [...withoutOptimistic, persisted].sort((left, right) =>
+              left.createdAt.localeCompare(right.createdAt) || left.id.localeCompare(right.id),
+            );
           if (selectedId) messagesCacheRef.current.set(selectedId, updated);
           return updated;
         });

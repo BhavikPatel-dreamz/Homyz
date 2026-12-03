@@ -1180,9 +1180,10 @@ class CampaignEligibilityService {
         invitationsCreated++;
         notifications.push({ hostId, remind: false, reason: resolved.termsChanged ? "TERMS_UPDATED" : "NEW_INVITATION" });
       } else if (previous.status === "WITHDRAWN") {
+        const previousInvitedListingIds = previous.invitedListingIds ?? [];
         if (
-          previous.invitedListingIds.length !== currentListingIds.length ||
-          previous.invitedListingIds.some((id, index) => id !== currentListingIds[index])
+          previousInvitedListingIds.length !== currentListingIds.length ||
+          previousInvitedListingIds.some((id, index) => id !== currentListingIds[index])
         ) {
           existing[hostId] = {
             ...previous,
@@ -1221,10 +1222,11 @@ class CampaignEligibilityService {
         // without sending spurious notifications when no new authorization is requested.
         const targetStatus: HostParticipationStatus =
           resolved.status === "NOT_REQUIRED" ? "ACCEPTED" : resolved.status;
+        const previousInvitedListingIds = previous.invitedListingIds ?? [];
         const needsReconcile =
           previous.status !== targetStatus ||
-          previous.invitedListingIds.length !== currentListingIds.length ||
-          previous.invitedListingIds.some((id, index) => id !== currentListingIds[index]) ||
+          previousInvitedListingIds.length !== currentListingIds.length ||
+          previousInvitedListingIds.some((id, index) => id !== currentListingIds[index]) ||
           previous.acceptedListingIds.length !== resolved.acceptedListingIds.length ||
           previous.acceptedListingIds.some((id, index) => id !== resolved.acceptedListingIds[index]) ||
           !previous.invitationCampaignVersionId ||
@@ -1257,7 +1259,7 @@ class CampaignEligibilityService {
         if (invitedByHost.has(hostId)) continue;
         if (
           prev.acceptedListingIds.length > 0 ||
-          prev.invitedListingIds.length > 0 ||
+          (prev.invitedListingIds?.length ?? 0) > 0 ||
           prev.status === "ACCEPTED"
         ) {
           existing[hostId] = {

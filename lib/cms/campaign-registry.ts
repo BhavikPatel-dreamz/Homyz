@@ -396,11 +396,12 @@ export const CampaignPayloadSchema = z.object({
   audience: AudienceTargetingSchema.default(DEFAULT_AUDIENCE_TARGETING),
 });
 
-// Keep the appearance field optional in the public TypeScript shape so older
-// integrations that construct a CampaignPayload remain source-compatible.
+// Keep fields with schema defaults optional in the public TypeScript shape so
+// older integrations that construct a CampaignPayload remain source-compatible.
 // `validateCampaignPayload` always resolves it before persistence or rendering.
-export type CampaignPayload = Omit<z.infer<typeof CampaignPayloadSchema>, "appearance"> & {
+export type CampaignPayload = Omit<z.infer<typeof CampaignPayloadSchema>, "appearance" | "seo"> & {
   appearance?: CampaignAppearance;
+  seo?: CampaignSeo;
 };
 
 /**
