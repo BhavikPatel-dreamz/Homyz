@@ -5,7 +5,13 @@ import { AppError } from "@/lib/api/errors";
 import type { AuthUser } from "@/lib/auth/types";
 import { normalizeCurrencyCode } from "@/lib/currency";
 import { prisma } from "@/lib/db/prisma";
+import {
+  isAllowedOperationalTaskTransition,
+  summarizeRecordedOperationsExpenses,
+} from "@/lib/operations/operational-records";
 import { accessibleHostListingWhere } from "@/lib/permissions/host-listing-access";
+
+export { isAllowedOperationalTaskTransition, summarizeRecordedOperationsExpenses } from "@/lib/operations/operational-records";
 
 export type TaskInput = {
   listingId: string;
@@ -68,6 +74,16 @@ function positiveOrNull(value: number | null | undefined, field: string) {
   }
 }
 
+function assertValidStatusTransition(
+  current: OperationalTaskStatus,
+  next: OperationalTaskStatus,
+  recordType: "Cleaning task" | "Maintenance record",
+) {
+  if (!isAllowedOperationalTaskTransition(current, next)) {
+    throw AppError.conflict(`${recordType} cannot transition from ${current} to ${next}.`);
+  }
+}
+
 export const hostOperationalRecordsService = {
   async overview(actor: AuthUser, options: { listingId?: string; currency?: string } = {}) {
     const listingId = options.listingId;
@@ -82,7 +98,7 @@ export const hostOperationalRecordsService = {
     });
     const ids = listings.map((listing) => listing.id);
 
-    const [cleaning, maintenance, checkouts] = ids.length ? await Promise.all([
+    const [cleaning, maintenance, checkouts, recordedExpenses] = ids.length ? await Promise.all([
       prisma.cleaningTask.findMany({
         where: { listingId: { in: ids } },
         orderBy: [{ scheduledFor: "asc" }, { createdAt: "desc" }],
@@ -123,7 +139,20 @@ export const hostOperationalRecordsService = {
         orderBy: { endDate: "desc" },
         take: 20,
       }),
-    ]) : [[], [], []];
+      // The operating-expense ledger is the financial source of truth. A cost
+      // is recognized when the host explicitly records it, not when a UI list
+      // happens to classify the linked work as completed.
+      prisma.operatingExpense.findMany({
+        where: {
+          hostId: actor.id,
+          listingId: { in: ids },
+          currency: selectedCurrency,
+          status: OperatingExpenseStatus.ACTIVE,
+          category: { in: [OperatingExpenseCategory.CLEANING, OperatingExpenseCategory.MAINTENANCE] },
+        },
+        select: { category: true, amountCents: true },
+      }),
+    ]) : [[], [], [], []];
 
     const now = new Date();
 
@@ -140,15 +169,16 @@ export const hostOperationalRecordsService = {
         task.scheduledFor &&
         task.scheduledFor < now,
     );
+    const isCleaningOverdue = (task: (typeof cleaning)[number]) =>
+      task.status !== OperationalTaskStatus.COMPLETED &&
+      task.status !== OperationalTaskStatus.CANCELLED &&
+      Boolean(task.scheduledFor && task.scheduledFor < now);
     const completionHours = cleaningCompleted.flatMap((task) =>
       task.scheduledFor && task.completedAt
         ? [(task.completedAt.getTime() - task.scheduledFor.getTime()) / 3_600_000]
         : [],
     );
-    const recordedCleaningExpensesCents = cleaningCompleted.reduce(
-      (sum, task) => sum + (task.actualExpenseCents ?? 0),
-      0,
-    );
+    const financialSummary = summarizeRecordedOperationsExpenses(recordedExpenses);
 
     // Maintenance breakdown
     const maintenanceCompleted = maintenance.filter((rec) => rec.status === OperationalTaskStatus.COMPLETED);
@@ -162,10 +192,10 @@ export const hostOperationalRecordsService = {
         rec.status !== OperationalTaskStatus.CANCELLED &&
         ((rec.serviceDate && rec.serviceDate < now) || (rec.nextServiceDate && rec.nextServiceDate < now)),
     );
-    const recordedMaintenanceExpensesCents = maintenance.reduce(
-      (sum, rec) => sum + (rec.actualExpenseCents ?? 0),
-      0,
-    );
+    const isMaintenanceOverdue = (record: (typeof maintenance)[number]) =>
+      record.status !== OperationalTaskStatus.COMPLETED &&
+      record.status !== OperationalTaskStatus.CANCELLED &&
+      Boolean((record.serviceDate && record.serviceDate < now) || (record.nextServiceDate && record.nextServiceDate < now));
 
     const hasReadings = maintenance.some((rec) => rec.usageReading !== null && rec.usageReading !== undefined);
     const equipmentUsageStatus = hasReadings ? ("AVAILABLE" as const) : ("DATA_UNAVAILABLE" as const);
@@ -173,16 +203,12 @@ export const hostOperationalRecordsService = {
       ? "Equipment readings are logged from manual meter and runtime records."
       : "Equipment runtime is unavailable until a permitted meter or manual usage reading is recorded.";
 
-    const totalOperationsExpenseCents = recordedCleaningExpensesCents + recordedMaintenanceExpensesCents;
-
     return {
       listings,
       selectedListingId: listingId || null,
       currency: selectedCurrency,
       financialSummary: {
-        recordedCleaningExpensesCents,
-        recordedMaintenanceExpensesCents,
-        totalOperationsExpenseCents,
+        ...financialSummary,
         currency: selectedCurrency,
       },
       cleaning: {
@@ -194,7 +220,7 @@ export const hostOperationalRecordsService = {
         averageCompletionHours: completionHours.length
           ? Math.round((completionHours.reduce((sum, value) => sum + value, 0) / completionHours.length) * 10) / 10
           : null,
-        recordedExpensesCents: recordedCleaningExpensesCents,
+        recordedExpensesCents: financialSummary.recordedCleaningExpensesCents,
         tasks: cleaning.map((task) => ({
           id: task.id,
           listingId: task.listingId,
@@ -213,6 +239,7 @@ export const hostOperationalRecordsService = {
           bookingDates: task.booking
             ? `${task.booking.startDate.toISOString().slice(0, 10)} to ${task.booking.endDate.toISOString().slice(0, 10)}`
             : null,
+          isOverdue: isCleaningOverdue(task),
         })),
       },
       maintenance: {
@@ -221,7 +248,7 @@ export const hostOperationalRecordsService = {
         pending: maintenancePending.length,
         inProgress: maintenanceInProgress.length,
         delayed: maintenanceDelayed.length,
-        recordedExpensesCents: recordedMaintenanceExpensesCents,
+        recordedExpensesCents: financialSummary.recordedMaintenanceExpensesCents,
         equipmentUsageStatus,
         message: equipmentMessage,
         records: maintenance.map((record) => ({
@@ -241,6 +268,7 @@ export const hostOperationalRecordsService = {
           notes: record.notes,
           createdAt: record.createdAt.toISOString(),
           updatedAt: record.updatedAt.toISOString(),
+          isOverdue: isMaintenanceOverdue(record),
         })),
       },
       recentCheckouts: checkouts.map((b) => ({
@@ -278,41 +306,44 @@ export const hostOperationalRecordsService = {
     const status = input.status || (input.scheduledFor ? OperationalTaskStatus.SCHEDULED : OperationalTaskStatus.PENDING);
     const completedAt = status === OperationalTaskStatus.COMPLETED ? new Date() : null;
 
-    const task = await prisma.cleaningTask.create({
-      data: {
-        hostId: actor.id,
-        listingId: input.listingId,
-        bookingId: input.bookingId || null,
-        title: input.title.trim(),
-        status,
-        scheduledFor: input.scheduledFor ?? null,
-        completedAt,
-        notes: input.notes?.trim() || null,
-        actualExpenseCents: input.actualExpenseCents ?? null,
-        currency,
-        idempotencyKey: input.idempotencyKey || null,
-      },
-    });
-
-    // Create canonical OperatingExpense if expense is recorded
-    if (task.actualExpenseCents && task.actualExpenseCents > 0) {
-      await prisma.operatingExpense.create({
+    // A task and its first canonical ledger entry must commit together. This
+    // avoids a visible task with a missing expense if the second write fails.
+    return prisma.$transaction(async (tx) => {
+      const task = await tx.cleaningTask.create({
         data: {
           hostId: actor.id,
-          listingId: task.listingId,
-          bookingId: task.bookingId,
-          category: OperatingExpenseCategory.CLEANING,
-          amountCents: task.actualExpenseCents,
-          currency: task.currency,
-          expenseDate: task.scheduledFor ?? new Date(),
-          sourceReference: `cleaning-task:${task.id}`,
-          idempotencyKey: `cleaning-task-expense:${task.id}`,
-          description: `Cleaning task: ${task.title}`,
+          listingId: input.listingId,
+          bookingId: input.bookingId || null,
+          title: input.title.trim(),
+          status,
+          scheduledFor: input.scheduledFor ?? null,
+          completedAt,
+          notes: input.notes?.trim() || null,
+          actualExpenseCents: input.actualExpenseCents ?? null,
+          currency,
+          idempotencyKey: input.idempotencyKey || null,
         },
       });
-    }
 
-    return task;
+      if (task.actualExpenseCents && task.actualExpenseCents > 0) {
+        await tx.operatingExpense.create({
+          data: {
+            hostId: actor.id,
+            listingId: task.listingId,
+            bookingId: task.bookingId,
+            category: OperatingExpenseCategory.CLEANING,
+            amountCents: task.actualExpenseCents,
+            currency: task.currency,
+            expenseDate: task.scheduledFor ?? new Date(),
+            sourceReference: `cleaning-task:${task.id}`,
+            idempotencyKey: `cleaning-task-expense:${task.id}`,
+            description: `Cleaning task: ${task.title}`,
+          },
+        });
+      }
+
+      return task;
+    });
   },
 
   async updateCleaningTask(actor: AuthUser, id: string, input: TaskUpdateInput) {
@@ -336,6 +367,7 @@ export const hostOperationalRecordsService = {
     positiveOrNull(input.actualExpenseCents, "Actual expense");
 
     const newStatus = input.status ?? task.status;
+    assertValidStatusTransition(task.status, newStatus, "Cleaning task");
     const completedAt =
       newStatus === OperationalTaskStatus.COMPLETED
         ? task.completedAt || new Date()
@@ -360,61 +392,40 @@ export const hostOperationalRecordsService = {
 
     // Synchronize OperatingExpense
     const sourceRef = `cleaning-task:${id}`;
-    const existingExpense = await prisma.operatingExpense.findFirst({
-      where: { hostId: actor.id, sourceReference: sourceRef },
-    });
-
     if (newStatus === OperationalTaskStatus.CANCELLED) {
-      if (existingExpense && existingExpense.status === OperatingExpenseStatus.ACTIVE) {
-        await prisma.operatingExpense.update({
-          where: { id: existingExpense.id },
-          data: {
-            status: OperatingExpenseStatus.VOIDED,
-            voidedAt: new Date(),
-            voidReason: "Cleaning task cancelled",
-          },
-        });
-      }
+      await prisma.operatingExpense.updateMany({
+        where: { hostId: actor.id, sourceReference: sourceRef, status: OperatingExpenseStatus.ACTIVE },
+        data: { status: OperatingExpenseStatus.VOIDED, voidedAt: new Date(), voidReason: "Cleaning task cancelled" },
+      });
     } else if (actualExpenseCents && actualExpenseCents > 0) {
-      if (existingExpense) {
-        await prisma.operatingExpense.update({
-          where: { id: existingExpense.id },
-          data: {
-            amountCents: actualExpenseCents,
-            expenseDate: updatedTask.completedAt ?? updatedTask.scheduledFor ?? new Date(),
-            description: `Cleaning task: ${updatedTask.title}`,
-            status: OperatingExpenseStatus.ACTIVE,
-            voidedAt: null,
-            voidReason: null,
-          },
-        });
-      } else {
-        await prisma.operatingExpense.create({
-          data: {
-            hostId: actor.id,
-            listingId: task.listingId,
-            bookingId: task.bookingId,
-            category: OperatingExpenseCategory.CLEANING,
-            amountCents: actualExpenseCents,
-            currency: task.currency,
-            expenseDate: updatedTask.completedAt ?? updatedTask.scheduledFor ?? new Date(),
-            sourceReference: sourceRef,
-            idempotencyKey: `cleaning-task-expense:${id}`,
-            description: `Cleaning task: ${updatedTask.title}`,
-          },
-        });
-      }
+      await prisma.operatingExpense.upsert({
+        where: { idempotencyKey: `cleaning-task-expense:${id}` },
+        create: {
+          hostId: actor.id,
+          listingId: task.listingId,
+          bookingId: task.bookingId,
+          category: OperatingExpenseCategory.CLEANING,
+          amountCents: actualExpenseCents,
+          currency: task.currency,
+          expenseDate: updatedTask.completedAt ?? updatedTask.scheduledFor ?? new Date(),
+          sourceReference: sourceRef,
+          idempotencyKey: `cleaning-task-expense:${id}`,
+          description: `Cleaning task: ${updatedTask.title}`,
+        },
+        update: {
+          amountCents: actualExpenseCents,
+          expenseDate: updatedTask.completedAt ?? updatedTask.scheduledFor ?? new Date(),
+          description: `Cleaning task: ${updatedTask.title}`,
+          status: OperatingExpenseStatus.ACTIVE,
+          voidedAt: null,
+          voidReason: null,
+        },
+      });
     } else if (actualExpenseCents === 0 || actualExpenseCents === null) {
-      if (existingExpense && existingExpense.status === OperatingExpenseStatus.ACTIVE) {
-        await prisma.operatingExpense.update({
-          where: { id: existingExpense.id },
-          data: {
-            status: OperatingExpenseStatus.VOIDED,
-            voidedAt: new Date(),
-            voidReason: "Cleaning cost removed",
-          },
-        });
-      }
+      await prisma.operatingExpense.updateMany({
+        where: { hostId: actor.id, sourceReference: sourceRef, status: OperatingExpenseStatus.ACTIVE },
+        data: { status: OperatingExpenseStatus.VOIDED, voidedAt: new Date(), voidReason: "Cleaning cost removed" },
+      });
     }
 
     return updatedTask;
@@ -430,19 +441,10 @@ export const hostOperationalRecordsService = {
 
     // Void associated operating expense if present
     const sourceRef = `cleaning-task:${id}`;
-    const existingExpense = await prisma.operatingExpense.findFirst({
-      where: { hostId: actor.id, sourceReference: sourceRef },
+    await prisma.operatingExpense.updateMany({
+      where: { hostId: actor.id, sourceReference: sourceRef, status: OperatingExpenseStatus.ACTIVE },
+      data: { status: OperatingExpenseStatus.VOIDED, voidedAt: new Date(), voidReason: "Cleaning task deleted" },
     });
-    if (existingExpense && existingExpense.status === OperatingExpenseStatus.ACTIVE) {
-      await prisma.operatingExpense.update({
-        where: { id: existingExpense.id },
-        data: {
-          status: OperatingExpenseStatus.VOIDED,
-          voidedAt: new Date(),
-          voidReason: "Cleaning task deleted",
-        },
-      });
-    }
 
     return prisma.cleaningTask.delete({ where: { id } });
   },
@@ -457,42 +459,43 @@ export const hostOperationalRecordsService = {
     const status = input.status || (input.serviceDate ? OperationalTaskStatus.SCHEDULED : OperationalTaskStatus.PENDING);
     const completedAt = status === OperationalTaskStatus.COMPLETED ? new Date() : null;
 
-    const record = await prisma.maintenanceRecord.create({
-      data: {
-        hostId: actor.id,
-        listingId: input.listingId,
-        title: input.title.trim(),
-        status,
-        serviceDate: input.serviceDate ?? null,
-        completedAt,
-        nextServiceDate: input.nextServiceDate ?? null,
-        equipmentReference: input.equipmentReference?.trim() || null,
-        usageReading: input.usageReading ?? null,
-        usageUnit: input.usageUnit?.trim() || null,
-        actualExpenseCents: input.actualExpenseCents ?? null,
-        currency,
-        notes: input.notes?.trim() || null,
-      },
-    });
-
-    // Create canonical OperatingExpense if expense is recorded
-    if (record.actualExpenseCents && record.actualExpenseCents > 0) {
-      await prisma.operatingExpense.create({
+    return prisma.$transaction(async (tx) => {
+      const record = await tx.maintenanceRecord.create({
         data: {
           hostId: actor.id,
-          listingId: record.listingId,
-          category: OperatingExpenseCategory.MAINTENANCE,
-          amountCents: record.actualExpenseCents,
-          currency: record.currency,
-          expenseDate: record.serviceDate ?? new Date(),
-          sourceReference: `maintenance-record:${record.id}`,
-          idempotencyKey: `maintenance-record-expense:${record.id}`,
-          description: `Maintenance: ${record.title}`,
+          listingId: input.listingId,
+          title: input.title.trim(),
+          status,
+          serviceDate: input.serviceDate ?? null,
+          completedAt,
+          nextServiceDate: input.nextServiceDate ?? null,
+          equipmentReference: input.equipmentReference?.trim() || null,
+          usageReading: input.usageReading ?? null,
+          usageUnit: input.usageUnit?.trim() || null,
+          actualExpenseCents: input.actualExpenseCents ?? null,
+          currency,
+          notes: input.notes?.trim() || null,
         },
       });
-    }
 
-    return record;
+      if (record.actualExpenseCents && record.actualExpenseCents > 0) {
+        await tx.operatingExpense.create({
+          data: {
+            hostId: actor.id,
+            listingId: record.listingId,
+            category: OperatingExpenseCategory.MAINTENANCE,
+            amountCents: record.actualExpenseCents,
+            currency: record.currency,
+            expenseDate: record.serviceDate ?? new Date(),
+            sourceReference: `maintenance-record:${record.id}`,
+            idempotencyKey: `maintenance-record-expense:${record.id}`,
+            description: `Maintenance: ${record.title}`,
+          },
+        });
+      }
+
+      return record;
+    });
   },
 
   async updateMaintenanceRecord(actor: AuthUser, id: string, input: MaintenanceUpdateInput) {
@@ -516,6 +519,7 @@ export const hostOperationalRecordsService = {
     positiveOrNull(input.usageReading, "Usage reading");
 
     const newStatus = input.status ?? record.status;
+    assertValidStatusTransition(record.status, newStatus, "Maintenance record");
     const completedAt =
       newStatus === OperationalTaskStatus.COMPLETED
         ? record.completedAt || new Date()
@@ -544,60 +548,39 @@ export const hostOperationalRecordsService = {
 
     // Synchronize OperatingExpense
     const sourceRef = `maintenance-record:${id}`;
-    const existingExpense = await prisma.operatingExpense.findFirst({
-      where: { hostId: actor.id, sourceReference: sourceRef },
-    });
-
     if (newStatus === OperationalTaskStatus.CANCELLED) {
-      if (existingExpense && existingExpense.status === OperatingExpenseStatus.ACTIVE) {
-        await prisma.operatingExpense.update({
-          where: { id: existingExpense.id },
-          data: {
-            status: OperatingExpenseStatus.VOIDED,
-            voidedAt: new Date(),
-            voidReason: "Maintenance record cancelled",
-          },
-        });
-      }
+      await prisma.operatingExpense.updateMany({
+        where: { hostId: actor.id, sourceReference: sourceRef, status: OperatingExpenseStatus.ACTIVE },
+        data: { status: OperatingExpenseStatus.VOIDED, voidedAt: new Date(), voidReason: "Maintenance record cancelled" },
+      });
     } else if (actualExpenseCents && actualExpenseCents > 0) {
-      if (existingExpense) {
-        await prisma.operatingExpense.update({
-          where: { id: existingExpense.id },
-          data: {
-            amountCents: actualExpenseCents,
-            expenseDate: updatedRecord.serviceDate ?? updatedRecord.completedAt ?? new Date(),
-            description: `Maintenance: ${updatedRecord.title}`,
-            status: OperatingExpenseStatus.ACTIVE,
-            voidedAt: null,
-            voidReason: null,
-          },
-        });
-      } else {
-        await prisma.operatingExpense.create({
-          data: {
-            hostId: actor.id,
-            listingId: record.listingId,
-            category: OperatingExpenseCategory.MAINTENANCE,
-            amountCents: actualExpenseCents,
-            currency: record.currency,
-            expenseDate: updatedRecord.serviceDate ?? updatedRecord.completedAt ?? new Date(),
-            sourceReference: sourceRef,
-            idempotencyKey: `maintenance-record-expense:${id}`,
-            description: `Maintenance: ${updatedRecord.title}`,
-          },
-        });
-      }
+      await prisma.operatingExpense.upsert({
+        where: { idempotencyKey: `maintenance-record-expense:${id}` },
+        create: {
+          hostId: actor.id,
+          listingId: record.listingId,
+          category: OperatingExpenseCategory.MAINTENANCE,
+          amountCents: actualExpenseCents,
+          currency: record.currency,
+          expenseDate: updatedRecord.serviceDate ?? updatedRecord.completedAt ?? new Date(),
+          sourceReference: sourceRef,
+          idempotencyKey: `maintenance-record-expense:${id}`,
+          description: `Maintenance: ${updatedRecord.title}`,
+        },
+        update: {
+          amountCents: actualExpenseCents,
+          expenseDate: updatedRecord.serviceDate ?? updatedRecord.completedAt ?? new Date(),
+          description: `Maintenance: ${updatedRecord.title}`,
+          status: OperatingExpenseStatus.ACTIVE,
+          voidedAt: null,
+          voidReason: null,
+        },
+      });
     } else if (actualExpenseCents === 0 || actualExpenseCents === null) {
-      if (existingExpense && existingExpense.status === OperatingExpenseStatus.ACTIVE) {
-        await prisma.operatingExpense.update({
-          where: { id: existingExpense.id },
-          data: {
-            status: OperatingExpenseStatus.VOIDED,
-            voidedAt: new Date(),
-            voidReason: "Maintenance cost removed",
-          },
-        });
-      }
+      await prisma.operatingExpense.updateMany({
+        where: { hostId: actor.id, sourceReference: sourceRef, status: OperatingExpenseStatus.ACTIVE },
+        data: { status: OperatingExpenseStatus.VOIDED, voidedAt: new Date(), voidReason: "Maintenance cost removed" },
+      });
     }
 
     return updatedRecord;
@@ -613,19 +596,10 @@ export const hostOperationalRecordsService = {
 
     // Void associated operating expense if present
     const sourceRef = `maintenance-record:${id}`;
-    const existingExpense = await prisma.operatingExpense.findFirst({
-      where: { hostId: actor.id, sourceReference: sourceRef },
+    await prisma.operatingExpense.updateMany({
+      where: { hostId: actor.id, sourceReference: sourceRef, status: OperatingExpenseStatus.ACTIVE },
+      data: { status: OperatingExpenseStatus.VOIDED, voidedAt: new Date(), voidReason: "Maintenance record deleted" },
     });
-    if (existingExpense && existingExpense.status === OperatingExpenseStatus.ACTIVE) {
-      await prisma.operatingExpense.update({
-        where: { id: existingExpense.id },
-        data: {
-          status: OperatingExpenseStatus.VOIDED,
-          voidedAt: new Date(),
-          voidReason: "Maintenance record deleted",
-        },
-      });
-    }
 
     return prisma.maintenanceRecord.delete({ where: { id } });
   },

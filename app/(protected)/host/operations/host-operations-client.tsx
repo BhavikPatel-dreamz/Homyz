@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useTransition } from "react";
+import React, { useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { OperationalTaskStatus } from "@/generated/prisma/enums";
 import { useLanguage } from "@/lib/i18n/language-context";
@@ -13,6 +13,26 @@ const money = (cents: number | null | undefined, currency = "SAR") => {
   if (cents === null || cents === undefined || cents === 0) return `${currency} 0`;
   const val = Math.round(cents / 100);
   return `${currency} ${val.toLocaleString("en-US")}`;
+};
+
+// Client Components render once on the server and again in the browser. Use
+// UTC fields rather than the environment's locale/time zone so the initial
+// HTML always hydrates to the same date text.
+const formatStableDate = (value: string) => {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "—";
+  return [date.getUTCDate(), date.getUTCMonth() + 1, date.getUTCFullYear()]
+    .map((part, index) => (index === 2 ? String(part) : String(part).padStart(2, "0")))
+    .join("/");
+};
+
+const formatStableDateTime = (value: string) => {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "—";
+  const dateText = [date.getUTCDate(), date.getUTCMonth() + 1, date.getUTCFullYear()]
+    .map((part, index) => (index === 2 ? String(part) : String(part).padStart(2, "0")))
+    .join("/");
+  return `${dateText}, ${String(date.getUTCHours()).padStart(2, "0")}:${String(date.getUTCMinutes()).padStart(2, "0")} UTC`;
 };
 
 export function HostOperationsClient({
@@ -50,6 +70,7 @@ export function HostOperationsClient({
   // Filter tabs
   const [cleaningTab, setCleaningTab] = useState<"ALL" | "PENDING" | "IN_PROGRESS" | "COMPLETED" | "OVERDUE">("ALL");
   const [maintTab, setMaintTab] = useState<"ALL" | "PENDING" | "IN_PROGRESS" | "COMPLETED">("ALL");
+  const [createPanel, setCreatePanel] = useState<"CLEANING" | "MAINTENANCE" | null>(null);
 
   // Cost modal state for quick completion
   const [completionModal, setCompletionModal] = useState<{
@@ -132,6 +153,14 @@ export function HostOperationsClient({
     }
   };
 
+  // Reservation options are scoped in the browser as well as verified on the
+  // server. This prevents a stale selection from one property being submitted
+  // after the host changes the task property.
+  const eligibleCheckouts = useMemo(
+    () => data.recentCheckouts.filter((checkout) => !taskListingId || checkout.listingId === taskListingId),
+    [data.recentCheckouts, taskListingId],
+  );
+
   const createCleaningTask = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!taskListingId || !cleaningTitle.trim()) {
@@ -172,6 +201,7 @@ export function HostOperationsClient({
       setCleaningCostSAR("");
       setCleaningNotes("");
       setCleaningBookingId("");
+      setCreatePanel(null);
       setSuccess(t("host_ops_succ_create_cleaning", "Cleaning task created successfully."));
       await reload();
     } catch (cause) {
@@ -228,6 +258,7 @@ export function HostOperationsClient({
       setMaintenanceCostSAR("");
       setMaintenanceUsageReading("");
       setMaintenanceNotes("");
+      setCreatePanel(null);
       setSuccess(t("host_ops_succ_create_maint", "Maintenance record created successfully."));
       await reload();
     } catch (cause) {
@@ -339,21 +370,13 @@ export function HostOperationsClient({
   };
 
   // Filtered task lists
-  const now = new Date();
   const filteredCleaningTasks = data.cleaning.tasks.filter((t) => {
     if (cleaningTab === "COMPLETED") return t.status === OperationalTaskStatus.COMPLETED;
     if (cleaningTab === "IN_PROGRESS") return t.status === OperationalTaskStatus.IN_PROGRESS;
     if (cleaningTab === "PENDING") {
       return t.status === OperationalTaskStatus.PENDING || t.status === OperationalTaskStatus.SCHEDULED;
     }
-    if (cleaningTab === "OVERDUE") {
-      return (
-        t.status !== OperationalTaskStatus.COMPLETED &&
-        t.status !== OperationalTaskStatus.CANCELLED &&
-        t.scheduledFor &&
-        new Date(t.scheduledFor) < now
-      );
-    }
+    if (cleaningTab === "OVERDUE") return t.isOverdue;
     return true;
   });
 
@@ -384,7 +407,21 @@ export function HostOperationsClient({
               {t("host_ops_subtitle", "Manage turnover cleaning workflows, track preventative maintenance, and record operational expenses that feed directly into your financial analytics.")}
             </p>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center justify-end gap-3">
+            <button
+              type="button"
+              onClick={() => setCreatePanel(createPanel === "CLEANING" ? null : "CLEANING")}
+              className="rounded-xl bg-zinc-950 px-3 py-2 text-xs font-medium text-white transition hover:bg-zinc-800"
+            >
+              {createPanel === "CLEANING" ? t("host_ops_close_form", "Close form") : t("host_ops_add_cleaning_action", "Add cleaning task")}
+            </button>
+            <button
+              type="button"
+              onClick={() => setCreatePanel(createPanel === "MAINTENANCE" ? null : "MAINTENANCE")}
+              className="rounded-xl border border-zinc-300 bg-white px-3 py-2 text-xs font-medium text-zinc-800 transition hover:bg-zinc-50"
+            >
+              {createPanel === "MAINTENANCE" ? t("host_ops_close_form", "Close form") : t("host_ops_add_maintenance_action", "Add maintenance")}
+            </button>
             <Link
               href="/host/earnings/analytics"
               className="text-xs font-medium text-zinc-600 hover:text-zinc-950 underline underline-offset-4 transition"
@@ -486,13 +523,13 @@ export function HostOperationsClient({
               cleaning: money(data.financialSummary.recordedCleaningExpensesCents, currency),
               maint: money(data.financialSummary.recordedMaintenanceExpensesCents, currency),
             },
-            "Cleaning: {cleaning} · Maint: {maint}",
+            "Recorded cleaning: {cleaning} · Maintenance: {maint}",
           )}
         />
       </section>
 
       {/* ── 3. Cleaning Tasks Workflow Section ── */}
-      <section className="grid gap-6 lg:grid-cols-[1.3fr_0.7fr] items-start">
+      <section className={`grid gap-6 items-start ${createPanel === "CLEANING" ? "lg:grid-cols-[1.3fr_0.7fr]" : ""}`}>
         {/* Left: Cleaning Tasks List */}
         <div className="rounded-3xl border border-zinc-200 bg-white p-5 sm:p-6 shadow-2xs">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-zinc-100 pb-4">
@@ -557,11 +594,7 @@ export function HostOperationsClient({
           <div className="mt-4 divide-y divide-zinc-100">
             {filteredCleaningTasks.length > 0 ? (
               filteredCleaningTasks.map((task) => {
-                const isOverdue =
-                  task.status !== OperationalTaskStatus.COMPLETED &&
-                  task.status !== OperationalTaskStatus.CANCELLED &&
-                  task.scheduledFor &&
-                  new Date(task.scheduledFor) < now;
+                const isOverdue = task.isOverdue;
 
                 return (
                   <div key={task.id} className="py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -606,12 +639,7 @@ export function HostOperationsClient({
                         <span>·</span>
                         <span>
                           {task.scheduledFor
-                            ? new Date(task.scheduledFor).toLocaleString("en-US", {
-                                month: "short",
-                                day: "numeric",
-                                hour: "numeric",
-                                minute: "2-digit",
-                              })
+                            ? formatStableDateTime(task.scheduledFor)
                             : t("host_ops_no_sched_date", "No scheduled date")}
                         </span>
                         {task.actualExpenseCents !== null && task.actualExpenseCents !== undefined && (
@@ -723,6 +751,7 @@ export function HostOperationsClient({
         </div>
 
         {/* Right: Add Cleaning Task Form */}
+        {createPanel === "CLEANING" && (
         <form onSubmit={createCleaningTask} className="rounded-3xl border border-zinc-200/80 bg-zinc-50/80 p-5 sm:p-6 shadow-2xs">
           <p className="text-[11px] font-medium uppercase tracking-wider text-amber-800">{t("host_ops_new_turnover_eyebrow", "New turnover task")}</p>
           <h2 className="mt-0.5 text-lg font-medium text-zinc-950">{t("host_ops_add_cleaning_title", "Add cleaning task")}</h2>
@@ -733,7 +762,10 @@ export function HostOperationsClient({
               <select
                 aria-label={t("host_ops_select_prop_cleaning_aria", "Select property for cleaning task")}
                 value={taskListingId}
-                onChange={(e) => setTaskListingId(e.target.value)}
+                onChange={(e) => {
+                  setTaskListingId(e.target.value);
+                  setCleaningBookingId("");
+                }}
                 className="mt-1 w-full rounded-xl border border-zinc-300 bg-white px-3 py-2 text-xs font-normal"
               >
                 {data.listings.map((l) => (
@@ -744,7 +776,7 @@ export function HostOperationsClient({
               </select>
             </div>
 
-            {data.recentCheckouts.length > 0 && (
+            {eligibleCheckouts.length > 0 && (
               <div>
                 <label className="block text-xs font-medium text-zinc-700">
                   {t("host_ops_link_checkout_label", "Link to checkout stay (optional)")}
@@ -756,7 +788,7 @@ export function HostOperationsClient({
                   className="mt-1 w-full rounded-xl border border-zinc-300 bg-white px-3 py-2 text-xs font-normal"
                 >
                   <option value="">{t("host_ops_select_res_autopop", "Select a reservation to auto-populate...")}</option>
-                  {data.recentCheckouts.map((c) => (
+                  {eligibleCheckouts.map((c) => (
                     <option key={c.bookingId} value={c.bookingId}>
                       {c.listingTitle} · {c.guestName} ({t("host_ops_checkout_prefix", { date: c.checkoutDate }, "Checkout {date}")})
                     </option>
@@ -788,7 +820,7 @@ export function HostOperationsClient({
 
             <div>
               <label className="block text-xs font-medium text-zinc-700">
-                {t("host_ops_cleaning_cost_label", { currency }, "Cleaning cost ({currency}) (optional)")}
+                {t("host_ops_actual_cleaning_expense_label", { currency }, "Actual cleaning expense ({currency}) (optional)")}
               </label>
               <input
                 type="number"
@@ -800,7 +832,7 @@ export function HostOperationsClient({
                 className="mt-1 w-full rounded-xl border border-zinc-300 bg-white px-3 py-2 text-xs font-normal"
               />
               <span className="mt-0.5 text-[10px] text-zinc-400 font-normal block">
-                {t("host_ops_cleaning_cost_hint", "Recorded cleaning costs automatically sync into Dashboard Plus operating expenses.")}
+                {t("host_ops_actual_cleaning_expense_hint", "Only a recorded actual expense syncs into Dashboard Plus; the guest cleaning fee is unchanged.")}
               </span>
             </div>
 
@@ -826,10 +858,11 @@ export function HostOperationsClient({
             </button>
           </div>
         </form>
+        )}
       </section>
 
       {/* ── 4. Maintenance Service Records Section ── */}
-      <section className="grid gap-6 lg:grid-cols-[1.3fr_0.7fr] items-start">
+      <section className={`grid gap-6 items-start ${createPanel === "MAINTENANCE" ? "lg:grid-cols-[1.3fr_0.7fr]" : ""}`}>
         {/* Left: Maintenance Records List */}
         <div className="rounded-3xl border border-zinc-200 bg-white p-5 sm:p-6 shadow-2xs">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-zinc-100 pb-4">
@@ -882,11 +915,7 @@ export function HostOperationsClient({
           <div className="mt-4 divide-y divide-zinc-100">
             {filteredMaintenanceRecords.length > 0 ? (
               filteredMaintenanceRecords.map((record) => {
-                const isOverdue =
-                  record.status !== OperationalTaskStatus.COMPLETED &&
-                  record.status !== OperationalTaskStatus.CANCELLED &&
-                  ((record.serviceDate && new Date(record.serviceDate) < now) ||
-                    (record.nextServiceDate && new Date(record.nextServiceDate) < now));
+                const isOverdue = record.isOverdue;
 
                 return (
                   <div key={record.id} className="py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -931,14 +960,14 @@ export function HostOperationsClient({
                         <span>·</span>
                         <span>
                           {record.serviceDate
-                            ? t("host_ops_service_date_val", { date: new Date(record.serviceDate).toLocaleDateString() }, "Service: {date}")
+                            ? t("host_ops_service_date_val", { date: formatStableDate(record.serviceDate) }, "Service: {date}")
                             : t("host_ops_service_date_unset", "Service date not set")}
                         </span>
                         {record.nextServiceDate && (
                           <>
                             <span>·</span>
                             <span className={isOverdue ? "text-rose-700 font-medium" : ""}>
-                              {t("host_ops_next_service_val", { date: new Date(record.nextServiceDate).toLocaleDateString() }, "Next service: {date}")}
+                              {t("host_ops_next_service_val", { date: formatStableDate(record.nextServiceDate) }, "Next service: {date}")}
                             </span>
                           </>
                         )}
@@ -1053,6 +1082,7 @@ export function HostOperationsClient({
         </div>
 
         {/* Right: Add Maintenance Record Form */}
+        {createPanel === "MAINTENANCE" && (
         <form onSubmit={createMaintenanceRecord} className="rounded-3xl border border-zinc-200/80 bg-zinc-50/80 p-5 sm:p-6 shadow-2xs">
           <p className="text-[11px] font-medium uppercase tracking-wider text-amber-800">{t("host_ops_prev_maint_eyebrow", "Preventative maintenance")}</p>
           <h2 className="mt-0.5 text-lg font-medium text-zinc-950">{t("host_ops_add_maint_title", "Add maintenance record")}</h2>
@@ -1118,7 +1148,7 @@ export function HostOperationsClient({
 
             <div>
               <label className="block text-xs font-medium text-zinc-700">
-                {t("host_ops_maint_cost_label", { currency }, "Service cost ({currency}) (optional)")}
+                {t("host_ops_actual_maintenance_expense_label", { currency }, "Actual maintenance expense ({currency}) (optional)")}
               </label>
               <input
                 type="number"
@@ -1130,7 +1160,7 @@ export function HostOperationsClient({
                 className="mt-1 w-full rounded-xl border border-zinc-300 bg-white px-3 py-2 text-xs font-normal"
               />
               <span className="mt-0.5 text-[10px] text-zinc-400 font-normal block">
-                {t("host_ops_maint_cost_hint", "Recorded maintenance costs automatically sync into Dashboard Plus operating expenses.")}
+                {t("host_ops_actual_maintenance_expense_hint", "Only a recorded actual expense syncs into Dashboard Plus operating expenses.")}
               </span>
             </div>
 
@@ -1179,6 +1209,7 @@ export function HostOperationsClient({
             </button>
           </div>
         </form>
+        )}
       </section>
 
       {/* ── Quick Completion / Cost Modal ── */}
