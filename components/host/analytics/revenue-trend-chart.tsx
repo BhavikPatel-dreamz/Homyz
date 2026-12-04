@@ -59,7 +59,17 @@ export function RevenueTrendChart({
       ? Math.round((differenceCents / previousNetCents) * 100)
       : null;
 
-  // Compute points according to active metric mode
+  const activeHeadlineCents = useMemo(() => {
+    if (metricMode === "gross") {
+      return trend.reduce((sum, pt) => sum + pt.accommodationRevenueCents, 0);
+    }
+    if (metricMode === "fees") {
+      return trend.reduce((sum, pt) => sum + pt.hostServiceFeesCents, 0);
+    }
+    return currentNetCents;
+  }, [metricMode, trend, currentNetCents]);
+
+  // Active metric points according to active metric mode
   const activePoints = useMemo(() => {
     return trend.map((pt, idx) => {
       let valueCents = pt.netHostEarningsCents;
@@ -150,7 +160,7 @@ export function RevenueTrendChart({
             </h2>
           </div>
 
-          <p className="mt-3 text-[11px] font-medium uppercase tracking-wider text-zinc-400">
+          <p className="mt-3 text-xs font-medium text-zinc-500">
             {metricMode === "net"
               ? t("host_analytics_trend_mode_net_desc", "Net realized host earnings")
               : metricMode === "gross"
@@ -158,8 +168,8 @@ export function RevenueTrendChart({
                 : t("host_analytics_trend_mode_fees_desc", "Host service fees (platform)")}
           </p>
 
-          <p className="mt-1 text-3xl sm:text-4xl font-medium tracking-tight text-zinc-950">
-            {fmtCurrency(currentNetCents, currency)}
+          <p className="mt-1 text-3xl sm:text-4xl font-medium tracking-tight text-[#1F1F1F]">
+            {fmtCurrency(activeHeadlineCents, currency)}
           </p>
 
           <p className="mt-1 text-xs text-zinc-500 font-normal">

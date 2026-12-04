@@ -9,6 +9,7 @@ import { HostReviewDetailsClient } from "./host-review-details-client";
 import {
   HOST_REPORTING_CONTAINER_CLASS,
   HOST_REPORTING_MAIN_CLASS,
+  HOST_REPORTING_PAGE_SHELL_CLASS,
 } from "@/components/host/dashboard/host-reporting-layout";
 
 export const dynamic = "force-dynamic";
@@ -35,7 +36,7 @@ export default async function HostReviewDetailsPage({
   }
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#F9FAFB] pb-[calc(110px+env(safe-area-inset-bottom))] font-sans text-[#1F1F1F] selection:bg-[#FCDF9C] sm:pb-0">
+    <div className={HOST_REPORTING_PAGE_SHELL_CLASS}>
       <HostHeader />
       <main className={HOST_REPORTING_MAIN_CLASS}>
         <Container className={HOST_REPORTING_CONTAINER_CLASS}>

@@ -4,7 +4,8 @@ import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useLanguage } from "@/lib/i18n/language-context";
-import { ReportingNavigationArrow, withoutNavigationArrow } from "@/components/host/reporting/reporting-ui";
+import { ReportingBreadcrumbs, ReportingNavigationArrow, withoutNavigationArrow } from "@/components/host/reporting/reporting-ui";
+import { HostReportingNav } from "@/components/host/reporting/host-reporting-nav";
 import type { HostYearlyEarningsReportData } from "@/services/host-reporting.service";
 
 interface HostYearlyReportClientProps {
@@ -82,12 +83,25 @@ export function HostYearlyReportClient({ initialData }: HostYearlyReportClientPr
   const returnToReportsHref = `/host/earnings/reports${query.toString() ? `?${query.toString()}` : ""}`;
 
   return (
-    <div className="space-y-10">
+    <div className="space-y-6">
+      <HostReportingNav
+        activeSection="reports"
+        listingId={data.selectedListingId}
+        currency={currency}
+      />
+      <ReportingBreadcrumbs
+        items={[
+          { label: t("host_nav_earnings", "Earnings"), href: "/host/earnings" },
+          { label: t("host_report_page_title", "Reports"), href: returnToReportsHref },
+          { label: `${data.year}` },
+        ]}
+      />
+
       {/* Header */}
-      <header className="border-b border-zinc-200 pb-6">
+      <header className="rounded-3xl border border-zinc-200/80 bg-[#fbfbfa] px-6 py-6">
         <Link
           href={returnToReportsHref}
-          className="inline-flex items-center gap-1.5 text-xs font-medium text-zinc-600 transition-colors hover:text-zinc-950"
+          className="inline-flex items-center gap-1.5 text-xs font-medium text-zinc-600 transition-colors hover:text-[#1F1F1F]"
         >
           <ReportingNavigationArrow direction="left" />
           <span>{withoutNavigationArrow(t("host_report_back_all", "Back to all reports"))}</span>
@@ -95,10 +109,10 @@ export function HostYearlyReportClient({ initialData }: HostYearlyReportClientPr
 
         <div className="mt-4 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <p className="text-xs font-medium uppercase tracking-wider text-zinc-500">
+            <p className="text-xs font-medium text-zinc-500">
               {t("host_report_annual_eyebrow", "Annual Financial Statement")}
             </p>
-            <h1 className="mt-1 text-3xl font-medium tracking-tight text-zinc-950 sm:text-4xl">
+            <h1 className="mt-1 text-2xl font-medium tracking-tight text-[#1F1F1F] sm:text-3xl">
               {t("host_report_yearly_title", { year: data.year }, "{year} Earnings Report")}
             </h1>
             <p className="mt-1 text-sm text-zinc-600">
@@ -117,7 +131,7 @@ export function HostYearlyReportClient({ initialData }: HostYearlyReportClientPr
               type="button"
               disabled={downloadingType !== null}
               onClick={() => handleDownload("csv")}
-              className="inline-flex items-center gap-1.5 rounded-full border border-zinc-300 px-4 py-2 text-xs font-medium text-zinc-800 transition-colors hover:border-zinc-900 disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded-full border border-zinc-300 bg-white px-4 py-2 text-xs font-medium text-zinc-800 transition-colors hover:border-zinc-900 disabled:opacity-50 cursor-pointer"
             >
               {downloadingType === "csv"
                 ? t("host_report_exporting", "Exporting…")
@@ -127,7 +141,7 @@ export function HostYearlyReportClient({ initialData }: HostYearlyReportClientPr
               type="button"
               disabled={downloadingType !== null}
               onClick={() => handleDownload("pdf")}
-              className="inline-flex items-center gap-1.5 rounded-full bg-zinc-950 px-4 py-2 text-xs font-medium text-white shadow-xs transition-colors hover:bg-zinc-800 disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded-full bg-[#1F1F1F] px-4 py-2 text-xs font-medium text-white shadow-xs transition-colors hover:bg-zinc-800 disabled:opacity-50 cursor-pointer"
             >
               {downloadingType === "pdf"
                 ? t("host_report_exporting", "Exporting…")
@@ -138,12 +152,12 @@ export function HostYearlyReportClient({ initialData }: HostYearlyReportClientPr
       </header>
 
       {/* Annual Summary Card */}
-      <section className="rounded-3xl border border-zinc-200 bg-gradient-to-br from-zinc-50 to-white p-6 shadow-xs sm:p-8">
-        <h2 className="text-xs font-medium uppercase tracking-wider text-zinc-500">
+      <section className="rounded-3xl border border-zinc-200/80 bg-white p-6 sm:p-7">
+        <h2 className="text-xs font-medium text-zinc-500">
           {t("host_report_annual_performance", "Annual Performance")}
         </h2>
         <div className="mt-2 flex flex-wrap items-baseline gap-3">
-          <p className="text-4xl font-medium tracking-tight text-zinc-950 sm:text-5xl">
+          <p className="text-3xl font-medium tracking-tight text-[#1F1F1F] sm:text-4xl">
             {fmtMoney(summary.netEarnings, currency)}
           </p>
           <span className="text-sm font-medium text-zinc-500">
@@ -151,7 +165,7 @@ export function HostYearlyReportClient({ initialData }: HostYearlyReportClientPr
           </span>
         </div>
 
-        <div className="mt-8 grid grid-cols-2 gap-4 border-t border-zinc-200 pt-6 sm:grid-cols-4">
+        <div className="mt-6 grid grid-cols-2 gap-4 border-t border-zinc-200 pt-6 sm:grid-cols-5">
           <div>
             <p className="text-xs text-zinc-500">{t("host_report_field_gross", "Gross earnings")}</p>
             <p className="mt-1 text-lg font-medium text-zinc-900">
@@ -159,9 +173,15 @@ export function HostYearlyReportClient({ initialData }: HostYearlyReportClientPr
             </p>
           </div>
           <div>
-            <p className="text-xs text-zinc-500">{t("host_report_total_deductions", "Total deductions")}</p>
-            <p className="mt-1 text-lg font-medium text-zinc-700">
-              −{fmtMoney(summary.platformFee + summary.taxesWithheld, currency)}
+            <p className="text-xs text-zinc-500">{t("host_earnings_taxes_collected_host", "Host-collected taxes")}</p>
+            <p className="mt-1 text-lg font-medium text-emerald-700">
+              +{fmtMoney(summary.taxesWithheld, currency)}
+            </p>
+          </div>
+          <div>
+            <p className="text-xs text-zinc-500">{t("host_dash_fee_service", "Host service fee")}</p>
+            <p className="mt-1 text-lg font-medium text-rose-700">
+              −{fmtMoney(summary.platformFee, currency)}
             </p>
           </div>
           <div>
@@ -210,10 +230,10 @@ export function HostYearlyReportClient({ initialData }: HostYearlyReportClientPr
                   <span
                     className={`w-full rounded-t-sm transition-all ${
                       isSelected
-                        ? "bg-zinc-950"
+                        ? "bg-[#1F1F1F]"
                         : m.netEarnings > 0
-                          ? "bg-zinc-300 group-hover:bg-zinc-700"
-                          : "bg-zinc-100"
+                          ? "bg-amber-400/80 group-hover:bg-[#1F1F1F]"
+                          : "bg-zinc-200"
                     }`}
                     style={{ height: `${heightPct}%` }}
                   />

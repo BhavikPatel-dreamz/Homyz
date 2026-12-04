@@ -81,12 +81,12 @@ export function HostStatMetricClient({ initialData }: HostStatMetricClientProps)
   );
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-6">
       {/* Top Breadcrumb & Controls */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <Link
           href={statsHref}
-          className="inline-flex items-center gap-2 text-sm font-medium text-zinc-600 transition-colors hover:text-zinc-950"
+          className="inline-flex items-center gap-2 text-sm font-medium text-zinc-600 transition-colors hover:text-[#1F1F1F]"
         >
           <ReportingNavigationArrow direction="left" />
           <span>{t("host_insights_stat_back_stats", "Back to Stats")}</span>
@@ -142,16 +142,16 @@ export function HostStatMetricClient({ initialData }: HostStatMetricClientProps)
       )}
 
       {/* Metric Header & Overview */}
-      <section className={`rounded-3xl border border-zinc-200 bg-white p-6 shadow-xs sm:p-8 transition-opacity ${isPending ? "opacity-60" : "opacity-100"}`}>
+      <section className={`rounded-3xl border border-zinc-200/80 bg-white p-6 sm:p-7 transition-opacity ${isPending ? "opacity-60" : "opacity-100"}`}>
         <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between border-b border-zinc-100 pb-6">
           <div>
-            <p className="text-xs font-medium uppercase tracking-wider text-zinc-400">{t("host_insights_stat_eyebrow", "Metric Details")}</p>
-            <h1 className="mt-1 text-2xl font-medium tracking-tight text-zinc-950 sm:text-3xl">{data.title}</h1>
+            <p className="text-xs font-medium text-zinc-500">{t("host_insights_stat_eyebrow", "Metric Details")}</p>
+            <h1 className="mt-1 text-2xl font-medium tracking-tight text-[#1F1F1F] sm:text-3xl">{data.title}</h1>
             <p className="mt-1 text-xs text-zinc-500 max-w-xl">{data.subtitle}</p>
           </div>
           <Link
             href={data.action.href}
-            className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-zinc-950 px-4 py-2 text-xs font-medium text-white shadow-xs transition-colors hover:bg-zinc-800 sm:mt-0"
+            className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-[#1F1F1F] px-4 py-2 text-xs font-medium text-white transition-colors hover:bg-zinc-800 sm:mt-0"
           >
             <span>{data.action.label}</span>
             <ReportingNavigationArrow />

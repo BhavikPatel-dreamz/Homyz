@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import type { HostInsightsData } from "@/services/host-insights.service";
 import type {
@@ -12,6 +13,7 @@ import type {
   OpportunityStatus,
 } from "@/services/host-opportunities.service";
 import { useLanguage } from "@/lib/i18n/language-context";
+import { formatReportingDate } from "@/lib/dashboard/formatters";
 
 interface InsightsOpportunitiesTabProps {
   data: HostInsightsData["opportunities"];
@@ -262,12 +264,12 @@ export function InsightsOpportunitiesTab({ data, selectedListingId, onTotalCount
             </h3>
           </div>
           <span className="text-xs font-normal text-[#727272]">
-            {t("host_insights_opp_queue_hint", "Filter by category, priority level, or lifecycle status")}
+            {t("host_insights_opp_queue_hint", "Filter actionable items by category, priority level, or lifecycle status")}
           </span>
         </div>
 
         {/* Filter Toolbar: Category Pills + Styled Filter Dropdowns */}
-        <div className="flex flex-col gap-4 rounded-3xl border border-white bg-[#F3F4F5] p-3.5 sm:p-5 shadow-[0_2px_4px_0px_#00000040]">
+        <div className="flex flex-col gap-4 rounded-3xl border border-zinc-200/80 bg-white p-3.5 sm:p-5">
           {/* Category Tabs */}
           <div className="scrollbar-none -mx-1 flex gap-2 overflow-x-auto px-1 pb-1" role="tablist" aria-label={t("host_insights_opp_cat_aria", "Opportunity category")}>
             {categories.map((entry) => {
@@ -442,7 +444,7 @@ function Summary({
   accent?: boolean;
 }) {
   return (
-    <div className="group flex h-full flex-col justify-between rounded-2xl border border-white bg-[#F3F4F5] p-3.5 min-[380px]:p-4 sm:p-5 shadow-[0_2px_4px_0px_#00000040] transition-all duration-300">
+    <div className="group flex h-full flex-col justify-between rounded-2xl border border-zinc-200/80 bg-white p-3.5 min-[380px]:p-4 sm:p-5 transition-all duration-300">
       <div className="flex items-start justify-between gap-2">
         <p className="text-xs sm:text-sm font-normal text-[#727272] truncate">{label}</p>
         <span
@@ -603,38 +605,54 @@ function OpportunityRow({
   const prioMeta = getPriorityMeta(item.priority);
   return (
     <article className="group relative flex flex-col gap-4 p-4.5 sm:p-6 sm:flex-row sm:items-center sm:justify-between transition-colors hover:bg-[#FAFAFB]">
-      <div className="min-w-0 flex-1">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className={`rounded-full border px-2.5 py-0.5 text-xs font-medium shrink-0 ${priorityClass(item.priority)}`}>
-            {prioMeta ? t(prioMeta.key, prioMeta.fallback) : item.priority}
-          </span>
-          <span className="rounded-full bg-[#F3F4F5] border border-[#EDEDED] px-2.5 py-0.5 text-[11px] font-medium text-[#1F1F1F] shrink-0">
-            {catMeta ? t(catMeta.key, catMeta.fallback) : item.category}
-          </span>
-          <span className="text-xs text-[#727272] flex items-center gap-1 min-w-0">
-            <svg className="size-3 text-[#727272] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
-              <polyline points="9 22 9 12 15 12 15 22" />
-            </svg>
-            <span className="truncate max-w-[140px] sm:max-w-[200px]">{item.listingTitle}</span>
-          </span>
-        </div>
-        <h3 className="mt-2 text-base font-medium text-[#1F1F1F]">{item.title}</h3>
-        <p className="mt-1 text-xs sm:text-sm font-normal text-[#727272] leading-relaxed">{item.description}</p>
-        <div className="mt-2.5 flex flex-col min-[480px]:flex-row min-[480px]:flex-wrap min-[480px]:items-center gap-x-4 gap-y-1 text-xs text-[#727272]">
-          <span className="inline-flex items-center gap-1.5 min-w-0">
-            <span className="font-medium text-[#1F1F1F] shrink-0">{t("host_insights_opp_evidence_label", "Evidence:")}</span>
-            <span className="truncate">{item.evidence}</span>
-          </span>
-          {item.snoozedUntil && (
-            <span className="inline-flex items-center gap-1 text-[#D97706] shrink-0">
-              <svg className="size-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <circle cx="12" cy="12" r="10" />
-                <polyline points="12 6 12 12 16 14" />
-              </svg>
-              <span>{t("host_insights_opp_snoozed_until", { date: new Date(item.snoozedUntil).toLocaleDateString() }, "Snoozed until {date}")}</span>
+      <div className="min-w-0 flex-1 flex items-start gap-3.5">
+        {item.listingPhoto ? (
+          <Image
+            src={item.listingPhoto}
+            alt={item.listingTitle}
+            width={48}
+            height={48}
+            className="hidden sm:block size-12 shrink-0 rounded-xl object-cover border border-zinc-200/80"
+          />
+        ) : (
+          <div className="hidden sm:flex size-12 shrink-0 items-center justify-center rounded-xl bg-zinc-100 text-xs text-zinc-500 border border-zinc-200/60">
+            Home
+          </div>
+        )}
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className={`rounded-full border px-2.5 py-0.5 text-xs font-medium shrink-0 ${priorityClass(item.priority)}`}>
+              {prioMeta ? t(prioMeta.key, prioMeta.fallback) : item.priority}
             </span>
-          )}
+            <span className="rounded-full bg-[#F3F4F5] border border-[#EDEDED] px-2.5 py-0.5 text-[11px] font-medium text-[#1F1F1F] shrink-0">
+              {catMeta ? t(catMeta.key, catMeta.fallback) : item.category}
+            </span>
+            {item.isPublished !== undefined && (
+              <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium shrink-0 ${item.isPublished ? "bg-emerald-50 text-emerald-700 border border-emerald-200" : "bg-amber-50 text-amber-800 border border-amber-200"}`}>
+                {item.isPublished ? "Active listing" : "Draft listing"}
+              </span>
+            )}
+            <span className="text-xs text-[#727272] truncate max-w-[180px] sm:max-w-[240px]">
+              {item.listingTitle}
+            </span>
+          </div>
+          <h3 className="mt-2 text-base font-medium text-[#1F1F1F]">{item.title}</h3>
+          <p className="mt-1 text-xs sm:text-sm font-normal text-[#727272] leading-relaxed">{item.description}</p>
+          <div className="mt-2.5 flex flex-col min-[480px]:flex-row min-[480px]:flex-wrap min-[480px]:items-center gap-x-4 gap-y-1 text-xs text-[#727272]">
+            <span className="inline-flex items-center gap-1.5 min-w-0">
+              <span className="font-medium text-[#1F1F1F] shrink-0">{t("host_insights_opp_evidence_label", "Evidence:")}</span>
+              <span className="truncate">{item.evidence}</span>
+            </span>
+            {item.snoozedUntil && (
+              <span className="inline-flex items-center gap-1 text-[#D97706] shrink-0">
+                <svg className="size-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <circle cx="12" cy="12" r="10" />
+                  <polyline points="12 6 12 12 16 14" />
+                </svg>
+                <span>{t("host_insights_opp_snoozed_until", { date: formatReportingDate(item.snoozedUntil) }, "Snoozed until {date}")}</span>
+              </span>
+            )}
+          </div>
         </div>
       </div>
       <div className="flex items-center gap-2.5 pt-1 sm:pt-0 w-full sm:w-auto shrink-0 justify-between sm:justify-start">

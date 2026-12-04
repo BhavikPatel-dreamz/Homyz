@@ -1,6 +1,7 @@
 import "server-only";
 
 import type { AuthUser } from "@/lib/auth/types";
+import { formatPercentage } from "@/lib/dashboard/formatters";
 import {
   getHostDashboardData,
   type HostDashboardData,
@@ -70,6 +71,11 @@ export interface HostInsightsData {
     trend: HostDashboardData["reviews"]["trend"];
     qualitySummary?: HostReviewsOverviewData["qualitySummary"];
     trends?: HostReviewsOverviewData["trends"];
+    lifetimeSummary?: {
+      overallRating: number | null;
+      totalReviewsCount: number;
+      unansweredCount: number;
+    };
   };
   stats: {
     earnings: HostDashboardData["earnings"];
@@ -90,6 +96,8 @@ export interface HostInsightsData {
       responseRatePercentage: number | null;
       averageResponseTimeMinutes: number | null;
       hostCancellationRatePercentage: number;
+      hostCancelledCount?: number;
+      excludedHostCancelledCount?: number;
       totalCancelledCount: number;
     };
     listingInventory: {
@@ -305,11 +313,34 @@ export const hostInsightsService = {
       CANCELLATION_RATE: "Host cancellation rate",
       GOOD_STANDING: "Account standing",
     };
-    const formatActualValue = (value: typeof superhostProg.qualification.criteria[number]["actualValue"]) => {
-      if (value === null) return "Not available";
+    const formatActualValue = (criterion: typeof superhostProg.qualification.criteria[number]) => {
+      const value = criterion.actualValue;
+      if (value === null) return "Not available yet";
       if (typeof value === "boolean") return value ? "Yes" : "No";
+      if (typeof value === "number") {
+        if (criterion.id === "RESPONSE_RATE" || criterion.id === "CANCELLATION_RATE") {
+          return formatPercentage(value);
+        }
+        if (criterion.id === "RATING") {
+          return value.toFixed(2);
+        }
+        return String(value);
+      }
+      if (typeof value === "string") {
+        if (value === "ACTIVE") return "Active standing";
+        if (value === "SUSPENDED") return "Restricted standing";
+        return value.charAt(0).toUpperCase() + value.slice(1).toLowerCase().replaceAll("_", " ");
+      }
       if (typeof value === "object") {
-        return Object.entries(value).map(([key, item]) => `${key.replace(/([A-Z])/g, " $1").toLowerCase()}: ${item}`).join(" · ");
+        if ("completedReservationsCount" in value && "completedNightsCount" in value) {
+          return `${value.completedReservationsCount} stays · ${value.completedNightsCount} nights`;
+        }
+        return Object.entries(value)
+          .map(([key, item]) => {
+            const label = key.replace(/([A-Z])/g, " $1").trim();
+            return `${label.charAt(0).toUpperCase() + label.slice(1).toLowerCase()}: ${item}`;
+          })
+          .join(" · ");
       }
       return String(value);
     };
@@ -317,7 +348,7 @@ export const hostInsightsService = {
       id: criterion.id,
       title: criterionTitles[criterion.id] ?? criterion.id,
       description: criterion.explanation,
-      currentValue: formatActualValue(criterion.actualValue),
+      currentValue: formatActualValue(criterion),
       targetValue: criterion.requiredThreshold,
       progressPercentage: criterion.status === "PASS" ? 100 : criterion.status === "FAIL" ? 0 : null,
       isMet: criterion.status === "PASS",
@@ -354,6 +385,11 @@ export const hostInsightsService = {
         trend: dashboardData.reviews.trend,
         qualitySummary: reviewsOverview.qualitySummary,
         trends: reviewsOverview.trends,
+        lifetimeSummary: {
+          overallRating: dashboardData.reviews.overallRating,
+          totalReviewsCount: dashboardData.reviews.totalReviewsCount,
+          unansweredCount: reviewsOverview.qualitySummary.unansweredCount,
+        },
       },
       stats: {
         earnings: dashboardData.earnings,
@@ -369,7 +405,7 @@ export const hostInsightsService = {
           totalBookableNights: dashboardData.kpis.occupancy.totalBookableNights,
           averageDailyRateCents:
             dashboardData.reportingActivity.completedNightsCount > 0
-              ? Math.round(dashboardData.earnings.netEarningsCents / dashboardData.reportingActivity.completedNightsCount)
+              ? Math.round(dashboardData.kpis.monthlyEarnings.amountCents / dashboardData.reportingActivity.completedNightsCount)
               : 0,
           averageBookingValueCents: dashboardData.kpis.averageBookingValue.hostPayoutCents,
           averageStayNights: dashboardData.kpis.averageStayLength.nights,
@@ -379,6 +415,8 @@ export const hostInsightsService = {
           responseRatePercentage: dashboardData.listingHealth.responseRatePercentage,
           averageResponseTimeMinutes: dashboardData.listingHealth.averageResponseTimeMinutes,
           hostCancellationRatePercentage: dashboardData.kpis.cancellationRate.hostPercentage,
+          hostCancelledCount: dashboardData.kpis.cancellationRate.hostCancelledCount,
+          excludedHostCancelledCount: dashboardData.kpis.cancellationRate.excludedHostCancelledCount,
           totalCancelledCount: dashboardData.kpis.cancellationRate.totalCancelledCount,
         },
         listingInventory: {
@@ -396,7 +434,7 @@ export const hostInsightsService = {
           totalReviewsCount: reviewsOverview.totalReviewsCount,
           responseRatePercentage: dashboardData.listingHealth.responseRatePercentage,
           responseInquiryCount: dashboardData.listingHealth.totalGuestInquiries,
-          netEarningsCents: dashboardData.earnings.netEarningsCents,
+          netEarningsCents: dashboardData.kpis.monthlyEarnings.amountCents,
           confirmedBookingsCount: dashboardData.reportingActivity.confirmedBookingsCount,
           listingViews: dashboardData.listingPerformance.pageViews.status === "ACTIVE"
             ? dashboardData.listingPerformance.pageViews.count
@@ -418,9 +456,9 @@ export const hostInsightsService = {
             cancelledBookings: dashboardData.reportingActivity.cancelledBookingsCount,
           },
           earnings: {
-            current: dashboardData.earnings.netEarningsCents,
-            previous: comparisonDashboard?.earnings.netEarningsCents ?? 0,
-            currency: dashboardData.earnings.currency,
+            current: dashboardData.kpis.monthlyEarnings.amountCents,
+            previous: comparisonDashboard?.kpis.monthlyEarnings.amountCents ?? 0,
+            currency: dashboardData.kpis.monthlyEarnings.currency,
           },
         },
       },

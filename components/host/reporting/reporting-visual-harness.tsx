@@ -53,6 +53,18 @@ const dashboardData = {
   listingHealth: { responseRatePercentage: 100, averageResponseTimeMinutes: 18, totalGuestInquiries: 12, listings: [{ listingId: "listing-a", title: "The Palm House — Riyadh", status: "ACTIVE", published: true, isPaused: false, photoCount: 12, amenityCount: 18, completedChecks: 10, totalChecks: 10, missingFields: [] }, { listingId: "listing-b", title: "Old Town Studio with an exceptionally long descriptive title", status: "ACTIVE", published: true, isPaused: false, photoCount: 8, amenityCount: 11, completedChecks: 9, totalChecks: 10, missingFields: ["check-in instructions"] }] },
   superhostEvaluation: { officialStatus: false, lastEvaluatedAt: null, nextEvaluationAt: "2027-01-01T00:00:00.000Z", currentProgress: { completedReservationsCount: 28, completedNightsCount: 92, reservationPathMet: true, longStayPathMet: false, hostingVolumeMet: true, overallRating: 4.91, publishedReviewCount: 28, ratingMet: true, responseRatePercentage: 100, responseRateMet: true, hostCancellationRatePercentage: 0, hostCancellationCount: 0, cancellationDenominator: 28, cancellationMet: true, accountGoodStanding: true, accountStandingMet: true, qualification: { eligibilityStatus: "ELIGIBLE", criteria: [], missingInformation: [], unresolvedPolicyDependencies: [] }, eligibleNow: true }, isQualified: true, evaluatedWindowMonths: 12, windowStart: "2026-01-01T00:00:00.000Z", windowEnd: "2026-12-31T00:00:00.000Z", metrics: { completedReservationsCount: 28, requiredReservationsCount: 10, completedNightsCount: 92, meetsReservationOrNightsThreshold: true, overallRating: 4.91, requiredRating: 4.8, meetsRatingThreshold: true, responseRatePercentage: 100, requiredResponseRatePercentage: 90, meetsResponseRateThreshold: true, hostCancellationRatePercentage: 0, maxPermittedCancellationRatePercentage: 1, meetsCancellationThreshold: true, accountGoodStanding: true, activeListingCount: 2 }, gaps: [] },
   guestFavoriteSummary: [], recommendations: [], entitlements,
+  performanceTrend: [
+    { key: "2026-12-01", label: "Dec 1", earningsCents: 84200, previousEarningsCents: 71000, occupancyPercentage: 68, previousOccupancyPercentage: 62 },
+    { key: "2026-12-08", label: "Dec 8", earningsCents: 116400, previousEarningsCents: 98000, occupancyPercentage: 76, previousOccupancyPercentage: 69 },
+    { key: "2026-12-15", label: "Dec 15", earningsCents: 90200, previousEarningsCents: 84000, occupancyPercentage: 72, previousOccupancyPercentage: 66 },
+    { key: "2026-12-22", label: "Dec 22", earningsCents: 137600, previousEarningsCents: 108100, occupancyPercentage: 80, previousOccupancyPercentage: 74 },
+  ],
+  propertyPerformance: [
+    { listingId: "listing-a", title: "The Palm House — Riyadh", coverPhotoUrl: null, status: "ACTIVE", published: true, isPaused: false, earningsCents: 284000, currency: "SAR", occupancyRatePercentage: 79, bookedNights: 29, bookableNights: 37, reservationsCount: 8, overallRating: 4.94, reviewsCount: 18 },
+    { listingId: "listing-b", title: "Old Town Studio with an exceptionally long descriptive title", coverPhotoUrl: null, status: "ACTIVE", published: true, isPaused: false, earningsCents: 144400, currency: "SAR", occupancyRatePercentage: 68, bookedNights: 17, bookableNights: 25, reservationsCount: 6, overallRating: 4.86, reviewsCount: 10 },
+  ],
+  operationalAttention: { cleaningTasksPendingCount: 1, overdueCleaningCount: 0, maintenanceOpenCount: 1, overdueMaintenanceCount: 0 },
+  upcomingCheckOuts: [{ id: "booking-co-1", guestName: "Omar S.", listingTitle: "The Palm House — Riyadh", endDate: "2026-12-12", checkOutTime: "11:00", nights: 3 }],
 } as unknown as HostDashboardData;
 
 const reporting = {
@@ -68,15 +80,39 @@ const reporting = {
   reports: [{ year: 2026, month: 11, label: "November 2026", currency: "SAR", amount: 361100 }], sourceBreakdown: { bookings: 388400, cleaningFees: 40000, serviceFees: 0, other: 0, total: 428400, bookingsPercentage: 91, cleaningPercentage: 9, servicePercentage: 0, otherPercentage: 0 }, listingTypeBreakdown: [], payoutStatusBreakdown: [], performanceMetrics: { totalEarnings: 428400, totalEarningsDelta: 18.6, bookingsCount: 9, bookingsDelta: 12.5, averagePerBooking: 47600, averagePerBookingDelta: 5.4, hostCommission: 73600, hostCommissionDelta: 2.1, totalGuests: 21, totalGuestsDelta: 16.7 }, dataBasis: "COMPLETED_STAY_NET_HOST_PAYOUT" as const, unavailableSnapshotCount: 0,
 };
 
-const earningsData = { summary: {}, payoutMethods: [], upcomingPayouts: [], completedPayouts: [], adjustments: [], reporting } as unknown as HostEarningsDetails;
+const earningsData = {
+  summary: {
+    currency: "SAR",
+    totalPaidVolume: 329800,
+    totalPaidCount: 7,
+    totalUpcomingVolume: 98600,
+    totalUpcomingCount: 4,
+    totalOutstandingUpcomingVolume: 98600,
+    totalOutstandingUpcomingCount: 4,
+    totalOutstandingEligibleVolume: 24650,
+    totalOutstandingEligibleCount: 1,
+    totalOutstandingScheduledVolume: 73950,
+    totalOutstandingScheduledCount: 3,
+    eligibleSettlementVolume: 24650,
+    eligibleSettlementCount: 1,
+    scheduledPendingVolume: 73950,
+    scheduledPendingCount: 3,
+    totalTaxesCollectedVolume: 0,
+  },
+  payoutMethods: [],
+  upcomingPayouts: [],
+  completedPayouts: [],
+  adjustments: [],
+  reporting,
+} as unknown as HostEarningsDetails;
 const insightsData = { activeTab: "stats", entitlements, reportingPeriod: period, selectedListingId: null, listings: dashboardData.listings, reviews: dashboardData.reviews, stats: { earnings: dashboardData.earnings, kpis: dashboardData.kpis, performance: { confirmedBookingsCount: 14, completedStaysCount: 9, occupancyRatePercentage: 74, bookedNights: 46, availableNights: 13, totalBookableNights: 62, averageDailyRateCents: 9300, averageBookingValueCents: 47500, averageStayNights: 3.4, currency: "SAR" }, quality: { responseRatePercentage: 100, averageResponseTimeMinutes: 18, hostCancellationRatePercentage: 0, totalCancelledCount: 1 }, listingInventory: { totalListings: 2, activeListings: 2, draftListings: 0, pausedListings: 0 }, analyticsLimitations: { pageViews: dashboardData.listingPerformance.pageViews, conversionRate: dashboardData.listingPerformance.conversionRate }, quickStats: { overallRating: 4.91, totalReviewsCount: 28, responseRatePercentage: 100, responseInquiryCount: 12, netEarningsCents: 428400, confirmedBookingsCount: 14, listingViews: 1240 }, chartComparison: { label: period.label, comparisonLabel: "vs November 2026", occupancy: { current: 74, previous: 68, bookedNights: 46, availableNights: 13 }, bookings: { current: 14, previous: 11, completedStays: 9, cancelledBookings: 1 }, earnings: { current: 428400, previous: 361100, currency: "SAR" } } }, opportunities: { items: [], totalCount: 0, completedChecksCount: 8, totalChecksCount: 10 }, superhost: { officialStatus: false, isQualified: true, windowStart: "2026-01-01", windowEnd: "2026-12-31", nextEvaluationAt: "2027-01-01", eligibilityStatus: "ELIGIBLE" as const, criteria: [], gaps: [], benefits: [] } } as unknown as HostInsightsData;
 
 export function ReportingVisualHarness() {
   const view = useSearchParams().get("view") || "dashboard";
   const section = view === "earnings"
-    ? <section><p className="mb-3 text-xs font-semibold uppercase tracking-[0.14em] text-zinc-500">Development fixture · Earnings</p><HostEarningsClient initialData={earningsData} entitlements={entitlements} /></section>
+    ? <section><p className="mb-3 text-xs font-medium text-zinc-500">Development fixture · Earnings</p><HostEarningsClient initialData={earningsData} entitlements={entitlements} /></section>
     : view === "insights"
-      ? <section><p className="mb-3 text-xs font-semibold uppercase tracking-[0.14em] text-zinc-500">Development fixture · Insights</p><HostInsightsClient initialData={insightsData} /></section>
-      : <section><p className="mb-3 text-xs font-semibold uppercase tracking-[0.14em] text-zinc-500">Development fixture · Dashboard</p><HostKpiOverview initialData={dashboardData} /></section>;
+      ? <section><p className="mb-3 text-xs font-medium text-zinc-500">Development fixture · Insights</p><HostInsightsClient initialData={insightsData} /></section>
+      : <section><p className="mb-3 text-xs font-medium text-zinc-500">Development fixture · Dashboard</p><HostKpiOverview initialData={dashboardData} disableRemoteRefresh /></section>;
   return <main className="min-h-screen bg-[#f7f7f6] px-4 py-8 sm:px-6"><div className="mx-auto max-w-7xl">{section}</div></main>;
 }

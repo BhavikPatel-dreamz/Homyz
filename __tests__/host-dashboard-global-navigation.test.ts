@@ -58,9 +58,9 @@ runTest("All primary host pages mount the shared HostHeader", () => {
   assert.ok(hostTodayPageCode.includes("<HostHeader />"), "Today page must mount HostHeader");
   assert.ok(hostCalendarPageCode.includes("<HostHeader />"), "Calendar page must mount HostHeader");
   assert.ok(hostMessagesPageCode.includes("<HostHeader />"), "Messages page must mount HostHeader");
-  assert.ok(hostBookingsPageCode.includes("<HostHeader />"), "Bookings page must mount HostHeader");
+  assert.ok(hostLayoutCode.includes("<HostLayoutShell>{children}</HostLayoutShell>"), "Host layout must mount the shared header for redirected booking entry points");
   assert.ok(hostBookingDetailPageCode.includes("<HostHeader />"), "Booking detail page must mount HostHeader");
-  assert.ok(hostListingEditorCode.includes("<HostHeader"), "Listing editor must mount HostHeader");
+  assert.ok(hostLayoutCode.includes("<HostLayoutShell>{children}</HostLayoutShell>"), "Listing editor must inherit the shared Host header");
 });
 
 runTest("HostHeader integrates with AppHeader and forwards user and divider props", () => {
@@ -157,15 +157,15 @@ runTest("Host mode switch allows instant transition to the main page across resp
     "Mode switch button must display 'Switch to traveling' text"
   );
   assert.ok(
-    appHeaderCode.includes("sm:inline-flex"),
-    "Switch to traveling in host mode must be visible on tablet and desktop (sm:inline-flex)"
+    appHeaderCode.includes("min-[992px]:inline-flex"),
+    "Switch to traveling in host mode must be visible at the desktop navigation breakpoint"
   );
 });
 
 runTest("Host dropdown menu contains prominent mode switch for mobile & tablet users", () => {
   assert.ok(
-    appHeaderCode.includes('Mode Switcher inside Host Dropdown Menu'),
-    "Host dropdown menu must include a dedicated mode switcher"
+    appHeaderCode.includes('href="/host/today"'),
+    "Host dropdown menu must include a dedicated hosting mode destination"
   );
   assert.ok(
     appHeaderCode.includes('onClick={() => setMenuOpen(false)}'),
@@ -216,8 +216,8 @@ runTest("Host menu displays authenticated host details and closes on Escape key 
     "Header menu must close when clicking outside menu container"
   );
   assert.ok(
-    appHeaderCode.includes("role || \"HOST\""),
-    "Host menu header card must display role badge"
+    appHeaderCode.includes("header_role_traveler"),
+    "Host menu header card must display the current mode badge"
   );
   assert.ok(
     appHeaderCode.includes('window.addEventListener("homyz:toggle-menu"'),
@@ -279,8 +279,8 @@ runTest("HostSubNav Menu button dispatches homyz:toggle-menu to open header menu
 
 runTest("HostSubNav exposes five touch-friendly tabs and opens the existing menu", () => {
   assert.ok(
-    hostSubNavCode.includes('aria-label="Mobile host navigation"'),
-    "HostSubNav must expose a named navigation landmark"
+    hostSubNavCode.includes("host_nav_mobile_aria"),
+    "HostSubNav must expose a localized navigation landmark"
   );
   assert.ok(
     hostSubNavCode.includes('aria-current={selected ? "page" : undefined}'),
@@ -316,8 +316,8 @@ runTest("Host Today, Calendar, and Messages pages enforce HOST or ADMIN role", (
 
 runTest("Host Bookings pages enforce HOST or ADMIN role without duplicating workspace navigation", () => {
   assert.ok(
-    hostBookingsPageCode.includes("requirePageRole([Role.HOST, Role.ADMIN])"),
-    "/host/bookings must require HOST or ADMIN role"
+    hostBookingsPageCode.includes('redirect("/host/today?tab=pending")'),
+    "/host/bookings must preserve bookmarks by redirecting to the protected Today queue"
   );
   assert.ok(
     !hostBookingsPageCode.includes("HostSubNav"),
@@ -335,8 +335,8 @@ runTest("Host Bookings pages enforce HOST or ADMIN role without duplicating work
 
 runTest("Listing editor preserves host identity without duplicating shortcut navigation", () => {
   assert.ok(
-    hostListingEditorCode.includes("<HostHeader user={listing.host} />"),
-    "Listing editor must mount HostHeader with host identity"
+    hostLayoutCode.includes("<HostLayoutShell>{children}</HostLayoutShell>"),
+    "Listing editor inherits the shared protected Host header"
   );
   assert.ok(
     !hostListingEditorCode.includes("HostSubNav"),

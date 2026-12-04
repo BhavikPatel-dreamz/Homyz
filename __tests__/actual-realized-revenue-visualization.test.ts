@@ -9,13 +9,11 @@ test("Actual realized revenue uses the responsive earnings chart with immutable 
   const client = read("app/(protected)/host/earnings/analytics/host-earnings-analytics-client.tsx");
   const service = read("services/host-earnings-analytics.service.ts");
 
-  assert.match(client, /EarningsInteractiveChart/);
-  assert.match(client, /netEarnings: point\.netHostEarningsCents/);
-  assert.match(client, /grossEarnings: point\.accommodationRevenueCents/);
-  assert.match(client, /platformFee: point\.hostServiceFeesCents/);
-  assert.match(client, /Loading realized revenue chart/);
-  assert.match(client, /Revenue data couldn&apos;t be loaded/);
-  assert.match(client, /No realized revenue for the selected period/);
+  assert.match(client, /RevenueTrendChart/);
+  assert.match(client, /trend=\{data\.trend\}/);
+  assert.match(client, /currentNetCents=\{data\.revenue\.netHostEarningsCents\}/);
+  assert.match(client, /previousNetCents=\{data\.revenue\.previousNetHostEarningsCents\}/);
+  assert.match(client, /role="alert"/);
   assert.match(service, /extractStoredHostPayout/);
   assert.match(service, /isStoredBookingPayoutEligible/);
   assert.match(service, /booking\.endDate > now/);
@@ -31,6 +29,6 @@ test("Actual realized revenue explains a legitimate net-to-accommodation differe
   assert.match(client, /cleaningFeesCents/);
   assert.match(client, /taxesCollectedForHostCents/);
   assert.match(client, /hostServiceFeesCents/);
-  assert.match(service, /target\.extraGuestFees \+= payout\.extraGuestFee/);
-  assert.match(service, /target\.petFees \+= payout\.petFee/);
+  assert.match(service, /current\.extraGuestFees \+= extraGuestFee/);
+  assert.match(service, /current\.petFees \+= petFee/);
 });

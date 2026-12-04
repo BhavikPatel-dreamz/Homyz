@@ -4,6 +4,7 @@ import React from "react";
 import Link from "next/link";
 import { useLanguage } from "@/lib/i18n/language-context";
 import { DatePeriodPicker, type DatePeriodPickerState } from "@/components/host/reporting/date-period-picker";
+import { ReportingNavigationArrow } from "@/components/host/reporting/reporting-ui";
 
 interface AnalyticsPageHeaderProps {
   eyebrow?: string;
@@ -49,16 +50,16 @@ export function AnalyticsPageHeader({
     );
 
   return (
-    <header className={`border-b border-zinc-200/80 pb-6 ${className}`}>
+    <header className={`rounded-3xl border border-zinc-200/80 bg-[#fbfbfa] px-5 py-5 sm:px-7 sm:py-6 ${className}`}>
       {/* Eyebrow */}
-      <span className="text-[11px] font-medium uppercase tracking-[0.18em] text-amber-800">
+      <span className="text-xs font-medium text-zinc-600">
         {resolvedEyebrow}
       </span>
 
       {/* Main Title Row */}
       <div className="mt-1 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div className="min-w-0">
-          <h1 className="text-2xl sm:text-3xl font-medium tracking-tight text-zinc-950">
+          <h1 className="text-2xl sm:text-3xl font-medium tracking-tight text-[#1F1F1F]">
             {resolvedTitle}
           </h1>
           <p className="mt-1 text-xs sm:text-sm text-zinc-500 font-normal">
@@ -67,19 +68,19 @@ export function AnalyticsPageHeader({
         </div>
 
         {/* Action navigation links */}
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs font-medium text-zinc-700">
+        <div className="flex flex-wrap items-center gap-3 text-xs font-medium text-zinc-700">
           <Link
             href="/host/operations"
-            className="inline-flex items-center gap-1.5 hover:text-zinc-950 underline underline-offset-4 transition"
+            className="inline-flex items-center gap-1.5 rounded-full border border-zinc-300 bg-white px-3.5 py-1.5 text-[#1F1F1F] hover:border-zinc-900 transition"
           >
-            <span aria-hidden="true">🏢</span>
             <span>{t("host_analytics_link_ops", "Property operations")}</span>
+            <ReportingNavigationArrow />
           </Link>
           <Link
             href="/host/earnings"
-            className="inline-flex items-center gap-1.5 hover:text-zinc-950 underline underline-offset-4 transition"
+            className="inline-flex items-center gap-1.5 rounded-full border border-zinc-300 bg-white px-3.5 py-1.5 text-[#1F1F1F] hover:border-zinc-900 transition"
           >
-            <span aria-hidden="true">↩</span>
+            <ReportingNavigationArrow direction="left" />
             <span>{t("host_analytics_link_back_earnings", "Back to earnings")}</span>
           </Link>
         </div>

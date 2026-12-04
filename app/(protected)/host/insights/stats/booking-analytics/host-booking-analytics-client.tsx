@@ -9,6 +9,8 @@ import type { TimeframeGranularity } from "@/lib/dashboard/reporting-filter";
 import type { HostBookingAnalyticsData } from "@/services/host-booking-analytics.service";
 import { useLanguage } from "@/lib/i18n/language-context";
 import { ReportingNavigationArrow, withoutNavigationArrow } from "@/components/host/reporting/reporting-ui";
+import { HostReportingNav } from "@/components/host/reporting/host-reporting-nav";
+import { formatPercentage, formatStayNights } from "@/lib/dashboard/formatters";
 
 type Section = "overview" | "occupancy" | "booking-times" | "lead-time" | "stay-length" | "pricing-history" | "property-comparison";
 const NAV: Array<[Section, string, string]> = [
@@ -46,8 +48,9 @@ export function HostBookingAnalyticsClient({ initialData, focus }: { initialData
   const statsHref = scoped("/host/insights?tab=stats");
   const overviewHref = scoped("/host/insights/stats/booking-analytics");
   const selectedDate = data.occupancy.heatmap.find((item) => item.dateKey === date) || null;
-  return <div className="space-y-8" aria-busy={loading}>
-    <header className="border-b border-zinc-200 pb-5"><nav aria-label={t("host_insights_ba_breadcrumb_aria", "Breadcrumb")} className="mb-3 flex items-center gap-2 text-xs font-medium text-zinc-500"><Link href={statsHref} className="hover:text-zinc-950 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-950">{t("host_insights_ba_eyebrow", "Insights · Stats")}</Link><span aria-hidden="true">/</span><span className="text-zinc-900">{t("host_insights_ba_title", "Booking & Occupancy Analytics")}</span></nav><div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between"><div><p className="text-xs font-medium uppercase tracking-[0.16em] text-zinc-500">{t("host_insights_ba_eyebrow", "Insights · Stats")}</p><h1 className="mt-1 text-3xl font-medium tracking-tight sm:text-4xl">{t("host_insights_ba_title", "Booking & Occupancy Analytics")}</h1><p className="mt-2 max-w-2xl text-sm leading-relaxed text-zinc-600">{t("host_insights_ba_subtitle", "Understand when guests book, how your listings are occupied, and how patterns change over time.")}</p></div><Link href={focus ? overviewHref : statsHref} className="text-xs font-medium underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-950">{focus ? t("host_insights_ba_back_overview", "Back to overview") : t("host_insights_stat_back_stats", "Back to Stats")}</Link></div><div className="mt-5 flex flex-col gap-3 rounded-2xl border border-zinc-200 bg-zinc-50/70 p-2.5 lg:flex-row lg:items-center"><select aria-label={t("host_insights_ba_filter_prop_aria", "Filter booking analytics by property")} value={data.selectedListingId || ""} onChange={(event) => update({ propertyId: event.target.value || null })} disabled={loading} className="min-w-44 rounded-xl border border-zinc-300 bg-white px-3 py-2 text-sm focus:outline-hidden focus:ring-2 focus:ring-zinc-950"><option value="">{t("host_insights_ba_all_listings", "All listings")}</option>{data.listings.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}</select><DatePeriodPicker value={{ timeframe, date: timeframe === "daily" ? startKey : undefined, weekStart: timeframe === "weekly" ? startKey : undefined, month: start.getUTCMonth() + 1, year: start.getUTCFullYear(), quarter: Math.floor(start.getUTCMonth() / 3) + 1, startDate: params.get("startDate") || undefined, endDate: params.get("endDate") || undefined }} onChange={changePeriod} displayLabel={data.reportingPeriod.label} disabled={loading} /><div className="flex items-center gap-3"><button type="button" onClick={() => setCompareOpen(true)} className="rounded-xl border border-zinc-300 bg-white px-3 py-2 text-xs font-medium hover:bg-zinc-100 focus:outline-hidden focus:ring-2 focus:ring-zinc-950">{t("host_insights_ba_compare_periods", "Compare periods")}</button>{params.get("comparisonStartDate") && <button type="button" onClick={() => changeComparison(null)} className="text-xs font-medium underline underline-offset-4">{t("host_insights_ba_clear", "Clear")}</button>}</div></div></header>
+  return <div className="space-y-6" aria-busy={loading}>
+    <HostReportingNav activeSection="insights" listingId={data.selectedListingId} startDate={data.reportingPeriod.startDateKey} endDate={data.reportingPeriod.endDateKey} currency={data.currency} />
+    <header className="rounded-3xl border border-zinc-200/80 bg-[#fbfbfa] px-5 py-5 sm:px-7 sm:py-6"><nav aria-label={t("host_insights_ba_breadcrumb_aria", "Breadcrumb")} className="mb-3 flex items-center gap-2 text-xs font-medium text-zinc-500"><Link href={statsHref} className="hover:text-[#1F1F1F] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-950">{t("host_insights_ba_eyebrow", "Insights · Stats")}</Link><span aria-hidden="true">/</span><span className="text-[#1F1F1F]">{t("host_insights_ba_title", "Booking & Occupancy Analytics")}</span></nav><div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between"><div><p className="text-xs font-medium text-zinc-500">{t("host_insights_ba_eyebrow", "Insights · Stats")}</p><h1 className="mt-1 text-2xl font-medium tracking-tight text-[#1F1F1F] sm:text-3xl">{t("host_insights_ba_title", "Booking & Occupancy Analytics")}</h1><p className="mt-2 max-w-2xl text-sm leading-relaxed text-zinc-600">{t("host_insights_ba_subtitle", "Understand when guests book, how your listings are occupied, and how patterns change over time. All time-of-day heatmaps use UTC timestamps.")}</p></div><Link href={focus ? overviewHref : statsHref} className="text-xs font-medium underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-950">{focus ? t("host_insights_ba_back_overview", "Back to overview") : t("host_insights_stat_back_stats", "Back to Stats")}</Link></div><div className="mt-5 flex flex-col gap-3 rounded-2xl border border-zinc-200 bg-white p-2.5 lg:flex-row lg:items-center"><select aria-label={t("host_insights_ba_filter_prop_aria", "Filter booking analytics by property")} value={data.selectedListingId || ""} onChange={(event) => update({ propertyId: event.target.value || null })} disabled={loading} className="min-w-44 rounded-xl border border-zinc-300 bg-white px-3 py-2 text-sm focus:outline-hidden focus:ring-2 focus:ring-zinc-950"><option value="">{t("host_insights_ba_all_listings", "All listings")}</option>{data.listings.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}</select><DatePeriodPicker value={{ timeframe, date: timeframe === "daily" ? startKey : undefined, weekStart: timeframe === "weekly" ? startKey : undefined, month: start.getUTCMonth() + 1, year: start.getUTCFullYear(), quarter: Math.floor(start.getUTCMonth() / 3) + 1, startDate: params.get("startDate") || undefined, endDate: params.get("endDate") || undefined }} onChange={changePeriod} displayLabel={data.reportingPeriod.label} disabled={loading} /><div className="flex items-center gap-3"><button type="button" onClick={() => setCompareOpen(true)} className="rounded-xl border border-zinc-300 bg-white px-3 py-2 text-xs font-medium hover:bg-zinc-100 focus:outline-hidden focus:ring-2 focus:ring-zinc-950">{t("host_insights_ba_compare_periods", "Compare periods")}</button>{params.get("comparisonStartDate") && <button type="button" onClick={() => changeComparison(null)} className="text-xs font-medium underline underline-offset-4">{t("host_insights_ba_clear", "Clear")}</button>}</div></div></header>
     {error && <div role="alert" className="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">{error} <button type="button" onClick={() => router.refresh()} className="ml-2 font-medium underline">{t("host_dash_retry", "Retry")}</button></div>}
     <nav aria-label={t("host_insights_ba_sections_aria", "Booking analytics sections")} className="overflow-x-auto border-b border-zinc-200"><div className="flex min-w-max gap-5">{NAV.map(([id, key, fallback]) => <button key={id} type="button" onClick={() => setSection(id)} aria-current={section === id ? "page" : undefined} className={`border-b-2 px-1 pb-3 text-sm font-medium transition ${section === id ? "border-zinc-950 text-zinc-950" : "border-transparent text-zinc-500 hover:text-zinc-950"}`}>{t(key, fallback)}</button>)}</div></nav>
     {section === "overview" && <Overview data={data} currency={data.currency} onNavigate={setSection} />}
@@ -57,7 +60,23 @@ export function HostBookingAnalyticsClient({ initialData, focus }: { initialData
     {section === "stay-length" && <StayLength data={data} selected={bar} onSelect={setBar} />}
     {section === "pricing-history" && <Pricing data={data} currency={data.currency} />}
     {section === "property-comparison" && <Properties data={data} currency={data.currency} full={focus === "property-comparison"} href={scoped("/host/insights/stats/booking-analytics/property-comparison")} onUpdate={update} propertySort={params.get("propertySort") || "bookings"} />}
-    <PeriodComparisonModal isOpen={compareOpen} onClose={() => setCompareOpen(false)} currentPeriodLabel={data.reportingPeriod.label} currentStartDate={data.reportingPeriod.startDateKey} currentEndDate={data.reportingPeriod.endDateKey} currentTimeframe={timeframe} onApplyComparison={changeComparison} />
+    <PeriodComparisonModal
+      isOpen={compareOpen}
+      onClose={() => setCompareOpen(false)}
+      currentPeriodLabel={data.reportingPeriod.label}
+      currentStartDate={data.reportingPeriod.startDateKey}
+      currentEndDate={data.reportingPeriod.endDateKey}
+      currentTimeframe={timeframe}
+      activeComparison={params.get("comparisonStartDate") ? {
+        enabled: true,
+        timeframe,
+        startDate: params.get("comparisonStartDate") || "",
+        endDate: params.get("comparisonEndDate") || "",
+        label: data.reportingPeriod.comparisonLabel,
+        preset: "custom_range",
+      } : null}
+      onApplyComparison={changeComparison}
+    />
   </div>;
 }
 
@@ -66,28 +85,28 @@ function Overview({ data, currency, onNavigate }: { data: HostBookingAnalyticsDa
   const s = data.summary;
   return <>
     <section className="grid gap-5 lg:grid-cols-[1.35fr_1fr]">
-      <div className="rounded-3xl bg-zinc-950 p-6 text-white sm:p-8">
-        <p className="text-xs font-medium uppercase tracking-[0.16em] text-zinc-400">{t("host_insights_ba_occ_signal", "Occupancy signal")}</p>
-        <div className="mt-4 flex items-end justify-between gap-4">
+      <div className="rounded-3xl border border-zinc-200/80 bg-white p-6 text-[#1F1F1F] sm:p-7">
+        <p className="text-xs font-medium text-[#727272]">{t("host_insights_ba_occ_signal", "Occupancy signal")}</p>
+        <div className="mt-3 flex items-end justify-between gap-4">
           <div>
-            <p className="text-5xl font-medium tracking-tight">{s.occupancyRatePercentage === null ? "—" : `${s.occupancyRatePercentage}%`}</p>
-            <p className="mt-2 text-sm text-zinc-300">{t("host_insights_stats_booked_of", { booked: s.bookedNights, total: s.bookableNights }, "{booked} booked of {total} bookable nights")}</p>
+            <p className="text-4xl font-medium tracking-tight sm:text-5xl">{s.occupancyRatePercentage === null ? "—" : formatPercentage(s.occupancyRatePercentage)}</p>
+            <p className="mt-2 text-sm text-[#727272]">{t("host_insights_stats_booked_of", { booked: s.bookedNights, total: s.bookableNights }, "{booked} booked of {total} bookable nights")}</p>
           </div>
-          <button type="button" onClick={() => onNavigate("occupancy")} className="inline-flex items-center gap-1 rounded-full bg-white px-4 py-2 text-xs font-medium text-zinc-950"><span>{withoutNavigationArrow(t("host_insights_ba_explore", "Explore →"))}</span><ReportingNavigationArrow className="size-3" /></button>
+          <button type="button" onClick={() => onNavigate("occupancy")} className="inline-flex items-center gap-1 rounded-full bg-[#1F1F1F] px-4 py-2 text-xs font-medium text-white cursor-pointer"><span>{withoutNavigationArrow(t("host_insights_ba_explore", "Explore"))}</span><ReportingNavigationArrow className="size-3" /></button>
         </div>
-        <div className="mt-7 flex h-20 items-end gap-1">{data.occupancy.heatmap.slice(-28).map((item) => <i key={item.dateKey} title={`${item.dateKey}: ${item.occupancyRatePercentage ?? "—"}%`} className={`min-w-1 flex-1 rounded-t ${item.occupancyRatePercentage === null ? "bg-zinc-700" : item.occupancyRatePercentage >= 75 ? "bg-white" : item.occupancyRatePercentage >= 40 ? "bg-amber-400" : "bg-zinc-500"}`} style={{ height: `${Math.max(8, item.occupancyRatePercentage ?? 8)}%` }} />)}</div>
+        <div className="mt-7 flex h-20 items-end gap-1">{data.occupancy.heatmap.slice(-28).map((item) => <i key={item.dateKey} title={`${item.dateKey}: ${item.occupancyRatePercentage ?? "—"}%`} className={`min-w-1 flex-1 rounded-t ${item.occupancyRatePercentage === null ? "bg-zinc-200" : item.occupancyRatePercentage >= 75 ? "bg-[#1F1F1F]" : item.occupancyRatePercentage >= 40 ? "bg-[#D97706]" : item.occupancyRatePercentage > 0 ? "bg-[#FCDF9C]" : "bg-zinc-100"}`} style={{ height: `${Math.max(8, item.occupancyRatePercentage ?? 8)}%` }} />)}</div>
       </div>
-      <div className="rounded-3xl border border-zinc-200 bg-white p-6 sm:p-8">
-        <p className="text-xs font-medium uppercase tracking-[0.16em] text-zinc-500">{t("host_insights_ba_patterns_eyebrow", "Booking patterns")}</p>
+      <div className="rounded-3xl border border-zinc-200/80 bg-white p-6 sm:p-7">
+        <p className="text-xs font-medium text-zinc-500">{t("host_insights_ba_patterns_eyebrow", "Booking patterns")}</p>
         <p className="mt-3 text-2xl font-medium">{data.bookingTimes.peakWeekday || t("host_insights_ba_no_peak", "No peak yet")}</p>
         <p className="mt-1 text-sm text-zinc-600">{data.bookingTimes.peakHour === null ? t("host_insights_ba_no_events", "No qualifying booking events") : t("host_insights_ba_peak_hour_val", { hour: String(data.bookingTimes.peakHour).padStart(2, "0") }, "Peak creation hour: {hour}:00 UTC")}</p>
-        <button type="button" onClick={() => onNavigate("booking-times")} className="mt-6 inline-flex items-center gap-1 text-xs font-medium underline underline-offset-4"><span>{withoutNavigationArrow(t("host_insights_ba_view_heatmap", "View heatmap →"))}</span><ReportingNavigationArrow className="size-3" /></button>
+        <button type="button" onClick={() => onNavigate("booking-times")} className="mt-6 inline-flex items-center gap-1 text-xs font-medium underline underline-offset-4 cursor-pointer"><span>{withoutNavigationArrow(t("host_insights_ba_view_heatmap", "View heatmap"))}</span><ReportingNavigationArrow className="size-3" /></button>
       </div>
     </section>
-    <div className="grid grid-cols-2 divide-x divide-y divide-zinc-200 border-y border-zinc-200 sm:grid-cols-4">
+    <div className="grid grid-cols-2 divide-x divide-y divide-zinc-200 border-y border-zinc-200 sm:grid-cols-4 bg-white rounded-3xl border overflow-hidden">
       <Metric label={t("host_insights_ba_m_confirmed", "Confirmed bookings")} value={String(s.confirmedBookingsCount)} detail={t("host_insights_ba_m_created_in_period", "Created in period")} />
       <Metric label={t("host_insights_ba_m_avg_lead", "Average lead time")} value={s.averageLeadTimeDays === null ? "—" : t("host_insights_ba_days_val", { count: s.averageLeadTimeDays }, "{count} days")} detail={t("host_insights_ba_m_creation_to_checkin", "Creation to check-in")} />
-      <Metric label={t("host_insights_stats_avg_stay", "Average stay")} value={s.averageStayNights === null ? "—" : t("host_insights_stats_nights_val", { count: s.averageStayNights }, "{count} nights")} detail={t("host_insights_ba_m_confirmed_len", "Confirmed length")} />
+      <Metric label={t("host_insights_stats_avg_stay", "Average stay")} value={s.averageStayNights === null ? "—" : formatStayNights(s.averageStayNights)} detail={t("host_insights_ba_m_confirmed_len", "Confirmed stay length")} />
       <Metric label={t("host_insights_ba_m_realized_rate", "Realized nightly rate")} value={money(s.realizedNightlyRateCents, currency)} detail={t("host_insights_ba_m_eligible_completed", "Eligible completed stays")} />
     </div>
     <section className="grid gap-5 lg:grid-cols-2">

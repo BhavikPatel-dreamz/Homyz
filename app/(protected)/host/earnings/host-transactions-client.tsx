@@ -7,7 +7,8 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCurrency } from "@/lib/currency-context";
 import { useLanguage, type TranslationKey } from "@/lib/i18n/language-context";
 import { ModalOverlay } from "@/components/ui/modal-overlay";
-import { ReportingNavigationArrow, withoutNavigationArrow } from "@/components/host/reporting/reporting-ui";
+import { ReportingBreadcrumbs, StatusBadge } from "@/components/host/reporting/reporting-ui";
+import { HostReportingNav } from "@/components/host/reporting/host-reporting-nav";
 import type {
   HostEarningsTransactionKind,
   HostEarningsTransactionResult,
@@ -56,7 +57,7 @@ export function HostTransactionsClient({
       case "SCHEDULED":
         return t("host_tx_status_scheduled", "Scheduled");
       case "ELIGIBLE_SETTLEMENT":
-        return t("host_tx_status_ready", "Ready");
+        return t("host_tx_status_ready_settlement", "Ready for settlement");
       case "PROCESSING":
         return t("host_tx_status_processing", "Processing");
       case "PAID":
@@ -233,25 +234,31 @@ export function HostTransactionsClient({
     search;
 
   return (
-    <div className="mx-auto max-w-5xl space-y-6 pb-12">
+    <div className="space-y-6 pb-12 w-full min-w-0">
+      <HostReportingNav
+        activeSection="transactions"
+        listingId={searchParams.get("propertyId") || searchParams.get("listingId") || null}
+        currency={activeCurrency}
+      />
+
+      <ReportingBreadcrumbs
+        items={[
+          { label: t("host_nav_earnings", "Earnings"), href: "/host/earnings" },
+          { label: title },
+        ]}
+      />
+
       {/* Header */}
-      <header className="rounded-3xl bg-gradient-to-br from-zinc-950 via-zinc-900 to-zinc-800 px-5 py-6 text-white shadow-sm sm:px-7 sm:py-8">
-        <Link
-          href="/host/earnings"
-          className="inline-flex items-center gap-1 text-sm font-medium text-white transition hover:text-[#FCDF9C]"
-        >
-          <ReportingNavigationArrow direction="left" />
-          <span>{withoutNavigationArrow(t("host_tx_back_to_earnings", "Back to earnings"))}</span>
-        </Link>
-        <div className="mt-8 flex flex-wrap items-end justify-between gap-4">
+      <header className="rounded-3xl border border-zinc-200/80 bg-[#fbfbfa] px-5 py-6 text-[#1F1F1F] sm:px-7">
+        <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <p className="text-xs font-medium uppercase tracking-[0.18em] text-[#FCDF9C]">
+            <p className="text-xs font-medium text-[#727272]">
               {t("host_tx_payout_activity", "Payout activity")}
             </p>
-            <h1 className="mt-2 text-white text-3xl font-medium tracking-tight sm:text-4xl">
+            <h1 className="mt-1 text-2xl font-medium tracking-tight text-[#1F1F1F] sm:text-3xl">
               {title}
             </h1>
-            <p className="mt-2 text-sm text-white">
+            <p className="mt-1 text-sm text-[#727272]">
               {isAllTransactions
                 ? t("host_tx_subtitle_all", "View and manage your hosting financial transaction history.")
                 : isUpcoming
@@ -259,14 +266,14 @@ export function HostTransactionsClient({
                 : t("host_tx_subtitle_paid", "Verified payout executions")}
             </p>
           </div>
-          <span className="rounded-full border border-white/15 bg-white/10 px-3 py-1.5 text-xs font-medium text-zinc-100">
+          <StatusBadge tone="accent">
             {t("host_tx_settlement_currency", { currency: activeCurrency }, "{currency} settlement currency")}
-          </span>
+          </StatusBadge>
         </div>
       </header>
 
       {/* Filters */}
-      <div className="space-y-4 rounded-xl border border-[#E5E5E5] bg-white p-5 shadow-[0_2px_4px_rgba(0,0,0,0.25)]">
+      <div className="space-y-4 rounded-3xl border border-zinc-200/80 bg-white p-5">
         {/* Search */}
         <div className="relative">
           <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[#727272]">
@@ -602,9 +609,9 @@ export function HostTransactionsClient({
         {/* Export */}
         <a
           href={`/api/v1/host/earnings/export?status=${kind}&${exportParams.toString()}`}
-          className="inline-flex shrink-0 items-center justify-center gap-2 rounded-full border border-zinc-300 bg-white px-4 py-2.5 text-sm font-medium text-[#1f1f1f] transition hover:border-zinc-950 hover:bg-zinc-950 hover:text-white"
+          className="inline-flex shrink-0 items-center justify-center gap-2 rounded-full border border-zinc-300 bg-white px-4 py-2.5 text-sm font-medium text-[#1f1f1f] transition hover:border-[#1F1F1F] hover:bg-zinc-50"
         >
-          <span aria-hidden="true">↓</span> {t("host_tx_export_csv", "Export filtered CSV")}
+          {t("host_tx_export_csv", "Export filtered CSV")}
         </a>
       </section>
 

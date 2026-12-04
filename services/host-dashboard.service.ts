@@ -1,7 +1,7 @@
 import "server-only";
 
 import { prisma } from "@/lib/db/prisma";
-import { BookingStatus, ReviewDirection, Role, UserStatus } from "@/generated/prisma/enums";
+import { BookingStatus, OperationalTaskStatus, ReviewDirection, Role, UserStatus } from "@/generated/prisma/enums";
 import type { AuthUser } from "@/lib/auth/types";
 import { authorize } from "@/lib/permissions/authorize";
 import { assertHostPermission } from "@/lib/permissions/host-permissions-server";
@@ -277,6 +277,8 @@ export interface HostDashboardListingPerformance {
     percentage: number | null;
     attributedConfirmedBookings: number;
     searchImpressions: number;
+    convertedSessionsCount?: number;
+    uniqueViewingSessionsCount?: number;
     trackingStartedAt: string | null;
   };
 }
@@ -287,6 +289,7 @@ export interface HostDashboardListingHealthItem {
   status: string;
   published: boolean;
   isPaused: boolean;
+  coverPhotoUrl?: string | null;
   photoCount: number;
   amenityCount: number;
   completedChecks: number;
@@ -453,6 +456,49 @@ export interface HostDashboardData {
   guestFavoriteSummary: HostDashboardGuestFavoriteListingItem[];
   recommendations: HostDashboardRecommendation[];
   entitlements: HostDashboardEntitlements;
+  propertyPerformance?: Array<{
+    listingId: string;
+    title: string;
+    status: string;
+    published: boolean;
+    isPaused: boolean;
+    coverPhotoUrl: string | null;
+    earningsCents: number;
+    currency: string;
+    reservationsCount: number;
+    occupancyRatePercentage: number | null;
+    bookedNights: number;
+    bookableNights: number;
+    overallRating: number | null;
+    reviewsCount: number;
+  }>;
+  operationalAttention?: {
+    pendingCleaningCount: number;
+    overdueCleaningCount: number;
+    pendingMaintenanceCount: number;
+    overdueMaintenanceCount: number;
+    totalAttentionCount: number;
+  };
+  upcomingCheckOuts?: Array<{
+    id: string;
+    guestName: string;
+    guestImage: string | null;
+    listingId: string;
+    listingTitle: string;
+    startDate: string;
+    endDate: string;
+    checkOutTime: string;
+    nights: number;
+    guests: number;
+    status: string;
+  }>;
+  performanceTrend?: Array<{
+    label: string;
+    earningsCents: number;
+    previousEarningsCents: number;
+    occupancyRatePercentage: number;
+    bookingsCount: number;
+  }>;
 }
 
 export interface HostDashboardFilterOptions {
@@ -1107,7 +1153,7 @@ export async function getHostDashboardData(
     status: "PUBLISHED" as const,
     direction: ReviewDirection.GUEST_TO_PROPERTY,
   };
-  const [reviews, recentReviews] = await Promise.all([
+  const [reviews, recentReviews, cleaningTasksSummary, maintenanceSummary] = await Promise.all([
     prisma.review.findMany({
       where: { ...reviewScope },
       select: {
@@ -1135,6 +1181,14 @@ export async function getHostDashboardData(
         author: { select: { name: true, image: true } },
         listing: { select: { title: true } },
       },
+    }),
+    prisma.cleaningTask.findMany({
+      where: { listingId: { in: scopedListingIds } },
+      select: { status: true, scheduledFor: true },
+    }),
+    prisma.maintenanceRecord.findMany({
+      where: { listingId: { in: scopedListingIds } },
+      select: { status: true, serviceDate: true, nextServiceDate: true },
     }),
   ]);
 
@@ -1331,6 +1385,7 @@ export async function getHostDashboardData(
         status: listing.status,
         published: Boolean(listing.published),
         isPaused: Boolean(listing.isPaused),
+        coverPhotoUrl: Array.isArray(listing.photos) && listing.photos[0] ? String(listing.photos[0]) : null,
         photoCount: listing.photos.length,
         amenityCount: listing.amenities.length,
         completedChecks: checks.length - missingFields.length,
@@ -1541,6 +1596,196 @@ export async function getHostDashboardData(
   const currencyBreakdown = Array.from(currencyBuckets.values()).sort((a, b) => b.completedPayoutsCents - a.completedPayoutsCents);
   const listingAnalytics = await listingAnalyticsPromise;
 
+  const operationalAttention = (() => {
+    let pendingCleaningCount = 0;
+    let overdueCleaningCount = 0;
+    let pendingMaintenanceCount = 0;
+    let overdueMaintenanceCount = 0;
+    for (const task of cleaningTasksSummary) {
+      if (task.status === OperationalTaskStatus.COMPLETED || task.status === OperationalTaskStatus.CANCELLED) continue;
+      pendingCleaningCount++;
+      if (task.scheduledFor && task.scheduledFor < now) overdueCleaningCount++;
+    }
+    for (const rec of maintenanceSummary) {
+      if (rec.status === OperationalTaskStatus.COMPLETED || rec.status === OperationalTaskStatus.CANCELLED) continue;
+      pendingMaintenanceCount++;
+      if ((rec.serviceDate && rec.serviceDate < now) || (rec.nextServiceDate && rec.nextServiceDate < now)) {
+        overdueMaintenanceCount++;
+      }
+    }
+    return {
+      pendingCleaningCount,
+      overdueCleaningCount,
+      pendingMaintenanceCount,
+      overdueMaintenanceCount,
+      totalAttentionCount: pendingCleaningCount + pendingMaintenanceCount,
+    };
+  })();
+
+  const upcomingCheckOuts = allBookings
+    .filter((b) => {
+      if (b.status !== BookingStatus.CONFIRMED) return false;
+      return bookingDateKey(b.endDate) >= todayKey && b.startDate <= now;
+    })
+    .sort((a, b) => a.endDate.getTime() - b.endDate.getTime())
+    .slice(0, 5)
+    .map((b) => ({
+      id: b.id,
+      guestName: b.user?.name || "Guest",
+      guestImage: b.user?.image ?? null,
+      listingId: b.listingId,
+      listingTitle: b.listing.title,
+      startDate: bookingDateKey(b.startDate),
+      endDate: bookingDateKey(b.endDate),
+      checkOutTime: b.checkOutTime || b.listing.checkOutTime || "11:00",
+      nights: Math.max(1, differenceInBookingNights(b.startDate, b.endDate)),
+      guests: b.guests,
+      status: "CHECK_OUT_UPCOMING",
+    }));
+
+  const propertyPerformance = scopedListings.map((listing) => {
+    const isEligibleInv = inventoryListings.some((item) => item.id === listing.id);
+    const inv = isEligibleInv
+      ? calculateDashboardInventory({
+          listings: [{ id: listing.id, blockedDates: listing.blockedDates ?? [] }],
+          bookings: allBookings,
+          startDateKey: reportingPeriod.startDateKey,
+          endDateKeyExclusive: shiftBookingDateKey(reportingPeriod.endDateKey, 1),
+        })
+      : null;
+    let periodEarningsCents = 0;
+    let periodResCount = 0;
+    for (const b of allBookings) {
+      if (b.listingId !== listing.id) continue;
+      if (b.status === BookingStatus.CONFIRMED) {
+        if (b.endDate > reportingPeriod.startDate && b.startDate <= reportingPeriod.endDate) {
+          periodResCount++;
+        }
+      }
+      const pState = payoutStates.get(b.id);
+      const payout = extractStoredHostPayout(b);
+      const bCurr = normalizeCurrencyCode(b.currency || resolvePropertyCurrency(b.listing));
+      if (
+        pState?.hasStoredSnapshot &&
+        payout &&
+        bCurr === primaryCurrency &&
+        (pState.status === "PAID" || pState.status === "ELIGIBLE_SETTLEMENT") &&
+        b.endDate >= reportingPeriod.startDate &&
+        b.endDate <= reportingPeriod.endDate
+      ) {
+        periodEarningsCents += payout.netHostPayout;
+      }
+    }
+    const rStats = listingReviewMap.get(listing.id);
+    const overallListingRating = rStats && rStats.count > 0 ? Math.round((rStats.sum / rStats.count) * 100) / 100 : null;
+    return {
+      listingId: listing.id,
+      title: listing.title,
+      status: listing.status,
+      published: Boolean(listing.published),
+      isPaused: Boolean(listing.isPaused),
+      coverPhotoUrl: Array.isArray(listing.photos) && listing.photos[0] ? String(listing.photos[0]) : null,
+      earningsCents: periodEarningsCents,
+      currency: resolvePropertyCurrency(listing),
+      reservationsCount: periodResCount,
+      occupancyRatePercentage: inv ? inv.ratePercentage : null,
+      bookedNights: inv ? inv.bookedNights : 0,
+      bookableNights: inv ? inv.bookableNights : 0,
+      overallRating: overallListingRating,
+      reviewsCount: rStats?.count ?? 0,
+    };
+  });
+
+  const performanceTrend = (() => {
+    const startMs = reportingPeriod.startDate.getTime();
+    const endMs = reportingPeriod.endDate.getTime();
+    const totalDays = Math.max(1, Math.round((endMs - startMs) / 86_400_000) + 1);
+    const bucketDefs: Array<{
+      label: string;
+      start: Date;
+      end: Date;
+      compStart: Date;
+      compEnd: Date;
+    }> = [];
+
+    if (totalDays > 90) {
+      const cursor = new Date(Date.UTC(reportingPeriod.startDate.getUTCFullYear(), reportingPeriod.startDate.getUTCMonth(), 1));
+      const compOffsetMs = reportingPeriod.startDate.getTime() - reportingPeriod.comparisonStartDate.getTime();
+      while (cursor.getTime() <= endMs) {
+        const bStart = new Date(Math.max(cursor.getTime(), startMs));
+        const nextMonth = new Date(Date.UTC(cursor.getUTCFullYear(), cursor.getUTCMonth() + 1, 1));
+        const bEnd = new Date(Math.min(nextMonth.getTime() - 1, endMs));
+        bucketDefs.push({
+          label: new Intl.DateTimeFormat("en-US", { month: "short", year: "2-digit", timeZone: "UTC" }).format(bStart),
+          start: bStart,
+          end: bEnd,
+          compStart: new Date(bStart.getTime() - compOffsetMs),
+          compEnd: new Date(bEnd.getTime() - compOffsetMs),
+        });
+        cursor.setUTCMonth(cursor.getUTCMonth() + 1);
+      }
+    } else {
+      const targetBuckets = totalDays <= 14 ? totalDays : 6;
+      const stepDays = Math.max(1, Math.ceil(totalDays / targetBuckets));
+      const compOffsetMs = reportingPeriod.startDate.getTime() - reportingPeriod.comparisonStartDate.getTime();
+      let offset = 0;
+      while (offset < totalDays) {
+        const bStart = new Date(startMs + offset * 86_400_000);
+        const endOffset = Math.min(totalDays - 1, offset + stepDays - 1);
+        const bEnd = new Date(startMs + endOffset * 86_400_000 + 86_399_999);
+        const lbl = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" }).format(bStart);
+        bucketDefs.push({
+          label: stepDays > 1 && endOffset > offset ? `${lbl}` : lbl,
+          start: bStart,
+          end: bEnd,
+          compStart: new Date(bStart.getTime() - compOffsetMs),
+          compEnd: new Date(bEnd.getTime() - compOffsetMs),
+        });
+        offset += stepDays;
+      }
+    }
+
+    return bucketDefs.map((bucket) => {
+      let earningsCents = 0;
+      let previousEarningsCents = 0;
+      let bookingsCount = 0;
+      for (const b of allBookings) {
+        if (b.status === BookingStatus.CONFIRMED && b.endDate > bucket.start && b.startDate <= bucket.end) {
+          bookingsCount++;
+        }
+        const pState = payoutStates.get(b.id);
+        const payout = extractStoredHostPayout(b);
+        const bCurr = normalizeCurrencyCode(b.currency || resolvePropertyCurrency(b.listing));
+        if (
+          pState?.hasStoredSnapshot &&
+          payout &&
+          bCurr === primaryCurrency &&
+          (pState.status === "PAID" || pState.status === "ELIGIBLE_SETTLEMENT")
+        ) {
+          if (b.endDate >= bucket.start && b.endDate <= bucket.end) {
+            earningsCents += payout.netHostPayout;
+          }
+          if (b.endDate >= bucket.compStart && b.endDate <= bucket.compEnd) {
+            previousEarningsCents += payout.netHostPayout;
+          }
+        }
+      }
+      const bInv = calculateDashboardInventory({
+        listings: inventoryListings,
+        bookings: allBookings,
+        startDateKey: bookingDateKey(bucket.start),
+        endDateKeyExclusive: shiftBookingDateKey(bookingDateKey(bucket.end), 1),
+      });
+      return {
+        label: bucket.label,
+        earningsCents,
+        previousEarningsCents,
+        occupancyRatePercentage: bInv.ratePercentage,
+        bookingsCount,
+      };
+    });
+  })();
+
   const result: HostDashboardData = {
     hostId: actor.id,
     hostName: hostUser?.name || null,
@@ -1668,6 +1913,8 @@ export async function getHostDashboardData(
         percentage: listingAnalytics.conversionRatePercentage,
         attributedConfirmedBookings: listingAnalytics.attributedConfirmedBookings,
         searchImpressions: listingAnalytics.searchImpressions,
+        convertedSessionsCount: listingAnalytics.convertedSessionsCount,
+        uniqueViewingSessionsCount: listingAnalytics.uniqueViewingSessionsCount,
         trackingStartedAt: listingAnalytics.trackingStartedAt,
       },
     },
@@ -1727,6 +1974,10 @@ export async function getHostDashboardData(
     guestFavoriteSummary,
     recommendations,
     entitlements,
+    propertyPerformance,
+    operationalAttention,
+    upcomingCheckOuts,
+    performanceTrend,
   };
 
   dashboardCache.set(cacheKey, { data: result, expiresAt: nowMs + CACHE_TTL_MS });

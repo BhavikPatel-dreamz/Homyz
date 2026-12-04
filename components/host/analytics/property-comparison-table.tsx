@@ -4,6 +4,8 @@ import React, { useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { useLanguage } from "@/lib/i18n/language-context";
+import { describeListingStatus } from "@/lib/dashboard/formatters";
+import { StatusBadge } from "@/components/host/reporting/reporting-ui";
 
 export interface PropertyComparisonItem {
   listingId: string;
@@ -18,6 +20,9 @@ export interface PropertyComparisonItem {
   averageRealizedNightlyRateCents: number | null;
   coverPhotoUrl?: string | null;
   location?: string | null;
+  listingStatus?: string | null;
+  published?: boolean;
+  isPaused?: boolean;
 }
 
 interface PropertyComparisonTableProps {
@@ -356,13 +361,19 @@ export function PropertyComparisonTable({
                           )}
                         </div>
                         <div className="min-w-0 max-w-xs">
-                          <Link
-                            href={propertyAnalyticsHref(p.listingId, analyticsQuery)}
-                            className="font-medium text-zinc-950 hover:text-amber-800 transition truncate block leading-tight"
-                            title={p.title}
-                          >
-                            {p.title}
-                          </Link>
+                          <div className="flex items-center gap-2">
+                            <Link
+                              href={propertyAnalyticsHref(p.listingId, analyticsQuery)}
+                              className="font-medium text-zinc-950 hover:text-amber-800 transition truncate block leading-tight"
+                              title={p.title}
+                            >
+                              {p.title}
+                            </Link>
+                            {p.listingStatus && (() => {
+                              const st = describeListingStatus({ status: p.listingStatus, published: p.published, isPaused: p.isPaused });
+                              return <StatusBadge tone={st.tone}>{st.label}</StatusBadge>;
+                            })()}
+                          </div>
                           {p.location && (
                             <span className="text-[11px] text-zinc-500 font-normal truncate block mt-0.5">
                               {p.location}

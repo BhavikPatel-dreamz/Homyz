@@ -59,7 +59,7 @@ test("final dashboard: service reuses one inventory calculation and protects act
 test("final dashboard: the rendered dashboard exposes the authorized property filter and data-backed insights", () => {
   const ui = read("components/host/dashboard/host-kpi-overview.tsx");
   assert.match(ui, /aria-label=\{t\("host_dash_filter_property_aria", "Filter dashboard by property"\)\}/);
-  assert.match(ui, /Actionable insights/);
-  assert.match(ui, /No projected revenue or market data is inferred/);
+  assert.match(ui, /Actionable opportunities/);
+  assert.match(ui, /data\.recommendations\.slice\(0, 4\)/);
   assert.match(ui, /AbortController/);
 });

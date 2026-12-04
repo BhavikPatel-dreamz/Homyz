@@ -10,7 +10,7 @@ import { hostEarningsAnalyticsService } from "@/services/host-earnings-analytics
 import type { DateRangePreset } from "@/lib/dashboard/reporting-filter";
 import { normalizeAnalyticsReportingFilters } from "@/lib/dashboard/insights-query";
 import { HostEarningsAnalyticsClient } from "./host-earnings-analytics-client";
-import { HOST_REPORTING_CONTAINER_CLASS, HOST_REPORTING_MAIN_CLASS } from "@/components/host/dashboard/host-reporting-layout";
+import { HOST_REPORTING_CONTAINER_CLASS, HOST_REPORTING_MAIN_CLASS, HOST_REPORTING_PAGE_SHELL_CLASS } from "@/components/host/dashboard/host-reporting-layout";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -41,7 +41,7 @@ export default async function HostEarningsAnalyticsPage({ searchParams }: { sear
     propertyStatus: single(params.propertyStatus) as "all" | "with_earnings" | "without_earnings" | undefined,
   });
 
-  return <div className="flex min-h-screen flex-col bg-white pb-[calc(110px+env(safe-area-inset-bottom))] font-sans text-zinc-900 sm:pb-0">
+  return <div className={HOST_REPORTING_PAGE_SHELL_CLASS}>
     <HostHeader />
     <main className={HOST_REPORTING_MAIN_CLASS}><Container className={HOST_REPORTING_CONTAINER_CLASS}><HostEarningsAnalyticsClient initialData={data} /></Container></main>
   </div>;

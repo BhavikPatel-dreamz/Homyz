@@ -130,8 +130,8 @@ export function HostListingPerformanceClient({ initialData }: { initialData: Lis
       )}
 
       {/* Hero Header */}
-      <section className="rounded-3xl border border-zinc-200 bg-white p-6 shadow-xs sm:p-8">
-        <p className="text-xs font-medium uppercase tracking-wider text-zinc-400">{t("host_insights_lp_eyebrow", "Listing Performance")}</p>
+      <section className="rounded-3xl border border-zinc-200/80 bg-white p-6 sm:p-7">
+        <p className="text-xs font-medium text-zinc-500">{t("host_insights_lp_eyebrow", "Listing Performance")}</p>
         <div className="mt-2 flex items-center gap-4">
           {data.listing.photo && (
             <Image

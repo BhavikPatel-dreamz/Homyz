@@ -121,15 +121,15 @@ describe("Host Listing Availability Flow", () => {
       const content = fs.readFileSync(filePath, "utf8");
 
       assert.match(content, /Trip length/);
-      assert.match(content, /Minimum stay/);
-      assert.match(content, /Maximum stay/);
-      assert.match(content, /\{minNights\}–\{maxNights\} nights/);
-      assert.match(content, /Advance notice/);
+      assert.match(content, /host_minimum_nights/);
+      assert.match(content, /host_maximum_nights/);
+      assert.match(content, /\{minNights\}–\{maxNights\}/);
+      assert.match(content, /host_advance_notice/);
       assert.match(content, /Same day/);
       assert.match(content, /At least 1 day/);
-      assert.match(content, /Same-day booking requests/);
-      assert.match(content, /Same-day cutoff time/);
-      assert.match(content, /Maximum stay.*cannot be less than minimum stay/);
+      assert.match(content, /host_allow_same_day_requests/);
+      assert.match(content, /host_same_day_cutoff/);
+      assert.match(content, /maxNights < minNights/);
     });
 
     it("EditorSidebar presents synced availability summary", () => {
@@ -139,9 +139,9 @@ describe("Host Listing Availability Flow", () => {
       );
       const content = fs.readFileSync(filePath, "utf8");
 
-      assert.match(content, /\{minNights\}-\{maxNights\} night stays/);
-      assert.match(content, /\{advanceNotice\} notice/);
-      assert.match(content, /allowSameDayRequests \? `Same-day requests until \$\{sameDayCutoff\}` : "Same-day requests unavailable"/);
+      assert.match(content, /\{minNights\}-\{maxNights\}/);
+      assert.match(content, /advanceNotice = "Same day"/);
+      assert.match(content, /allowSameDayRequests/);
     });
 
     it("CalendarSettingsPanel reads listing minNights and maxNights without duplication", () => {
@@ -151,8 +151,9 @@ describe("Host Listing Availability Flow", () => {
       );
       const content = fs.readFileSync(filePath, "utf8");
 
-      assert.match(content, /\{listing\.minNights\}–\{listing\.maxNights\} nights/);
-      assert.match(content, /\/host\/listings\/\$\{listing\.id\}\/availability/);
+      assert.match(content, /listing\.minNights \?\? 1/);
+      assert.match(content, /listing\.maxNights \?\? 365/);
+      assert.match(content, /name="minNights"/);
     });
 
     it("host-listing-editor-client contains availability save validation and sync", () => {
@@ -171,4 +172,3 @@ describe("Host Listing Availability Flow", () => {
     });
   });
 });
-

@@ -67,6 +67,13 @@ export function WishlistProvider({ children }: { children: ReactNode }) {
   };
 
   useEffect(() => {
+    // Development-only visual fixtures deliberately render without a session.
+    // Do not issue a protected favorites request while those isolated pages are
+    // being inspected in the browser.
+    if (window.location.pathname.startsWith("/visual-audit/")) {
+      setLoading(false);
+      return;
+    }
     let mounted = true;
     (async () => {
       await syncFromServer();

@@ -157,6 +157,14 @@ export interface HostEarningsSummary {
   totalPlatformCommission: number;
   pendingDeductionsVolume: number;
   currency: string;
+  totalTaxesCollectedVolume?: number;
+  periodUpcomingVolume?: number;
+  totalOutstandingUpcomingVolume?: number;
+  totalOutstandingUpcomingCount?: number;
+  totalOutstandingEligibleVolume?: number;
+  totalOutstandingEligibleCount?: number;
+  totalOutstandingScheduledVolume?: number;
+  totalOutstandingScheduledCount?: number;
 }
 
 export interface AdminPayoutSummaryData {
@@ -2293,10 +2301,12 @@ export interface EarningsCurrencyTotals {
   currency: string;
   monthlyRecognized: number;
   upcomingPayout: number;
+  periodUpcomingPayout?: number;
   ytdGross: number;
   ytdAdjustments: number;
   ytdPlatformFee: number;
   ytdTaxesWithheld: number;
+  ytdTaxesCollected?: number;
   ytdNet: number;
 }
 
@@ -2359,6 +2369,9 @@ export interface EarningsSourceBreakdown {
   cleaningFees: number;
   serviceFees: number;
   other: number;
+  taxesCollected?: number;
+  platformFees?: number;
+  grossTotal?: number;
   total: number;
   bookingsPercentage: number;
   cleaningPercentage: number;
@@ -2666,12 +2679,15 @@ export async function listHostEarningsTransactions(
       lte: new Date(dateRange.end.getTime() - 24 * 60 * 60 * 1000),
     };
   }
-  const candidates = await prisma.booking.findMany({
-    where: candidateWhere,
-    select: earningsBookingSelect,
-    orderBy:
-      input.kind === "upcoming" ? { startDate: "asc" } : { endDate: "desc" },
-  });
+  const [candidates, payoutMethods] = await Promise.all([
+    prisma.booking.findMany({
+      where: candidateWhere,
+      select: earningsBookingSelect,
+      orderBy:
+        input.kind === "upcoming" ? { startDate: "asc" } : { endDate: "desc" },
+    }),
+    getHostPayoutMethods(hostId),
+  ]);
   type TransactionBooking = { id: string } & Record<string, unknown>;
   type TransactionRow = {
     booking: TransactionBooking;
@@ -2680,7 +2696,10 @@ export async function listHostEarningsTransactions(
   const rows: TransactionRow[] = candidates
     .map((booking: TransactionBooking): TransactionRow => ({
       booking,
-      calculation: calculateBookingPayout(booking, { now }),
+      calculation: calculateBookingPayout(booking, {
+        now,
+        hostPayoutMethods: payoutMethods,
+      }),
     }))
     .filter(({ calculation }: TransactionRow) => calculation.hasStoredSnapshot)
     .filter(
@@ -3226,10 +3245,18 @@ export async function getHostEarningsOverview(
   let eligibleSettlementCount = 0;
   let scheduledPendingVolume = 0;
   let scheduledPendingCount = 0;
-  const onHoldVolume = 0;
-  const onHoldCount = 0;
+  let onHoldVolume = 0;
+  let onHoldCount = 0;
   let totalGrossVolume = 0;
   let totalPlatformCommission = 0;
+  let totalTaxesCollectedVolume = 0;
+  let periodUpcomingVolume = 0;
+  let totalOutstandingUpcomingVolume = 0;
+  let totalOutstandingUpcomingCount = 0;
+  let totalOutstandingEligibleVolume = 0;
+  let totalOutstandingEligibleCount = 0;
+  let totalOutstandingScheduledVolume = 0;
+  let totalOutstandingScheduledCount = 0;
 
   const upcomingPayouts: HostEarningsPayoutPreview[] = [];
   const completedPayouts: HostEarningsPayoutPreview[] = [];
@@ -3458,10 +3485,12 @@ export async function getHostEarningsOverview(
       currency,
       monthlyRecognized: 0,
       upcomingPayout: 0,
+      periodUpcomingPayout: 0,
       ytdGross: 0,
       ytdAdjustments: 0,
       ytdPlatformFee: 0,
       ytdTaxesWithheld: 0,
+      ytdTaxesCollected: 0,
       ytdNet: 0,
     };
     totals.set(currency, next);
@@ -3484,8 +3513,12 @@ export async function getHostEarningsOverview(
       (calc.status === "PAID" || calc.status === "ELIGIBLE_SETTLEMENT");
     if (!isRecognized) continue;
     const bucket = getTotals(calc.currency);
+    const storedForYtd = extractStoredHostPayout(b);
+    const bookingTaxes = storedForYtd?.taxesCollectedForHost ?? 0;
     bucket.ytdGross += calc.grossEarnings;
     bucket.ytdPlatformFee += calc.platformFee;
+    bucket.ytdTaxesWithheld += bookingTaxes;
+    bucket.ytdTaxesCollected = (bucket.ytdTaxesCollected ?? 0) + bookingTaxes;
     bucket.ytdNet += calc.netPayout;
 
     // Recognize in active timeframe
@@ -3496,6 +3529,7 @@ export async function getHostEarningsOverview(
       bucket.monthlyRecognized += calc.netPayout;
       totalGrossVolume += calc.grossEarnings;
       totalPlatformCommission += calc.platformFee;
+      totalTaxesCollectedVolume += bookingTaxes;
       if (calc.status === "PAID") {
         totalPaidVolume += calc.netPayout;
         totalPaidCount++;
@@ -3508,8 +3542,8 @@ export async function getHostEarningsOverview(
 
   // Payout activity follows payout dates rather than stay-completion dates:
   // scheduled records use their scheduled payout date and paid records use the
-  // execution date. This keeps the dashboard's global period filter truthful
-  // without affecting financial-recognition calculations above.
+  // execution date. Track both all outstanding payable balances (reconciling
+  // with Dashboard upcoming payouts) and the subset scheduled inside the period.
   const isWithinReportingPayoutPeriod = (value: string | null | undefined) => {
     if (!value) return false;
     const date = new Date(value);
@@ -3525,19 +3559,43 @@ export async function getHostEarningsOverview(
     });
     if (
       !calc.hasStoredSnapshot ||
-      !["SCHEDULED", "ELIGIBLE_SETTLEMENT", "PROCESSING"].includes(calc.status)
+      !["SCHEDULED", "ELIGIBLE_SETTLEMENT", "PROCESSING", "ON_HOLD"].includes(calc.status)
     )
       continue;
     if (reportingCurrency && calc.currency !== reportingCurrency) continue;
     const item = toPayoutPreview(b, calc);
-    if (!isWithinReportingPayoutPeriod(item.scheduledPayoutDate)) continue;
-    upcomingPayouts.push(item);
-    getTotals(calc.currency).upcomingPayout += calc.netPayout;
-    if (calc.status === "SCHEDULED") {
-      scheduledPendingVolume += calc.netPayout;
-      scheduledPendingCount++;
+    if (calc.status === "ON_HOLD") {
+      onHoldVolume += calc.netPayout;
+      onHoldCount++;
+    } else {
+      upcomingPayouts.push(item);
+      const currencyBucket = getTotals(calc.currency);
+      currencyBucket.upcomingPayout += calc.netPayout;
+      totalOutstandingUpcomingVolume += calc.netPayout;
+      totalOutstandingUpcomingCount++;
+      if (calc.status === "ELIGIBLE_SETTLEMENT") {
+        totalOutstandingEligibleVolume += calc.netPayout;
+        totalOutstandingEligibleCount++;
+      } else if (calc.status === "SCHEDULED") {
+        totalOutstandingScheduledVolume += calc.netPayout;
+        totalOutstandingScheduledCount++;
+      }
+      if (isWithinReportingPayoutPeriod(item.scheduledPayoutDate)) {
+        currencyBucket.periodUpcomingPayout =
+          (currencyBucket.periodUpcomingPayout ?? 0) + calc.netPayout;
+        periodUpcomingVolume += calc.netPayout;
+        if (calc.status === "SCHEDULED") {
+          scheduledPendingVolume += calc.netPayout;
+          scheduledPendingCount++;
+        }
+      }
     }
   }
+  upcomingPayouts.sort((left, right) => {
+    const leftDate = new Date(left.scheduledPayoutDate).getTime();
+    const rightDate = new Date(right.scheduledPayoutDate).getTime();
+    return leftDate - rightDate || left.bookingId.localeCompare(right.bookingId);
+  });
 
   for (const b of recentBookings) {
     const calc = calculateBookingPayout(b, {
@@ -3611,7 +3669,8 @@ export async function getHostEarningsOverview(
 
   let srcBookings = 0;
   let srcCleaning = 0;
-  let srcFees = 0;
+  let srcTaxesCollected = 0;
+  let srcPlatformFees = 0;
   let srcOther = 0;
   let lTypeEntire = 0;
   let lTypePrivate = 0;
@@ -3645,7 +3704,7 @@ export async function getHostEarningsOverview(
       periodBookingsCount++;
       periodGuestsCount += (b.guests || 1);
 
-      // Source breakdown (Net Host Revenue breakdown)
+      // Source breakdown (reconciled stay components + taxes collected - service fees)
       const stored = extractStoredHostPayout(b);
       let cleaningPart = 0;
       let otherPart = 0;
@@ -3653,12 +3712,16 @@ export async function getHostEarningsOverview(
       if (stored) {
         cleaningPart = stored.cleaningFee || 0;
         otherPart = (stored.extraGuestFee || 0) + (stored.petFee || 0);
-        roomPart = Math.max(0, calc.netPayout - cleaningPart - otherPart);
+        roomPart =
+          stored.accommodationSubtotal ??
+          Math.max(0, calc.grossEarnings - cleaningPart - otherPart);
+        srcTaxesCollected += stored.taxesCollectedForHost || 0;
       } else {
         cleaningPart = b.cleaningFee || 0;
-        roomPart = Math.max(0, calc.netPayout - cleaningPart);
+        roomPart = Math.max(0, calc.grossEarnings - cleaningPart);
         otherPart = 0;
       }
+      srcPlatformFees += calc.platformFee;
 
       srcBookings += roomPart;
       srcCleaning += cleaningPart;
@@ -3730,9 +3793,12 @@ export async function getHostEarningsOverview(
       ) {
         daily[b.endDate.getUTCDate() - 1].amount += calc.netPayout;
       }
-      if (b.endDate.getUTCFullYear() === selectedYear) {
-        monthly[b.endDate.getUTCMonth()].amount += calc.netPayout;
-      }
+    }
+
+    // Annual monthly statements use every recognized stay in selectedYear,
+    // independent of the selected sub-year reporting period (e.g. December).
+    if (b.endDate.getUTCFullYear() === selectedYear) {
+      monthly[b.endDate.getUTCMonth()].amount += calc.netPayout;
     }
 
     // Comparison interval accumulation
@@ -3775,20 +3841,24 @@ export async function getHostEarningsOverview(
   const primaryTimeframeNet = selectedBucket.monthlyRecognized;
   const deltaInfo = calculateDelta(primaryTimeframeNet, compNetEarnings);
 
-  const srcTotal = srcBookings + srcCleaning + srcOther || primaryTimeframeNet || 1;
-  const bookingsPct = Math.round((srcBookings / srcTotal) * 100);
-  const cleaningPct = Math.round((srcCleaning / srcTotal) * 100);
+  const srcGrossTotal = srcBookings + srcCleaning + srcOther;
+  const srcPctDenominator = srcGrossTotal || primaryTimeframeNet || 1;
+  const bookingsPct = Math.round((srcBookings / srcPctDenominator) * 100);
+  const cleaningPct = Math.round((srcCleaning / srcPctDenominator) * 100);
   const otherPct = Math.max(0, 100 - bookingsPct - cleaningPct);
 
   const sourceBreakdown: EarningsSourceBreakdown = {
     bookings: srcBookings,
     cleaningFees: srcCleaning,
-    serviceFees: 0,
+    serviceFees: srcPlatformFees,
     other: srcOther,
+    taxesCollected: srcTaxesCollected,
+    platformFees: srcPlatformFees,
+    grossTotal: srcGrossTotal,
     total: primaryTimeframeNet,
     bookingsPercentage: bookingsPct,
     cleaningPercentage: cleaningPct,
-    servicePercentage: 0,
+    servicePercentage: srcGrossTotal > 0 ? Math.round((srcPlatformFees / srcGrossTotal) * 100) : 0,
     otherPercentage: otherPct,
   };
 
@@ -3864,6 +3934,14 @@ export async function getHostEarningsOverview(
       totalPlatformCommission,
       pendingDeductionsVolume,
       currency: chartCurrency,
+      totalTaxesCollectedVolume,
+      periodUpcomingVolume,
+      totalOutstandingUpcomingVolume,
+      totalOutstandingUpcomingCount,
+      totalOutstandingEligibleVolume,
+      totalOutstandingEligibleCount,
+      totalOutstandingScheduledVolume,
+      totalOutstandingScheduledCount,
     },
     payoutMethods,
     upcomingPayouts: query.includeAllPayouts

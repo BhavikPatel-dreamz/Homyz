@@ -46,10 +46,10 @@ export function InsightsSuperhostTab({ data }: Props) {
     <div className="space-y-8 sm:space-y-10">
       {/* ── Section A: Superhost Status Banner ── */}
       <section
-        className={`relative overflow-hidden rounded-3xl border p-5 sm:p-8 shadow-[0_2px_4px_0px_#00000040] transition-all duration-300 ${
+        className={`rounded-3xl border p-5 sm:p-7 transition-all duration-300 ${
           officialStatus
-            ? "border-[#FCDF9C] bg-gradient-to-br from-[#FEF9EE] via-[#FFFDF7] to-white"
-            : "border-white bg-[#F3F4F5]"
+            ? "border-[#FCDF9C] bg-[#FEF9EE]"
+            : "border-zinc-200/80 bg-white"
         }`}
         aria-labelledby="superhost-status-heading"
       >
@@ -284,7 +284,7 @@ export function InsightsSuperhostTab({ data }: Props) {
       </section>
 
       {/* ── Section C: Superhost Benefits ── */}
-      <section className="rounded-3xl border border-white bg-[#F3F4F5] p-5 sm:p-8 shadow-[0_2px_4px_0px_#00000040]">
+      <section className="rounded-3xl border border-zinc-200/80 bg-white p-5 sm:p-7">
         <div className="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between border-b border-black/5 pb-4">
           <div>
             <p className="text-xs sm:text-sm font-normal text-[#727272]">{t("host_insights_sh_perks_eyebrow", "Perks & recognition")}</p>

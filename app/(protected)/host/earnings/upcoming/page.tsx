@@ -4,6 +4,7 @@ import { HostHeader } from "@/components/host/host-header";
 import { Container } from "@/components/ui";
 import { requirePageRole } from "@/lib/permissions/page-guards";
 import { payoutService } from "@/services/payout.service";
+import { HOST_REPORTING_CONTAINER_CLASS, HOST_REPORTING_MAIN_CLASS, HOST_REPORTING_PAGE_SHELL_CLASS } from "@/components/host/dashboard/host-reporting-layout";
 import { HostTransactionsClient } from "../host-transactions-client";
 
 export const dynamic = "force-dynamic";
@@ -73,10 +74,10 @@ export default async function UpcomingTransactionsPage({
     },
   );
   return (
-    <div className="flex min-h-screen flex-col bg-white pb-[calc(110px+env(safe-area-inset-bottom))] sm:pb-0">
+    <div className={HOST_REPORTING_PAGE_SHELL_CLASS}>
       <HostHeader />
-      <main className="flex-1 py-8 sm:py-10">
-        <Container className="px-4 sm:px-6">
+      <main className={HOST_REPORTING_MAIN_CLASS}>
+        <Container className={HOST_REPORTING_CONTAINER_CLASS}>
           <HostTransactionsClient
             kind="upcoming"
             initialData={initialData}

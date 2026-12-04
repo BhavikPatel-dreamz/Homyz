@@ -123,6 +123,9 @@ export interface HostEarningsAnalyticsData {
     averageRealizedNightlyRateCents: number | null;
     coverPhotoUrl?: string | null;
     location?: string | null;
+    listingStatus?: string | null;
+    published?: boolean;
+    isPaused?: boolean;
   }>;
   propertyPagination: { page: number; pageSize: number; total: number; totalPages: number };
   propertySummary: {
@@ -383,6 +386,9 @@ export const hostEarningsAnalyticsService = {
         averageRealizedNightlyRateCents: moneyPer(totals.accommodation, listingInventory.bookedNights),
         coverPhotoUrl: listing.photos?.[0] || null,
         location,
+        listingStatus: listing.status || (listing.published ? "PUBLISHED" : "DRAFT"),
+        published: listing.published,
+        isPaused: listing.isPaused,
       };
     });
 
@@ -505,14 +511,81 @@ export const hostEarningsAnalyticsService = {
         estimatedOperatingProfitCents: estimatedProfit,
         profitMarginPercentage: estimatedProfit !== null && current.net > 0 ? Math.round((estimatedProfit / current.net) * 1000) / 10 : null,
       },
-      trend: Array.from(trendMap.entries()).map(([dateKey, point]) => ({
-        dateKey,
-        label: new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" }).format(new Date(`${dateKey}T00:00:00.000Z`)),
-        accommodationRevenueCents: point.accommodation,
-        netHostEarningsCents: point.net,
-        hostServiceFeesCents: point.fees,
-        qualifyingBookingsCount: point.bookings,
-      })),
+      trend: (() => {
+        const totalWindowDays = differenceInBookingNights(
+          parseBookingDate(startKey),
+          parseBookingDate(endKeyEx),
+        );
+        if (totalWindowDays > 90) {
+          const monthlyMap = new Map<
+            string,
+            { accommodation: number; net: number; fees: number; bookings: number }
+          >();
+          for (
+            let cursor = parseBookingDate(startKey);
+            bookingDateKey(cursor) < endKeyEx;
+            cursor.setUTCDate(cursor.getUTCDate() + 1)
+          ) {
+            const dayKey = bookingDateKey(cursor);
+            const monthKey = dayKey.slice(0, 7);
+            const bucket = monthlyMap.get(monthKey) ?? {
+              accommodation: 0,
+              net: 0,
+              fees: 0,
+              bookings: 0,
+            };
+            const dayPoint = trendMap.get(dayKey);
+            if (dayPoint) {
+              bucket.accommodation += dayPoint.accommodation;
+              bucket.net += dayPoint.net;
+              bucket.fees += dayPoint.fees;
+              bucket.bookings += dayPoint.bookings;
+            }
+            monthlyMap.set(monthKey, bucket);
+          }
+          return Array.from(monthlyMap.entries()).map(([monthKey, bucket]) => ({
+            dateKey: `${monthKey}-01`,
+            label: new Intl.DateTimeFormat("en-US", {
+              month: "short",
+              year: "2-digit",
+              timeZone: "UTC",
+            }).format(new Date(`${monthKey}-01T00:00:00.000Z`)),
+            accommodationRevenueCents: bucket.accommodation,
+            netHostEarningsCents: bucket.net,
+            hostServiceFeesCents: bucket.fees,
+            qualifyingBookingsCount: bucket.bookings,
+          }));
+        }
+        const dailySeries: Array<{
+          dateKey: string;
+          label: string;
+          accommodationRevenueCents: number;
+          netHostEarningsCents: number;
+          hostServiceFeesCents: number;
+          qualifyingBookingsCount: number;
+        }> = [];
+        for (
+          let cursor = parseBookingDate(startKey);
+          bookingDateKey(cursor) < endKeyEx;
+          cursor.setUTCDate(cursor.getUTCDate() + 1)
+        ) {
+          const dateKey = bookingDateKey(cursor);
+          const point = trendMap.get(dateKey);
+          dailySeries.push({
+            dateKey,
+            label: new Intl.DateTimeFormat("en-US", {
+              month: "short",
+              day: "numeric",
+              timeZone: "UTC",
+            }).format(new Date(`${dateKey}T00:00:00.000Z`)),
+            accommodationRevenueCents: point?.accommodation ?? 0,
+            netHostEarningsCents: point?.net ?? 0,
+            hostServiceFeesCents: point?.fees ?? 0,
+            qualifyingBookingsCount: point?.bookings ?? 0,
+          });
+        }
+        return dailySeries;
+      })(),
       payoutBreakdown: {
         accommodationCents: current.accommodation,
         cleaningFeesCents: current.cleaningFees,

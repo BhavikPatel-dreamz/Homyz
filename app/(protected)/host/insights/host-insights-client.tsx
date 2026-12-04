@@ -13,12 +13,14 @@ import { InsightsStatsTab } from "@/components/host/insights/insights-stats-tab"
 import { InsightsOpportunitiesTab } from "@/components/host/insights/insights-opportunities-tab";
 import { InsightsSuperhostTab } from "@/components/host/insights/insights-superhost-tab";
 import { ReportingErrorState } from "@/components/host/reporting/reporting-ui";
+import { HostReportingNav } from "@/components/host/reporting/host-reporting-nav";
 import {
   InsightsOpportunitiesSkeleton,
   InsightsReviewsSkeleton,
   InsightsStatsSkeleton,
   InsightsSuperhostSkeleton,
 } from "@/components/host/insights/insights-page-skeleton";
+import { formatReportingDate } from "@/lib/dashboard/formatters";
 
 interface HostInsightsClientProps {
   initialData: HostInsightsData;
@@ -39,13 +41,39 @@ export function HostInsightsClient({ initialData }: HostInsightsClientProps) {
 
   const query = useMemo(() => new URLSearchParams(searchParams.toString()), [searchParams]);
   const requestedTab = searchParams.get("tab");
+  const requestedPeriod = searchParams.get("period") as DateRangePreset | null;
+  const hasCustomRange =
+    requestedPeriod === "custom" &&
+    Boolean(searchParams.get("startDate")) &&
+    Boolean(searchParams.get("endDate"));
+  // The URL is the applied reporting-filter state. Server data is only the
+  // fallback while a page is first rendered without explicit query params.
+  const appliedPeriod: DateRangePreset = hasCustomRange
+    ? "custom"
+    : requestedPeriod && requestedPeriod !== "custom"
+      ? requestedPeriod
+      : data.reportingPeriod.preset;
+  const appliedStartDate = hasCustomRange
+    ? searchParams.get("startDate")!
+    : data.reportingPeriod.startDateKey;
+  const appliedEndDate = hasCustomRange
+    ? searchParams.get("endDate")!
+    : data.reportingPeriod.endDateKey;
+  const appliedPeriodLabel = hasCustomRange
+    ? `${formatReportingDate(appliedStartDate)} – ${formatReportingDate(appliedEndDate)}`
+    : data.reportingPeriod.label;
   const activeTab: InsightsTab = requestedTab === "reviews" || requestedTab === "stats" || requestedTab === "opportunities" || requestedTab === "superhost"
     ? requestedTab
     : data.activeTab || "reviews";
 
   const updateFilters = useCallback((changes: Record<string, string | null>) => {
     setError(null);
-    const next = new URLSearchParams(query);
+    // Read the browser location at the moment of interaction. A pending
+    // currency or tab transition must not overwrite a just-applied custom
+    // range with an older `useSearchParams()` snapshot.
+    const next = new URLSearchParams(
+      typeof window === "undefined" ? query : window.location.search,
+    );
     Object.entries(changes).forEach(([key, value]) => {
       if (value) next.set(key, value);
       else next.delete(key);
@@ -65,17 +93,6 @@ export function HostInsightsClient({ initialData }: HostInsightsClientProps) {
   };
 
   const handlePeriodChange = (period: DateRangePreset) => {
-    if (period === "custom") {
-      // A custom period is always explicit and valid. Starting from the currently
-      // visible range avoids a transient, silently-defaulted custom request while
-      // still giving the host editable date controls.
-      updateFilters({
-        period,
-        startDate: data.reportingPeriod.startDateKey,
-        endDate: data.reportingPeriod.endDateKey,
-      });
-      return;
-    }
     updateFilters({ period, startDate: null, endDate: null });
   };
 
@@ -97,18 +114,27 @@ export function HostInsightsClient({ initialData }: HostInsightsClientProps) {
 
   return (
     <div className="space-y-6 sm:space-y-7">
+      <HostReportingNav
+        activeSection="insights"
+        listingId={data.selectedListingId}
+        period={appliedPeriod}
+        startDate={appliedStartDate}
+        endDate={appliedEndDate}
+        currency={query.get("currency") || globalDisplayCurrency}
+      />
+
       {/* Header with Title and Filters */}
       <InsightsHeader
         activeTab={activeTab}
         listings={data.listings}
         selectedListingId={data.selectedListingId}
         onListingChange={handleListingChange}
-        selectedPeriod={data.reportingPeriod.preset}
+        selectedPeriod={appliedPeriod}
         onPeriodChange={handlePeriodChange}
-        startDate={query.get("startDate") || undefined}
-        endDate={query.get("endDate") || undefined}
+        startDate={appliedStartDate}
+        endDate={appliedEndDate}
         onCustomDateChange={handleCustomDateChange}
-        periodLabel={data.reportingPeriod.label}
+        periodLabel={appliedPeriodLabel}
       />
 
       {/* 4-Tab Navigation */}
@@ -128,11 +154,12 @@ export function HostInsightsClient({ initialData }: HostInsightsClientProps) {
         {activeTab === "reviews" && (
           <InsightsReviewsTab
             data={data.reviews}
-            periodLabel={data.reportingPeriod.label}
+            periodLabel={appliedPeriodLabel}
             selectedListingId={data.selectedListingId}
             selectedPeriod={data.reportingPeriod.preset}
             startDate={query.get("startDate") || undefined}
             endDate={query.get("endDate") || undefined}
+            onShowAllReviews={() => updateFilters({ period: "last_12_months", startDate: null, endDate: null })}
           />
         )}
 
@@ -140,7 +167,7 @@ export function HostInsightsClient({ initialData }: HostInsightsClientProps) {
           <InsightsStatsTab
             data={data.stats}
             entitlements={data.entitlements}
-            periodLabel={data.reportingPeriod.label}
+            periodLabel={appliedPeriodLabel}
             reviews={data.reviews}
             opportunities={data.opportunities}
           />

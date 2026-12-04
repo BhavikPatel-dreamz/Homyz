@@ -13,7 +13,8 @@ import {
 } from "@/components/host/reporting/period-comparison-modal";
 import type { TimeframeGranularity } from "@/lib/dashboard/reporting-filter";
 import type { HostEarningsAnalyticsData } from "@/services/host-earnings-analytics.service";
-import { ReportingNavigationArrow, withoutNavigationArrow } from "@/components/host/reporting/reporting-ui";
+import { ReportingBreadcrumbs, ReportingNavigationArrow, withoutNavigationArrow } from "@/components/host/reporting/reporting-ui";
+import { HostReportingNav } from "@/components/host/reporting/host-reporting-nav";
 import {
   AnalyticsPageHeader,
   FinancialKPICard,
@@ -288,6 +289,19 @@ export function HostEarningsAnalyticsClient({
 
   return (
     <div className="w-full min-w-0 space-y-6 sm:space-y-8" aria-busy={loading}>
+      <HostReportingNav
+        activeSection="analytics"
+        listingId={data.selectedListingId}
+        startDate={data.reportingPeriod.startDateKey}
+        endDate={data.reportingPeriod.endDateKey}
+        currency={currency}
+      />
+      <ReportingBreadcrumbs
+        items={[
+          { label: t("host_nav_earnings", "Earnings"), href: "/host/earnings" },
+          { label: t("host_analytics_header_title", "Advanced Earnings Analytics") },
+        ]}
+      />
       {/* ── 1. Page Header & Global Filters ── */}
       <AnalyticsPageHeader
         eyebrow={t("host_analytics_eyebrow", "DASHBOARD PLUS")}
@@ -471,36 +485,27 @@ export function HostEarningsAnalyticsClient({
       {/* ── 5. SECTION 4: Two Performance Cards (RevPAN & Occupancy) ── */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
         {/* Card 4A: Revenue per available night */}
-        <div className="relative flex min-w-0 flex-col justify-between overflow-hidden rounded-3xl bg-zinc-950 p-4 text-white shadow-xs sm:p-7">
-          {/* Subtle villa background on right */}
-          <div
-            className="absolute right-0 top-0 bottom-0 w-2/5 opacity-15 pointer-events-none bg-cover bg-center"
-            style={{
-              backgroundImage:
-                "radial-gradient(circle at right, rgba(245,208,97,0.3) 0%, transparent 70%)",
-            }}
-          />
-
-          <div className="relative z-10">
+        <div className="flex min-w-0 flex-col justify-between rounded-3xl border border-zinc-200/80 bg-white p-5 text-[#1F1F1F] sm:p-7">
+          <div>
             <div className="flex items-center gap-2">
-              <div className="flex size-7 items-center justify-center rounded-lg bg-zinc-800 text-amber-400">
+              <div className="flex size-7 items-center justify-center rounded-lg bg-[#FEF9EE] text-amber-800 border border-[#FCDF9C]">
                 <svg className="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
                   <path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" />
                 </svg>
               </div>
-              <p className="text-xs font-medium text-zinc-300">
+              <p className="text-xs font-medium text-zinc-700">
                 {t("host_analytics_revpan_card_title", "Revenue per available night")}
               </p>
             </div>
-            <p className="mt-1 text-[11px] font-normal text-zinc-400">
+            <p className="mt-1 text-xs font-normal text-zinc-500">
               {t("host_analytics_revpan_card_formula", "Eligible accommodation revenue ÷ bookable inventory nights")}
             </p>
 
             <div className="mt-5 flex flex-wrap items-baseline gap-x-3 gap-y-2">
-              <span className="text-[11px] font-medium uppercase tracking-wider text-amber-400">
+              <span className="rounded-full bg-[#FCDF9C] px-2.5 py-0.5 text-xs font-medium text-[#1F1F1F]">
                 {t("host_analytics_revpan_kpi_current", "Current RevPAN")}
               </span>
-              <span className="text-3xl sm:text-4xl font-medium tracking-tight text-white">
+              <span className="text-3xl sm:text-4xl font-medium tracking-tight text-[#1F1F1F]">
                 {fmt(data.revpan.valueCents, currency)}
               </span>
               <PercentageChangeBadge
@@ -509,7 +514,7 @@ export function HostEarningsAnalyticsClient({
               />
             </div>
 
-            <p className="mt-2 text-xs text-zinc-400 font-normal">
+            <p className="mt-2 text-xs text-zinc-600 font-normal">
               {t(
                 "host_analytics_revpan_nights_summary",
                 {
@@ -522,8 +527,8 @@ export function HostEarningsAnalyticsClient({
             </p>
           </div>
 
-          <div className="relative z-10 mt-6 flex flex-col gap-3 border-t border-zinc-800/80 pt-4 sm:flex-row sm:items-center sm:justify-between">
-            <span className="text-xs text-zinc-400">
+          <div className="mt-6 flex flex-col gap-3 border-t border-zinc-100 pt-4 sm:flex-row sm:items-center sm:justify-between">
+            <span className="text-xs text-zinc-500">
               {t(
                 "host_analytics_prev_revpan",
                 { value: fmt(data.revpan.previousValueCents, currency) },
@@ -532,7 +537,7 @@ export function HostEarningsAnalyticsClient({
             </span>
             <Link
               href={`/host/earnings/analytics/revpan?${params.toString()}`}
-              className="inline-flex items-center gap-1 rounded-full bg-zinc-800 hover:bg-zinc-700 px-4 py-2 text-xs font-medium text-amber-300 transition cursor-pointer"
+              className="inline-flex items-center gap-1 rounded-full bg-[#1F1F1F] hover:bg-zinc-800 px-4 py-2 text-xs font-medium text-white transition cursor-pointer"
             >
               <span>{t("host_analytics_view_revpan", "View RevPAN details")}</span>
               <ReportingNavigationArrow />
@@ -644,7 +649,7 @@ export function HostEarningsAnalyticsClient({
               <button
                 type="button"
                 onClick={() => setIsAddExpenseOpen(true)}
-                className="rounded-full bg-zinc-950 px-3.5 py-1.5 text-xs font-medium text-white hover:bg-black transition cursor-pointer shrink-0"
+                className="rounded-full bg-[#1F1F1F] px-3.5 py-1.5 text-xs font-medium text-white hover:bg-zinc-800 transition cursor-pointer shrink-0"
               >
                 {t("host_analytics_add_expense_btn", "+ Add expense")}
               </button>

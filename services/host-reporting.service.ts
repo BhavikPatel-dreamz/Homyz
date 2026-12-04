@@ -651,7 +651,9 @@ export const hostReportingService = {
         count: 0,
       };
       pEntry.gross += calc.grossEarnings;
-      pEntry.deductions += calc.platformFee + bTaxes;
+      // Host-collected tax is added to payouts for host remittance, so
+      // property deductions track platform commission only.
+      pEntry.deductions += calc.platformFee;
       pEntry.net += calc.netPayout;
       pEntry.count++;
       propertyMap.set(b.listingId, pEntry);
@@ -834,7 +836,6 @@ export const hostReportingService = {
       if (selectedCurrency && calc.currency !== selectedCurrency) continue;
 
       const stored = extractStoredHostPayout(b);
-      const bTaxes = stored?.taxesCollectedForHost ?? 0;
 
       if (stored) {
         accommodation += stored.accommodationSubtotal;
@@ -852,7 +853,7 @@ export const hostReportingService = {
         count: 0,
       };
       pEntry.gross += calc.grossEarnings;
-      pEntry.deductions += calc.platformFee + bTaxes;
+      pEntry.deductions += calc.platformFee;
       pEntry.net += calc.netPayout;
       pEntry.count++;
       propertyMap.set(b.listingId, pEntry);

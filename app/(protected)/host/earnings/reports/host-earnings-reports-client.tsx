@@ -7,7 +7,8 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useLanguage } from "@/lib/i18n/language-context";
 import type { HostEarningsReportsLandingData } from "@/services/host-reporting.service";
 import { GenerateReportModal } from "@/components/host/earnings/generate-report-modal";
-import { ReportingNavigationArrow, withoutNavigationArrow } from "@/components/host/reporting/reporting-ui";
+import { ReportingBreadcrumbs, ReportingNavigationArrow, withoutNavigationArrow } from "@/components/host/reporting/reporting-ui";
+import { HostReportingNav } from "@/components/host/reporting/host-reporting-nav";
 
 interface HostEarningsReportsClientProps {
   initialData: HostEarningsReportsLandingData;
@@ -140,16 +141,27 @@ export function HostEarningsReportsClient({
   const displayMonths = [...monthlyReports].reverse();
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-6">
+      <HostReportingNav
+        activeSection="reports"
+        listingId={data?.selectedListingId}
+        currency={currency}
+      />
+      <ReportingBreadcrumbs
+        items={[
+          { label: t("host_nav_earnings", "Earnings"), href: "/host/earnings" },
+          { label: t("host_report_page_title", "Earnings reports") },
+        ]}
+      />
       {/* Header */}
-      <header className="border-b border-zinc-200 pb-6">
+      <header className="rounded-3xl border border-zinc-200/80 bg-[#fbfbfa] px-6 py-6">
         <div className="flex items-center gap-3">
           <BackButton
             href="/host/earnings"
             aria-label={t("host_report_back_earnings_aria", "Back to Earnings")}
           />
           <div>
-            <p className="text-xs font-medium uppercase tracking-wider text-[#727272]">
+            <p className="text-xs font-medium text-[#727272]">
               {t("host_report_eyebrow", "Host Finances")}
             </p>
             <h1 className="text-2xl font-medium tracking-tight text-[#1f1f1f] sm:text-3xl">
@@ -242,7 +254,7 @@ export function HostEarningsReportsClient({
             <button
               type="button"
               onClick={() => setShowGenerateModal(true)}
-              className="rounded-full bg-zinc-950 px-4 py-2 text-sm font-medium text-white shadow-xs transition-colors hover:bg-zinc-800"
+              className="rounded-full bg-[#1F1F1F] px-4 py-2 text-sm font-medium text-white shadow-xs transition-colors hover:bg-zinc-800 cursor-pointer"
             >
               {t("host_report_generate_btn", "Generate report")}
             </button>

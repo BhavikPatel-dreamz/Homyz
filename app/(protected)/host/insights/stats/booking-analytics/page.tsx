@@ -9,7 +9,7 @@ import { forbidden } from "next/navigation";
 import type { DateRangePreset } from "@/lib/dashboard/reporting-filter";
 import { hostBookingAnalyticsService } from "@/services/host-booking-analytics.service";
 import { HostBookingAnalyticsClient } from "./host-booking-analytics-client";
-import { HOST_REPORTING_CONTAINER_CLASS, HOST_REPORTING_MAIN_CLASS } from "@/components/host/dashboard/host-reporting-layout";
+import { HOST_REPORTING_CONTAINER_CLASS, HOST_REPORTING_MAIN_CLASS, HOST_REPORTING_PAGE_SHELL_CLASS } from "@/components/host/dashboard/host-reporting-layout";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -30,5 +30,5 @@ export default async function BookingAnalyticsPage({ searchParams }: { searchPar
     propertySearch: single(params.propertySearch),
     propertySort: single(params.propertySort) as "bookings" | "occupancy" | "rate" | "revenue" | "cancellation" | undefined,
   });
-  return <div className="flex min-h-screen flex-col bg-white pb-[calc(110px+env(safe-area-inset-bottom))] font-sans text-zinc-900 sm:pb-0"><HostHeader /><main className={HOST_REPORTING_MAIN_CLASS}><Container className={HOST_REPORTING_CONTAINER_CLASS}><HostBookingAnalyticsClient initialData={data} /></Container></main></div>;
+  return <div className={HOST_REPORTING_PAGE_SHELL_CLASS}><HostHeader /><main className={HOST_REPORTING_MAIN_CLASS}><Container className={HOST_REPORTING_CONTAINER_CLASS}><HostBookingAnalyticsClient initialData={data} /></Container></main></div>;
 }

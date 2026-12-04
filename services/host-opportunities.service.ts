@@ -19,6 +19,9 @@ export interface HostOpportunityItem {
   evidenceFingerprint: string;
   listingId: string;
   listingTitle: string;
+  listingStatus?: string;
+  isPublished?: boolean;
+  listingPhoto?: string | null;
   category: OpportunityCategory;
   priority: OpportunityPriority;
   title: string;
@@ -86,16 +89,17 @@ export const hostOpportunitiesService = {
 
     for (const listing of scopedListings) {
       const detectedAt = listing.updatedAt.toISOString();
-      const add = (input: Omit<HostOpportunityItem, "id" | "deduplicationKey" | "listingId" | "listingTitle" | "detectedAt" | "status"> & { ruleKey: string; evidenceFingerprint: string }) => {
+      const isPublished = listing.published && listing.status === "ACTIVE";
+      const listingPhoto = Array.isArray(listing.photos) && listing.photos[0] ? String(listing.photos[0]) : null;
+      const add = (input: Omit<HostOpportunityItem, "id" | "deduplicationKey" | "listingId" | "listingTitle" | "listingStatus" | "isPublished" | "listingPhoto" | "detectedAt" | "status"> & { ruleKey: string; evidenceFingerprint: string }) => {
         const deduplicationKey = `${listing.id}:${input.ruleKey}`;
-        evaluated.push({ ...input, id: deduplicationKey, deduplicationKey, listingId: listing.id, listingTitle: listing.title, detectedAt, status: "ACTIVE" });
+        evaluated.push({ ...input, id: deduplicationKey, deduplicationKey, listingId: listing.id, listingTitle: listing.title, listingStatus: listing.status, isPublished, listingPhoto, detectedAt, status: "ACTIVE" });
       };
       if (listing.photos.length === 0) add({ ruleKey: "listing.photos.missing", evidenceFingerprint: fingerprint("photos", 0), category: "LISTING_QUALITY", priority: "CRITICAL", title: "Upload listing photos", description: "This listing has no published photos.", evidence: "0 published photos; at least 5 are required for a complete gallery.", actionLabel: "Manage photos", actionHref: `/host/listings/${listing.id}/photos`, dismissible: false });
       else if (listing.photos.length < 5) add({ ruleKey: "listing.photos.insufficient", evidenceFingerprint: fingerprint("photos", listing.photos.length), category: "LISTING_QUALITY", priority: "HIGH", title: "Complete your photo gallery", description: "Add relevant, accurate photos so guests can review the space before booking.", evidence: `${listing.photos.length} published photo${listing.photos.length === 1 ? "" : "s"}; the listing gallery target is 5 or more.`, actionLabel: "Manage photos", actionHref: `/host/listings/${listing.id}/photos`, dismissible: true });
       if (!listing.description.trim()) add({ ruleKey: "listing.description.missing", evidenceFingerprint: fingerprint("description", false), category: "LISTING_QUALITY", priority: "HIGH", title: "Add a property description", description: "Guests need an accurate description of the space before they book.", evidence: "No property description is currently saved.", actionLabel: "Complete details", actionHref: `/host/listings/${listing.id}/description`, dismissible: false });
       if (!listing.address?.trim() || !listing.city?.trim() || !listing.country?.trim()) add({ ruleKey: "listing.location.incomplete", evidenceFingerprint: fingerprint("location", listing.address?.trim(), listing.city?.trim(), listing.country?.trim()), category: "LISTING_QUALITY", priority: "HIGH", title: "Complete your listing location", description: "Finish the location details required to describe where guests will stay.", evidence: "Address, city, or country is missing from the listing record.", actionLabel: "Complete location", actionHref: `/host/listings/${listing.id}/location`, dismissible: false });
       if (!listing.amenities.length) add({ ruleKey: "listing.amenities.empty", evidenceFingerprint: fingerprint("amenities", 0), category: "LISTING_QUALITY", priority: "MEDIUM", title: "List confirmed amenities", description: "Add only amenities that guests can actually use at this property.", evidence: "No amenities are currently published.", actionLabel: "Manage amenities", actionHref: `/host/listings/${listing.id}/amenities`, dismissible: true });
-      const isPublished = listing.published && listing.status === "ACTIVE";
       if (isPublished && (listing.weekdayBasePrice ?? listing.price) <= 0) add({ ruleKey: "listing.pricing.missing", evidenceFingerprint: fingerprint("price", listing.weekdayBasePrice ?? listing.price), category: "PRICING_AVAILABILITY", priority: "HIGH", title: "Set a nightly price", description: "This active listing does not have a positive base nightly price.", evidence: "The saved base nightly price is 0 or unavailable.", actionLabel: "Review pricing", actionHref: `/host/listings/${listing.id}/pricing`, dismissible: false });
       if (isPublished && !listing.checkInInstructions?.trim()) add({ ruleKey: "listing.checkin.instructions_missing", evidenceFingerprint: fingerprint("checkin", false), category: "REVIEWS_GUEST_EXPERIENCE", priority: "MEDIUM", title: "Add check-in instructions", description: "Provide accurate arrival instructions for confirmed guests.", evidence: "No saved check-in instructions were found for this active listing.", actionLabel: "Add check-in guide", actionHref: `/host/listings/${listing.id}/check-in-out`, dismissible: true });
     }
@@ -111,6 +115,7 @@ export const hostOpportunitiesService = {
 
     const lifecycle = await prisma.hostOpportunity.findMany({ where: { hostId: actor.id, ...(scopedListings.length ? { listingId: { in: scopedListings.map((listing) => listing.id) } } : { listingId: "__none__" }) }, orderBy: { updatedAt: "desc" } });
     const lifecycleByKey = new Map(lifecycle.map((record) => [record.deduplicationKey, record]));
+    const evaluatedKeys = new Set(evaluated.map((item) => item.deduplicationKey));
     const now = new Date();
     const activeItems = evaluated.filter((item) => {
       const record = lifecycleByKey.get(item.deduplicationKey);
@@ -121,13 +126,16 @@ export const hostOpportunitiesService = {
     for (const item of activeItems) { countsByCategory.ALL += 1; countsByCategory[item.category] += 1; }
     const requestedStatus = options.status ?? "ACTIVE";
     const topPriorities = stableSort(activeItems, "PRIORITY").slice(0, 4);
-    // On the default screen featured items intentionally live only in the Top
-    // priority section. Filters remain exhaustive so a host can still locate
-    // any active record by category, priority, listing, or sort.
-    const defaultActiveQueue = (!options.category || options.category === "ALL") && !options.priority && (options.sort ?? "PRIORITY") === "PRIORITY";
+    const resolvedLifecycleItems = lifecycle
+      .filter((record) => record.status === "RESOLVED" || !evaluatedKeys.has(record.deduplicationKey))
+      .map((record) => snapshotItem(record.evidenceSnapshot))
+      .filter((item): item is HostOpportunityItem => Boolean(item))
+      .map((item) => ({ ...item, status: "RESOLVED" as OpportunityStatus, snoozedUntil: null }));
     let filtered: HostOpportunityItem[] = requestedStatus === "ACTIVE"
-      ? (defaultActiveQueue ? activeItems.filter((item) => !topPriorities.some((top) => top.id === item.id)) : activeItems)
-      : lifecycle.filter((record) => record.status === requestedStatus).map((record) => snapshotItem(record.evidenceSnapshot)).filter((item): item is HostOpportunityItem => Boolean(item)).map((item) => ({ ...item, status: requestedStatus, snoozedUntil: lifecycleByKey.get(item.deduplicationKey)?.snoozedUntil?.toISOString() ?? null }));
+      ? activeItems
+      : requestedStatus === "RESOLVED"
+        ? resolvedLifecycleItems
+        : lifecycle.filter((record) => record.status === requestedStatus && evaluatedKeys.has(record.deduplicationKey)).map((record) => snapshotItem(record.evidenceSnapshot)).filter((item): item is HostOpportunityItem => Boolean(item)).map((item) => ({ ...item, status: requestedStatus, snoozedUntil: lifecycleByKey.get(item.deduplicationKey)?.snoozedUntil?.toISOString() ?? null }));
     if (options.category && options.category !== "ALL") filtered = filtered.filter((item) => item.category === options.category);
     if (options.priority) filtered = filtered.filter((item) => item.priority === options.priority);
     const sorted = stableSort(filtered, options.sort ?? "PRIORITY");
@@ -138,7 +146,7 @@ export const hostOpportunitiesService = {
     return {
       selectedListingId: options.listingId ?? null,
       listings: listings.map((listing) => ({ id: listing.id, title: listing.title })),
-      summary: { activeCount: activeItems.length, highPriorityCount: activeItems.filter((item) => item.priority === "CRITICAL" || item.priority === "HIGH").length, listingsNeedingAttentionCount: new Set(activeItems.map((item) => item.listingId)).size, resolvedCount: lifecycle.filter((record) => record.status === "RESOLVED").length },
+      summary: { activeCount: activeItems.length, highPriorityCount: activeItems.filter((item) => item.priority === "CRITICAL" || item.priority === "HIGH").length, listingsNeedingAttentionCount: new Set(activeItems.map((item) => item.listingId)).size, resolvedCount: resolvedLifecycleItems.length },
       topPriorities,
       opportunities: { items: sorted.slice((page - 1) * pageSize, page * pageSize), totalCount, page, pageSize, totalPages, countsByCategory },
     };

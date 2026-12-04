@@ -13,6 +13,7 @@ import { RevpanAnalyticsClient } from "@/components/host/analytics/revpan-analyt
 import {
   HOST_REPORTING_CONTAINER_CLASS,
   HOST_REPORTING_MAIN_CLASS,
+  HOST_REPORTING_PAGE_SHELL_CLASS,
 } from "@/components/host/dashboard/host-reporting-layout";
 
 export const dynamic = "force-dynamic";
@@ -69,7 +70,7 @@ export default async function RevpanDetailPage({
   }`;
 
   return (
-    <div className="flex min-h-screen flex-col bg-white pb-[calc(110px+env(safe-area-inset-bottom))] font-sans text-zinc-900 sm:pb-0">
+    <div className={HOST_REPORTING_PAGE_SHELL_CLASS}>
       <HostHeader />
       <main className={HOST_REPORTING_MAIN_CLASS}>
         <Container className={HOST_REPORTING_CONTAINER_CLASS}>

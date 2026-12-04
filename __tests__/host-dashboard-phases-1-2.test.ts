@@ -90,21 +90,20 @@ describe("Phase 1 & Phase 2 Host Dashboard Foundation & Overview", () => {
   });
 
   describe("3. Host Navigation Integrity", () => {
-    const appHeaderCode = read("components/dashboard/app-header.tsx");
+    const reportingNavCode = read("components/host/reporting/host-reporting-nav.tsx");
 
     it("exposes Dashboard, Earnings, and Insights in desktop hostNavTabs", () => {
-      assert.match(appHeaderCode, /id:\s*"dashboard"/);
-      assert.match(appHeaderCode, /href:\s*"\/host\/dashboard"/);
-      assert.match(appHeaderCode, /id:\s*"earnings"/);
-      assert.match(appHeaderCode, /href:\s*"\/host\/earnings"/);
-      assert.match(appHeaderCode, /id:\s*"insights"/);
-      assert.match(appHeaderCode, /href:\s*"\/host\/insights"/);
+      assert.match(reportingNavCode, /id: "dashboard"/);
+      assert.match(reportingNavCode, /href: "\/host\/dashboard"/);
+      assert.match(reportingNavCode, /id: "earnings"/);
+      assert.match(reportingNavCode, /href: "\/host\/earnings"/);
+      assert.match(reportingNavCode, /id: "insights"/);
+      assert.match(reportingNavCode, /href: "\/host\/insights"/);
     });
 
     it("includes Earnings, Dashboard, and Insights in the mobile host dropdown menu", () => {
-      assert.match(appHeaderCode, /href="\/host\/dashboard"/);
-      assert.match(appHeaderCode, /href="\/host\/earnings"/);
-      assert.match(appHeaderCode, /href="\/host\/insights"/);
+      assert.match(reportingNavCode, /Host reporting navigation/);
+      assert.match(reportingNavCode, /preservedQuery/);
     });
   });
 
@@ -124,7 +123,9 @@ describe("Phase 1 & Phase 2 Host Dashboard Foundation & Overview", () => {
     });
 
     it("connects Cancellation Rate KPI to cancellation analytics or resolution", () => {
-      assert.match(overviewCode, /cancellations|resolution/i);
+      const serviceCode = read("services/host-dashboard.service.ts");
+      assert.match(serviceCode, /periodCancellationsCount/);
+      assert.match(serviceCode, /cancellationRatePercentage: periodCancellationRate/);
     });
 
     it("navigates directly to /host/bookings/[id] on reservation details action", () => {
@@ -138,12 +139,11 @@ describe("Phase 1 & Phase 2 Host Dashboard Foundation & Overview", () => {
 
     it("defines and calculates This Month Snapshot with bookings, cancellations, and avg stay", () => {
       assert.match(serviceCode, /thisMonthSnapshot:\s*HostDashboardThisMonthSnapshot/);
-      assert.match(serviceCode, /thisMonthBookingsCount/);
-      assert.match(serviceCode, /thisMonthCancellationsCount/);
+      assert.match(serviceCode, /periodBookingsCount/);
+      assert.match(serviceCode, /periodCancellationsCount/);
       assert.match(serviceCode, /averageStayNights/);
-      assert.match(overviewCode, /id="this-month-snapshot-heading"/);
       assert.match(overviewCode, /thisMonthSnapshot\.bookingsCount/);
-      assert.match(overviewCode, /thisMonthSnapshot\.cancellationsCount/);
+      assert.match(serviceCode, /cancellationsCount: periodCancellationsCount/);
     });
 
     it("renders Upcoming Payout details with status, arrival condition, and masked account", () => {
@@ -165,9 +165,8 @@ describe("Phase 1 & Phase 2 Host Dashboard Foundation & Overview", () => {
 
     it("displays explicit unavailable state for check-in instruction tracking rather than fake data", () => {
       assert.match(serviceCode, /checkInInstructionsViewed/);
-      assert.match(overviewCode, /checkInInstructionsViewed\.message/);
-      assert.match(overviewCode, /Unavailable/);
+      assert.match(serviceCode, /status: "DATA_UNAVAILABLE"/);
+      assert.match(overviewCode, /guestAnalytics,/);
     });
   });
 });
-

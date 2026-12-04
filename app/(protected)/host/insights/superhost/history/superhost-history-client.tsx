@@ -4,6 +4,8 @@ import React from "react";
 import Link from "next/link";
 import { BackButton } from "@/components/ui/back-button";
 import { useLanguage } from "@/lib/i18n/language-context";
+import { HostReportingNav } from "@/components/host/reporting/host-reporting-nav";
+import { ReportingBreadcrumbs } from "@/components/host/reporting/reporting-ui";
 
 export type SuperhostOutcomeKey =
   | "review_required"
@@ -72,7 +74,14 @@ export function SuperhostHistoryClient({ rows }: { rows: SuperhostHistoryRowDTO[
   };
 
   return (
-    <div className="space-y-6 sm:space-y-8">
+    <div className="space-y-6 sm:space-y-7">
+      <HostReportingNav activeSection="insights" />
+      <ReportingBreadcrumbs
+        items={[
+          { label: t("host_nav_insights", "Insights"), href: "/host/insights?tab=superhost" },
+          { label: t("host_insights_sh_history", "Superhost assessment history") },
+        ]}
+      />
       {/* Top Navigation & Header */}
       <div className="flex flex-col gap-4 border-b border-[#E5E5E5] pb-6 sm:flex-row sm:items-start sm:justify-between">
         <div className="flex items-start gap-3 sm:gap-4">

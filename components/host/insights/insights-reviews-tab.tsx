@@ -16,6 +16,7 @@ interface InsightsReviewsTabProps {
   selectedPeriod?: string;
   startDate?: string;
   endDate?: string;
+  onShowAllReviews?: () => void;
 }
 
 type ReviewCategory = "all" | "cleanliness" | "accuracy" | "checkIn" | "communication" | "location" | "value";
@@ -55,10 +56,11 @@ export function InsightsReviewsTab({
   selectedPeriod,
   startDate,
   endDate,
+  onShowAllReviews,
 }: InsightsReviewsTabProps) {
   const { t } = useLanguage();
   const routeSearchParams = useSearchParams();
-  const { overallRating, totalReviewsCount, ratingDistribution, categoryRatings, qualitySummary, trends } = data;
+  const { overallRating, totalReviewsCount, ratingDistribution, categoryRatings, qualitySummary, trends, lifetimeSummary } = data;
   const initialFilters = useMemo(() => parseReviewFilters(new URLSearchParams(routeSearchParams.toString())), [routeSearchParams]);
 
   const [reviewsList, setReviewsList] = useState<HostReviewItemDTO[]>([]);
@@ -198,7 +200,11 @@ export function InsightsReviewsTab({
     persistReviewFilters({ search: "", rating: "all", repliedStatus: "all", category: "all", sort: "recent", page: 1 });
   };
 
-  if (totalReviewsCount === 0) {
+  const hasLifetimeOrTrendReviews =
+    (lifetimeSummary?.totalReviewsCount ?? 0) > 0 ||
+    Boolean(trends?.some((item) => item.reviewCount > 0));
+
+  if (totalReviewsCount === 0 && !hasLifetimeOrTrendReviews) {
     return (
       <div className="rounded-3xl border border-[#E5E5E5] bg-white p-12 text-center shadow-sm">
         <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-[#FEF9EE] border border-[#FCDF9C] text-2xl text-amber-500">
@@ -206,7 +212,7 @@ export function InsightsReviewsTab({
         </div>
         <h3 className="mt-4 text-xl font-medium text-[#1F1F1F]">{t("host_insights_rev_empty_title", "No reviews yet")}</h3>
         <p className="mx-auto mt-2 max-w-md text-sm text-[#727272]">
-          {t("host_insights_rev_empty_desc", "No published guest reviews match the selected reporting period. Try a wider date range to view earlier guest feedback.")}
+          {t("host_insights_rev_empty_desc", "No published guest reviews match the selected listing scope yet.")}
         </p>
         <Link
           href="/host/today"
@@ -228,7 +234,30 @@ export function InsightsReviewsTab({
   ];
 
   return (
-    <div className="space-y-10">
+    <div className="space-y-8">
+      {totalReviewsCount === 0 && lifetimeSummary && lifetimeSummary.totalReviewsCount > 0 && (
+        <div className="flex flex-col gap-3 rounded-2xl border border-[#FCDF9C] bg-[#FEF9EE] px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <p className="text-sm font-medium text-[#1F1F1F]">
+              No new reviews in {periodLabel}
+            </p>
+            <p className="mt-0.5 text-xs text-[#727272]">
+              You have {lifetimeSummary.totalReviewsCount} lifetime reviews
+              {lifetimeSummary.overallRating !== null ? ` (${lifetimeSummary.overallRating.toFixed(2)} average)` : ""}. Showing 12-month trends below.
+            </p>
+          </div>
+          {onShowAllReviews && (
+            <button
+              type="button"
+              onClick={onShowAllReviews}
+              className="shrink-0 rounded-full bg-[#1F1F1F] px-4 py-2 text-xs font-medium text-white transition hover:bg-zinc-800 cursor-pointer"
+            >
+              Show last 12 months
+            </button>
+          )}
+        </div>
+      )}
+
       {/* Overview Cards Row */}
       <div className="grid gap-8 lg:grid-cols-2">
         {/* Left: Overall Rating & Distribution */}
@@ -377,27 +406,45 @@ export function InsightsReviewsTab({
             </div>
           </section>
 
-          {/* 12-Month Trends */}
-          {trends && trends.length > 0 && (
-            <section className="rounded-3xl border border-[#E5E5E5] bg-white p-6 shadow-sm sm:p-8">
-              <h2 className="text-xl font-medium text-[#1F1F1F]">{t("host_insights_rev_trends_title", "12-Month Review Trends")}</h2>
-              <p className="text-sm text-[#727272] mt-0.5">{t("host_insights_rev_trends_desc", "Rolling 12 months, independent of the selected reporting period")}</p>
+          {/* 12-Month Trends Chart */}
+          {trends && trends.length > 0 && (() => {
+            const maxTrendCount = Math.max(1, ...trends.map((item) => item.reviewCount));
+            return (
+              <section className="rounded-3xl border border-[#E5E5E5] bg-white p-6 shadow-sm sm:p-8">
+                <h2 className="text-xl font-medium text-[#1F1F1F]">{t("host_insights_rev_trends_title", "12-Month Review Trends")}</h2>
+                <p className="text-sm text-[#727272] mt-0.5">{t("host_insights_rev_trends_desc", "Rolling 12 months, independent of the selected reporting period")}</p>
 
-              <div className="mt-6 grid grid-cols-3 gap-2.5 sm:grid-cols-6">
-                {trends.map((tItem) => (
-                  <div key={tItem.monthKey} className="rounded-2xl border border-[#E5E5E5] bg-[#F9F9F9] p-3 text-center transition hover:border-[#1F1F1F]">
-                    <p className="text-xs font-medium text-[#727272]">{tItem.label.split(" ")[0]}</p>
-                    <p className="mt-2 text-base font-medium text-[#1F1F1F]">
-                      {tItem.averageRating !== null ? `${tItem.averageRating.toFixed(1)} ★` : "—"}
-                    </p>
-                    <p className="mt-0.5 text-xs text-[#727272]">
-                      {tItem.reviewCount} {tItem.reviewCount === 1 ? t("host_insights_rev_short_single", "rev") : t("host_insights_rev_short_plural", "revs")}
-                    </p>
-                  </div>
-                ))}
-              </div>
-            </section>
-          )}
+                <div className="mt-6 flex h-36 items-end gap-2 border-b border-zinc-200 pb-2 pt-4">
+                  {trends.map((tItem) => {
+                    const barHeightPct = tItem.reviewCount > 0
+                      ? Math.max(12, Math.round((tItem.reviewCount / maxTrendCount) * 100))
+                      : 0;
+                    return (
+                      <div key={tItem.monthKey} className="flex flex-1 flex-col items-center justify-end h-full min-w-0">
+                        {tItem.reviewCount > 0 && (
+                          <span className="mb-1 text-[10px] font-medium text-[#1F1F1F]">
+                            {tItem.averageRating !== null ? `${tItem.averageRating.toFixed(1)}` : tItem.reviewCount}
+                          </span>
+                        )}
+                        <div
+                          className={`w-full max-w-[24px] rounded-t transition-all ${tItem.reviewCount > 0 ? "bg-[#D97706]" : "bg-zinc-100 h-[2px]"}`}
+                          style={tItem.reviewCount > 0 ? { height: `${barHeightPct}%` } : undefined}
+                          title={`${tItem.label}: ${tItem.reviewCount} reviews${tItem.averageRating !== null ? ` (${tItem.averageRating.toFixed(1)} avg)` : ""}`}
+                        />
+                      </div>
+                    );
+                  })}
+                </div>
+                <div className="mt-2 flex items-center justify-between gap-1 text-[11px] text-[#727272]">
+                  {trends.map((tItem) => (
+                    <span key={`${tItem.monthKey}-lbl`} className="flex-1 truncate text-center">
+                      {tItem.label.split(" ")[0]}
+                    </span>
+                  ))}
+                </div>
+              </section>
+            );
+          })()}
         </div>
       )}
 

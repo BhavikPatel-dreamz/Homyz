@@ -517,7 +517,7 @@ export function EarningsPerformanceCard({
           </div>
         </div>
 
-        <span className="shrink-0 rounded-full border border-zinc-200 bg-zinc-50 px-3 py-1.5 text-xs font-semibold text-zinc-600">
+        <span className="shrink-0 rounded-full border border-zinc-200 bg-zinc-50 px-3 py-1.5 text-xs font-medium text-zinc-700">
           {currency}
         </span>
       </div>
@@ -820,9 +820,8 @@ export function EarningsPerformanceCard({
             </div>
           </div>
           ) : (
-            <div className="mt-4 flex min-h-[230px] flex-col items-center justify-center rounded-xl border border-dashed border-zinc-200 bg-zinc-50 px-6 text-center sm:min-h-[250px]">
-              <span className="flex size-10 items-center justify-center rounded-full bg-white text-zinc-500 shadow-sm" aria-hidden="true">—</span>
-              <p className="mt-3 text-sm font-medium text-zinc-900">No realized earnings in this period</p>
+            <div className="mt-2 flex min-h-[140px] flex-col items-center justify-center rounded-xl border border-dashed border-zinc-200 bg-zinc-50 px-5 py-6 text-center">
+              <p className="text-sm font-medium text-zinc-900">No realized earnings in this period</p>
               <p className="mt-1 max-w-sm text-xs leading-relaxed text-zinc-500">Completed stays with a stored payout snapshot will appear here once they are eligible for settlement or paid.</p>
             </div>
           )}

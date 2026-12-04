@@ -9,15 +9,19 @@ type OperationsData = ComponentProps<typeof HostOperationsClient>["initialData"]
 
 const fixture: OperationsData = {
   listings: [
-    { id: "listing-palm", title: "The Palm House — Riyadh", city: "Riyadh", country: "Saudi Arabia" },
-    { id: "listing-old-town", title: "Old Town Studio with an exceptionally long descriptive property name", city: "Jeddah", country: "Saudi Arabia" },
+    { id: "listing-palm", title: "The Palm House — Riyadh", city: "Riyadh", country: "Saudi Arabia", coverPhotoUrl: null },
+    { id: "listing-old-town", title: "Old Town Studio with an exceptionally long descriptive property name", city: "Jeddah", country: "Saudi Arabia", coverPhotoUrl: null },
   ],
   selectedListingId: null,
   currency: "SAR",
+  reportingPeriodLabel: "All recorded periods",
   financialSummary: {
     recordedCleaningExpensesCents: 20_000,
     recordedMaintenanceExpensesCents: 39_900,
     totalOperationsExpenseCents: 59_900,
+    recordedOtherExpensesCents: 0,
+    totalAllRecordedExpensesCents: 59_900,
+    unrecordedTaskCostsCents: 0,
     currency: "SAR",
   },
   cleaning: {
@@ -33,6 +37,7 @@ const fixture: OperationsData = {
         id: "cleaning-overdue",
         listingId: "listing-palm",
         listingTitle: "The Palm House — Riyadh",
+        listingPhoto: null,
         bookingId: "booking-amil",
         status: OperationalTaskStatus.IN_PROGRESS,
         title: "Turnover clean: Amil",
@@ -51,6 +56,7 @@ const fixture: OperationsData = {
         id: "cleaning-upcoming",
         listingId: "listing-old-town",
         listingTitle: "Old Town Studio with an exceptionally long descriptive property name",
+        listingPhoto: null,
         bookingId: null,
         status: OperationalTaskStatus.SCHEDULED,
         title: "Prepare linen and welcome guide",
@@ -81,6 +87,7 @@ const fixture: OperationsData = {
         id: "maintenance-ac",
         listingId: "listing-palm",
         listingTitle: "The Palm House — Riyadh",
+        listingPhoto: null,
         status: OperationalTaskStatus.IN_PROGRESS,
         title: "Air conditioning service",
         equipmentReference: "Daikin inverter #1",
@@ -99,7 +106,8 @@ const fixture: OperationsData = {
       {
         id: "maintenance-water",
         listingId: "listing-old-town",
-        listingTitle: "Old Town Studio with an exceptionally long descriptive property name",
+        listingTitle: "The Palm House — Riyadh".replace("The Palm House — Riyadh", "Old Town Studio with an exceptionally long descriptive property name"),
+        listingPhoto: null,
         status: OperationalTaskStatus.SCHEDULED,
         title: "Water-heater safety inspection",
         equipmentReference: "Heater closet B",
@@ -139,7 +147,7 @@ export function OperationsVisualAuditHarness() {
   return (
     <main className="min-h-screen bg-[#f7f7f6] px-4 py-8 sm:px-6">
       <div className="mx-auto max-w-7xl">
-        <p className="mb-3 text-xs font-semibold uppercase tracking-[0.14em] text-zinc-500">
+        <p className="mb-3 text-xs font-medium text-zinc-500">
           Development fixture · Property operations
         </p>
         <HostOperationsClient initialData={fixture} initialListingId="" initialCurrency="SAR" />

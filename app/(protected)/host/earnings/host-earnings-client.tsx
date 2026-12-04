@@ -12,6 +12,8 @@ import { DatePeriodPicker, type DatePeriodPickerState } from "@/components/host/
 import { PeriodComparisonModal, type ComparisonPeriodConfig } from "@/components/host/reporting/period-comparison-modal";
 import { EarningsPerformanceCard } from "@/components/host/earnings/earnings-performance-card";
 import { ReportingErrorState, ReportingNavigationArrow, ReportingPageHeader, withoutNavigationArrow } from "@/components/host/reporting/reporting-ui";
+import { HostReportingNav } from "@/components/host/reporting/host-reporting-nav";
+import { describePayoutStatus } from "@/lib/dashboard/formatters";
 import type { TimeframeGranularity } from "@/lib/dashboard/reporting-filter";
 import type { HostDashboardEntitlements } from "@/lib/entitlements/host-dashboard";
 import { ChevronRightIcon } from "@/components/host/account-settings/icons";
@@ -26,13 +28,20 @@ interface HostEarningsClientProps {
   entitlements: HostDashboardEntitlements;
 }
 
-const fmt = (amount: number, currency: string, locale = "en-US") =>
-  new Intl.NumberFormat(locale, {
+const fmt = (
+  amount: number | null | undefined,
+  currency: string,
+  locale = "en-US",
+) => {
+  const safeAmount =
+    typeof amount === "number" && Number.isFinite(amount) ? amount : 0;
+  return new Intl.NumberFormat(locale, {
     style: "currency",
-    currency,
+    currency: currency || "SAR",
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
-  }).format(amount / 100);
+  }).format(safeAmount / 100);
+};
 
 const fmtDate = (value?: string | null, locale = "en-US", fallback = "Date pending") =>
   value && !Number.isNaN(new Date(value).getTime())
@@ -340,6 +349,14 @@ export function HostEarningsClient({ initialData, entitlements }: HostEarningsCl
 
   return (
     <div className="space-y-6 sm:space-y-7 pb-12 w-full min-w-0">
+      <HostReportingNav
+        activeSection="earnings"
+        listingId={reporting.selectedListingId}
+        startDate={reporting.startDateKey}
+        endDate={reporting.endDateKey}
+        currency={reporting.selectedCurrency || reporting.chart.currency || "SAR"}
+      />
+
       {/* ── Section A: Header & reporting controls ── */}
       <ReportingPageHeader
         eyebrow={t("host_earnings_eyebrow", "Host financial reporting")}
@@ -444,7 +461,7 @@ export function HostEarningsClient({ initialData, entitlements }: HostEarningsCl
 
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/60 bg-[#FCDF9C]/25 px-2.5 py-0.5 text-[10px] font-medium uppercase tracking-wider text-[#1F1F1F]">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/60 bg-[#FCDF9C]/25 px-2.5 py-0.5 text-[11px] font-medium text-[#1F1F1F]">
                   <span className="size-1.5 rounded-full bg-amber-500 animate-pulse" aria-hidden="true" />
                   {t("host_earnings_period_comparison_badge", "Period Comparison")}
                 </span>
@@ -503,7 +520,7 @@ export function HostEarningsClient({ initialData, entitlements }: HostEarningsCl
         onOpenCustomRange={() => setShowCompareModal(true)}
       />
 
-      {/* ── Section C: Earnings Numerical KPI Cards (Numbers BELOW Chart) ── */}
+      {/* ── Section C: Reconciled Financial Summary & Payout Status Balances ── */}
       <section
         aria-busy={isLoadingOverview}
         className={`rounded-3xl border border-zinc-200/80 bg-white p-5 sm:p-6 lg:p-7 transition-opacity ${isLoadingOverview ? "opacity-50" : ""
@@ -512,7 +529,7 @@ export function HostEarningsClient({ initialData, entitlements }: HostEarningsCl
         <div className="flex flex-col gap-4 sm:flex-row sm:items-baseline sm:justify-between">
           <div>
             <p className="text-sm sm:text-base font-medium text-[#727272]">
-              {t("host_earnings_total_realized_net", "Total Realized Net")}
+              {t("host_earnings_total_realized_net", "Realized net earnings")}
             </p>
             <div className="mt-1.5 flex flex-wrap items-baseline gap-x-3 gap-y-1">
               <span className="text-2xl min-[480px]:text-3xl sm:text-4xl font-medium tracking-tight text-[#1f1f1f]">
@@ -546,7 +563,7 @@ export function HostEarningsClient({ initialData, entitlements }: HostEarningsCl
                     : "bg-zinc-200 text-zinc-700"
                   }`}
               >
-                {reporting.comparison.deltaDirection === "increase" ? "↑" : reporting.comparison.deltaDirection === "decrease" ? "↓" : "•"}
+                {reporting.comparison.deltaDirection === "increase" ? "+" : reporting.comparison.deltaDirection === "decrease" ? "-" : "•"}
                 {reporting.comparison.deltaPercentage !== null
                   ? ` ${Math.abs(reporting.comparison.deltaPercentage)}%`
                   : reporting.comparison.netEarnings === 0 && (selectedTotals?.monthlyRecognized || 0) > 0
@@ -560,7 +577,8 @@ export function HostEarningsClient({ initialData, entitlements }: HostEarningsCl
           )}
         </div>
 
-        <div className="sm:mt-6 mt-3 grid grid-cols-1 gap-3 border-t border-zinc-100 sm:pt-6 pt-3 min-[480px]:grid-cols-2 lg:grid-cols-3">
+        {/* Period Earnings Breakdown (Gross + Host-collected taxes - Platform Fees = Net) */}
+        <div className="mt-5 grid grid-cols-1 gap-3 border-t border-zinc-100 pt-5 sm:grid-cols-2 lg:grid-cols-4">
           <PeriodFinancialMetric
             label={t("host_report_field_gross", "Gross earnings")}
             value={periodFinancials.gross}
@@ -568,16 +586,19 @@ export function HostEarningsClient({ initialData, entitlements }: HostEarningsCl
             comparisonLabel={reporting.comparison?.periodLabel}
             currency={reporting.chart.currency || selectedTotals?.currency || "SAR"}
           />
-          <div className="min-[480px]:col-span-2 lg:col-span-1">
-            <PeriodFinancialMetric
-              label={t("host_analytics_host_service_fees_lower", "Host service fees")}
-              value={periodFinancials.fees}
-              comparisonValue={reporting.comparison?.platformFee}
-              comparisonLabel={reporting.comparison?.periodLabel}
-              currency={reporting.chart.currency || selectedTotals?.currency || "SAR"}
-              unfavorableIncrease
-            />
-          </div>
+          <PeriodFinancialMetric
+            label={t("host_earnings_taxes_collected", "Host-collected taxes (for remittance)")}
+            value={reporting.sourceBreakdown?.taxesCollected ?? data.summary.totalTaxesCollectedVolume ?? 0}
+            currency={reporting.chart.currency || selectedTotals?.currency || "SAR"}
+          />
+          <PeriodFinancialMetric
+            label={t("host_analytics_host_service_fees_lower", "Host service fees")}
+            value={periodFinancials.fees}
+            comparisonValue={reporting.comparison?.platformFee}
+            comparisonLabel={reporting.comparison?.periodLabel}
+            currency={reporting.chart.currency || selectedTotals?.currency || "SAR"}
+            unfavorableIncrease
+          />
           <PeriodFinancialMetric
             label={t("host_tx_refunds_adjustments", "Refunds and adjustments")}
             value={periodFinancials.refunds + periodFinancials.adjustments}
@@ -586,49 +607,52 @@ export function HostEarningsClient({ initialData, entitlements }: HostEarningsCl
           />
         </div>
 
-        {/* Supporting KPIs — payouts remain in the dedicated activity section. */}
-        <div className="mt-6 grid grid-cols-1 gap-4 min-[480px]:grid-cols-2 lg:grid-cols-3">
+        {/* Separate Payout Lifecycle States (Earned vs Ready vs Pending vs Paid) */}
+        <div className="mt-5 grid grid-cols-1 gap-3 border-t border-zinc-100 pt-5 sm:grid-cols-2 lg:grid-cols-4">
           <div className="rounded-2xl bg-zinc-50 border border-zinc-200/80 p-4">
-            <p className="text-xs sm:text-sm font-normal text-[#727272]">
-              {t("host_analytics_col_bookings", "Bookings")}
+            <p className="text-xs font-medium text-[#727272]">Paid out (period)</p>
+            <p className="mt-1 text-xl font-medium tracking-tight text-[#1f1f1f]">
+              {fmt(data.summary.totalPaidVolume, data.summary.currency || selectedTotals?.currency || "SAR", language)}
             </p>
-            <p className="mt-1 text-xl min-[480px]:text-2xl font-medium tracking-tight text-[#1f1f1f] truncate">
-              {(reporting.performanceMetrics?.bookingsCount || 0).toLocaleString(language)}
-            </p>
-            <p className="mt-6 pt-3 border-t border-zinc-200 text-xs text-[#727272]">
-              {t("host_earnings_completed_stays_period", "Completed stays in this period")}
+            <p className="mt-1.5 text-xs text-[#727272]">
+              {(data.summary.totalPaidCount ?? 0)} settled {(data.summary.totalPaidCount ?? 0) === 1 ? "payout" : "payouts"}
             </p>
           </div>
-
           <div className="rounded-2xl bg-zinc-50 border border-zinc-200/80 p-4">
-            <p className="text-xs sm:text-sm font-normal text-[#727272]">
-              {t("host_earnings_perf_avg_per_booking", "Average per booking")}
+            <p className="text-xs font-medium text-[#727272]">Ready for settlement</p>
+            <p className="mt-1 text-xl font-medium tracking-tight text-[#1f1f1f]">
+              {fmt(data.summary.totalOutstandingEligibleVolume ?? data.summary.eligibleSettlementVolume, data.summary.currency || selectedTotals?.currency || "SAR", language)}
             </p>
-            <p className="mt-1 text-xl min-[480px]:text-2xl font-medium tracking-tight text-[#1f1f1f] truncate">
-              {fmt(reporting.performanceMetrics?.averagePerBooking || 0, reporting.chart.currency || selectedTotals?.currency || "SAR", language)}
-            </p>
-            <p className="mt-6 pt-3 border-t border-zinc-200 text-xs text-[#727272]">
-              {t("host_earnings_realized_net_per_stay", "Realized net per completed stay")}
+            <p className="mt-1.5 text-xs text-[#727272]">
+              {(data.summary.totalOutstandingEligibleCount ?? data.summary.eligibleSettlementCount ?? 0)} payable stays awaiting transfer
             </p>
           </div>
-
+          <div className="rounded-2xl bg-zinc-50 border border-zinc-200/80 p-4">
+            <p className="text-xs font-medium text-[#727272]">Scheduled (expected)</p>
+            <p className="mt-1 text-xl font-medium tracking-tight text-[#1f1f1f]">
+              {fmt(data.summary.totalOutstandingScheduledVolume ?? data.summary.scheduledPendingVolume, data.summary.currency || selectedTotals?.currency || "SAR", language)}
+            </p>
+            <p className="mt-1.5 text-xs text-[#727272]">
+              {(data.summary.totalOutstandingScheduledCount ?? data.summary.scheduledPendingCount ?? 0)} upcoming stays
+            </p>
+          </div>
           <button
             type="button"
             disabled={!selectedTotals}
             onClick={() => setShowYtd(true)}
-            className="rounded-2xl bg-zinc-50 border border-zinc-200/80 p-4 text-left transition-all hover:border-zinc-300 hover:bg-white disabled:cursor-not-allowed disabled:opacity-60"
+            className="rounded-2xl bg-zinc-50 border border-zinc-200/80 p-4 text-left transition-all hover:border-zinc-400 hover:bg-white disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
           >
-            <div className="flex items-center justify-between">
-              <p className="text-xs sm:text-sm font-normal text-[#727272]">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-xs font-medium text-[#727272]">
                 {t("host_dash_kpi_ytd_earnings", "Year-to-date earnings")}
               </p>
-              <span className="size-5 rounded-full text-sm border border-[#727272] text-[#727272] flex justify-center items-center shrink-0">ℹ</span>
+              <span className="text-xs font-medium text-[#1F1F1F] underline">Summary</span>
             </div>
-            <p className="mt-1 text-xl min-[480px]:text-2xl font-medium tracking-tight text-[#1f1f1f] truncate">
+            <p className="mt-1 text-xl font-medium tracking-tight text-[#1f1f1f] truncate">
               {selectedTotals ? fmt(selectedTotals.ytdNet + selectedTotals.ytdAdjustments, selectedTotals.currency, language) : "—"}
             </p>
-            <p className="mt-6 pt-3 border-t border-zinc-200 text-xs text-[#727272]">
-              {t("host_earnings_full_year_cumulative", { year: reporting.selectedYear }, "Full {year} cumulative")}
+            <p className="mt-1.5 text-xs text-[#727272]">
+              {reporting.performanceMetrics?.bookingsCount || 0} completed stays in period · {reporting.selectedYear} YTD
             </p>
           </button>
         </div>
@@ -652,15 +676,15 @@ export function HostEarningsClient({ initialData, entitlements }: HostEarningsCl
 
       <section
         aria-labelledby="dashboard-plus-analytics-heading"
-        className="flex flex-col gap-4 rounded-3xl border border-zinc-800 bg-zinc-950 p-5 sm:p-6 text-white transition-all w-full min-w-0 overflow-hidden lg:flex-row lg:items-center lg:justify-between lg:gap-6"
+        className="flex flex-col gap-4 rounded-3xl border border-zinc-200/80 bg-[#fbfbfa] p-5 sm:p-6 text-[#1F1F1F] transition-all w-full min-w-0 overflow-hidden lg:flex-row lg:items-center lg:justify-between lg:gap-6"
       >
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center rounded-full border border-[#FCDF9C]/30 bg-[#FCDF9C]/20 px-2.5 py-0.5 text-[10px] font-medium uppercase tracking-wider text-[#FCDF9C]">
+            <span className="inline-flex items-center rounded-full bg-[#FCDF9C] px-2.5 py-0.5 text-xs font-medium text-[#1F1F1F]">
               {t("host_earnings_dashboard_plus_badge", "Dashboard Plus")}
             </span>
             {entitlements.hasDashboardPlus && (
-              <span className="text-xs font-normal text-zinc-400">
+              <span className="text-xs font-normal text-[#727272]">
                 {entitlements.status === "ADMIN_GRANTED"
                   ? entitlements.expiresAt
                     ? t("host_earnings_entitlement_complimentary_temp", "Complimentary (Temporary)")
@@ -673,11 +697,11 @@ export function HostEarningsClient({ initialData, entitlements }: HostEarningsCl
           </div>
           <h2
             id="dashboard-plus-analytics-heading"
-            className="mt-2 text-base font-medium tracking-tight text-white sm:text-lg"
+            className="mt-2 text-base font-medium tracking-tight text-[#1F1F1F] sm:text-lg"
           >
             {t("host_earnings_plus_heading", "Advanced Earnings Analytics and RevPAN")}
           </h2>
-          <p className="mt-1 text-xs font-normal leading-relaxed text-zinc-300 sm:text-sm">
+          <p className="mt-1 text-xs font-normal leading-relaxed text-[#727272] sm:text-sm">
             {t(
               "host_earnings_plus_desc",
               "Explore property financial comparisons, recorded costs, profitability, and revenue per available night.",
@@ -689,17 +713,17 @@ export function HostEarningsClient({ initialData, entitlements }: HostEarningsCl
           <div className="w-full shrink-0 sm:w-auto">
             <Link
               href={scopedHref("/host/earnings/analytics")}
-              className="group inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#FCDF9C] px-5 py-3 text-xs font-medium text-[#1F1F1F] transition-all duration-300 hover:bg-white hover:text-[#1F1F1F] hover:shadow-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FCDF9C] sm:w-auto sm:py-2.5 cursor-pointer"
+              className="group inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#1F1F1F] px-5 py-3 text-xs font-medium text-white transition-all duration-200 hover:bg-zinc-800 sm:w-auto sm:py-2.5 cursor-pointer"
             >
               <span>{t("host_earnings_plus_cta", "Open advanced analytics")}</span>
               <ReportingNavigationArrow className="transition-transform duration-200 group-hover:translate-x-0.5" />
             </Link>
           </div>
         ) : (
-          <div className="w-full shrink-0 rounded-xl border border-white/10 bg-white/5 p-3 text-xs leading-relaxed text-zinc-300 backdrop-blur-xs sm:w-auto sm:py-2.5 sm:px-3.5 lg:max-w-sm">
+          <div className="w-full shrink-0 rounded-xl border border-zinc-200 bg-white p-3 text-xs leading-relaxed text-[#727272] sm:w-auto sm:py-2.5 sm:px-3.5 lg:max-w-sm">
             <p>
               {plusFallbackParts.prefix}
-              <span className="font-medium text-white">
+              <span className="font-medium text-[#1F1F1F]">
                 {t("host_earnings_dashboard_plus_badge", "Dashboard Plus")}
               </span>
               {plusFallbackParts.suffix}
@@ -937,22 +961,9 @@ function PayoutsSection({
   empty: string;
 }) {
   const { t, language } = useLanguage();
-  const payoutStatusLabel = (value: string) => {
-    switch (value) {
-      case "SCHEDULED":
-        return t("host_tx_status_scheduled", "Scheduled");
-      case "ELIGIBLE_SETTLEMENT":
-        return t("host_tx_status_ready", "Ready");
-      case "PROCESSING":
-        return t("host_tx_status_processing", "Processing");
-      case "PAID":
-        return t("host_tx_status_paid", "Paid");
-      default:
-        return value.replaceAll("_", " ");
-    }
-  };
+  const payoutStatusLabel = (value: string) => describePayoutStatus(value).label;
   return (
-    <section className="flex flex-col justify-between rounded-2xl border border-white bg-[#F3F4F5] p-3.5 sm:p-5 shadow-[0_2px_4px_0px_#00000040] w-full min-w-0 overflow-hidden">
+    <section className="flex flex-col justify-between rounded-3xl border border-zinc-200/80 bg-white p-5 sm:p-6 w-full min-w-0 overflow-hidden">
       <div className="w-full min-w-0">
         <div className="flex items-center justify-between gap-2 sm:gap-3">
           <div className="min-w-0 flex-1">
@@ -1060,12 +1071,16 @@ function YtdModal({
   onClose: () => void;
 }) {
   const { t, language } = useLanguage();
-  const rows = [
-    [t("host_report_field_gross", "Gross earnings"), totals.ytdGross],
-    [t("host_report_adjustments", "Adjustments"), totals.ytdAdjustments],
-    [t("host_dash_fee_service", "Host service fee"), -totals.ytdPlatformFee],
-    [t("host_report_field_taxes", "Taxes withheld"), -totals.ytdTaxesWithheld],
-  ] as const;
+  const rows: ReadonlyArray<[string, number, boolean]> = [
+    [t("host_report_field_gross", "Gross earnings"), totals.ytdGross, false],
+    [
+      t("host_earnings_taxes_collected_host", "Host-collected taxes (included for remittance)"),
+      totals.ytdTaxesCollected ?? totals.ytdTaxesWithheld,
+      false,
+    ],
+    [t("host_dash_fee_service", "Host service fee"), -totals.ytdPlatformFee, false],
+    [t("host_report_adjustments", "Adjustments"), totals.ytdAdjustments, false],
+  ];
 
   return (
     <ModalOverlay
@@ -1097,10 +1112,10 @@ function YtdModal({
         </div>
         <div className="mt-6 divide-y divide-zinc-100 rounded-2xl border border-zinc-200">
           {rows.map(([rowLabel, amount]) => (
-            <div key={rowLabel} className="flex justify-between px-4 py-3 text-sm">
+            <div key={rowLabel} className="flex justify-between gap-3 px-4 py-3 text-sm">
               <span className="text-[#727272]">{rowLabel}</span>
               <span className={amount < 0 ? "text-rose-700" : "text-zinc-900"}>
-                {amount < 0 ? "−" : ""}
+                {amount < 0 ? "−" : amount > 0 && rowLabel.toLowerCase().includes("tax") ? "+" : ""}
                 {fmt(Math.abs(amount), totals.currency, language)}
               </span>
             </div>
@@ -1115,7 +1130,7 @@ function YtdModal({
         <p className="mt-4 text-xs leading-5 text-[#727272]">
           {t(
             "host_earnings_ytd_footnote",
-            "Total is completed-stay host net payout plus recorded, deducted adjustments. Taxes shown only when a withholding record exists.",
+            "Total equals completed-stay net host payout (gross earnings + host-collected taxes less host service fees) plus recorded adjustments.",
           )}
         </p>
       </div>

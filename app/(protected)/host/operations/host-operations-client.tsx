@@ -4,6 +4,8 @@ import React, { useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { OperationalTaskStatus } from "@/generated/prisma/enums";
 import { useLanguage } from "@/lib/i18n/language-context";
+import { HostReportingNav } from "@/components/host/reporting/host-reporting-nav";
+import { ReportingBreadcrumbs } from "@/components/host/reporting/reporting-ui";
 
 type OperationsData = Awaited<
   ReturnType<typeof import("@/services/host-operational-records.service")["hostOperationalRecordsService"]["overview"]>
@@ -390,17 +392,28 @@ export function HostOperationsClient({
   });
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-6">
+      <HostReportingNav
+        activeSection="operations"
+        listingId={filterListingId || null}
+        currency={currency}
+      />
+      <ReportingBreadcrumbs
+        items={[
+          { label: t("host_nav_dashboard", "Dashboard"), href: "/host/dashboard" },
+          { label: t("host_ops_title", "Property operations") },
+        ]}
+      />
       {/* ── 1. Top Header & Property Filter ── */}
-      <header className="border-b border-zinc-200 pb-5">
+      <header className="rounded-3xl border border-zinc-200/80 bg-[#fbfbfa] px-5 py-5 sm:px-7 sm:py-6">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <div className="flex items-center gap-2">
-              <span className="text-[11px] font-medium uppercase tracking-[0.18em] text-amber-800">
-                {t("host_ops_eyebrow", "DASHBOARD PLUS · PROPERTY OPERATIONS")}
+              <span className="text-xs font-medium text-amber-800">
+                {t("host_ops_eyebrow", "Dashboard Plus · Property operations")}
               </span>
             </div>
-            <h1 className="mt-1 text-2xl sm:text-3xl font-medium tracking-tight text-zinc-950">
+            <h1 className="mt-1 text-2xl sm:text-3xl font-medium tracking-tight text-[#1F1F1F]">
               {t("host_ops_title", "Property operations & turnover")}
             </h1>
             <p className="mt-1 text-xs sm:text-sm text-zinc-500 font-normal leading-relaxed max-w-2xl">
@@ -411,41 +424,34 @@ export function HostOperationsClient({
             <button
               type="button"
               onClick={() => setCreatePanel(createPanel === "CLEANING" ? null : "CLEANING")}
-              className="rounded-xl bg-zinc-950 px-3 py-2 text-xs font-medium text-white transition hover:bg-zinc-800"
+              className="rounded-full bg-[#1F1F1F] px-3.5 py-2 text-xs font-medium text-white transition hover:bg-zinc-800 cursor-pointer"
             >
               {createPanel === "CLEANING" ? t("host_ops_close_form", "Close form") : t("host_ops_add_cleaning_action", "Add cleaning task")}
             </button>
             <button
               type="button"
               onClick={() => setCreatePanel(createPanel === "MAINTENANCE" ? null : "MAINTENANCE")}
-              className="rounded-xl border border-zinc-300 bg-white px-3 py-2 text-xs font-medium text-zinc-800 transition hover:bg-zinc-50"
+              className="rounded-full border border-zinc-300 bg-white px-3.5 py-2 text-xs font-medium text-[#1F1F1F] transition hover:bg-zinc-50 cursor-pointer"
             >
               {createPanel === "MAINTENANCE" ? t("host_ops_close_form", "Close form") : t("host_ops_add_maintenance_action", "Add maintenance")}
             </button>
             <Link
               href="/host/earnings/analytics"
-              className="text-xs font-medium text-zinc-600 hover:text-zinc-950 underline underline-offset-4 transition"
+              className="text-xs font-medium text-zinc-600 hover:text-[#1F1F1F] underline underline-offset-4 transition"
             >
               {t("host_ops_link_analytics", "Advanced Earnings & Profit")}
-            </Link>
-            <span className="text-zinc-300">·</span>
-            <Link
-              href="/host/dashboard"
-              className="text-xs font-medium text-zinc-600 hover:text-zinc-950 underline underline-offset-4 transition"
-            >
-              {t("host_ops_link_dashboard", "Back to dashboard")}
             </Link>
           </div>
         </div>
 
-        <div className="mt-6 flex flex-wrap items-center gap-4">
-          <label className="block text-xs font-medium text-zinc-700">
+        <div className="mt-5 flex flex-wrap items-center gap-4 border-t border-zinc-200/70 pt-4">
+          <label className="block w-full max-w-full min-w-0 text-xs font-medium text-zinc-700 sm:w-auto sm:max-w-sm">
             <span>{t("host_ops_filter_by_prop", "Filter by property:")}</span>
             <select
               aria-label={t("host_ops_filter_prop_aria", "Filter operations by property")}
               value={filterListingId}
               onChange={(event) => void changeFilter(event.target.value)}
-              className="mt-1 block min-w-[260px] rounded-xl border border-zinc-300 bg-white px-3 py-2 text-xs font-normal text-zinc-900 shadow-2xs focus:border-zinc-950 focus:outline-hidden"
+              className="mt-1 block w-full max-w-full truncate rounded-xl border border-zinc-300 bg-white px-3 py-2 text-xs font-normal text-zinc-900 shadow-2xs focus:border-[#1F1F1F] focus:outline-hidden sm:min-w-[260px]"
             >
               <option value="">{t("host_ops_all_listings_count", { count: data.listings.length }, "All authorized listings ({count})")}</option>
               {data.listings.map((listing) => (
@@ -460,7 +466,7 @@ export function HostOperationsClient({
             <button
               type="button"
               onClick={() => void changeFilter("")}
-              className="mt-5 text-xs font-medium text-amber-800 hover:underline"
+              className="mt-5 text-xs font-medium text-amber-800 hover:underline cursor-pointer"
             >
               {t("host_ops_clear_filter", "Clear filter")}
             </button>
@@ -515,31 +521,24 @@ export function HostOperationsClient({
           subtitle={data.cleaning.delayed > 0 ? t("host_ops_kpi_action_req", "Action required") : t("host_ops_kpi_all_on_time", "All tasks on time")}
         />
         <MetricCard
-          label={t("host_ops_kpi_total_cost", "Total operations cost")}
-          value={money(data.financialSummary.totalOperationsExpenseCents, currency)}
-          subtitle={t(
-            "host_ops_kpi_cost_split",
-            {
-              cleaning: money(data.financialSummary.recordedCleaningExpensesCents, currency),
-              maint: money(data.financialSummary.recordedMaintenanceExpensesCents, currency),
-            },
-            "Recorded cleaning: {cleaning} · Maintenance: {maint}",
-          )}
+          label={t("host_ops_kpi_total_cost", "Total recorded expenses")}
+          value={money(data.financialSummary.totalAllRecordedExpensesCents ?? data.financialSummary.totalOperationsExpenseCents, currency)}
+          subtitle={`Cleaning: ${money(data.financialSummary.recordedCleaningExpensesCents, currency)} · Maint: ${money(data.financialSummary.recordedMaintenanceExpensesCents, currency)}${(data.financialSummary.recordedOtherExpensesCents ?? 0) > 0 ? ` · Other: ${money(data.financialSummary.recordedOtherExpensesCents, currency)}` : ""}${(data.financialSummary.unrecordedTaskCostsCents ?? 0) > 0 ? ` · ${money(data.financialSummary.unrecordedTaskCostsCents, currency)} unposted task cost` : ""}`}
         />
       </section>
 
       {/* ── 3. Cleaning Tasks Workflow Section ── */}
-      <section className={`grid gap-6 items-start ${createPanel === "CLEANING" ? "lg:grid-cols-[1.3fr_0.7fr]" : ""}`}>
+      <section className={`grid min-w-0 gap-6 items-start ${createPanel === "CLEANING" ? "lg:grid-cols-[minmax(0,1.3fr)_minmax(0,0.7fr)]" : ""}`}>
         {/* Left: Cleaning Tasks List */}
-        <div className="rounded-3xl border border-zinc-200 bg-white p-5 sm:p-6 shadow-2xs">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-zinc-100 pb-4">
-            <div>
-              <p className="text-[11px] font-medium uppercase tracking-wider text-amber-800">{t("host_ops_cleaning_eyebrow", "Turnover workflow")}</p>
+        <div className="min-w-0 rounded-3xl border border-zinc-200 bg-white p-5 sm:p-6 shadow-2xs">
+          <div className="flex min-w-0 flex-col gap-3 border-b border-zinc-100 pb-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="min-w-0">
+              <p className="text-xs font-medium text-amber-800">{t("host_ops_cleaning_eyebrow", "Turnover workflow")}</p>
               <h2 className="mt-0.5 text-lg font-medium text-zinc-950">{t("host_ops_kpi_cleaning", "Cleaning tasks")}</h2>
             </div>
 
             {/* Filter Tabs */}
-            <div className="flex flex-wrap items-center gap-1 rounded-xl bg-zinc-100 p-1 text-xs">
+            <div className="flex w-full flex-wrap items-center gap-1 rounded-xl bg-zinc-100 p-1 text-xs sm:w-auto">
               <button
                 type="button"
                 onClick={() => setCleaningTab("ALL")}
@@ -597,9 +596,9 @@ export function HostOperationsClient({
                 const isOverdue = task.isOverdue;
 
                 return (
-                  <div key={task.id} className="py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div key={task.id} className="flex min-w-0 flex-col justify-between gap-3 py-4 sm:flex-row sm:items-center">
                     <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-2">
+                      <div className="flex min-w-0 flex-wrap items-center gap-2">
                         <span
                           className={`size-2 rounded-full shrink-0 ${
                             task.status === "COMPLETED"
@@ -613,7 +612,7 @@ export function HostOperationsClient({
                                     : "bg-amber-400"
                           }`}
                         />
-                        <p className="text-sm font-medium text-zinc-950 truncate">{task.title}</p>
+                        <p className="min-w-0 flex-1 break-words text-sm font-medium text-zinc-950">{task.title}</p>
                         {isOverdue && (
                           <span className="rounded-md bg-rose-50 px-1.5 py-0.5 text-[10px] font-medium text-rose-700">
                             {t("host_ops_badge_overdue", "Overdue")}
@@ -635,7 +634,7 @@ export function HostOperationsClient({
                       </div>
 
                       <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-zinc-500 font-normal">
-                        <span>{task.listingTitle}</span>
+                        <span className="break-words">{task.listingTitle}</span>
                         <span>·</span>
                         <span>
                           {task.scheduledFor
@@ -666,7 +665,7 @@ export function HostOperationsClient({
                     </div>
 
                     {/* Action buttons */}
-                    <div className="flex items-center gap-2 shrink-0">
+                    <div className="flex shrink-0 flex-wrap items-center gap-2">
                       {task.status !== "COMPLETED" && task.status !== "CANCELLED" && (
                         <>
                           {task.status !== "IN_PROGRESS" && (
@@ -690,7 +689,7 @@ export function HostOperationsClient({
                               })
                             }
                             disabled={saving !== null}
-                            className="rounded-lg bg-zinc-950 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-zinc-800 transition"
+                            className="rounded-lg bg-[#1F1F1F] px-2.5 py-1.5 text-xs font-medium text-white hover:bg-zinc-800 transition cursor-pointer"
                           >
                             {t("host_ops_btn_complete", "Complete")}
                           </button>
@@ -753,7 +752,7 @@ export function HostOperationsClient({
         {/* Right: Add Cleaning Task Form */}
         {createPanel === "CLEANING" && (
         <form onSubmit={createCleaningTask} className="rounded-3xl border border-zinc-200/80 bg-zinc-50/80 p-5 sm:p-6 shadow-2xs">
-          <p className="text-[11px] font-medium uppercase tracking-wider text-amber-800">{t("host_ops_new_turnover_eyebrow", "New turnover task")}</p>
+          <p className="text-xs font-medium text-amber-800">{t("host_ops_new_turnover_eyebrow", "New turnover task")}</p>
           <h2 className="mt-0.5 text-lg font-medium text-zinc-950">{t("host_ops_add_cleaning_title", "Add cleaning task")}</h2>
 
           <div className="mt-4 space-y-3">
@@ -850,7 +849,7 @@ export function HostOperationsClient({
             <button
               type="submit"
               disabled={saving !== null}
-              className="mt-2 w-full rounded-xl bg-zinc-950 px-4 py-2.5 text-xs font-medium text-white hover:bg-zinc-800 disabled:opacity-50 transition"
+              className="mt-2 w-full rounded-full bg-[#1F1F1F] px-4 py-2.5 text-xs font-medium text-white hover:bg-zinc-800 disabled:opacity-50 transition cursor-pointer"
             >
               {saving === "CLEANING"
                 ? t("host_ops_creating_task", "Creating task…")
@@ -862,17 +861,17 @@ export function HostOperationsClient({
       </section>
 
       {/* ── 4. Maintenance Service Records Section ── */}
-      <section className={`grid gap-6 items-start ${createPanel === "MAINTENANCE" ? "lg:grid-cols-[1.3fr_0.7fr]" : ""}`}>
+      <section className={`grid min-w-0 gap-6 items-start ${createPanel === "MAINTENANCE" ? "lg:grid-cols-[minmax(0,1.3fr)_minmax(0,0.7fr)]" : ""}`}>
         {/* Left: Maintenance Records List */}
-        <div className="rounded-3xl border border-zinc-200 bg-white p-5 sm:p-6 shadow-2xs">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-zinc-100 pb-4">
-            <div>
-              <p className="text-[11px] font-medium uppercase tracking-wider text-amber-800">{t("host_ops_maint_eyebrow", "Asset upkeep")}</p>
+        <div className="min-w-0 rounded-3xl border border-zinc-200 bg-white p-5 sm:p-6 shadow-2xs">
+          <div className="flex min-w-0 flex-col gap-3 border-b border-zinc-100 pb-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="min-w-0">
+              <p className="text-xs font-medium text-amber-800">{t("host_ops_maint_eyebrow", "Asset upkeep")}</p>
               <h2 className="mt-0.5 text-lg font-medium text-zinc-950">{t("host_ops_maint_title", "Maintenance & service records")}</h2>
             </div>
 
             {/* Filter Tabs */}
-            <div className="flex flex-wrap items-center gap-1 rounded-xl bg-zinc-100 p-1 text-xs">
+            <div className="flex w-full flex-wrap items-center gap-1 rounded-xl bg-zinc-100 p-1 text-xs sm:w-auto">
               <button
                 type="button"
                 onClick={() => setMaintTab("ALL")}
@@ -918,9 +917,9 @@ export function HostOperationsClient({
                 const isOverdue = record.isOverdue;
 
                 return (
-                  <div key={record.id} className="py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div key={record.id} className="flex min-w-0 flex-col justify-between gap-3 py-4 sm:flex-row sm:items-center">
                     <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-2">
+                      <div className="flex min-w-0 flex-wrap items-center gap-2">
                         <span
                           className={`size-2 rounded-full shrink-0 ${
                             record.status === "COMPLETED"
@@ -934,7 +933,7 @@ export function HostOperationsClient({
                                     : "bg-amber-400"
                           }`}
                         />
-                        <p className="text-sm font-medium text-zinc-950 truncate">{record.title}</p>
+                        <p className="min-w-0 flex-1 break-words text-sm font-medium text-zinc-950">{record.title}</p>
                         {record.equipmentReference && (
                           <span className="rounded-md bg-zinc-100 px-1.5 py-0.5 text-[10px] font-medium text-zinc-700">
                             {record.equipmentReference}
@@ -956,7 +955,7 @@ export function HostOperationsClient({
                       </div>
 
                       <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-zinc-500 font-normal">
-                        <span>{record.listingTitle}</span>
+                        <span className="break-words">{record.listingTitle}</span>
                         <span>·</span>
                         <span>
                           {record.serviceDate
@@ -997,7 +996,7 @@ export function HostOperationsClient({
                     </div>
 
                     {/* Action buttons */}
-                    <div className="flex items-center gap-2 shrink-0">
+                    <div className="flex shrink-0 flex-wrap items-center gap-2">
                       {record.status !== "COMPLETED" && record.status !== "CANCELLED" && (
                         <>
                           {record.status !== "IN_PROGRESS" && (
@@ -1021,7 +1020,7 @@ export function HostOperationsClient({
                               })
                             }
                             disabled={saving !== null}
-                            className="rounded-lg bg-zinc-950 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-zinc-800 transition"
+                            className="rounded-lg bg-[#1F1F1F] px-2.5 py-1.5 text-xs font-medium text-white hover:bg-zinc-800 transition cursor-pointer"
                           >
                             {t("host_ops_btn_complete", "Complete")}
                           </button>
@@ -1084,7 +1083,7 @@ export function HostOperationsClient({
         {/* Right: Add Maintenance Record Form */}
         {createPanel === "MAINTENANCE" && (
         <form onSubmit={createMaintenanceRecord} className="rounded-3xl border border-zinc-200/80 bg-zinc-50/80 p-5 sm:p-6 shadow-2xs">
-          <p className="text-[11px] font-medium uppercase tracking-wider text-amber-800">{t("host_ops_prev_maint_eyebrow", "Preventative maintenance")}</p>
+          <p className="text-xs font-medium text-amber-800">{t("host_ops_prev_maint_eyebrow", "Preventative maintenance")}</p>
           <h2 className="mt-0.5 text-lg font-medium text-zinc-950">{t("host_ops_add_maint_title", "Add maintenance record")}</h2>
 
           <div className="mt-4 space-y-3">
@@ -1201,7 +1200,7 @@ export function HostOperationsClient({
             <button
               type="submit"
               disabled={saving !== null}
-              className="mt-2 w-full rounded-xl bg-zinc-950 px-4 py-2.5 text-xs font-medium text-white hover:bg-zinc-800 disabled:opacity-50 transition"
+              className="mt-2 w-full rounded-full bg-[#1F1F1F] px-4 py-2.5 text-xs font-medium text-white hover:bg-zinc-800 disabled:opacity-50 transition cursor-pointer"
             >
               {saving === "MAINTENANCE"
                 ? t("host_ops_creating_record", "Creating record…")
@@ -1217,10 +1216,10 @@ export function HostOperationsClient({
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
           <form
             onSubmit={submitCompletionWithCost}
-            className="w-full max-w-md rounded-3xl border border-zinc-200 bg-white p-6 shadow-xl space-y-4"
+            className="w-full max-w-md overflow-hidden rounded-3xl border border-zinc-200 bg-white p-5 shadow-xl space-y-4 sm:p-6"
           >
             <div>
-              <p className="text-[11px] font-medium uppercase tracking-wider text-amber-800">
+              <p className="text-xs font-medium text-amber-800">
                 {completionModal.type === "CLEANING"
                   ? t("host_ops_modal_turnover_comp", "Turnover Completion")
                   : t("host_ops_modal_maint_comp", "Maintenance Completion")}
@@ -1257,7 +1256,7 @@ export function HostOperationsClient({
               <button
                 type="submit"
                 disabled={saving !== null}
-                className="rounded-xl bg-zinc-950 px-4 py-2 text-xs font-medium text-white hover:bg-zinc-800 transition disabled:opacity-50"
+                className="rounded-full bg-[#1F1F1F] px-4 py-2 text-xs font-medium text-white hover:bg-zinc-800 transition disabled:opacity-50 cursor-pointer"
               >
                 {saving === "UPDATING"
                   ? t("host_license_btn_saving", "Saving…")

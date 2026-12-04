@@ -39,8 +39,20 @@ export const GET = apiHandler(async (req: NextRequest) => {
   await requireHostDashboardFeature(actor, "OPERATIONS_AND_PROFITABILITY");
   const listingId = req.nextUrl.searchParams.get("listingId") || req.nextUrl.searchParams.get("propertyId") || undefined;
   const currency = req.nextUrl.searchParams.get("currency") || undefined;
+  const period = req.nextUrl.searchParams.get("period") || undefined;
+  const startDate = req.nextUrl.searchParams.get("startDate") || undefined;
+  const endDate = req.nextUrl.searchParams.get("endDate") || undefined;
   return NextResponse.json(
-    { success: true, data: await hostOperationalRecordsService.overview(actor, { listingId, currency }) },
+    {
+      success: true,
+      data: await hostOperationalRecordsService.overview(actor, {
+        listingId,
+        currency,
+        period,
+        startDate,
+        endDate,
+      }),
+    },
     { headers: { "Cache-Control": "private, no-store" } },
   );
 });

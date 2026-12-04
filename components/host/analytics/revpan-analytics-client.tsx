@@ -5,6 +5,8 @@ import Link from "next/link";
 import Image from "next/image";
 import { useLanguage } from "@/lib/i18n/language-context";
 import type { HostEarningsAnalyticsData } from "@/services/host-earnings-analytics.service";
+import { HostReportingNav } from "@/components/host/reporting/host-reporting-nav";
+import { ReportingBreadcrumbs, ReportingNavigationArrow } from "@/components/host/reporting/reporting-ui";
 import {
   FinancialKPICard,
   DonutBreakdownChart,
@@ -55,22 +57,38 @@ export function RevpanAnalyticsClient({
   );
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-6">
+      <HostReportingNav
+        activeSection="analytics"
+        listingId={data.selectedListingId}
+        startDate={data.reportingPeriod.startDateKey}
+        endDate={data.reportingPeriod.endDateKey}
+        currency={currency}
+      />
+
+      <ReportingBreadcrumbs
+        items={[
+          { label: t("host_nav_earnings", "Earnings"), href: "/host/earnings" },
+          { label: t("host_analytics_header_title", "Advanced Analytics"), href: backHref },
+          { label: t("host_analytics_col_revpan", "RevPAN") },
+        ]}
+      />
+
       {/* ── 1. Top Header & Navigation ── */}
-      <div>
+      <div className="rounded-3xl border border-zinc-200/80 bg-[#fbfbfa] px-6 py-6">
         <Link
           href={backHref}
-          className="inline-flex items-center gap-1.5 text-xs font-medium text-zinc-600 hover:text-zinc-950 underline underline-offset-4 transition"
+          className="inline-flex items-center gap-1.5 text-xs font-medium text-zinc-600 hover:text-[#1F1F1F] transition"
         >
-          <span aria-hidden="true">←</span>
+          <ReportingNavigationArrow direction="left" />
           <span>{t("host_analytics_revpan_back", "Back to Advanced Earnings Analytics")}</span>
         </Link>
 
-        <div className="mt-4 border-b border-zinc-200/80 pb-5">
-          <span className="text-[11px] font-medium uppercase tracking-[0.18em] text-amber-800">
-            {t("host_analytics_revpan_eyebrow", "DASHBOARD PLUS · PROPERTY EFFICIENCY")}
+        <div className="mt-4">
+          <span className="text-xs font-medium text-amber-800">
+            {t("host_analytics_revpan_eyebrow", "Dashboard Plus · Property efficiency")}
           </span>
-          <h1 className="mt-1 text-2xl sm:text-3xl font-medium tracking-tight text-zinc-950">
+          <h1 className="mt-1 text-2xl sm:text-3xl font-medium tracking-tight text-[#1F1F1F]">
             {t("host_analytics_revpan_title", "Revenue per available night (RevPAN)")}
           </h1>
           <p className="mt-1 text-xs sm:text-sm text-zinc-500 font-normal leading-relaxed max-w-3xl">
@@ -151,57 +169,58 @@ export function RevpanAnalyticsClient({
 
       {/* ── 3. Performance Breakdown (Main RevPAN Banner & Inventory Card) ── */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
-        {/* Left: Premium Hero Banner */}
-        <div className="lg:col-span-7 relative overflow-hidden rounded-3xl bg-zinc-950 p-6 sm:p-8 text-white flex flex-col justify-between shadow-xs">
+        {/* Left: RevPAN Benchmark Card */}
+        <div className="lg:col-span-7 rounded-3xl border border-zinc-200/80 bg-white p-6 sm:p-7 text-[#1F1F1F] flex flex-col justify-between">
           <div>
-            <div className="flex items-center gap-2 text-amber-400 text-xs font-medium uppercase tracking-wider">
-              <span>{data.reportingPeriod.label}</span>
-              <span>·</span>
-              <span>{t("host_analytics_revpan_benchmark", "EFFICIENCY BENCHMARK")}</span>
+            <div className="flex flex-wrap items-center gap-2 text-xs font-medium">
+              <span className="rounded-full bg-[#FCDF9C] px-2.5 py-0.5 text-[#1F1F1F]">
+                {t("host_analytics_revpan_benchmark", "Efficiency benchmark")}
+              </span>
+              <span className="text-zinc-500">{data.reportingPeriod.label}</span>
             </div>
 
             <div className="mt-6 flex items-baseline gap-4">
-              <span className="text-4xl sm:text-5xl font-medium tracking-tight text-white">
+              <span className="text-4xl sm:text-5xl font-medium tracking-tight text-[#1F1F1F]">
                 {fmt(data.revpan.valueCents, currency)}
               </span>
-              <span className="text-xs text-zinc-400 font-normal">
+              <span className="text-xs text-zinc-500 font-normal">
                 {t("host_analytics_revpan_per_night", "per bookable night")}
               </span>
             </div>
 
-            <p className="mt-3 text-xs sm:text-sm text-zinc-300 font-normal leading-relaxed max-w-lg">
+            <p className="mt-3 text-xs sm:text-sm text-zinc-600 font-normal leading-relaxed max-w-lg">
               {t("host_analytics_revpan_hero_desc", "RevPAN combines your pricing power with listing utilization. It reveals how effectively each bookable calendar night is monetized, regardless of length of stay.")}
             </p>
 
-            <div className="mt-6 grid grid-cols-2 sm:grid-cols-3 gap-3 pt-4 border-t border-zinc-800">
+            <div className="mt-6 grid grid-cols-2 sm:grid-cols-3 gap-3 pt-4 border-t border-zinc-100">
               <div>
-                <span className="text-[10px] text-zinc-400 font-normal block">
+                <span className="text-xs text-zinc-500 font-normal block">
                   {t("host_dash_fee_accommodation", "Accommodation")}
                 </span>
-                <span className="text-sm font-medium text-white block mt-0.5">
+                <span className="text-sm font-medium text-[#1F1F1F] block mt-0.5">
                   {fmt(data.revenue.eligibleAccommodationRevenueCents, currency)}
                 </span>
               </div>
               <div>
-                <span className="text-[10px] text-zinc-400 font-normal block">
+                <span className="text-xs text-zinc-500 font-normal block">
                   {t("host_analytics_revpan_booked_nights", "Booked Nights")}
                 </span>
-                <span className="text-sm font-medium text-white block mt-0.5">
+                <span className="text-sm font-medium text-[#1F1F1F] block mt-0.5">
                   {t("host_analytics_nights_val", { count: data.revpan.bookedNights }, "{count} nights")}
                 </span>
               </div>
               <div>
-                <span className="text-[10px] text-zinc-400 font-normal block">
+                <span className="text-xs text-zinc-500 font-normal block">
                   {t("host_analytics_revpan_unbooked_nights", "Unbooked Nights")}
                 </span>
-                <span className="text-sm font-medium text-white block mt-0.5">
+                <span className="text-sm font-medium text-[#1F1F1F] block mt-0.5">
                   {t("host_analytics_nights_val", { count: data.revpan.availableNights }, "{count} nights")}
                 </span>
               </div>
             </div>
           </div>
 
-          <div className="mt-6 pt-4 border-t border-zinc-800 flex items-center justify-between text-xs text-zinc-400 font-normal">
+          <div className="mt-6 pt-4 border-t border-zinc-100 flex items-center justify-between text-xs text-zinc-500 font-normal">
             <span>{data.reportingPeriod.comparisonLabel}</span>
             <span>{t("host_analytics_revpan_policy", "Policy: bookable eligible inventory")}</span>
           </div>

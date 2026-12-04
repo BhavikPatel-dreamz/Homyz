@@ -10,6 +10,7 @@ import {
   summarizeRecordedOperationsExpenses,
 } from "@/lib/operations/operational-records";
 import { accessibleHostListingWhere } from "@/lib/permissions/host-listing-access";
+import { resolveReportingPeriod, type DateRangePreset } from "@/lib/dashboard/reporting-filter";
 
 export { isAllowedOperationalTaskTransition, summarizeRecordedOperationsExpenses } from "@/lib/operations/operational-records";
 
@@ -85,15 +86,26 @@ function assertValidStatusTransition(
 }
 
 export const hostOperationalRecordsService = {
-  async overview(actor: AuthUser, options: { listingId?: string; currency?: string } = {}) {
+  async overview(
+    actor: AuthUser,
+    options: { listingId?: string; currency?: string; period?: string; startDate?: string; endDate?: string } = {},
+  ) {
     const listingId = options.listingId;
     const selectedCurrency = normalizeCurrencyCode(options.currency || "SAR");
     const listingWhere = accessibleHostListingWhere(actor, listingId ? { id: listingId } : {});
     if (listingId) await assertListing(actor, listingId);
 
+    const periodBounds = options.period || options.startDate || options.endDate
+      ? resolveReportingPeriod({
+          period: (options.period || "this_month") as DateRangePreset,
+          startDate: options.startDate,
+          endDate: options.endDate,
+        })
+      : null;
+
     const listings = await prisma.listing.findMany({
       where: listingWhere,
-      select: { id: true, title: true, city: true, country: true },
+      select: { id: true, title: true, city: true, country: true, photos: true },
       orderBy: { title: "asc" },
     });
     const ids = listings.map((listing) => listing.id);
@@ -103,7 +115,7 @@ export const hostOperationalRecordsService = {
         where: { listingId: { in: ids } },
         orderBy: [{ scheduledFor: "asc" }, { createdAt: "desc" }],
         include: {
-          listing: { select: { title: true } },
+          listing: { select: { title: true, photos: true } },
           booking: {
             select: {
               id: true,
@@ -117,7 +129,7 @@ export const hostOperationalRecordsService = {
       prisma.maintenanceRecord.findMany({
         where: { listingId: { in: ids } },
         orderBy: [{ serviceDate: "desc" }, { createdAt: "desc" }],
-        include: { listing: { select: { title: true } } },
+        include: { listing: { select: { title: true, photos: true } } },
       }),
       prisma.booking.findMany({
         where: {
@@ -139,18 +151,23 @@ export const hostOperationalRecordsService = {
         orderBy: { endDate: "desc" },
         take: 20,
       }),
-      // The operating-expense ledger is the financial source of truth. A cost
-      // is recognized when the host explicitly records it, not when a UI list
-      // happens to classify the linked work as completed.
+      // Query listing-scoped active expenses consistently with Advanced Earnings
+      // analytics so cleaning, maintenance, and other operating expenses reconcile.
       prisma.operatingExpense.findMany({
         where: {
-          hostId: actor.id,
           listingId: { in: ids },
           currency: selectedCurrency,
           status: OperatingExpenseStatus.ACTIVE,
-          category: { in: [OperatingExpenseCategory.CLEANING, OperatingExpenseCategory.MAINTENANCE] },
+          ...(periodBounds
+            ? {
+                expenseDate: {
+                  gte: periodBounds.startDate,
+                  lte: periodBounds.endDate,
+                },
+              }
+            : {}),
         },
-        select: { category: true, amountCents: true },
+        select: { category: true, amountCents: true, sourceReference: true },
       }),
     ]) : [[], [], [], []];
 
@@ -179,6 +196,25 @@ export const hostOperationalRecordsService = {
         : [],
     );
     const financialSummary = summarizeRecordedOperationsExpenses(recordedExpenses);
+    const recordedOtherExpensesCents = recordedExpenses
+      .filter(
+        (expense) =>
+          expense.category !== OperatingExpenseCategory.CLEANING &&
+          expense.category !== OperatingExpenseCategory.MAINTENANCE,
+      )
+      .reduce((sum, expense) => sum + expense.amountCents, 0);
+    const activeSourceRefs = new Set(
+      recordedExpenses
+        .map((expense) => expense.sourceReference)
+        .filter((ref): ref is string => Boolean(ref)),
+    );
+    const unrecordedTaskCostsCents =
+      cleaning
+        .filter((task) => task.status !== OperationalTaskStatus.CANCELLED && (task.actualExpenseCents ?? 0) > 0 && !activeSourceRefs.has(`cleaning-task:${task.id}`))
+        .reduce((sum, task) => sum + (task.actualExpenseCents ?? 0), 0) +
+      maintenance
+        .filter((record) => record.status !== OperationalTaskStatus.CANCELLED && (record.actualExpenseCents ?? 0) > 0 && !activeSourceRefs.has(`maintenance-record:${record.id}`))
+        .reduce((sum, record) => sum + (record.actualExpenseCents ?? 0), 0);
 
     // Maintenance breakdown
     const maintenanceCompleted = maintenance.filter((rec) => rec.status === OperationalTaskStatus.COMPLETED);
@@ -204,11 +240,22 @@ export const hostOperationalRecordsService = {
       : "Equipment runtime is unavailable until a permitted meter or manual usage reading is recorded.";
 
     return {
-      listings,
+      listings: listings.map((listing) => ({
+        id: listing.id,
+        title: listing.title,
+        city: listing.city,
+        country: listing.country,
+        coverPhotoUrl: Array.isArray(listing.photos) && listing.photos[0] ? String(listing.photos[0]) : null,
+      })),
       selectedListingId: listingId || null,
       currency: selectedCurrency,
+      reportingPeriodLabel: periodBounds?.label ?? "All recorded periods",
       financialSummary: {
         ...financialSummary,
+        recordedOtherExpensesCents,
+        totalAllRecordedExpensesCents:
+          financialSummary.totalOperationsExpenseCents + recordedOtherExpensesCents,
+        unrecordedTaskCostsCents,
         currency: selectedCurrency,
       },
       cleaning: {
@@ -225,6 +272,7 @@ export const hostOperationalRecordsService = {
           id: task.id,
           listingId: task.listingId,
           listingTitle: task.listing.title,
+          listingPhoto: Array.isArray(task.listing.photos) && task.listing.photos[0] ? String(task.listing.photos[0]) : null,
           bookingId: task.bookingId,
           status: task.status,
           title: task.title,
@@ -255,6 +303,7 @@ export const hostOperationalRecordsService = {
           id: record.id,
           listingId: record.listingId,
           listingTitle: record.listing.title,
+          listingPhoto: Array.isArray(record.listing.photos) && record.listing.photos[0] ? String(record.listing.photos[0]) : null,
           status: record.status,
           title: record.title,
           equipmentReference: record.equipmentReference,
@@ -390,11 +439,12 @@ export const hostOperationalRecordsService = {
       },
     });
 
-    // Synchronize OperatingExpense
+    // Synchronize OperatingExpense scoped by listingId + sourceReference so
+    // co-hosts and admins stay reconciled with host ledger entries.
     const sourceRef = `cleaning-task:${id}`;
     if (newStatus === OperationalTaskStatus.CANCELLED) {
       await prisma.operatingExpense.updateMany({
-        where: { hostId: actor.id, sourceReference: sourceRef, status: OperatingExpenseStatus.ACTIVE },
+        where: { listingId: task.listingId, sourceReference: sourceRef, status: OperatingExpenseStatus.ACTIVE },
         data: { status: OperatingExpenseStatus.VOIDED, voidedAt: new Date(), voidReason: "Cleaning task cancelled" },
       });
     } else if (actualExpenseCents && actualExpenseCents > 0) {
@@ -423,7 +473,7 @@ export const hostOperationalRecordsService = {
       });
     } else if (actualExpenseCents === 0 || actualExpenseCents === null) {
       await prisma.operatingExpense.updateMany({
-        where: { hostId: actor.id, sourceReference: sourceRef, status: OperatingExpenseStatus.ACTIVE },
+        where: { listingId: task.listingId, sourceReference: sourceRef, status: OperatingExpenseStatus.ACTIVE },
         data: { status: OperatingExpenseStatus.VOIDED, voidedAt: new Date(), voidReason: "Cleaning cost removed" },
       });
     }
@@ -442,7 +492,7 @@ export const hostOperationalRecordsService = {
     // Void associated operating expense if present
     const sourceRef = `cleaning-task:${id}`;
     await prisma.operatingExpense.updateMany({
-      where: { hostId: actor.id, sourceReference: sourceRef, status: OperatingExpenseStatus.ACTIVE },
+      where: { listingId: task.listingId, sourceReference: sourceRef, status: OperatingExpenseStatus.ACTIVE },
       data: { status: OperatingExpenseStatus.VOIDED, voidedAt: new Date(), voidReason: "Cleaning task deleted" },
     });
 
@@ -546,11 +596,12 @@ export const hostOperationalRecordsService = {
       },
     });
 
-    // Synchronize OperatingExpense
+    // Synchronize OperatingExpense scoped by listingId + sourceReference so
+    // co-hosts and admins stay reconciled with host ledger entries.
     const sourceRef = `maintenance-record:${id}`;
     if (newStatus === OperationalTaskStatus.CANCELLED) {
       await prisma.operatingExpense.updateMany({
-        where: { hostId: actor.id, sourceReference: sourceRef, status: OperatingExpenseStatus.ACTIVE },
+        where: { listingId: record.listingId, sourceReference: sourceRef, status: OperatingExpenseStatus.ACTIVE },
         data: { status: OperatingExpenseStatus.VOIDED, voidedAt: new Date(), voidReason: "Maintenance record cancelled" },
       });
     } else if (actualExpenseCents && actualExpenseCents > 0) {
@@ -578,7 +629,7 @@ export const hostOperationalRecordsService = {
       });
     } else if (actualExpenseCents === 0 || actualExpenseCents === null) {
       await prisma.operatingExpense.updateMany({
-        where: { hostId: actor.id, sourceReference: sourceRef, status: OperatingExpenseStatus.ACTIVE },
+        where: { listingId: record.listingId, sourceReference: sourceRef, status: OperatingExpenseStatus.ACTIVE },
         data: { status: OperatingExpenseStatus.VOIDED, voidedAt: new Date(), voidReason: "Maintenance cost removed" },
       });
     }
@@ -597,7 +648,7 @@ export const hostOperationalRecordsService = {
     // Void associated operating expense if present
     const sourceRef = `maintenance-record:${id}`;
     await prisma.operatingExpense.updateMany({
-      where: { hostId: actor.id, sourceReference: sourceRef, status: OperatingExpenseStatus.ACTIVE },
+      where: { listingId: record.listingId, sourceReference: sourceRef, status: OperatingExpenseStatus.ACTIVE },
       data: { status: OperatingExpenseStatus.VOIDED, voidedAt: new Date(), voidReason: "Maintenance record deleted" },
     });
 

@@ -128,7 +128,7 @@ function SectionHeading({ detail = true }: { detail?: boolean }) {
 
 function MetricCardSkeleton({ chart = false }: { chart?: boolean }) {
   return (
-    <div className="rounded-2xl border border-white bg-[#F3F4F5] p-5 shadow-[0_2px_4px_0px_#00000040]">
+    <div className="rounded-2xl border border-zinc-200/80 bg-white p-5">
       <div className="flex items-start justify-between">
         <Bar className="h-4 w-24 bg-white" />
         <Bar className="size-7 rounded-full bg-white" />
@@ -167,7 +167,7 @@ export function InsightsStatsSkeleton() {
           {Array.from({ length: 3 }, (_, index) => <MetricCardSkeleton key={index} chart />)}
         </div>
       </section>
-      <section className="rounded-3xl border border-white bg-[#F3F4F5] p-5 shadow-[0_2px_4px_0px_#00000040] sm:p-8">
+      <section className="rounded-3xl border border-zinc-200/80 bg-white p-5 sm:p-8">
         <Bar className="h-5 w-36 bg-white" />
         <Bar className="mt-4 h-7 w-64 max-w-full bg-white" />
         <Bar className="mt-3 h-3.5 w-3/4 bg-white/70" />
@@ -203,7 +203,7 @@ export function InsightsOpportunitiesSkeleton() {
       </section>
       <section>
         <SectionHeading />
-        <div className="mt-5 rounded-3xl border border-white bg-[#F3F4F5] p-3.5 shadow-[0_2px_4px_0px_#00000040] sm:p-5">
+        <div className="mt-5 rounded-3xl border border-zinc-200/80 bg-white p-3.5 sm:p-5">
           <div className="flex gap-2 overflow-hidden">
             {Array.from({ length: 5 }, (_, index) => <Bar key={index} className="h-9 w-28 shrink-0 bg-white" />)}
           </div>
@@ -234,7 +234,7 @@ export function InsightsSuperhostSkeleton() {
   return (
     <div aria-busy="true" aria-label={label} className="space-y-8 animate-pulse motion-reduce:animate-none" role="status">
       <span className="sr-only">{label}</span>
-      <section className="rounded-3xl border border-white bg-[#F3F4F5] p-5 shadow-[0_2px_4px_0px_#00000040] sm:p-8">
+      <section className="rounded-3xl border border-zinc-200/80 bg-white p-5 sm:p-8">
         <Bar className="h-6 w-40 bg-white" />
         <Bar className="mt-4 h-9 w-72 max-w-full bg-white" />
         <Bar className="mt-3 h-3.5 w-80 max-w-full bg-white/70" />
@@ -252,7 +252,7 @@ export function InsightsSuperhostSkeleton() {
           ))}
         </div>
       </section>
-      <section className="rounded-3xl border border-white bg-[#F3F4F5] p-5 shadow-[0_2px_4px_0px_#00000040] sm:p-8">
+      <section className="rounded-3xl border border-zinc-200/80 bg-white p-5 sm:p-8">
         <SectionHeading />
         <div className="mt-6 grid grid-cols-1 gap-4 min-[480px]:grid-cols-2 lg:grid-cols-4">
           {Array.from({ length: 4 }, (_, index) => <MetricCardSkeleton key={index} />)}

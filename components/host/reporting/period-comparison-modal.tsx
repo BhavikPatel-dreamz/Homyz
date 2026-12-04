@@ -186,7 +186,7 @@ export function PeriodComparisonModal({ isOpen, onClose, currentPeriodLabel, cur
         </div>
 
         {/* Period A Card */}
-        <div className="mt-5 rounded-2xl border border-white bg-[#F3F4F5] p-4 shadow-[0_2px_4px_0px_#00000040]">
+        <div className="mt-5 rounded-2xl border border-zinc-200/80 bg-[#fbfbfa] p-4">
           <div className="flex items-center justify-between">
             <span className="inline-flex items-center rounded-full border border-zinc-200/80 bg-white px-2.5 py-1.5 text-xs font-medium text-[#727272]">
               {t("host_reporting_comp_period_a", "Period A · Primary")}
@@ -209,7 +209,7 @@ export function PeriodComparisonModal({ isOpen, onClose, currentPeriodLabel, cur
 
         {/* Period B Options */}
         <div className="mt-6 space-y-4">
-          <p className="text-xs font-medium uppercase tracking-wider text-[#727272]">
+          <p className="text-xs font-medium text-[#727272]">
             {t("host_reporting_comp_choose_b", "Choose Period B (Comparison)")}
           </p>
           <div className="grid gap-2.5 sm:grid-cols-3">
@@ -234,7 +234,7 @@ export function PeriodComparisonModal({ isOpen, onClose, currentPeriodLabel, cur
           </div>
 
           {(selection === "custom_month" || selection === "custom_range") && (
-            <div className="space-y-4 rounded-2xl border border-white bg-[#F3F4F5] p-4 shadow-[0_2px_4px_0px_#00000040]">
+            <div className="space-y-4 rounded-2xl border border-zinc-200/80 bg-[#fbfbfa] p-4">
               <div className="grid grid-cols-2 rounded-xl border border-zinc-200/80 bg-white p-1 text-sm font-medium shadow-2xs">
                 <button
                   type="button"

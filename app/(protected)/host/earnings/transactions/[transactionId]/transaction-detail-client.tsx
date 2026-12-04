@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useLanguage } from "@/lib/i18n/language-context";
-import { ReportingNavigationArrow, withoutNavigationArrow } from "@/components/host/reporting/reporting-ui";
+import { ReportingBreadcrumbs, ReportingNavigationArrow, withoutNavigationArrow } from "@/components/host/reporting/reporting-ui";
+import { HostReportingNav } from "@/components/host/reporting/host-reporting-nav";
 import type { HostEarningsTransactionDetails } from "@/services/payout.service";
 
 interface TransactionDetailClientProps {
@@ -72,10 +73,19 @@ export function TransactionDetailClient({
   ] as const;
 
   return (
-    <>
+    <div className="space-y-6">
+      <HostReportingNav activeSection="transactions" currency={currency} />
+      <ReportingBreadcrumbs
+        items={[
+          { label: t("host_nav_earnings", "Earnings"), href: "/host/earnings" },
+          { label: t("host_nav_transactions", "Transactions"), href: returnTo },
+          { label: details.reservation.listingTitle },
+        ]}
+      />
+      <div className="rounded-3xl border border-zinc-200/80 bg-white p-6 sm:p-7">
       <Link
         href={returnTo}
-        className="inline-flex text-sm font-medium underline underline-offset-4"
+        className="inline-flex items-center gap-1.5 text-sm font-medium text-[#727272] hover:text-[#1F1F1F]"
       >
         <ReportingNavigationArrow direction="left" />
         <span>{withoutNavigationArrow(t("host_tx_back_to_transactions", "Back to transactions"))}</span>
@@ -199,9 +209,9 @@ export function TransactionDetailClient({
                 <span>{t("host_dash_fee_service", "Host service fee")}</span>
                 <span>−{money(details.breakdown.hostServiceFee, currency)}</span>
               </div>
-              <div className="flex justify-between py-3 text-rose-700">
-                <span>{t("host_tx_taxes_withholding", "Taxes / withholding")}</span>
-                <span>−{money(details.breakdown.taxesWithheld, currency)}</span>
+              <div className="flex justify-between py-3 text-emerald-700">
+                <span>{t("host_earnings_taxes_collected_host", "Host-collected taxes (for remittance)")}</span>
+                <span>+{money(details.breakdown.taxesWithheld, currency)}</span>
               </div>
               <div className="flex justify-between py-3">
                 <span>{t("host_report_field_adjustments", "Recorded adjustments")}</span>
@@ -361,6 +371,7 @@ export function TransactionDetailClient({
           </dl>
         </aside>
       </div>
-    </>
+      </div>
+    </div>
   );
 }

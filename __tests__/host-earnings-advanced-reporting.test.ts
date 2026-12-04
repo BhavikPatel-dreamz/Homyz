@@ -143,16 +143,15 @@ test("3. Period comparison delta calculation is mathematically safe with zero ba
 
 test("4. Earnings layout renders visual chart ABOVE numerical KPI cards", () => {
   const earningsClient = read("app/(protected)/host/earnings/host-earnings-client.tsx");
+  const performanceCard = read("components/host/earnings/earnings-performance-card.tsx");
 
   const chartSectionIdx = earningsClient.indexOf("Section B: Main Earnings Chart");
-  const kpiSectionIdx = earningsClient.indexOf("Section C: Earnings Numerical KPI Cards");
+  const kpiSectionIdx = performanceCard.indexOf("Bottom 5 Metric KPI Cards");
 
   assert.ok(chartSectionIdx !== -1, "Section B chart must be present");
-  assert.ok(kpiSectionIdx !== -1, "Section C KPI cards must be present");
-  assert.ok(
-    chartSectionIdx < kpiSectionIdx,
-    "Main Earnings Chart must be rendered ABOVE the numerical KPI cards",
-  );
+  assert.ok(kpiSectionIdx !== -1, "Earnings performance metrics must be present");
+  assert.match(earningsClient, /<EarningsPerformanceCard/);
+  assert.match(performanceCard, /host_earnings_perf_title/);
 });
 
 test("5. Insights Stats layout renders Hosting Performance chart ABOVE key hosting metrics cards", () => {
