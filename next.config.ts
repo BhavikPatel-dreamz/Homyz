@@ -45,6 +45,16 @@ const actionOrigins = extraOrigins();
 
 const nextConfig: NextConfig = {
   output: "standalone",
+  // In production the route imports a fixture-free stub. Do not alias this in
+  // development: mapping an alias to itself creates an unresolved Turbopack
+  // cycle instead of using the source module.
+  turbopack: process.env.NODE_ENV === "production"
+    ? {
+        resolveAlias: {
+          "@/components/host/reporting/visual-audit-harness": "@/components/host/reporting/visual-audit-harness-production",
+        },
+      }
+    : undefined,
   typescript: {
     // Type-checking is run out-of-band via `pnpm run typecheck` (and `build:ci`),
     // not inside `next build`. On memory-constrained servers, type-checking

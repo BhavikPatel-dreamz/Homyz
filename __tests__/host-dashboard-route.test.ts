@@ -14,8 +14,9 @@ test("host performance reporting is rendered on the dedicated dashboard route", 
   assert.doesNotMatch(todayPage, /getHostDashboardData|initialDashboardData/);
   assert.doesNotMatch(todayWorkspace, /HostKpiOverview|initialDashboardData/);
   assert.match(dashboardPage, /requirePageRole\(\[Role\.HOST, Role\.ADMIN\]\)/);
-  assert.match(dashboardPage, /getHostDashboardData\(actor\)/);
-  assert.match(dashboardPage, /<HostKpiOverview initialData=\{dashboardData\} \/>/);
+  assert.match(dashboardPage, /getHostDashboardData\(actor, \{/);
+  assert.match(dashboardPage, /listingId: single\(params\.propertyId\) \|\| single\(params\.listingId\)/);
+  assert.match(dashboardPage, /<HostKpiOverview[\s\S]*initialData=\{dashboardData\}/);
 });
 
 test("host entry points route to the Today workspace", () => {

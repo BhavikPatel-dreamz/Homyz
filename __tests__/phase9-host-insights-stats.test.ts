@@ -61,7 +61,7 @@ test("Stats Main Screen renders complete Airbnb-style performance overview with 
   // The prominent overview is performance-focused; ratings and earnings stay
   // contextual below it rather than duplicating the general dashboard KPIs.
   for (const label of ["Occupancy", "Bookings", "Average stay", "Response rate", "Listing views", "Booking conversion"]) {
-    assert.match(performanceOverview, new RegExp(`label: "${label}"`));
+    assert.match(performanceOverview, new RegExp(`label: t\\([^\\n]+"${label}"`));
   }
   assert.doesNotMatch(performanceOverview, /Overall rating|Net earnings/);
 
@@ -76,10 +76,10 @@ test("Stats Main Screen renders complete Airbnb-style performance overview with 
   assert.match(tab, /href: "\/host\/insights\/stats\/cancellations"/);
   assert.match(tab, /href: "\/host\/insights\/(?:stats\/conversion|listing-performance)"/);
 
-  // Integrity disclosure preserved
-  assert.match(tab, /Impression & Funnel Tracking Notice/);
-  assert.match(tab, /Listing Page Views:/);
-  assert.match(tab, /Conversion Rate:/);
+  // The overview preserves the observed-telemetry context rather than
+  // fabricating historical funnel data.
+  assert.match(tab, /viewsTelemetry/);
+  assert.match(tab, /analyticsLimitations/);
 });
 
 test("Metric detail screen renders comparisons, charts, property breakdowns, and cross-navigation", () => {

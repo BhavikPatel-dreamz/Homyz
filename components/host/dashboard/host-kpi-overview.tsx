@@ -7,10 +7,13 @@ import type { HostDashboardData } from "@/services/host-dashboard.service";
 import type { ListingDTO } from "@/services/mappers";
 import { useLanguage, type TranslationKey } from "@/lib/i18n/language-context";
 import type { DateRangePreset } from "@/lib/dashboard/reporting-filter";
+import { MetricTrend, ReportingErrorState, ReportingNavigationArrow, StatusBadge, withoutNavigationArrow } from "@/components/host/reporting/reporting-ui";
 
 interface HostKpiOverviewProps {
   initialData?: HostDashboardData | null;
   appliedPropertyId?: string | null;
+  initialStartDate?: string | null;
+  initialEndDate?: string | null;
   listings?: ListingDTO[];
   onSelectBookingId?: (bookingId: string) => void;
 }
@@ -20,8 +23,8 @@ const primaryKpiGridClass =
 const secondaryKpiGridClass =
   "grid grid-cols-1 gap-3 min-[480px]:grid-cols-2 sm:grid-cols-3 lg:grid-cols-5";
 const cardClass =
-  "flex flex-col justify-between rounded-[12px] border border-white bg-[#F3F4F5] shadow-[0_2px_4px_0px_#00000040]";
-const insetSurfaceClass = "rounded-[10px] bg-white";
+  "flex flex-col justify-between rounded-2xl border border-zinc-200/80 bg-white shadow-[0_1px_2px_rgba(24,24,27,0.03)]";
+const insetSurfaceClass = "rounded-xl bg-zinc-50/70";
 function dashboardScopeKey(
   listingId: string | null | undefined,
   period: string = "this_month",
@@ -39,6 +42,21 @@ function formatCurrency(cents: number, currency = "SAR") {
   })}`;
 }
 
+function reportingLocale(language: string, selectedLangLabel: string) {
+  if (language === "ar") return "ar-EG";
+  if (language === "hi") return "hi-IN";
+  if (language === "en") return selectedLangLabel === "English (UK)" ? "en-GB" : "en-US";
+  return language;
+}
+
+function formatShortReportingDate(value: string, locale: string) {
+  return new Intl.DateTimeFormat(locale, {
+    month: "short",
+    day: "numeric",
+    timeZone: "UTC",
+  }).format(new Date(value));
+}
+
 type DashboardTranslation = (key: string, fallback?: string) => string;
 
 function formatResponseTime(minutes: number | null, t: DashboardTranslation) {
@@ -54,19 +72,24 @@ function formatResponseTime(minutes: number | null, t: DashboardTranslation) {
 const DATE_PRESETS: Array<{ id: DateRangePreset; labelKey: string; fallback: string }> = [
   { id: "this_month", labelKey: "host_dash_filter_this_month", fallback: "This month" },
   { id: "last_month", labelKey: "host_dash_filter_last_month", fallback: "Last month" },
+  { id: "last_7_days", labelKey: "host_dash_filter_last_7_days", fallback: "Last 7 days" },
   { id: "last_30_days", labelKey: "host_dash_filter_last_30_days", fallback: "Last 30 days" },
-  { id: "year_to_date", labelKey: "host_dash_filter_year_to_date", fallback: "Year to date" },
+  { id: "last_90_days", labelKey: "host_dash_filter_last_90_days", fallback: "Last 90 days" },
+  { id: "this_year", labelKey: "host_dash_filter_this_year", fallback: "This year" },
   { id: "custom", labelKey: "host_dash_filter_custom", fallback: "Custom range" },
 ];
 
 export function HostKpiOverview({
   initialData,
   appliedPropertyId,
+  initialStartDate,
+  initialEndDate,
   listings = [],
   onSelectBookingId,
 }: HostKpiOverviewProps) {
-  const { t: rawT } = useLanguage();
+  const { t: rawT, language, selectedLangLabel } = useLanguage();
   const t: DashboardTranslation = (key, fallback) => rawT(key as TranslationKey, fallback) || fallback || "";
+  const dashboardLocale = reportingLocale(language, selectedLangLabel);
 
   const [data, setData] = useState<HostDashboardData | null>(initialData || null);
   const [selectedPropertyId, setSelectedPropertyId] = useState<string | null>(
@@ -78,8 +101,8 @@ export function HostKpiOverview({
   const [selectedCurrency, setSelectedCurrency] = useState<string>(
     initialData?.filterCurrency || "",
   );
-  const [customStartDate, setCustomStartDate] = useState<string>("");
-  const [customEndDate, setCustomEndDate] = useState<string>("");
+  const [customStartDate, setCustomStartDate] = useState<string>(initialStartDate || "");
+  const [customEndDate, setCustomEndDate] = useState<string>(initialEndDate || "");
   const [showCustomModal, setShowCustomModal] = useState(false);
 
   const [loading, setLoading] = useState(() => !initialData);
@@ -90,8 +113,8 @@ export function HostKpiOverview({
     dashboardScopeKey(
       appliedPropertyId || initialData?.filterListingId,
       initialData?.reportingPeriod?.preset || "this_month",
-      undefined,
-      undefined,
+      initialStartDate,
+      initialEndDate,
       initialData?.filterCurrency,
     ),
   );
@@ -303,17 +326,6 @@ export function HostKpiOverview({
     setReloadVersion((prev) => prev + 1);
   };
 
-  const handleSelectCurrency = (currency: string) => {
-    setSelectedCurrency(currency);
-    updateUrlHistory(
-      selectedPropertyId,
-      selectedPeriod,
-      selectedPeriod === "custom" ? customStartDate : undefined,
-      selectedPeriod === "custom" ? customEndDate : undefined,
-      currency,
-    );
-  };
-
   if (loading && !data) {
     return <HostDashboardOverviewSkeleton />;
   }
@@ -364,11 +376,12 @@ export function HostKpiOverview({
     const params = new URLSearchParams();
     if (selectedPropertyId) params.set("propertyId", selectedPropertyId);
     if (selectedCurrency) params.set("currency", selectedCurrency);
-    if (selectedPeriod && selectedPeriod !== "this_month") params.set("period", selectedPeriod);
-    if (selectedPeriod === "custom") {
-      if (customStartDate) params.set("startDate", customStartDate);
-      if (customEndDate) params.set("endDate", customEndDate);
-    }
+    // Earnings accepts timeframe filters rather than dashboard presets. Passing
+    // the resolved bounds preserves the exact URL-selected period rather than
+    // silently reverting to its monthly default.
+    params.set("timeframe", "custom");
+    params.set("startDate", data.reportingPeriod.startDateKey);
+    params.set("endDate", data.reportingPeriod.endDateKey);
     if (tab) params.set("tab", tab);
     const query = params.toString();
     return `/host/earnings${query ? `?${query}` : ""}`;
@@ -437,16 +450,14 @@ export function HostKpiOverview({
       className="mx-auto mb-10 w-full font-sans"
     >
       {/* Header and Controls */}
-      <header className="mb-7 flex flex-wrap items-end justify-between gap-4 border-b border-[#1F1F1F]/10 pb-5 sm:mb-8">
+      <header className="mb-6 flex flex-wrap items-end justify-between gap-5 rounded-3xl border border-zinc-200/80 bg-[#fbfbfa] px-5 py-5 sm:mb-7 sm:px-7 sm:py-6">
         <div>
           <div className="flex items-center gap-2">
-            <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-[#727272]">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#727272]">
               {t("host_dash_subhead", "Hosting dashboard")}
             </p>
             {data.isAccountInGoodStanding && (
-              <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-medium text-emerald-700 border border-emerald-200">
-                {t("host_dash_good_standing", "Good standing")}
-              </span>
+              <StatusBadge tone="success">{t("host_dash_good_standing", "Good standing")}</StatusBadge>
             )}
           </div>
           <h1 className="mt-1 text-2xl font-medium tracking-tight text-[#1F1F1F] sm:text-3xl">
@@ -624,18 +635,12 @@ export function HostKpiOverview({
 
 
       {error && dataScopeKey !== selectedScopeKey && (
-        <div
-          role="alert"
-          className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-900"
-        >
-          <span>{t("host_dash_error_refresh", "Couldn’t refresh analytics for this property.")}</span>
-          <button
-            type="button"
-            onClick={retryPropertyAnalytics}
-            className="font-medium underline underline-offset-2"
-          >
-            {t("host_dash_retry", "Retry")}
-          </button>
+        <div className="mb-4">
+          <ReportingErrorState
+            message={t("host_dash_error_refresh", "Couldn’t refresh analytics for this property.")}
+            onRetry={retryPropertyAnalytics}
+            retryLabel={t("host_dash_retry", "Retry")}
+          />
         </div>
       )}
 
@@ -736,6 +741,44 @@ export function HostKpiOverview({
         />
       </div>
 
+      <section
+        aria-labelledby="availability-overview-heading"
+        className="mt-6 rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm sm:p-5"
+      >
+        <div className="flex flex-col gap-3 border-b border-zinc-100 pb-4 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <p className="text-xs font-medium text-[#727272]">
+              {t("host_dash_availability_eyebrow", "Occupancy and availability")}
+            </p>
+            <h2 id="availability-overview-heading" className="mt-1 text-lg font-medium tracking-tight text-[#1F1F1F]">
+              {t("host_dash_availability_title", "Availability at a glance")}
+            </h2>
+            <p className="mt-1 text-xs leading-relaxed text-[#727272] sm:text-sm">
+              {t("host_dash_availability_desc", "Booked, available, and host-blocked nights for the selected reporting period.")}
+            </p>
+          </div>
+          <Link
+            href={buildCalendarHref()}
+            className="inline-flex self-start rounded-full border border-zinc-300 px-3.5 py-2 text-xs font-medium text-[#1F1F1F] transition hover:border-zinc-900 hover:bg-zinc-50 sm:self-auto"
+          >
+            {t("host_dash_open_calendar", "Open calendar")}
+          </Link>
+        </div>
+        {isRefreshing ? (
+          <div className="mt-5 h-24 animate-pulse rounded-xl bg-zinc-100" />
+        ) : (
+          <AvailabilityOverview
+            bookedNights={kpis.occupancy.bookedNights}
+            availableNights={kpis.occupancy.availableNights}
+            blockedNights={kpis.occupancy.blockedNights}
+            occupancyRate={kpis.occupancy.ratePercentage}
+            reservationsCreated={data.reportingActivity.confirmedBookingsCount}
+            periodLabel={data.reportingPeriod.label}
+            t={t}
+          />
+        )}
+      </section>
+
       {/* Dashboard Tier & Plus Quick-Access Toolbar */}
       {data.entitlements?.hasDashboardPlus ? (
         <section
@@ -771,28 +814,28 @@ export function HostKpiOverview({
                 className="inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-1.5 text-xs font-medium text-zinc-950 transition hover:bg-zinc-100"
               >
                 <span>{t("host_dash_plus_link_booking_analytics", "Booking Analytics")}</span>
-                <span aria-hidden="true">→</span>
+                <ReportingNavigationArrow />
               </Link>
               <Link
                 href={buildPlusHref("/host/earnings/analytics/revpan")}
                 className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3.5 py-1.5 text-xs font-medium text-white transition hover:bg-white/20"
               >
                 <span>{t("host_dash_plus_link_revpan", "RevPAN")}</span>
-                <span aria-hidden="true">→</span>
+                <ReportingNavigationArrow />
               </Link>
               <Link
                 href={buildPlusHref("/host/operations")}
                 className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3.5 py-1.5 text-xs font-medium text-white transition hover:bg-white/20"
               >
                 <span>{t("host_dash_plus_link_operations", "Operations")}</span>
-                <span aria-hidden="true">→</span>
+                <ReportingNavigationArrow />
               </Link>
               <Link
                 href={buildPlusHref("/host/insights/listing-performance")}
                 className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3.5 py-1.5 text-xs font-medium text-white transition hover:bg-white/20"
               >
                 <span>{t("host_dash_plus_link_comparisons", "Comparisons")}</span>
-                <span aria-hidden="true">→</span>
+                <ReportingNavigationArrow />
               </Link>
             </div>
           </div>
@@ -826,12 +869,12 @@ export function HostKpiOverview({
         </section>
       )}
 
-      {/* This Month Snapshot Section (Phase 2 Section 3) */}
+      {/* Filter-scoped activity snapshot */}
       <section className={`mt-4 ${cardClass} p-4 sm:p-5`} aria-labelledby="this-month-snapshot-heading">
         <div className="flex items-center justify-between gap-3">
           <div>
             <h2 id="this-month-snapshot-heading" className="text-base font-medium text-[#1F1F1F]">
-              {t("host_dash_this_month_snapshot_title", "This month snapshot")}
+              {t("host_dash_period_snapshot_title", "Period activity")}
             </h2>
             <p className="mt-0.5 text-xs text-[#727272]">
               {thisMonthSnapshot.periodLabel}
@@ -844,29 +887,29 @@ export function HostKpiOverview({
 
         <div className="mt-4 grid grid-cols-1 gap-3 min-[480px]:grid-cols-3 border-t border-[#1F1F1F]/10 pt-4">
           <div className={`${insetSurfaceClass} p-4 border border-zinc-100 shadow-2xs`}>
-            <p className="text-xs font-medium text-[#727272]">{t("host_dash_bookings_this_month", "Bookings this month")}</p>
+            <p className="text-xs font-medium text-[#727272]">{t("host_dash_bookings_period", "Reservations created")}</p>
             <p className="mt-2 text-2xl font-medium text-[#1F1F1F]">{thisMonthSnapshot.bookingsCount}</p>
             <p className="mt-1 text-xs text-[#727272]">
               {thisMonthSnapshot.bookingsChangePercentage === null
                 ? t("host_dash_no_prev_bookings", "No prior month comparison")
-                : `${thisMonthSnapshot.bookingsChangePercentage >= 0 ? "↑" : "↓"} ${Math.abs(thisMonthSnapshot.bookingsChangePercentage)}% ${t("host_dash_kpi_vs_last_month", "vs last month")}`}
+                : `${thisMonthSnapshot.bookingsChangePercentage >= 0 ? "↑" : "↓"} ${Math.abs(thisMonthSnapshot.bookingsChangePercentage)}% ${data.reportingPeriod.comparisonLabel}`}
             </p>
           </div>
           <div className={`${insetSurfaceClass} p-4 border border-zinc-100 shadow-2xs`}>
-            <p className="text-xs font-medium text-[#727272]">{t("host_dash_cancellations_this_month", "This month cancellations")}</p>
+            <p className="text-xs font-medium text-[#727272]">{t("host_dash_cancellations_period", "Cancellations")}</p>
             <p className="mt-2 text-2xl font-medium text-[#1F1F1F]">{thisMonthSnapshot.cancellationsCount}</p>
             <p className="mt-1 text-xs text-[#727272]">
-              {thisMonthSnapshot.cancellationRatePercentage}% {t("host_dash_monthly_cancel_rate", "month cohort rate")}
+              {thisMonthSnapshot.cancellationRatePercentage}% {t("host_dash_period_cancel_rate", "of reservation activity in this period")}
             </p>
           </div>
           <div className={`${insetSurfaceClass} p-4 border border-zinc-100 shadow-2xs`}>
-            <p className="text-xs font-medium text-[#727272]">{t("host_dash_avg_stay_this_month", "Average stay length")}</p>
+            <p className="text-xs font-medium text-[#727272]">{t("host_dash_avg_stay_period", "Average stay length")}</p>
             <p className="mt-2 text-2xl font-medium text-[#1F1F1F]">
               {thisMonthSnapshot.averageStayNights} {t("host_dash_nights", "nights")}
             </p>
             <p className="mt-1 text-xs text-[#727272]">
               {thisMonthSnapshot.previousMonthAverageStayNights > 0
-                ? `${t("host_dash_prev_month_was", "Prior month:")} ${thisMonthSnapshot.previousMonthAverageStayNights} ${t("host_dash_nights", "nights")}`
+                ? `${t("host_dash_previous_period", "Prior period:")} ${thisMonthSnapshot.previousMonthAverageStayNights} ${t("host_dash_nights", "nights")}`
                 : t("host_dash_completed_stays_context", "Completed stays")}
             </p>
           </div>
@@ -1167,9 +1210,10 @@ export function HostKpiOverview({
                 </div>
                 <Link
                   href="/host/insights/stats/guests/origins"
-                  className="text-xs font-medium text-zinc-900 underline underline-offset-2 hover:text-zinc-600"
+                  className="group inline-flex items-center gap-1 text-xs font-medium text-zinc-900 underline underline-offset-2 hover:text-zinc-600"
                 >
-                  {t("host_dash_view_details_arrow", "View details →")}
+                  <span>{withoutNavigationArrow(t("host_dash_view_details_arrow", "View details"))}</span>
+                  <ReportingNavigationArrow className="transition-transform group-hover:translate-x-0.5" />
                 </Link>
               </div>
               {guestAnalytics.guestOriginCountries.length > 0 ? (
@@ -1369,7 +1413,7 @@ export function HostKpiOverview({
               superhostEvaluation.currentProgress.responseRatePercentage === null
                 ? "Response rate: — (no qualifying inquiries)"
                 : `Response rate: ${superhostEvaluation.currentProgress.responseRatePercentage}% (min 90%)`,
-              `${t("host_dash_next_eval_label", "Next evaluation:")} ${new Date(superhostEvaluation.nextEvaluationAt).toLocaleDateString(undefined, { month: "short", day: "numeric" })}`,
+              `${t("host_dash_next_eval_label", "Next evaluation:")} ${formatShortReportingDate(superhostEvaluation.nextEvaluationAt, dashboardLocale)}`,
             ]}
           />
 
@@ -1468,6 +1512,74 @@ export function HostKpiOverview({
   );
 }
 
+function AvailabilityOverview({
+  bookedNights,
+  availableNights,
+  blockedNights,
+  occupancyRate,
+  reservationsCreated,
+  periodLabel,
+  t,
+}: {
+  bookedNights: number;
+  availableNights: number;
+  blockedNights: number;
+  occupancyRate: number;
+  reservationsCreated: number;
+  periodLabel: string;
+  t: DashboardTranslation;
+}) {
+  const totalCalendarNights = bookedNights + availableNights + blockedNights;
+  const segments = [
+    { label: t("host_dash_booked_nights", "Booked"), value: bookedNights, className: "bg-[#1F1F1F]" },
+    { label: t("host_dash_available_nights", "Available"), value: availableNights, className: "bg-[#FCDF9C]" },
+    { label: t("host_dash_blocked_nights", "Blocked"), value: blockedNights, className: "bg-zinc-300" },
+  ];
+
+  return (
+    <div className="mt-5 grid gap-5 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end">
+      <div>
+        <div
+          aria-label={t("host_dash_availability_chart_aria", "Night availability distribution")}
+          className="flex h-3 overflow-hidden rounded-full bg-zinc-100"
+        >
+          {totalCalendarNights > 0 ? segments.map((segment) => segment.value > 0 && (
+            <div
+              key={segment.label}
+              className={`${segment.className} first:rounded-l-full last:rounded-r-full`}
+              style={{ width: `${(segment.value / totalCalendarNights) * 100}%` }}
+              title={`${segment.label}: ${segment.value}`}
+            />
+          )) : <div className="w-full bg-zinc-100" />}
+        </div>
+        <dl className="mt-4 grid grid-cols-3 gap-3 text-xs sm:text-sm">
+          {segments.map((segment) => (
+            <div key={segment.label} className="min-w-0">
+              <dt className="flex items-center gap-1.5 text-[#727272]">
+                <span className={`size-2 shrink-0 rounded-full ${segment.className}`} aria-hidden="true" />
+                <span className="truncate">{segment.label}</span>
+              </dt>
+              <dd className="mt-1 text-lg font-medium tracking-tight text-[#1F1F1F]">{segment.value}</dd>
+              <p className="text-[11px] text-[#727272]">{t("host_dash_nights", "nights")}</p>
+            </div>
+          ))}
+        </dl>
+      </div>
+      <div className="grid grid-cols-2 gap-3 border-t border-zinc-100 pt-4 lg:border-l lg:border-t-0 lg:pl-5 lg:pt-0">
+        <div>
+          <p className="text-xs text-[#727272]">{t("host_dash_kpi_occupancy", "Occupancy")}</p>
+          <p className="mt-1 text-2xl font-medium tracking-tight text-[#1F1F1F]">{occupancyRate}%</p>
+        </div>
+        <div>
+          <p className="text-xs text-[#727272]">{t("host_dash_reservations_created", "Reservations created")}</p>
+          <p className="mt-1 text-2xl font-medium tracking-tight text-[#1F1F1F]">{reservationsCreated}</p>
+          <p className="mt-0.5 text-[11px] text-[#727272]">{periodLabel}</p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function PrimaryKpi({
   refreshing,
   label,
@@ -1487,7 +1599,6 @@ function PrimaryKpi({
   progress?: number;
   href?: string;
 }) {
-  const { t } = useLanguage();
   const content = (
     <article
       aria-busy={refreshing}
@@ -1521,20 +1632,12 @@ function PrimaryKpi({
         ) : (
           <>
             <div className="flex items-center justify-between text-xs">
-              <span
-                className={`font-medium ${
-                  detailTone === "positive"
-                    ? "text-emerald-700"
-                    : detailTone === "negative"
-                      ? "text-rose-700"
-                      : "text-[#727272]"
-                }`}
-              >
+              <MetricTrend tone={detailTone === "positive" ? "positive" : detailTone === "negative" ? "negative" : "neutral"}>
                 {detail}
-              </span>
+              </MetricTrend>
               {href && (
-                <span className="opacity-0 group-hover:opacity-100 transition-opacity text-[11px] font-medium text-zinc-500">
-                  {t("host_dash_view_arrow", "View →")}
+                <span className="opacity-0 transition-opacity text-zinc-500 group-hover:opacity-100">
+                  <ReportingNavigationArrow className="size-3 transition-transform group-hover:translate-x-0.5" />
                 </span>
               )}
             </div>
@@ -1576,7 +1679,6 @@ function SecondaryKpi({
   detail: string;
   href?: string;
 }) {
-  const { t } = useLanguage();
   const content = (
     <article
       aria-busy={refreshing}
@@ -1590,7 +1692,11 @@ function SecondaryKpi({
       )}
       <div className="mt-auto pt-2 flex items-center justify-between">
         <p className="text-[11px] text-[#727272]">{detail}</p>
-        {href && <span className="opacity-0 group-hover:opacity-100 transition-opacity text-[10px] text-zinc-500">→</span>}
+        {href && (
+          <span className="opacity-0 transition-opacity text-zinc-500 group-hover:opacity-100">
+            <ReportingNavigationArrow className="size-3 transition-transform group-hover:translate-x-0.5" />
+          </span>
+        )}
       </div>
     </article>
   );

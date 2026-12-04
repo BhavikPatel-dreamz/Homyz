@@ -2,6 +2,7 @@
 
 import React, { useState, useMemo, useSyncExternalStore } from "react";
 import Link from "next/link";
+import { ReportingNavigationArrow } from "@/components/host/reporting/reporting-ui";
 import { useLanguage } from "@/lib/i18n/language-context";
 import {
   ResponsiveContainer,
@@ -455,7 +456,7 @@ export function EarningsInteractiveChart({
                     className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 rounded-full bg-[#1F1F1F] px-4 py-2 text-xs font-medium text-white transition-all hover:bg-[#FCDF9C] hover:text-[#1F1F1F]"
                   >
                     <span>{t("host_reporting_view_transactions", "View Transactions")}</span>
-                    <span aria-hidden="true">&rarr;</span>
+                    <ReportingNavigationArrow />
                   </Link>
                   <button
                     type="button"

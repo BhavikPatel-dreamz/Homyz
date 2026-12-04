@@ -159,21 +159,18 @@ export const hostInsightsService = {
       actorRole: actor.role,
     };
 
-    // Review quality/trend aggregation is only rendered on the Reviews tab. Keeping it
-    // out of the other tabs avoids two unbounded review reads on every Stats, Opportunities,
-    // or Superhost navigation while preserving the dashboard review summary everywhere.
-    // const dashboardData = await getHostDashboardData(actor, filterOptions);
-    // The dashboard aggregate and the Reviews-only supplemental aggregate are independent.
+    // Dashboard review aggregates are deliberately lifetime values for the host dashboard.
+    // Insights, however, promises that its shared property and reporting-period filters
+    // apply to its review cards as well as the paginated review list. Keep the Insights
+    // review aggregate authoritative and scoped, rather than mixing the two definitions.
     const [dashboardData, reviewsOverview, entitlements] = await Promise.all([
       getHostDashboardData(actor, filterOptions),
-      activeTab === "reviews"
-        ? hostReviewsInsightsService.getReviewsOverview(actor, {
-            listingId: query.listingId,
-            period: query.period,
-            startDate: query.startDate,
-            endDate: query.endDate,
-          })
-        : Promise.resolve(null),
+      hostReviewsInsightsService.getReviewsOverview(actor, {
+        listingId: query.listingId,
+        period: query.period ?? "this_month",
+        startDate: query.startDate,
+        endDate: query.endDate,
+      }),
       getHostDashboardEntitlements(actor),
     ]);
 
@@ -342,14 +339,21 @@ export const hostInsightsService = {
       selectedListingId: dashboardData.filterListingId ?? null,
       listings: dashboardData.listings.map((l) => ({ id: l.id, title: l.title })),
       reviews: {
-        overallRating: dashboardData.reviews.overallRating,
-        totalReviewsCount: dashboardData.reviews.totalReviewsCount,
-        ratingDistribution: dashboardData.reviews.ratingDistribution,
-        categoryRatings: dashboardData.reviews.categoryRatings,
+        overallRating: reviewsOverview.overallRating,
+        totalReviewsCount: reviewsOverview.totalReviewsCount,
+        ratingDistribution: reviewsOverview.ratingDistribution,
+        categoryRatings: {
+          cleanliness: reviewsOverview.categoryRatings.cleanliness.average,
+          accuracy: reviewsOverview.categoryRatings.accuracy.average,
+          checkIn: reviewsOverview.categoryRatings.checkIn.average,
+          communication: reviewsOverview.categoryRatings.communication.average,
+          location: reviewsOverview.categoryRatings.location.average,
+          value: reviewsOverview.categoryRatings.value.average,
+        },
         recentReviews: dashboardData.reviews.recentReviews,
         trend: dashboardData.reviews.trend,
-        qualitySummary: reviewsOverview?.qualitySummary,
-        trends: reviewsOverview?.trends,
+        qualitySummary: reviewsOverview.qualitySummary,
+        trends: reviewsOverview.trends,
       },
       stats: {
         earnings: dashboardData.earnings,
@@ -388,8 +392,8 @@ export const hostInsightsService = {
           conversionRate: dashboardData.listingPerformance.conversionRate,
         },
         quickStats: {
-          overallRating: dashboardData.kpis.averageRating.overallRating,
-          totalReviewsCount: dashboardData.kpis.averageRating.totalReviewsCount,
+          overallRating: reviewsOverview.overallRating,
+          totalReviewsCount: reviewsOverview.totalReviewsCount,
           responseRatePercentage: dashboardData.listingHealth.responseRatePercentage,
           responseInquiryCount: dashboardData.listingHealth.totalGuestInquiries,
           netEarningsCents: dashboardData.earnings.netEarningsCents,

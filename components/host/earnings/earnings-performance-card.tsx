@@ -203,115 +203,10 @@ function SvgDonut({
   );
 }
 
-/* ─── Architectural Villa & Palm Header Illustration ─────────────────────── */
-function VillaPalmBanner() {
+function BreakdownUnavailable({ compact = false }: { compact?: boolean }) {
   return (
-    <div className="relative shrink-0 hidden md:block w-48 sm:w-56 h-16 sm:h-20 overflow-hidden rounded-2xl select-none pointer-events-none">
-      <svg
-        viewBox="0 0 240 80"
-        className="size-full object-cover"
-        fill="none"
-        xmlns="http://www.w3.org/2000/svg"
-        preserveAspectRatio="xMidYMid meet"
-        aria-hidden="true"
-      >
-        <defs>
-          <linearGradient id="warmSky" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stopColor="#FFFDF7" stopOpacity="0" />
-            <stop offset="35%" stopColor="#FEF3C7" stopOpacity="0.45" />
-            <stop offset="100%" stopColor="#FDE68A" stopOpacity="0.8" />
-          </linearGradient>
-          <linearGradient id="duneFront" x1="0%" y1="0%" x2="100%" y2="0%">
-            <stop offset="0%" stopColor="#FEF3C7" stopOpacity="0.1" />
-            <stop offset="50%" stopColor="#FCD34D" stopOpacity="0.85" />
-            <stop offset="100%" stopColor="#D97706" stopOpacity="0.9" />
-          </linearGradient>
-          <linearGradient id="villaWall" x1="0%" y1="0%" x2="0%" y2="100%">
-            <stop offset="0%" stopColor="#FFFFFF" />
-            <stop offset="100%" stopColor="#F3F4F6" />
-          </linearGradient>
-          <linearGradient id="villaRoof" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stopColor="#475569" />
-            <stop offset="100%" stopColor="#1E293B" />
-          </linearGradient>
-          <linearGradient id="warmWindow" x1="0%" y1="0%" x2="0%" y2="100%">
-            <stop offset="0%" stopColor="#FDE68A" />
-            <stop offset="100%" stopColor="#F59E0B" />
-          </linearGradient>
-        </defs>
-
-        {/* Sky glow */}
-        <rect width="240" height="80" fill="url(#warmSky)" />
-
-        {/* Soft background desert dune */}
-        <path
-          d="M0 65 Q 60 48, 120 58 T 240 50 L 240 80 L 0 80 Z"
-          fill="#FEF3C7"
-          opacity="0.6"
-        />
-
-        {/* Foreground rolling dune */}
-        <path
-          d="M0 72 Q 80 56, 160 66 T 240 60 L 240 80 L 0 80 Z"
-          fill="url(#duneFront)"
-        />
-
-        {/* Palm Tree 1 (Left) */}
-        <g transform="translate(142, 34) scale(0.65)">
-          {/* Trunk */}
-          <path
-            d="M10 40 Q 14 20 8 0"
-            stroke="#78350F"
-            strokeWidth="2.5"
-            strokeLinecap="round"
-          />
-          {/* Fronds */}
-          <path d="M8 0 Q -6 -6 -12 2" stroke="#15803D" strokeWidth="2" strokeLinecap="round" />
-          <path d="M8 0 Q -2 -14 -4 -18" stroke="#16A34A" strokeWidth="2" strokeLinecap="round" />
-          <path d="M8 0 Q 8 -16 12 -18" stroke="#15803D" strokeWidth="2" strokeLinecap="round" />
-          <path d="M8 0 Q 20 -8 24 2" stroke="#16A34A" strokeWidth="2" strokeLinecap="round" />
-          <path d="M8 0 Q 18 10 22 14" stroke="#15803D" strokeWidth="1.8" strokeLinecap="round" />
-        </g>
-
-        {/* Palm Tree 2 (Taller, Center-Left) */}
-        <g transform="translate(158, 28) scale(0.75)">
-          {/* Trunk */}
-          <path
-            d="M10 44 Q 6 22 12 0"
-            stroke="#78350F"
-            strokeWidth="2.8"
-            strokeLinecap="round"
-          />
-          {/* Fronds */}
-          <path d="M12 0 Q -4 -8 -10 0" stroke="#15803D" strokeWidth="2.2" strokeLinecap="round" />
-          <path d="M12 0 Q 2 -16 0 -22" stroke="#16A34A" strokeWidth="2.2" strokeLinecap="round" />
-          <path d="M12 0 Q 14 -18 18 -22" stroke="#15803D" strokeWidth="2.2" strokeLinecap="round" />
-          <path d="M12 0 Q 26 -10 30 0" stroke="#16A34A" strokeWidth="2.2" strokeLinecap="round" />
-          <path d="M12 0 Q 24 8 26 14" stroke="#15803D" strokeWidth="2" strokeLinecap="round" />
-        </g>
-
-        {/* Modern A-Frame Villa Architecture */}
-        <g transform="translate(178, 30)">
-          {/* Main structure shadow */}
-          <polygon points="20,40 54,40 46,14 20,40" fill="#000000" opacity="0.08" />
-
-          {/* Main A-frame roof */}
-          <polygon points="25,4 48,38 2,38" fill="url(#villaRoof)" />
-          {/* Villa facade / glass wall */}
-          <polygon points="25,9 43,37 7,37" fill="url(#villaWall)" />
-
-          {/* Large glowing A-frame window */}
-          <polygon points="25,12 39,34 11,34" fill="url(#warmWindow)" opacity="0.95" />
-          {/* Window mullions */}
-          <line x1="25" y1="12" x2="25" y2="34" stroke="#1E293B" strokeWidth="1" />
-          <line x1="16" y1="26" x2="34" y2="26" stroke="#1E293B" strokeWidth="0.8" />
-
-          {/* Side wing structure */}
-          <rect x="42" y="20" width="16" height="18" rx="1" fill="#FFFFFF" />
-          <polygon points="41,20 59,20 56,16 41,16" fill="url(#villaRoof)" />
-          <rect x="46" y="24" width="8" height="10" rx="0.5" fill="url(#warmWindow)" />
-        </g>
-      </svg>
+    <div className={`flex items-center rounded-xl border border-dashed border-zinc-200 bg-white px-3 text-xs leading-relaxed text-zinc-500 ${compact ? "min-h-[76px]" : "min-h-[92px]"}`}>
+      Historical breakdown data is not available for this reporting period.
     </div>
   );
 }
@@ -327,7 +222,7 @@ export function EarningsPerformanceCard({
   const [hoveredPointIndex, setHoveredPointIndex] = useState<number | null>(null);
 
   // Raw chart points from payout service
-  const rawPoints = reporting.chart.points || [];
+  const rawPoints = useMemo(() => reporting.chart.points || [], [reporting.chart.points]);
 
   // Metric-specific totals
   const totalNetEarnings = useMemo(() => {
@@ -399,6 +294,7 @@ export function EarningsPerformanceCard({
   }, [displayPoints]);
 
   const chartCeil = yTicks[0] || 100000;
+  const hasChartActivity = displayPoints.some((point) => point.value !== 0);
 
   // Dynamic bar max width based on point count (matching old chart & revenue-trend-chart)
   const barMaxWidthClass = useMemo(() => {
@@ -422,12 +318,8 @@ export function EarningsPerformanceCard({
       }
       return segs;
     }
-    return [
-      { label: t("host_earnings_perf_seg_hostings", "Hostings"), amount: totalNetEarnings, percentage: 100, color: "#D97706" },
-      { label: t("host_dash_fee_cleaning", "Cleaning fees"), amount: 0, percentage: 0, color: "#FCD34D" },
-      { label: t("host_room_type_other", "Other"), amount: 0, percentage: 0, color: "#1E293B" },
-    ];
-  }, [reporting.sourceBreakdown, totalNetEarnings, t]);
+    return [];
+  }, [reporting.sourceBreakdown, t]);
 
   // 2. Earnings by Listing Type
   const listingTypeSegments: DonutSegment[] = useMemo(() => {
@@ -459,13 +351,8 @@ export function EarningsPerformanceCard({
         color: item.color || "#D97706",
       }));
     }
-    return [
-      { label: t("host_earnings_perf_type_entire_home", "Entire home"), amount: totalNetEarnings, percentage: 100, color: "#D97706" },
-      { label: t("host_earnings_perf_type_private_room", "Private room"), amount: 0, percentage: 0, color: "#FCD34D" },
-      { label: t("host_earnings_perf_type_shared_room", "Shared room"), amount: 0, percentage: 0, color: "#CBD5E1" },
-      { label: t("host_earnings_perf_type_experience", "Experience"), amount: 0, percentage: 0, color: "#1E293B" },
-    ];
-  }, [reporting.listingTypeBreakdown, totalNetEarnings, t]);
+    return [];
+  }, [reporting.listingTypeBreakdown, t]);
 
   // 3. Payout Status
   const payoutStatusSegments: DonutSegment[] = useMemo(() => {
@@ -496,12 +383,8 @@ export function EarningsPerformanceCard({
         color: item.color || "#10B981",
       }));
     }
-    return [
-      { label: t("host_tx_status_paid", "Paid"), amount: 0, percentage: 0, color: "#10B981" },
-      { label: t("messages_badge_pending", "Pending"), amount: totalNetEarnings, percentage: 100, color: "#F59E0B" },
-      { label: t("dashboard_status_cancelled", "Cancelled"), amount: 0, percentage: 0, color: "#EF4444" },
-    ];
-  }, [reporting.payoutStatusBreakdown, totalNetEarnings, t]);
+    return [];
+  }, [reporting.payoutStatusBreakdown, t]);
 
   /* ─── Bottom 5 KPI Cards Metrics ───────────────────────────────────────── */
   const metrics = useMemo(() => {
@@ -603,7 +486,7 @@ export function EarningsPerformanceCard({
 
   return (
     <div className="flex w-full flex-col rounded-3xl border border-zinc-200/80 bg-white p-5 font-sans text-zinc-900 shadow-xs sm:p-7 lg:p-8">
-      {/* ── 1. Header with Title, Date Range Subtitle & Warm Villa Banner ── */}
+      {/* ── 1. Header with title, reporting period and currency ── */}
       <div className="flex items-start justify-between gap-4">
         <div className="flex items-start gap-3 sm:gap-3.5">
           <div className="size-10 sm:size-11 rounded-2xl bg-amber-100/60 text-amber-800 flex items-center justify-center shrink-0 border border-amber-200/50">
@@ -634,8 +517,9 @@ export function EarningsPerformanceCard({
           </div>
         </div>
 
-        {/* Villa Palm Illustration */}
-        <VillaPalmBanner />
+        <span className="shrink-0 rounded-full border border-zinc-200 bg-zinc-50 px-3 py-1.5 text-xs font-semibold text-zinc-600">
+          {currency}
+        </span>
       </div>
 
       {/* ── 2. Metric Switcher Tabs ── */}
@@ -692,7 +576,11 @@ export function EarningsPerformanceCard({
                   {fmtMoney(activeHeadlineCents, currency)}
                 </span>
                 {reporting.comparison?.enabled && metrics.totalEarningsDelta !== null && (
-                  <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-100 shrink-0">
+                  <span className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium shrink-0 ${
+                    metrics.totalEarningsDelta >= 0
+                      ? "border-emerald-100 bg-emerald-50 text-emerald-700"
+                      : "border-rose-100 bg-rose-50 text-rose-700"
+                  }`}>
                     {metrics.totalEarningsDelta >= 0 ? "↑" : "↓"}{" "}
                     {t(
                       "host_earnings_perf_vs_prev_pct",
@@ -742,6 +630,7 @@ export function EarningsPerformanceCard({
           </div>
 
           {/* Chart Display Area */}
+          {hasChartActivity ? (
           <div className="relative w-full h-[230px] sm:h-[250px] flex pt-4 overflow-visible">
             {/* SVG Defs */}
             <svg className="w-0 h-0 absolute" aria-hidden="true">
@@ -828,10 +717,7 @@ export function EarningsPerformanceCard({
                           >
                             <div
                               className="size-full rounded-t-[4px]"
-                              style={{
-                                background:
-                                  "linear-gradient(180deg, #F5D061 0%, #3E382A 100%)",
-                              }}
+                              style={{ backgroundColor: "#D97706" }}
                             />
                           </div>
                         ) : (
@@ -933,6 +819,13 @@ export function EarningsPerformanceCard({
               </div>
             </div>
           </div>
+          ) : (
+            <div className="mt-4 flex min-h-[230px] flex-col items-center justify-center rounded-xl border border-dashed border-zinc-200 bg-zinc-50 px-6 text-center sm:min-h-[250px]">
+              <span className="flex size-10 items-center justify-center rounded-full bg-white text-zinc-500 shadow-sm" aria-hidden="true">—</span>
+              <p className="mt-3 text-sm font-medium text-zinc-900">No realized earnings in this period</p>
+              <p className="mt-1 max-w-sm text-xs leading-relaxed text-zinc-500">Completed stays with a stored payout snapshot will appear here once they are eligible for settlement or paid.</p>
+            </div>
+          )}
         </div>
 
         {/* Right Column: 3 Donut Breakdown Cards */}
@@ -949,35 +842,30 @@ export function EarningsPerformanceCard({
                 {t("host_earnings_perf_by_source", "Earnings by source")}
               </h3>
             </div>
-            <div className="flex items-center gap-3.5 sm:gap-4">
-              <SvgDonut
-                segments={sourceSegments}
-                centerAmount={fmtMoney(totalNetEarnings, currency)}
-                size={92}
-                strokeWidth={9}
-              />
-              <div className="flex-1 space-y-1.5 text-xs min-w-0">
-                {sourceSegments.map((s, idx) => (
-                  <div key={idx} className="grid grid-cols-[1fr_auto] items-center gap-2 min-w-0">
-                    <div className="flex items-center gap-1.5 min-w-0 overflow-hidden">
-                      <span
-                        className="size-2 rounded-full shrink-0"
-                        style={{ backgroundColor: s.color }}
-                      />
-                      <span className="text-zinc-600 font-normal truncate text-xs" title={s.label}>
-                        {s.label}
-                      </span>
+            {sourceSegments.length > 0 ? (
+              <div className="flex items-center gap-3.5 sm:gap-4">
+                <SvgDonut
+                  segments={sourceSegments}
+                  centerAmount={fmtMoney(totalNetEarnings, currency)}
+                  size={92}
+                  strokeWidth={9}
+                />
+                <div className="flex-1 space-y-1.5 text-xs min-w-0">
+                  {sourceSegments.map((s, idx) => (
+                    <div key={idx} className="grid grid-cols-[1fr_auto] items-center gap-2 min-w-0">
+                      <div className="flex items-center gap-1.5 min-w-0 overflow-hidden">
+                        <span className="size-2 rounded-full shrink-0" style={{ backgroundColor: s.color }} />
+                        <span className="text-zinc-600 font-normal truncate text-xs" title={s.label}>{s.label}</span>
+                      </div>
+                      <div className="font-medium text-zinc-900 shrink-0 text-right whitespace-nowrap pl-1 text-xs">
+                        <span>{fmtMoney(s.amount, currency)}</span>{" "}
+                        <span className="text-zinc-400 font-normal text-[11px]">({s.percentage}%)</span>
+                      </div>
                     </div>
-                    <div className="font-medium text-zinc-900 shrink-0 text-right whitespace-nowrap pl-1 text-xs">
-                      <span>{fmtMoney(s.amount, currency)}</span>{" "}
-                      <span className="text-zinc-400 font-normal text-[11px]">
-                        ({s.percentage}%)
-                      </span>
-                    </div>
-                  </div>
-                ))}
+                  ))}
+                </div>
               </div>
-            </div>
+            ) : <BreakdownUnavailable />}
           </div>
 
           {/* Subgrid: Donut 2 & Donut 3 */}
@@ -993,7 +881,7 @@ export function EarningsPerformanceCard({
                   {t("host_earnings_perf_by_listing_type", "Earnings by listing type")}
                 </h4>
               </div>
-              <div className="flex items-center gap-2.5">
+              {listingTypeSegments.length > 0 ? <div className="flex items-center gap-2.5">
                 <SvgDonut
                   segments={listingTypeSegments}
                   centerAmount={fmtCompact(totalNetEarnings, currency)}
@@ -1022,7 +910,7 @@ export function EarningsPerformanceCard({
                     </div>
                   ))}
                 </div>
-              </div>
+              </div> : <BreakdownUnavailable compact />}
             </div>
 
             {/* Widget 3: Payout status */}
@@ -1036,7 +924,7 @@ export function EarningsPerformanceCard({
                   {t("host_report_field_payout_status", "Payout status")}
                 </h4>
               </div>
-              <div className="flex items-center gap-2.5">
+              {payoutStatusSegments.length > 0 ? <div className="flex items-center gap-2.5">
                 <SvgDonut
                   segments={payoutStatusSegments}
                   centerAmount={fmtCompact(totalNetEarnings, currency)}
@@ -1065,7 +953,7 @@ export function EarningsPerformanceCard({
                     </div>
                   ))}
                 </div>
-              </div>
+              </div> : <BreakdownUnavailable compact />}
             </div>
           </div>
         </div>
@@ -1096,7 +984,7 @@ export function EarningsPerformanceCard({
                 {t("host_earnings_perf_total_earnings", "Total earnings")}
               </span>
               {metrics.totalEarningsDelta !== null && (
-                <span className="text-[10px] font-medium text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded-full border border-emerald-100/60 shrink-0">
+                <span className={`text-[10px] font-medium px-1.5 py-0.5 rounded-full border shrink-0 ${metrics.totalEarningsDelta >= 0 ? "border-emerald-100/60 bg-emerald-50 text-emerald-700" : "border-rose-100/60 bg-rose-50 text-rose-700"}`}>
                   {metrics.totalEarningsDelta >= 0 ? "↑" : "↓"} {Math.abs(metrics.totalEarningsDelta)}%
                 </span>
               )}
@@ -1137,7 +1025,7 @@ export function EarningsPerformanceCard({
                 {t("host_analytics_col_bookings", "Bookings")}
               </span>
               {metrics.bookingsDelta !== null && (
-                <span className="text-[10px] font-medium text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded-full border border-emerald-100/60 shrink-0">
+                <span className={`text-[10px] font-medium px-1.5 py-0.5 rounded-full border shrink-0 ${metrics.bookingsDelta >= 0 ? "border-emerald-100/60 bg-emerald-50 text-emerald-700" : "border-rose-100/60 bg-rose-50 text-rose-700"}`}>
                   {metrics.bookingsDelta >= 0 ? "↑" : "↓"} {Math.abs(metrics.bookingsDelta)}%
                 </span>
               )}
@@ -1177,7 +1065,7 @@ export function EarningsPerformanceCard({
                 {t("host_earnings_perf_avg_per_booking", "Average per booking")}
               </span>
               {metrics.avgDelta !== null && (
-                <span className="text-[10px] font-medium text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded-full border border-emerald-100/60 shrink-0">
+                <span className={`text-[10px] font-medium px-1.5 py-0.5 rounded-full border shrink-0 ${metrics.avgDelta >= 0 ? "border-emerald-100/60 bg-emerald-50 text-emerald-700" : "border-rose-100/60 bg-rose-50 text-rose-700"}`}>
                   {metrics.avgDelta >= 0 ? "↑" : "↓"} {Math.abs(metrics.avgDelta)}%
                 </span>
               )}
@@ -1217,7 +1105,7 @@ export function EarningsPerformanceCard({
                 {t("host_earnings_perf_host_commission", "Host commission")}
               </span>
               {metrics.commissionDelta !== null && (
-                <span className="text-[10px] font-medium text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded-full border border-amber-100/60 shrink-0">
+                <span className={`text-[10px] font-medium px-1.5 py-0.5 rounded-full border shrink-0 ${metrics.commissionDelta > 0 ? "border-rose-100/60 bg-rose-50 text-rose-700" : "border-emerald-100/60 bg-emerald-50 text-emerald-700"}`}>
                   {metrics.commissionDelta >= 0 ? "↑" : "↓"} {Math.abs(metrics.commissionDelta)}%
                 </span>
               )}
@@ -1258,7 +1146,7 @@ export function EarningsPerformanceCard({
                 {t("host_earnings_perf_total_guests", "Total guests")}
               </span>
               {metrics.guestsDelta !== null && (
-                <span className="text-[10px] font-medium text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded-full border border-emerald-100/60 shrink-0">
+                <span className={`text-[10px] font-medium px-1.5 py-0.5 rounded-full border shrink-0 ${metrics.guestsDelta >= 0 ? "border-emerald-100/60 bg-emerald-50 text-emerald-700" : "border-rose-100/60 bg-rose-50 text-rose-700"}`}>
                   {metrics.guestsDelta >= 0 ? "↑" : "↓"} {Math.abs(metrics.guestsDelta)}%
                 </span>
               )}

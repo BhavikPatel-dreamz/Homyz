@@ -606,10 +606,6 @@ export async function getHostDashboardData(
   twelveMonthsAgo.setFullYear(twelveMonthsAgo.getFullYear() - 1);
 
   // Calendar Month and Year bounds for Earnings
-  const startOfMonth = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
-  const endOfMonth = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 0, 23, 59, 59, 999));
-  const startOfPreviousMonth = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1));
-  const endOfPreviousMonth = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 0, 23, 59, 59, 999));
   const startOfYear = new Date(Date.UTC(now.getUTCFullYear(), 0, 1));
 
   // 4. Fetch all bookings across scoped listings
@@ -692,14 +688,16 @@ export async function getHostDashboardData(
   let excludedHostCancelledCount = 0;
   let totalCancelledCount = 0;
 
-  // This Month Snapshot accumulators
-  let thisMonthBookingsCount = 0;
-  let previousMonthBookingsCount = 0;
-  let thisMonthCancellationsCount = 0;
-  let thisMonthCompletedCount = 0;
-  let thisMonthCompletedNights = 0;
-  let prevMonthCompletedCount = 0;
-  let prevMonthCompletedNights = 0;
+  // Period snapshot accumulators. Booking acquisition is measured by creation
+  // date; stay length is measured by completed stay end date. Both use the
+  // same resolved period and comparison boundaries as the rest of reporting.
+  let periodBookingsCount = 0;
+  let comparisonBookingsCount = 0;
+  let periodCancellationsCount = 0;
+  let periodCompletedCount = 0;
+  let periodCompletedNights = 0;
+  let comparisonCompletedCount = 0;
+  let comparisonCompletedNights = 0;
 
   // Financial Earnings Accumulators (converted into primaryCurrency)
   let monthlyEarningsCents = 0;
@@ -795,16 +793,16 @@ export async function getHostDashboardData(
 
     // Booking activity uses the reservation creation timestamp. Stay-based
     // measures below intentionally use check-in/check-out dates instead.
-    if (b.createdAt >= startOfMonth && b.createdAt <= endOfMonth) {
+    if (b.createdAt >= reportingPeriod.startDate && b.createdAt <= reportingPeriod.endDate) {
       if (b.status === BookingStatus.CONFIRMED) {
-        thisMonthBookingsCount++;
+        periodBookingsCount++;
       } else if (b.status === BookingStatus.CANCELLED) {
-        thisMonthCancellationsCount++;
+        periodCancellationsCount++;
       }
     }
-    if (b.createdAt >= startOfPreviousMonth && b.createdAt <= endOfPreviousMonth) {
+    if (b.createdAt >= reportingPeriod.comparisonStartDate && b.createdAt <= reportingPeriod.comparisonEndDate) {
       if (b.status === BookingStatus.CONFIRMED) {
-        previousMonthBookingsCount++;
+        comparisonBookingsCount++;
       }
     }
 
@@ -879,14 +877,14 @@ export async function getHostDashboardData(
         stats.completedStays++;
         stats.reliabilityBookings++;
 
-        // Monthly snapshot stay length
-        if (b.endDate >= startOfMonth && b.endDate <= endOfMonth) {
-          thisMonthCompletedCount++;
-          thisMonthCompletedNights += nights;
+        // The snapshot uses the reporting period, not the calendar month.
+        if (b.endDate >= reportingPeriod.startDate && b.endDate <= reportingPeriod.endDate) {
+          periodCompletedCount++;
+          periodCompletedNights += nights;
         }
-        if (b.endDate >= startOfPreviousMonth && b.endDate <= endOfPreviousMonth) {
-          prevMonthCompletedCount++;
-          prevMonthCompletedNights += nights;
+        if (b.endDate >= reportingPeriod.comparisonStartDate && b.endDate <= reportingPeriod.comparisonEndDate) {
+          comparisonCompletedCount++;
+          comparisonCompletedNights += nights;
         }
 
         // Guest analytics (last 6 months)
@@ -1513,30 +1511,31 @@ export async function getHostDashboardData(
     upcomingReservations,
   };
 
-  // This Month Snapshot
-  const thisMonthTotalActivity = thisMonthBookingsCount + thisMonthCancellationsCount;
-  const thisMonthCancellationRate = thisMonthTotalActivity > 0
-    ? Math.round((thisMonthCancellationsCount / thisMonthTotalActivity) * 1000) / 10
+  // Reporting-period snapshot. The legacy DTO name remains stable for existing
+  // consumers, but its values are intentionally filter-scoped.
+  const periodTotalActivity = periodBookingsCount + periodCancellationsCount;
+  const periodCancellationRate = periodTotalActivity > 0
+    ? Math.round((periodCancellationsCount / periodTotalActivity) * 1000) / 10
     : 0;
-  const thisMonthMoMChange = previousMonthBookingsCount > 0
-    ? Math.round(((thisMonthBookingsCount - previousMonthBookingsCount) / previousMonthBookingsCount) * 100)
+  const periodBookingChange = comparisonBookingsCount > 0
+    ? Math.round(((periodBookingsCount - comparisonBookingsCount) / comparisonBookingsCount) * 100)
     : null;
-  const thisMonthAvgStay = thisMonthCompletedCount > 0
-    ? Math.round((thisMonthCompletedNights / thisMonthCompletedCount) * 10) / 10
+  const periodAverageStay = periodCompletedCount > 0
+    ? Math.round((periodCompletedNights / periodCompletedCount) * 10) / 10
     : 0;
-  const prevMonthAvgStay = prevMonthCompletedCount > 0
-    ? Math.round((prevMonthCompletedNights / prevMonthCompletedCount) * 10) / 10
+  const comparisonAverageStay = comparisonCompletedCount > 0
+    ? Math.round((comparisonCompletedNights / comparisonCompletedCount) * 10) / 10
     : 0;
 
   const thisMonthSnapshot: HostDashboardThisMonthSnapshot = {
-    periodLabel: startOfMonth.toLocaleDateString("en-US", { month: "long", year: "numeric" }),
-    bookingsCount: thisMonthBookingsCount,
-    previousMonthBookingsCount,
-    bookingsChangePercentage: thisMonthMoMChange,
-    cancellationsCount: thisMonthCancellationsCount,
-    cancellationRatePercentage: thisMonthCancellationRate,
-    averageStayNights: thisMonthAvgStay,
-    previousMonthAverageStayNights: prevMonthAvgStay,
+    periodLabel: reportingPeriod.label,
+    bookingsCount: periodBookingsCount,
+    previousMonthBookingsCount: comparisonBookingsCount,
+    bookingsChangePercentage: periodBookingChange,
+    cancellationsCount: periodCancellationsCount,
+    cancellationRatePercentage: periodCancellationRate,
+    averageStayNights: periodAverageStay,
+    previousMonthAverageStayNights: comparisonAverageStay,
   };
 
   const currencyBreakdown = Array.from(currencyBuckets.values()).sort((a, b) => b.completedPayoutsCents - a.completedPayoutsCents);

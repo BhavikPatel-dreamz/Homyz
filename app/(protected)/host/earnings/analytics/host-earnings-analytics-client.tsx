@@ -13,6 +13,7 @@ import {
 } from "@/components/host/reporting/period-comparison-modal";
 import type { TimeframeGranularity } from "@/lib/dashboard/reporting-filter";
 import type { HostEarningsAnalyticsData } from "@/services/host-earnings-analytics.service";
+import { ReportingNavigationArrow, withoutNavigationArrow } from "@/components/host/reporting/reporting-ui";
 import {
   AnalyticsPageHeader,
   FinancialKPICard,
@@ -462,7 +463,7 @@ export function HostEarningsAnalyticsClient({
           >
             {isDiffNoticeExpanded
               ? t("host_analytics_show_less", "Show less")
-              : t("host_analytics_learn_more", "Learn more →")}
+              : withoutNavigationArrow(t("host_analytics_learn_more", "Learn more"))}
           </button>
         </div>
       </div>
@@ -534,7 +535,7 @@ export function HostEarningsAnalyticsClient({
               className="inline-flex items-center gap-1 rounded-full bg-zinc-800 hover:bg-zinc-700 px-4 py-2 text-xs font-medium text-amber-300 transition cursor-pointer"
             >
               <span>{t("host_analytics_view_revpan", "View RevPAN details")}</span>
-              <span aria-hidden="true">→</span>
+              <ReportingNavigationArrow />
             </Link>
           </div>
         </div>
@@ -731,7 +732,8 @@ export function HostEarningsAnalyticsClient({
               onClick={() => setIsExpenseHistoryOpen(true)}
               className="font-medium text-zinc-800 hover:text-amber-800 underline underline-offset-4 cursor-pointer shrink-0 ml-2"
             >
-              {t("host_analytics_view_all_arrow", "View all →")}
+              <span>{withoutNavigationArrow(t("host_analytics_view_all_arrow", "View all"))}</span>
+              <ReportingNavigationArrow />
             </button>
           </div>
         </div>
@@ -924,7 +926,8 @@ export function HostEarningsAnalyticsClient({
               href="/host/earnings/transactions"
               className="font-medium text-zinc-800 hover:text-amber-800 underline underline-offset-4 cursor-pointer"
             >
-              {t("host_analytics_view_earning_tx", "View earning transactions →")}
+              <span>{withoutNavigationArrow(t("host_analytics_view_earning_tx", "View earning transactions"))}</span>
+              <ReportingNavigationArrow />
             </Link>
           </div>
         </div>

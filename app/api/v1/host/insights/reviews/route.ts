@@ -3,7 +3,6 @@ import { apiHandler } from "@/lib/api/handler";
 import { requireApiRole } from "@/lib/permissions/guards";
 import { AppError } from "@/lib/api/errors";
 import { Role } from "@/generated/prisma/enums";
-import { hostInsightsService } from "@/services/host-insights.service";
 import { hostReviewsInsightsService } from "@/services/host-reviews-insights.service";
 import { parseInsightsReportingFilters } from "@/lib/dashboard/insights-query";
 
@@ -22,6 +21,7 @@ export const GET = apiHandler(async (req: NextRequest) => {
   const rating = url.searchParams.get("rating") ? parseInt(url.searchParams.get("rating")!, 10) : undefined;
   const repliedStatus = (url.searchParams.get("repliedStatus") as "all" | "replied" | "unreplied") || "all";
   const category = (url.searchParams.get("category") || undefined) as "cleanliness" | "accuracy" | "checkIn" | "communication" | "location" | "value" | undefined;
+  const includeOverview = url.searchParams.get("includeOverview") !== "false";
   if (!Number.isInteger(page) || page < 1 || !Number.isInteger(limit) || limit < 1 || limit > 50) {
     throw AppError.badRequest("Page must be positive and limit must be between 1 and 50.");
   }
@@ -38,17 +38,15 @@ export const GET = apiHandler(async (req: NextRequest) => {
     throw AppError.badRequest("Unsupported review category.");
   }
 
-  const [data, reviewsOverview, reviewsResult] = await Promise.all([
-    hostInsightsService.getInsights(actor, {
-      tab: "reviews",
-      ...filters,
-    }),
-    hostReviewsInsightsService.getReviewsOverview(actor, {
-      listingId: filters.listingId,
-      period: filters.period,
-      startDate: filters.startDate,
-      endDate: filters.endDate,
-    }),
+  const [reviewsOverview, reviewsResult] = await Promise.all([
+    includeOverview
+      ? hostReviewsInsightsService.getReviewsOverview(actor, {
+          listingId: filters.listingId,
+          period: filters.period,
+          startDate: filters.startDate,
+          endDate: filters.endDate,
+        })
+      : Promise.resolve(null),
     hostReviewsInsightsService.listHostReviews(actor, {
       listingId: filters.listingId,
       period: filters.period,
@@ -70,14 +68,8 @@ export const GET = apiHandler(async (req: NextRequest) => {
       overview: reviewsOverview,
       items: reviewsResult.reviews,
       pagination: reviewsResult.pagination,
-      reviews: {
-        ...data.reviews,
-        qualitySummary: reviewsOverview.qualitySummary,
-        trends: reviewsOverview.trends,
-      },
-      selectedListingId: data.selectedListingId,
-      reportingPeriod: data.reportingPeriod,
-      listings: data.listings,
+      reviews: reviewsOverview,
+      selectedListingId: filters.listingId ?? null,
     },
   });
 });

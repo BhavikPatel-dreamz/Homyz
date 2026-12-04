@@ -12,6 +12,7 @@ import { InsightsReviewsTab } from "@/components/host/insights/insights-reviews-
 import { InsightsStatsTab } from "@/components/host/insights/insights-stats-tab";
 import { InsightsOpportunitiesTab } from "@/components/host/insights/insights-opportunities-tab";
 import { InsightsSuperhostTab } from "@/components/host/insights/insights-superhost-tab";
+import { ReportingErrorState } from "@/components/host/reporting/reporting-ui";
 import {
   InsightsOpportunitiesSkeleton,
   InsightsReviewsSkeleton,
@@ -30,12 +31,9 @@ export function HostInsightsClient({ initialData }: HostInsightsClientProps) {
   const searchParams = useSearchParams();
   const [isPending, startTransition] = useTransition();
 
-  const [data, setData] = useState<HostInsightsData>(initialData);
+  const data = initialData;
   const [error, setError] = useState<string | null>(null);
-  const [isLoading, setIsLoading] = useState(false);
-  const requestSequence = useRef(0);
-  const activeRequest = useRef<AbortController | null>(null);
-  const hasMountedSearchEffect = useRef(false);
+  const [opportunitiesCount, setOpportunitiesCount] = useState(data.opportunities.totalCount);
   const { currency: globalDisplayCurrency } = useCurrency();
   const prevGlobalCurrency = useRef(globalDisplayCurrency);
 
@@ -45,35 +43,8 @@ export function HostInsightsClient({ initialData }: HostInsightsClientProps) {
     ? requestedTab
     : data.activeTab || "reviews";
 
-  const loadData = useCallback(async (params: URLSearchParams) => {
-    const requestId = ++requestSequence.current;
-    activeRequest.current?.abort();
-    const controller = new AbortController();
-    activeRequest.current = controller;
-    setError(null);
-    setIsLoading(true);
-    try {
-      const res = await fetch(`/api/v1/host/insights?${params.toString()}`, { signal: controller.signal, cache: "no-store" });
-      const payload = await res.json();
-      if (!res.ok) throw new Error(payload?.error?.message || t("host_insights_err_load", "Failed to load insights data."));
-      if (payload.data && requestId === requestSequence.current) {
-        setData(payload.data);
-      }
-    } catch (err) {
-      if (err instanceof DOMException && err.name === "AbortError") return;
-      if (requestId === requestSequence.current) {
-        setError(err instanceof Error ? err.message : t("host_insights_err_unable_load", "Unable to load insights data."));
-      }
-    } finally {
-      if (requestId === requestSequence.current) {
-        setIsLoading(false);
-      }
-    }
-  }, [t]);
-
-  useEffect(() => () => activeRequest.current?.abort(), []);
-
   const updateFilters = useCallback((changes: Record<string, string | null>) => {
+    setError(null);
     const next = new URLSearchParams(query);
     Object.entries(changes).forEach(([key, value]) => {
       if (value) next.set(key, value);
@@ -94,7 +65,18 @@ export function HostInsightsClient({ initialData }: HostInsightsClientProps) {
   };
 
   const handlePeriodChange = (period: DateRangePreset) => {
-    updateFilters({ period, ...(period === "custom" ? {} : { startDate: null, endDate: null }) });
+    if (period === "custom") {
+      // A custom period is always explicit and valid. Starting from the currently
+      // visible range avoids a transient, silently-defaulted custom request while
+      // still giving the host editable date controls.
+      updateFilters({
+        period,
+        startDate: data.reportingPeriod.startDateKey,
+        endDate: data.reportingPeriod.endDateKey,
+      });
+      return;
+    }
+    updateFilters({ period, startDate: null, endDate: null });
   };
 
   const handleCustomDateChange = (startDate: string, endDate: string) => {
@@ -105,14 +87,6 @@ export function HostInsightsClient({ initialData }: HostInsightsClientProps) {
     updateFilters({ period: "custom", startDate: startDate || null, endDate: endDate || null });
   };
 
-  useEffect(() => {
-    if (hasMountedSearchEffect.current) {
-      void loadData(new URLSearchParams(searchParams.toString()));
-    } else {
-      hasMountedSearchEffect.current = true;
-    }
-  }, [searchParams, loadData]);
-
   // Real-time synchronization: when the user changes main currency in the global "Languages & currency" modal
   useEffect(() => {
     if (globalDisplayCurrency && prevGlobalCurrency.current !== globalDisplayCurrency) {
@@ -122,7 +96,7 @@ export function HostInsightsClient({ initialData }: HostInsightsClientProps) {
   }, [globalDisplayCurrency, updateFilters]);
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-6 sm:space-y-7">
       {/* Header with Title and Filters */}
       <InsightsHeader
         activeTab={activeTab}
@@ -142,26 +116,15 @@ export function HostInsightsClient({ initialData }: HostInsightsClientProps) {
         activeTab={activeTab}
         onTabChange={handleTabChange}
         reviewCount={data.reviews.totalReviewsCount}
-        opportunitiesCount={data.opportunities.totalCount}
+        opportunitiesCount={opportunitiesCount}
       />
 
       {/* Error state */}
-      {error && (
-        <div role="alert" className="flex items-center justify-between rounded-2xl border border-rose-200 bg-rose-50 p-4 text-xs font-medium text-rose-800">
-          <span>{error}</span>
-          <button
-            type="button"
-            onClick={() => void loadData(query)}
-            className="cursor-pointer rounded-full bg-[#1F1F1F] px-4 py-1.5 text-xs font-medium text-white transition hover:bg-[#FCDF9C] hover:text-[#1F1F1F]"
-          >
-            {t("host_dash_retry", "Retry")}
-          </button>
-        </div>
-      )}
+      {error && <ReportingErrorState message={error} onRetry={() => router.refresh()} retryLabel={t("host_dash_retry", "Retry")} />}
 
       {/* Active Tab View */}
-      <div aria-busy={isLoading} className={`transition-opacity duration-200 ${isPending ? "opacity-60" : "opacity-100"}`}>
-        {isLoading ? <InsightsContentSkeleton tab={activeTab} /> : <>
+      <div aria-busy={isPending} className={`transition-opacity duration-200 ${isPending ? "opacity-60" : "opacity-100"}`}>
+        {isPending ? <InsightsContentSkeleton tab={activeTab} /> : <>
         {activeTab === "reviews" && (
           <InsightsReviewsTab
             data={data.reviews}
@@ -187,6 +150,7 @@ export function HostInsightsClient({ initialData }: HostInsightsClientProps) {
           <InsightsOpportunitiesTab
             data={data.opportunities}
             selectedListingId={data.selectedListingId}
+            onTotalCountChange={setOpportunitiesCount}
           />
         )}
 

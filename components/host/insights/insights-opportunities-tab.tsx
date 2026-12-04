@@ -16,6 +16,7 @@ import { useLanguage } from "@/lib/i18n/language-context";
 interface InsightsOpportunitiesTabProps {
   data: HostInsightsData["opportunities"];
   selectedListingId?: string | null;
+  onTotalCountChange?: (count: number) => void;
 }
 
 const categories: Array<{ id: OpportunityCategory; key: string; fallback: string }> = [
@@ -68,7 +69,7 @@ function oneWeekFromNow() {
   return new Date(Date.now() + 7 * 86400000).toISOString();
 }
 
-export function InsightsOpportunitiesTab({ data, selectedListingId }: InsightsOpportunitiesTabProps) {
+export function InsightsOpportunitiesTab({ data, selectedListingId, onTotalCountChange }: InsightsOpportunitiesTabProps) {
   const { t } = useLanguage();
   const [overview, setOverview] = useState<HostOpportunitiesOverviewData | null>(null);
   const [category, setCategory] = useState<OpportunityCategory>("ALL");
@@ -104,6 +105,7 @@ export function InsightsOpportunitiesTab({ data, selectedListingId }: InsightsOp
       const payload = await response.json();
       if (!response.ok) throw new Error(payload?.error?.message || t("host_insights_opp_err_load", "Unable to load opportunities."));
       setOverview(payload.data);
+      onTotalCountChange?.(payload.data.summary.activeCount);
     } catch (cause) {
       if (!(cause instanceof DOMException && cause.name === "AbortError")) {
         setError(cause instanceof Error ? cause.message : t("host_insights_opp_err_load", "Unable to load opportunities."));
@@ -111,7 +113,7 @@ export function InsightsOpportunitiesTab({ data, selectedListingId }: InsightsOp
     } finally {
       if (!controller.signal.aborted) setLoading(false);
     }
-  }, [category, page, priority, selectedListingId, sort, status, t]);
+  }, [category, onTotalCountChange, page, priority, selectedListingId, sort, status, t]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {

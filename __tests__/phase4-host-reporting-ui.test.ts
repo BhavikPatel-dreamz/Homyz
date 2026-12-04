@@ -33,7 +33,7 @@ test("Insights filters and drilldowns preserve context with accessible navigatio
   assert.match(tabs, /role="tablist"/);
   assert.match(tabs, /aria-selected/);
   assert.match(tabs, /focus-visible:outline/);
-  assert.match(bookingAnalytics, /aria-label="Breadcrumb"/);
+  assert.match(bookingAnalytics, /host_insights_ba_breadcrumb_aria.*Breadcrumb/);
   assert.match(bookingAnalytics, /const statsHref = scoped/);
   assert.match(listingPerformance, /const statsHref/);
   assert.match(listingPerformance, /Insights · Stats/);
@@ -47,6 +47,6 @@ test("reporting shells retain responsive loading geometry instead of a full-page
   ]) {
     const shell = source(path);
     assert.match(shell, /HOST_REPORTING_CONTAINER_CLASS/);
-    assert.match(shell, /animate-pulse|HostDashboardOverviewSkeleton/);
+    assert.match(shell, /animate-pulse|HostDashboardOverviewSkeleton|ReportingSkeleton|InsightsReviewsSkeleton/);
   }
 });

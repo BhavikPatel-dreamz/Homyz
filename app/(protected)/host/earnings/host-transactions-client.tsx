@@ -7,6 +7,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCurrency } from "@/lib/currency-context";
 import { useLanguage, type TranslationKey } from "@/lib/i18n/language-context";
 import { ModalOverlay } from "@/components/ui/modal-overlay";
+import { ReportingNavigationArrow, withoutNavigationArrow } from "@/components/host/reporting/reporting-ui";
 import type {
   HostEarningsTransactionKind,
   HostEarningsTransactionResult,
@@ -239,7 +240,8 @@ export function HostTransactionsClient({
           href="/host/earnings"
           className="inline-flex items-center gap-1 text-sm font-medium text-white transition hover:text-[#FCDF9C]"
         >
-          {t("host_tx_back_to_earnings", "← Back to earnings")}
+          <ReportingNavigationArrow direction="left" />
+          <span>{withoutNavigationArrow(t("host_tx_back_to_earnings", "Back to earnings"))}</span>
         </Link>
         <div className="mt-8 flex flex-wrap items-end justify-between gap-4">
           <div>

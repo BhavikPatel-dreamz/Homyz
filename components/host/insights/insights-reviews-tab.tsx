@@ -1,11 +1,13 @@
 "use client";
 
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import Link from "next/link";
 import Image from "next/image";
+import { useSearchParams } from "next/navigation";
 import type { HostInsightsData } from "@/services/host-insights.service";
 import type { HostReviewItemDTO } from "@/services/host-reviews-insights.service";
 import { useLanguage } from "@/lib/i18n/language-context";
+import { ReportingNavigationArrow, withoutNavigationArrow } from "@/components/host/reporting/reporting-ui";
 
 interface InsightsReviewsTabProps {
   data: HostInsightsData["reviews"];
@@ -14,6 +16,36 @@ interface InsightsReviewsTabProps {
   selectedPeriod?: string;
   startDate?: string;
   endDate?: string;
+}
+
+type ReviewCategory = "all" | "cleanliness" | "accuracy" | "checkIn" | "communication" | "location" | "value";
+type ReviewSort = "recent" | "oldest" | "highest" | "lowest";
+type ReviewReplyStatus = "all" | "replied" | "unreplied";
+
+interface ReviewListFilters {
+  search: string;
+  rating: number | "all";
+  repliedStatus: ReviewReplyStatus;
+  category: ReviewCategory;
+  sort: ReviewSort;
+  page: number;
+}
+
+function parseReviewFilters(params: URLSearchParams): ReviewListFilters {
+  const ratingValue = Number(params.get("reviewRating"));
+  const pageValue = Number(params.get("reviewPage"));
+  const replyValue = params.get("reviewStatus");
+  const categoryValue = params.get("reviewCategory");
+  const sortValue = params.get("reviewSort");
+
+  return {
+    search: params.get("reviewSearch")?.trim() || "",
+    rating: Number.isInteger(ratingValue) && ratingValue >= 1 && ratingValue <= 5 ? ratingValue : "all",
+    repliedStatus: replyValue === "replied" || replyValue === "unreplied" ? replyValue : "all",
+    category: categoryValue === "cleanliness" || categoryValue === "accuracy" || categoryValue === "checkIn" || categoryValue === "communication" || categoryValue === "location" || categoryValue === "value" ? categoryValue : "all",
+    sort: sortValue === "oldest" || sortValue === "highest" || sortValue === "lowest" ? sortValue : "recent",
+    page: Number.isInteger(pageValue) && pageValue > 0 ? pageValue : 1,
+  };
 }
 
 export function InsightsReviewsTab({
@@ -25,22 +57,92 @@ export function InsightsReviewsTab({
   endDate,
 }: InsightsReviewsTabProps) {
   const { t } = useLanguage();
+  const routeSearchParams = useSearchParams();
   const { overallRating, totalReviewsCount, ratingDistribution, categoryRatings, qualitySummary, trends } = data;
+  const initialFilters = useMemo(() => parseReviewFilters(new URLSearchParams(routeSearchParams.toString())), [routeSearchParams]);
 
   const [reviewsList, setReviewsList] = useState<HostReviewItemDTO[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   // Filters state
-  const [searchTerm, setSearchTerm] = useState("");
-  const [selectedRating, setSelectedRating] = useState<number | "all">("all");
-  const [selectedRepliedStatus, setSelectedRepliedStatus] = useState<"all" | "replied" | "unreplied">("all");
-  const [selectedCategory, setSelectedCategory] = useState<"all" | "cleanliness" | "accuracy" | "checkIn" | "communication" | "location" | "value">("all");
-  const [selectedSort, setSelectedSort] = useState<"recent" | "oldest" | "highest" | "lowest">("recent");
-  const [currentPage, setCurrentPage] = useState(1);
+  const [searchInput, setSearchInput] = useState(initialFilters.search);
+  const [searchTerm, setSearchTerm] = useState(initialFilters.search);
+  const [selectedRating, setSelectedRating] = useState<number | "all">(initialFilters.rating);
+  const [selectedRepliedStatus, setSelectedRepliedStatus] = useState<ReviewReplyStatus>(initialFilters.repliedStatus);
+  const [selectedCategory, setSelectedCategory] = useState<ReviewCategory>(initialFilters.category);
+  const [selectedSort, setSelectedSort] = useState<ReviewSort>(initialFilters.sort);
+  const [currentPage, setCurrentPage] = useState(initialFilters.page);
   const [pagination, setPagination] = useState({ page: 1, limit: 10, total: 0, totalPages: 1 });
+  const requestRef = useRef<AbortController | null>(null);
+  const requestSequence = useRef(0);
+  const reviewListRef = useRef<HTMLElement | null>(null);
+
+  const persistReviewFilters = useCallback((filters: Partial<ReviewListFilters>, mode: "push" | "replace" = "push") => {
+    const params = new URLSearchParams(window.location.search);
+    const next = { search: searchTerm, rating: selectedRating, repliedStatus: selectedRepliedStatus, category: selectedCategory, sort: selectedSort, page: currentPage, ...filters };
+    const setOrDelete = (key: string, value: string | null) => {
+      if (value) params.set(key, value);
+      else params.delete(key);
+    };
+
+    setOrDelete("reviewSearch", next.search.trim() || null);
+    setOrDelete("reviewRating", next.rating === "all" ? null : String(next.rating));
+    setOrDelete("reviewStatus", next.repliedStatus === "all" ? null : next.repliedStatus);
+    setOrDelete("reviewCategory", next.category === "all" ? null : next.category);
+    setOrDelete("reviewSort", next.sort === "recent" ? null : next.sort);
+    setOrDelete("reviewPage", next.page <= 1 ? null : String(next.page));
+
+    const href = `${window.location.pathname}${params.toString() ? `?${params.toString()}` : ""}`;
+    window.history[mode === "replace" ? "replaceState" : "pushState"](window.history.state, "", href);
+  }, [currentPage, searchTerm, selectedCategory, selectedRating, selectedRepliedStatus, selectedSort]);
+
+  useEffect(() => {
+    const syncFromHistory = () => {
+      const filters = parseReviewFilters(new URLSearchParams(window.location.search));
+      setSearchInput(filters.search);
+      setSearchTerm(filters.search);
+      setSelectedRating(filters.rating);
+      setSelectedRepliedStatus(filters.repliedStatus);
+      setSelectedCategory(filters.category);
+      setSelectedSort(filters.sort);
+      setCurrentPage(filters.page);
+    };
+    window.addEventListener("popstate", syncFromHistory);
+    return () => window.removeEventListener("popstate", syncFromHistory);
+  }, []);
+
+  useEffect(() => {
+    if (searchInput === searchTerm) return;
+    const timeout = window.setTimeout(() => {
+      setSearchTerm(searchInput);
+      setCurrentPage(1);
+      persistReviewFilters({ search: searchInput, page: 1 });
+    }, 300);
+    return () => window.clearTimeout(timeout);
+  }, [persistReviewFilters, searchInput, searchTerm]);
+
+  const reviewReturnTo = useMemo(() => {
+    const params = new URLSearchParams(routeSearchParams.toString());
+    params.set("tab", "reviews");
+    if (selectedListingId) params.set("propertyId", selectedListingId);
+    if (selectedPeriod) params.set("period", selectedPeriod);
+    if (startDate) params.set("startDate", startDate);
+    if (endDate) params.set("endDate", endDate);
+    if (searchTerm.trim()) params.set("reviewSearch", searchTerm.trim()); else params.delete("reviewSearch");
+    if (selectedRating !== "all") params.set("reviewRating", String(selectedRating)); else params.delete("reviewRating");
+    if (selectedRepliedStatus !== "all") params.set("reviewStatus", selectedRepliedStatus); else params.delete("reviewStatus");
+    if (selectedCategory !== "all") params.set("reviewCategory", selectedCategory); else params.delete("reviewCategory");
+    if (selectedSort !== "recent") params.set("reviewSort", selectedSort); else params.delete("reviewSort");
+    if (currentPage > 1) params.set("reviewPage", String(currentPage)); else params.delete("reviewPage");
+    return `/host/insights?${params.toString()}`;
+  }, [currentPage, endDate, routeSearchParams, searchTerm, selectedCategory, selectedListingId, selectedPeriod, selectedRating, selectedRepliedStatus, selectedSort, startDate]);
 
   const fetchReviews = useCallback(async () => {
+    const requestId = ++requestSequence.current;
+    requestRef.current?.abort();
+    const controller = new AbortController();
+    requestRef.current = controller;
     setIsLoading(true);
     setError(null);
     try {
@@ -54,23 +156,26 @@ export function InsightsReviewsTab({
       if (selectedRepliedStatus !== "all") params.set("repliedStatus", selectedRepliedStatus);
       if (selectedCategory !== "all") params.set("category", selectedCategory);
       if (selectedSort !== "recent") params.set("sort", selectedSort);
+      params.set("includeOverview", "false");
       params.set("page", String(currentPage));
       params.set("limit", "10");
 
-      const res = await fetch(`/api/v1/host/insights/reviews?${params.toString()}`);
+      const res = await fetch(`/api/v1/host/insights/reviews?${params.toString()}`, { signal: controller.signal, cache: "no-store" });
       const payload = await res.json();
       if (!res.ok) throw new Error(payload?.error?.message || t("host_insights_rev_err_load", "Failed to load reviews."));
 
-      if (payload.data?.items) {
+      if (payload.data?.items && requestId === requestSequence.current) {
         setReviewsList(payload.data.items);
         if (payload.data.pagination) {
           setPagination(payload.data.pagination);
         }
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("host_insights_rev_err_load", "Failed to load reviews."));
+      if (!(err instanceof DOMException && err.name === "AbortError") && requestId === requestSequence.current) {
+        setError(err instanceof Error ? err.message : t("host_insights_rev_err_load", "Failed to load reviews."));
+      }
     } finally {
-      setIsLoading(false);
+      if (requestId === requestSequence.current) setIsLoading(false);
     }
   }, [selectedListingId, selectedPeriod, startDate, endDate, searchTerm, selectedRating, selectedRepliedStatus, selectedCategory, selectedSort, currentPage, t]);
 
@@ -80,13 +185,17 @@ export function InsightsReviewsTab({
     void fetchReviews();
   }, [fetchReviews]);
 
+  useEffect(() => () => requestRef.current?.abort(), []);
+
   const handleClearFilters = () => {
     setSearchTerm("");
+    setSearchInput("");
     setSelectedRating("all");
     setSelectedRepliedStatus("all");
     setSelectedCategory("all");
     setSelectedSort("recent");
     setCurrentPage(1);
+    persistReviewFilters({ search: "", rating: "all", repliedStatus: "all", category: "all", sort: "recent", page: 1 });
   };
 
   if (totalReviewsCount === 0) {
@@ -97,7 +206,7 @@ export function InsightsReviewsTab({
         </div>
         <h3 className="mt-4 text-xl font-medium text-[#1F1F1F]">{t("host_insights_rev_empty_title", "No reviews yet")}</h3>
         <p className="mx-auto mt-2 max-w-md text-sm text-[#727272]">
-          {t("host_insights_rev_empty_desc", "Once guests complete stays and submit reviews, your overall rating, category subratings, and guest comments will appear here.")}
+          {t("host_insights_rev_empty_desc", "No published guest reviews match the selected reporting period. Try a wider date range to view earlier guest feedback.")}
         </p>
         <Link
           href="/host/today"
@@ -146,8 +255,10 @@ export function InsightsReviewsTab({
                   key={stars}
                   type="button"
                   onClick={() => {
-                    setSelectedRating(selectedRating === stars ? "all" : stars);
+                    const rating = selectedRating === stars ? "all" : stars;
+                    setSelectedRating(rating);
                     setCurrentPage(1);
+                    persistReviewFilters({ rating, page: 1 });
                   }}
                   className={`flex w-full cursor-pointer items-center gap-3 rounded-xl px-2.5 py-1.5 text-xs transition-colors hover:bg-[#F9F9F9] ${
                     selectedRating === stars ? "bg-[#F3F4F5] font-medium text-[#1F1F1F]" : ""
@@ -254,6 +365,8 @@ export function InsightsReviewsTab({
                     onClick={() => {
                       setSelectedRepliedStatus("unreplied");
                       setCurrentPage(1);
+                      persistReviewFilters({ repliedStatus: "unreplied", page: 1 });
+                      reviewListRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
                     }}
                     className="font-medium text-[#1F1F1F] underline hover:text-[#727272] cursor-pointer"
                   >
@@ -268,10 +381,10 @@ export function InsightsReviewsTab({
           {trends && trends.length > 0 && (
             <section className="rounded-3xl border border-[#E5E5E5] bg-white p-6 shadow-sm sm:p-8">
               <h2 className="text-xl font-medium text-[#1F1F1F]">{t("host_insights_rev_trends_title", "12-Month Review Trends")}</h2>
-              <p className="text-sm text-[#727272] mt-0.5">{t("host_insights_rev_trends_desc", "Average ratings and volume over the past year")}</p>
+              <p className="text-sm text-[#727272] mt-0.5">{t("host_insights_rev_trends_desc", "Rolling 12 months, independent of the selected reporting period")}</p>
 
               <div className="mt-6 grid grid-cols-3 gap-2.5 sm:grid-cols-6">
-                {trends.slice(-6).map((tItem) => (
+                {trends.map((tItem) => (
                   <div key={tItem.monthKey} className="rounded-2xl border border-[#E5E5E5] bg-[#F9F9F9] p-3 text-center transition hover:border-[#1F1F1F]">
                     <p className="text-xs font-medium text-[#727272]">{tItem.label.split(" ")[0]}</p>
                     <p className="mt-2 text-base font-medium text-[#1F1F1F]">
@@ -290,6 +403,7 @@ export function InsightsReviewsTab({
 
       {/* Comprehensive Reviews List Section */}
       <section
+        ref={reviewListRef}
         aria-busy={isLoading}
         aria-live="polite"
         className="rounded-3xl border border-[#E5E5E5] bg-white p-6 shadow-sm sm:p-8"
@@ -321,10 +435,9 @@ export function InsightsReviewsTab({
             <input
               type="text"
               placeholder={t("host_insights_rev_search_ph", "Search comments or guests...")}
-              value={searchTerm}
+              value={searchInput}
               onChange={(e) => {
-                setSearchTerm(e.target.value);
-                setCurrentPage(1);
+                setSearchInput(e.target.value);
               }}
               className="w-full rounded-full border border-[#D7D7D7] bg-[#F9F9F9] pl-10 pr-4 py-2 text-sm font-normal text-[#1F1F1F] placeholder:text-[#A0A0A0] transition hover:border-[#1F1F1F] focus:border-[#1F1F1F] focus:bg-white focus:outline-none"
             />
@@ -336,8 +449,10 @@ export function InsightsReviewsTab({
               aria-label={t("host_insights_rev_cat_filter_aria", "Review category filter")}
               value={selectedCategory}
               onChange={(e) => {
-                setSelectedCategory(e.target.value as typeof selectedCategory);
+                const category = e.target.value as ReviewCategory;
+                setSelectedCategory(category);
                 setCurrentPage(1);
+                persistReviewFilters({ category, page: 1 });
               }}
               className="w-full appearance-none cursor-pointer rounded-full border border-[#D7D7D7] bg-white pl-3.5 pr-8.5 py-2 text-sm font-normal text-[#1F1F1F] transition hover:border-[#1F1F1F] focus:border-[#1F1F1F] focus:outline-none"
             >
@@ -362,8 +477,10 @@ export function InsightsReviewsTab({
               aria-label={t("host_insights_rev_rating_filter_aria", "Filter by star rating")}
               value={selectedRating}
               onChange={(e) => {
-                setSelectedRating(e.target.value === "all" ? "all" : Number(e.target.value));
+                const rating = e.target.value === "all" ? "all" : Number(e.target.value);
+                setSelectedRating(rating);
                 setCurrentPage(1);
+                persistReviewFilters({ rating, page: 1 });
               }}
               className="w-full appearance-none cursor-pointer rounded-full border border-[#D7D7D7] bg-white pl-3.5 pr-8.5 py-2 text-sm font-normal text-[#1F1F1F] transition hover:border-[#1F1F1F] focus:border-[#1F1F1F] focus:outline-none"
             >
@@ -387,8 +504,10 @@ export function InsightsReviewsTab({
               aria-label={t("host_insights_rev_status_filter_aria", "Filter by response status")}
               value={selectedRepliedStatus}
               onChange={(e) => {
-                setSelectedRepliedStatus(e.target.value as "all" | "replied" | "unreplied");
+                const repliedStatus = e.target.value as ReviewReplyStatus;
+                setSelectedRepliedStatus(repliedStatus);
                 setCurrentPage(1);
+                persistReviewFilters({ repliedStatus, page: 1 });
               }}
               className="w-full appearance-none cursor-pointer rounded-full border border-[#D7D7D7] bg-white pl-3.5 pr-8.5 py-2 text-sm font-normal text-[#1F1F1F] transition hover:border-[#1F1F1F] focus:border-[#1F1F1F] focus:outline-none"
             >
@@ -409,8 +528,10 @@ export function InsightsReviewsTab({
               aria-label={t("host_insights_rev_sort_aria", "Sort reviews")}
               value={selectedSort}
               onChange={(e) => {
-                setSelectedSort(e.target.value as "recent" | "oldest" | "highest" | "lowest");
+                const sort = e.target.value as ReviewSort;
+                setSelectedSort(sort);
                 setCurrentPage(1);
+                persistReviewFilters({ sort, page: 1 });
               }}
               className="w-full appearance-none cursor-pointer rounded-full border border-[#D7D7D7] bg-white pl-3.5 pr-8.5 py-2 text-sm font-normal text-[#1F1F1F] transition hover:border-[#1F1F1F] focus:border-[#1F1F1F] focus:outline-none"
             >
@@ -492,11 +613,12 @@ export function InsightsReviewsTab({
                         <span className="text-amber-500">★</span>
                       </div>
                       <Link
-                        href={`/host/insights/reviews/${rev.id}?returnTo=${encodeURIComponent(`/host/insights?tab=reviews${selectedListingId ? `&propertyId=${selectedListingId}` : ""}${selectedPeriod ? `&period=${selectedPeriod}` : ""}${startDate ? `&startDate=${startDate}` : ""}${endDate ? `&endDate=${endDate}` : ""}`)}`}
-                        aria-label={t("host_insights_rev_view_details_aria", "View Details →")}
+                        href={`/host/insights/reviews/${rev.id}?returnTo=${encodeURIComponent(reviewReturnTo)}`}
+                        aria-label={withoutNavigationArrow(t("host_insights_rev_view_details_aria", "View Details"))}
                         className="group inline-flex items-center gap-1.5 rounded-full border border-[#D7D7D7] bg-white hover:bg-[#1f1f1f] px-3.5 py-1.5 text-sm font-medium text-[#1F1F1F] hover:text-white hover:border-[#1F1F1F] transition-all duration-200"
                       >
                         <span>{t("host_insights_rev_view_details", "View Details")}</span>
+                        <ReportingNavigationArrow className="transition-transform duration-200 group-hover:translate-x-0.5" />
                       </Link>
                     </div>
                   </div>
@@ -560,7 +682,7 @@ export function InsightsReviewsTab({
                       <div className="flex items-center justify-between rounded-2xl border border-dashed border-[#D7D7D7] bg-[#FAFAFA] p-3.5 text-sm">
                         <span className="text-[#727272]">{t("host_insights_rev_no_response", "No response posted yet")}</span>
                         <Link
-                          href={`/host/insights/reviews/${rev.id}?returnTo=${encodeURIComponent(`/host/insights?tab=reviews${selectedListingId ? `&propertyId=${selectedListingId}` : ""}${selectedPeriod ? `&period=${selectedPeriod}` : ""}${startDate ? `&startDate=${startDate}` : ""}${endDate ? `&endDate=${endDate}` : ""}`)}`}
+                          href={`/host/insights/reviews/${rev.id}?returnTo=${encodeURIComponent(reviewReturnTo)}`}
                           className="font-medium text-[#1F1F1F] underline underline-offset-2 hover:text-[#727272] transition-all duration-200"
                         >
                           {t("host_insights_rev_write_response", "Write a response")}
@@ -592,7 +714,11 @@ export function InsightsReviewsTab({
             <button
               type="button"
               disabled={pagination.page <= 1 || isLoading}
-              onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+              onClick={() => {
+                const page = Math.max(1, currentPage - 1);
+                setCurrentPage(page);
+                persistReviewFilters({ page });
+              }}
               className="inline-flex items-center gap-1.5 rounded-full border border-[#D7D7D7] bg-white px-4 py-2 font-medium text-[#1F1F1F] shadow-2xs transition hover:border-[#1F1F1F] disabled:cursor-not-allowed disabled:opacity-40"
             >
               <svg
@@ -616,7 +742,11 @@ export function InsightsReviewsTab({
             <button
               type="button"
               disabled={pagination.page >= pagination.totalPages || isLoading}
-              onClick={() => setCurrentPage((p) => Math.min(pagination.totalPages, p + 1))}
+              onClick={() => {
+                const page = Math.min(pagination.totalPages, currentPage + 1);
+                setCurrentPage(page);
+                persistReviewFilters({ page });
+              }}
               className="inline-flex items-center gap-1.5 rounded-full border border-[#D7D7D7] bg-white px-4 py-2 font-medium text-[#1F1F1F] shadow-2xs transition hover:border-[#1F1F1F] disabled:cursor-not-allowed disabled:opacity-40"
             >
               <span>{t("host_res_center_btn_next", "Next")}</span>

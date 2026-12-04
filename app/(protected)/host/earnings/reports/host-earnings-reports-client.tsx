@@ -7,6 +7,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useLanguage } from "@/lib/i18n/language-context";
 import type { HostEarningsReportsLandingData } from "@/services/host-reporting.service";
 import { GenerateReportModal } from "@/components/host/earnings/generate-report-modal";
+import { ReportingNavigationArrow, withoutNavigationArrow } from "@/components/host/reporting/reporting-ui";
 
 interface HostEarningsReportsClientProps {
   initialData: HostEarningsReportsLandingData;
@@ -301,7 +302,8 @@ export function HostEarningsReportsClient({
               }`}
               className="inline-flex items-center gap-1 text-sm font-medium text-[#1f1f1f] underline underline-offset-4 hover:text-[#727272]"
             >
-              {t("host_report_view_yearly", "View yearly report →")}
+              <span>{withoutNavigationArrow(t("host_report_view_yearly", "View yearly report"))}</span>
+              <ReportingNavigationArrow />
             </Link>
           </div>
 

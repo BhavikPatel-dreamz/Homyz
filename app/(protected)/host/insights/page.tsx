@@ -40,11 +40,14 @@ export default async function HostInsightsPage({
   });
 
   return (
-    <div className="flex min-h-screen flex-col bg-white pb-[calc(110px+env(safe-area-inset-bottom))] font-sans text-[#1F1F1F] selection:bg-[#FCDF9C] sm:pb-0">
+    <div className="flex min-h-screen flex-col bg-[#f7f7f6] pb-[calc(110px+env(safe-area-inset-bottom))] font-sans text-[#1F1F1F] selection:bg-[#FCDF9C] sm:pb-0">
       <HostHeader />
       <main className={HOST_REPORTING_MAIN_CLASS}>
         <Container className={HOST_REPORTING_CONTAINER_CLASS}>
-          <HostInsightsClient initialData={initialData} />
+          <HostInsightsClient
+            key={[tab, listingId, period, startDate, endDate, currency].filter(Boolean).join("|") || "default"}
+            initialData={initialData}
+          />
         </Container>
       </main>
     </div>

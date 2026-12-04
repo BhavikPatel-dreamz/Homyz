@@ -75,7 +75,8 @@ test("Phase 14 redesign keeps the overview compact and pages the dedicated portf
   assert.match(api, /Property comparison pagination is invalid/);
   assert.match(client, /Booking analytics sections/);
   assert.match(client, /Selected date/);
-  assert.match(client, /View all \{data\.propertiesTotal\} properties/);
+  assert.match(client, /host_insights_ba_view_all_props/);
+  assert.match(client, /total: data\.propertiesTotal/);
   assert.match(client, /Rows per page/);
   assert.match(detail, /property-comparison/);
 });

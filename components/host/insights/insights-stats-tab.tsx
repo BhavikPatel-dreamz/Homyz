@@ -222,7 +222,7 @@ export function InsightsStatsTab({ data, entitlements, periodLabel }: InsightsSt
       </section>
 
       {/* ── Section 3: Dashboard Plus Banner ── */}
-      <section className="relative overflow-hidden rounded-3xl border border-white bg-[#F3F4F5] p-5 sm:p-8 shadow-[0_2px_4px_0px_#00000040] transition-all duration-300">
+      <section className="relative overflow-hidden rounded-3xl border border-zinc-800 bg-zinc-950 p-5 text-white sm:p-7 transition-all duration-300">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
           <div className="max-w-2xl min-w-0">
             <div className="flex flex-wrap items-center gap-2">
@@ -246,8 +246,8 @@ export function InsightsStatsTab({ data, entitlements, periodLabel }: InsightsSt
                 </span>
               </span>
             </div>
-            <h2 className="mt-3 text-xl sm:text-2xl font-medium tracking-tight text-[#1F1F1F]">{t("host_insights_stats_plus_title", "Advanced booking analytics")}</h2>
-            <p className="mt-1.5 sm:mt-2 text-xs sm:text-sm font-normal leading-relaxed text-[#727272]">
+            <h2 className="mt-3 text-xl sm:text-2xl font-semibold tracking-tight text-white">{t("host_insights_stats_plus_title", "Advanced booking analytics")}</h2>
+            <p className="mt-1.5 sm:mt-2 text-xs sm:text-sm font-normal leading-relaxed text-zinc-300">
               {t("host_insights_stats_plus_desc", "Explore observed occupancy, booking creation times, booking windows, stay length, and completed-stay realized rates.")}
             </p>
           </div>
@@ -359,7 +359,7 @@ function QuickStat({
   return (
     <Link
       href={href}
-      className="group flex h-full flex-col justify-between rounded-2xl border border-white bg-[#F3F4F5] shadow-[0_2px_4px_0px_#00000040] p-4.5 sm:p-5 transition-all duration-300"
+      className="group flex h-full flex-col justify-between rounded-2xl border border-zinc-200/80 bg-white p-4.5 shadow-[0_1px_2px_rgba(24,24,27,0.03)] sm:p-5 transition-all duration-300 hover:border-zinc-300"
     >
       <div className="flex items-start justify-between gap-2">
         <p className="text-sm sm:text-base font-normal text-[#1f1f1f]">{label}</p>
@@ -417,7 +417,7 @@ function ComparisonChart({
   return (
     <Link
       href={href}
-      className={`group flex h-full flex-col justify-between rounded-3xl border border-[#E5E5E5] bg-white p-5 sm:p-6 shadow-2xs transition-all duration-300 hover:border-[#1F1F1F] hover:shadow-xs ${className}`}
+      className={`group flex h-full flex-col justify-between rounded-3xl border border-zinc-200/80 bg-white p-5 sm:p-6 shadow-[0_1px_2px_rgba(24,24,27,0.03)] transition-all duration-300 hover:border-zinc-400 ${className}`}
     >
       <div>
         {/* Top Header: Title + Action Arrow Button */}
@@ -540,7 +540,7 @@ function DetailMetric({
   return (
     <Link
       href={href}
-      className="group flex h-full flex-col justify-between rounded-2xl border border-white bg-[#F3F4F5] shadow-[0_2px_4px_0px_#00000040] p-4.5 sm:p-5 transition-all duration-300"
+      className="group flex h-full flex-col justify-between rounded-2xl border border-zinc-200/80 bg-white p-4.5 shadow-[0_1px_2px_rgba(24,24,27,0.03)] sm:p-5 transition-all duration-300 hover:border-zinc-300"
     >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 flex-1">

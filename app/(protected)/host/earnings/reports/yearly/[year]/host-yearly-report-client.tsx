@@ -4,6 +4,7 @@ import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useLanguage } from "@/lib/i18n/language-context";
+import { ReportingNavigationArrow, withoutNavigationArrow } from "@/components/host/reporting/reporting-ui";
 import type { HostYearlyEarningsReportData } from "@/services/host-reporting.service";
 
 interface HostYearlyReportClientProps {
@@ -88,7 +89,8 @@ export function HostYearlyReportClient({ initialData }: HostYearlyReportClientPr
           href={returnToReportsHref}
           className="inline-flex items-center gap-1.5 text-xs font-medium text-zinc-600 transition-colors hover:text-zinc-950"
         >
-          {t("host_report_back_all", "← Back to all reports")}
+          <ReportingNavigationArrow direction="left" />
+          <span>{withoutNavigationArrow(t("host_report_back_all", "Back to all reports"))}</span>
         </Link>
 
         <div className="mt-4 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
@@ -242,7 +244,8 @@ export function HostYearlyReportClient({ initialData }: HostYearlyReportClientPr
               }`}
               className="font-medium text-zinc-950 underline underline-offset-2 hover:text-zinc-600"
             >
-              {t("host_report_open_detailed", "Open detailed report →")}
+              <span>{withoutNavigationArrow(t("host_report_open_detailed", "Open detailed report"))}</span>
+              <ReportingNavigationArrow />
             </Link>
           </div>
         )}
@@ -320,7 +323,8 @@ export function HostYearlyReportClient({ initialData }: HostYearlyReportClientPr
                         href={monthDetailHref}
                         className="text-xs font-medium text-zinc-900 underline underline-offset-2 hover:text-zinc-600"
                       >
-                        {t("host_report_view_arrow", "View →")}
+                        <span>{withoutNavigationArrow(t("host_report_view_arrow", "View"))}</span>
+                        <ReportingNavigationArrow />
                       </Link>
                     </td>
                   </tr>
@@ -382,4 +386,3 @@ export function HostYearlyReportClient({ initialData }: HostYearlyReportClientPr
     </div>
   );
 }
-

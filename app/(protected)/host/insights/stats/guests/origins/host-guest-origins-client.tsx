@@ -6,6 +6,7 @@ import { useRouter, usePathname, useSearchParams } from "next/navigation";
 import type { GuestInsightsOverviewData } from "@/services/host-guest-insights.service";
 import type { DateRangePreset } from "@/lib/dashboard/reporting-filter";
 import { useLanguage } from "@/lib/i18n/language-context";
+import { ReportingNavigationArrow } from "@/components/host/reporting/reporting-ui";
 
 interface HostGuestOriginsClientProps {
   initialData: GuestInsightsOverviewData;
@@ -68,7 +69,7 @@ export function HostGuestOriginsClient({ initialData }: HostGuestOriginsClientPr
           href={guestInsightsHref}
           className="inline-flex items-center gap-2 text-sm font-medium text-zinc-600 transition-colors hover:text-zinc-950"
         >
-          <span className="text-base">←</span>
+          <ReportingNavigationArrow direction="left" />
           <span>{t("host_insights_guest_back", "Back to Guest Insights")}</span>
         </Link>
 

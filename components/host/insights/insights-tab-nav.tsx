@@ -29,9 +29,9 @@ export function InsightsTabNav({
   return (
     <nav
       aria-label={t("host_insights_tabs_aria", "Insights tabs")}
-      className="scrollbar-none flex border-b border-[#E5E5E5] overflow-x-auto whitespace-nowrap"
+      className="scrollbar-none overflow-x-auto whitespace-nowrap"
     >
-      <div className="flex min-w-max gap-6 sm:gap-8" role="tablist">
+      <div className="flex min-w-max gap-1 rounded-2xl border border-zinc-200 bg-zinc-50 p-1" role="tablist">
         {TABS.map((tab) => {
           const isActive = activeTab === tab.id;
           return (
@@ -41,8 +41,8 @@ export function InsightsTabNav({
               role="tab"
               aria-selected={isActive}
               onClick={() => onTabChange(tab.id)}
-              className={`group relative flex items-center gap-2 pb-4 pt-2 text-sm font-medium transition-colors focus:outline-none cursor-pointer ${
-                isActive ? "text-[#1F1F1F]" : "text-[#727272] hover:text-[#1F1F1F]"
+              className={`group relative flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1F1F1F] cursor-pointer ${
+                isActive ? "bg-white text-[#1F1F1F] shadow-sm" : "text-[#727272] hover:bg-white/70 hover:text-[#1F1F1F]"
               }`}
             >
               <span>{t(tab.key, tab.fallback)}</span>
@@ -58,10 +58,6 @@ export function InsightsTabNav({
                     {opportunitiesCount}
                   </span>
                 )}
-              {/* Active Underline */}
-              {isActive && (
-                <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-[#1F1F1F] transition-all" />
-              )}
             </button>
           );
         })}

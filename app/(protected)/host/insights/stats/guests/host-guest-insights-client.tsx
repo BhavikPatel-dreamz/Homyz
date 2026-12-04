@@ -6,6 +6,7 @@ import { useRouter, usePathname, useSearchParams } from "next/navigation";
 import type { GuestInsightsOverviewData } from "@/services/host-guest-insights.service";
 import type { DateRangePreset } from "@/lib/dashboard/reporting-filter";
 import { useLanguage } from "@/lib/i18n/language-context";
+import { ReportingNavigationArrow, withoutNavigationArrow } from "@/components/host/reporting/reporting-ui";
 
 interface HostGuestInsightsClientProps {
   initialData: GuestInsightsOverviewData;
@@ -72,7 +73,7 @@ export function HostGuestInsightsClient({ initialData }: HostGuestInsightsClient
           href={withCurrentFilters("/host/insights?tab=stats")}
           className="inline-flex items-center gap-2 text-sm font-medium text-zinc-600 transition-colors hover:text-zinc-950"
         >
-          <span className="text-base">←</span>
+          <ReportingNavigationArrow direction="left" className="size-4" />
           <span>{t("host_insights_stat_back_stats", "Back to Stats")}</span>
         </Link>
 
@@ -141,7 +142,7 @@ export function HostGuestInsightsClient({ initialData }: HostGuestInsightsClient
           >
             <div className="flex items-center justify-between">
               <p className="text-xs text-zinc-500 group-hover:text-zinc-900">{t("host_insights_guest_origins_card", "Origin Countries")}</p>
-              <span className="text-[10px] text-zinc-400 group-hover:text-zinc-950">→</span>
+              <ReportingNavigationArrow className="size-3 text-zinc-400 transition-colors group-hover:text-zinc-950" />
             </div>
             <p className="mt-1 text-2xl font-medium tracking-tight text-zinc-950">{summary.originCountriesCount}</p>
             <p className="mt-2 text-[11px] text-zinc-500">{t("host_insights_guest_view_origins", "View country origins")}</p>
@@ -154,7 +155,7 @@ export function HostGuestInsightsClient({ initialData }: HostGuestInsightsClient
           >
             <div className="flex items-center justify-between">
               <p className="text-xs text-zinc-500 group-hover:text-zinc-900">{t("host_insights_guest_returning_card", "Returning Guests")}</p>
-              <span className="text-[10px] text-zinc-400 group-hover:text-zinc-950">→</span>
+              <ReportingNavigationArrow className="size-3 text-zinc-400 transition-colors group-hover:text-zinc-950" />
             </div>
             <p className="mt-1 text-2xl font-medium tracking-tight text-zinc-950">{summary.returningGuestsPercentage}%</p>
             <p className="mt-2 text-[11px] text-zinc-500">{t("host_insights_guest_repeat_count", { count: summary.returningGuestsCount }, "{count} repeat guests")}</p>
@@ -167,7 +168,7 @@ export function HostGuestInsightsClient({ initialData }: HostGuestInsightsClient
           >
             <div className="flex items-center justify-between">
               <p className="text-xs text-zinc-500 group-hover:text-zinc-900">{t("host_insights_guest_avg_rating_card", "Average Rating")}</p>
-              <span className="text-[10px] text-zinc-400 group-hover:text-zinc-950">→</span>
+              <ReportingNavigationArrow className="size-3 text-zinc-400 transition-colors group-hover:text-zinc-950" />
             </div>
             <div className="mt-1 flex items-baseline gap-1">
               <span className="text-2xl font-medium tracking-tight text-zinc-950">
@@ -185,7 +186,7 @@ export function HostGuestInsightsClient({ initialData }: HostGuestInsightsClient
           >
             <div className="flex items-center justify-between">
               <p className="text-xs text-zinc-500 group-hover:text-zinc-900">{t("host_insights_guest_checkin_card", "Check-in Viewed")}</p>
-              <span className="text-[10px] text-zinc-400 group-hover:text-zinc-950">→</span>
+              <ReportingNavigationArrow className="size-3 text-zinc-400 transition-colors group-hover:text-zinc-950" />
             </div>
             <p className="mt-1 text-2xl font-medium tracking-tight text-zinc-950">
               {summary.checkInInstructionsViewedPercentage !== null
@@ -206,9 +207,10 @@ export function HostGuestInsightsClient({ initialData }: HostGuestInsightsClient
           </div>
           <Link
             href={withCurrentFilters("/host/insights/stats/guests/origins")}
-            className="text-xs font-medium text-zinc-900 underline underline-offset-4 hover:text-zinc-600"
+            className="inline-flex items-center gap-1 text-xs font-medium text-zinc-900 underline underline-offset-4 hover:text-zinc-600"
           >
-            {t("host_insights_guest_see_origins", "See full origin details →")}
+            <span>{withoutNavigationArrow(t("host_insights_guest_see_origins", "See full origin details →"))}</span>
+            <ReportingNavigationArrow className="size-3" />
           </Link>
         </div>
 
@@ -256,9 +258,10 @@ export function HostGuestInsightsClient({ initialData }: HostGuestInsightsClient
             </div>
             <Link
               href={withCurrentFilters("/host/insights/stats/guests/returning")}
-              className="text-xs font-medium text-zinc-900 underline underline-offset-4 hover:text-zinc-600"
+              className="inline-flex items-center gap-1 text-xs font-medium text-zinc-900 underline underline-offset-4 hover:text-zinc-600"
             >
-              {t("host_insights_guest_cohort_details", "Cohort details →")}
+              <span>{withoutNavigationArrow(t("host_insights_guest_cohort_details", "Cohort details →"))}</span>
+              <ReportingNavigationArrow className="size-3" />
             </Link>
           </div>
 
@@ -296,9 +299,10 @@ export function HostGuestInsightsClient({ initialData }: HostGuestInsightsClient
             </div>
             <Link
               href={withCurrentFilters("/host/insights/stats/guests/check-in")}
-              className="text-xs font-medium text-zinc-900 underline underline-offset-4 hover:text-zinc-600"
+              className="inline-flex items-center gap-1 text-xs font-medium text-zinc-900 underline underline-offset-4 hover:text-zinc-600"
             >
-              {t("host_insights_guest_eng_details", "Engagement details →")}
+              <span>{withoutNavigationArrow(t("host_insights_guest_eng_details", "Engagement details →"))}</span>
+              <ReportingNavigationArrow className="size-3" />
             </Link>
           </div>
 

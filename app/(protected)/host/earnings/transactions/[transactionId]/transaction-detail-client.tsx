@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useLanguage } from "@/lib/i18n/language-context";
+import { ReportingNavigationArrow, withoutNavigationArrow } from "@/components/host/reporting/reporting-ui";
 import type { HostEarningsTransactionDetails } from "@/services/payout.service";
 
 interface TransactionDetailClientProps {
@@ -76,7 +77,8 @@ export function TransactionDetailClient({
         href={returnTo}
         className="inline-flex text-sm font-medium underline underline-offset-4"
       >
-        {t("host_tx_back_to_transactions", "← Back to transactions")}
+        <ReportingNavigationArrow direction="left" />
+        <span>{withoutNavigationArrow(t("host_tx_back_to_transactions", "Back to transactions"))}</span>
       </Link>
       <header className="mt-6 border-b border-zinc-200 pb-6">
         <p className="text-sm text-zinc-600">

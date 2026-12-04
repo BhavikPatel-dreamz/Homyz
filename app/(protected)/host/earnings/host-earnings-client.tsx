@@ -11,6 +11,7 @@ import { PropertySelector } from "@/components/host/reporting/property-selector"
 import { DatePeriodPicker, type DatePeriodPickerState } from "@/components/host/reporting/date-period-picker";
 import { PeriodComparisonModal, type ComparisonPeriodConfig } from "@/components/host/reporting/period-comparison-modal";
 import { EarningsPerformanceCard } from "@/components/host/earnings/earnings-performance-card";
+import { ReportingErrorState, ReportingNavigationArrow, ReportingPageHeader, withoutNavigationArrow } from "@/components/host/reporting/reporting-ui";
 import type { TimeframeGranularity } from "@/lib/dashboard/reporting-filter";
 import type { HostDashboardEntitlements } from "@/lib/entitlements/host-dashboard";
 import { ChevronRightIcon } from "@/components/host/account-settings/icons";
@@ -339,11 +340,13 @@ export function HostEarningsClient({ initialData, entitlements }: HostEarningsCl
 
   return (
     <div className="space-y-6 sm:space-y-7 pb-12 w-full min-w-0">
-      {/* ── Section A: Header & Compact Unified Toolbar ── */}
-      <header className="space-y-4">
-        {/* Compact Unified Toolbar */}
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between w-full">
-          <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 sm:gap-3 flex-1 min-w-0">
+      {/* ── Section A: Header & reporting controls ── */}
+      <ReportingPageHeader
+        eyebrow={t("host_earnings_eyebrow", "Host financial reporting")}
+        title={t("host_nav_earnings", "Earnings")}
+        description={t("host_earnings_header_desc", "Follow realized host earnings, upcoming settlements, and booking-based estimates for the selected period.")}
+        actions={<div className="flex w-full flex-col gap-3 sm:items-end">
+          <div className="flex shrink-0 flex-col gap-2.5 sm:flex-row sm:items-center sm:gap-3">
             {/* Left: Searchable Property Selector */}
             <div className="w-full sm:w-auto">
               <PropertySelector
@@ -377,7 +380,7 @@ export function HostEarningsClient({ initialData, entitlements }: HostEarningsCl
           </div>
 
           {/* Right: Compare Periods Action Button */}
-          <div className="flex items-center gap-2 shrink-0 w-full sm:w-auto">
+          <div className="flex w-full shrink-0 items-center gap-2 sm:w-auto">
             <button
               type="button"
               onClick={() => setShowCompareModal(true)}
@@ -424,11 +427,11 @@ export function HostEarningsClient({ initialData, entitlements }: HostEarningsCl
               </button>
             )}
           </div>
-        </div>
-      </header>
+        </div>}
+      />
 
       {reporting.comparison?.enabled && (
-        <div className="flex flex-col gap-3 rounded-2xl border border-white bg-[#F3F4F5] p-3.5 sm:px-5 sm:py-3.5 shadow-[0_2px_4px_0px_#00000040] w-full min-w-0 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-3 rounded-2xl border border-zinc-200/80 bg-zinc-50 p-4 sm:px-5 sm:py-4 w-full min-w-0 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex min-w-0 items-start sm:items-center gap-3">
             <div className="flex size-9 shrink-0 items-center justify-center rounded-xl border border-[#EDEDED] bg-white text-[#1F1F1F] shadow-2xs">
               <svg className="size-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -487,21 +490,7 @@ export function HostEarningsClient({ initialData, entitlements }: HostEarningsCl
         </div>
       )}
 
-      {error && (
-        <div
-          role="alert"
-          className="flex justify-between rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800"
-        >
-          <span>{error}</span>
-          <button
-            type="button"
-            onClick={() => void load(query)}
-            className="font-medium underline"
-          >
-            {t("host_dash_retry", "Retry")}
-          </button>
-        </div>
-      )}
+      {error && <ReportingErrorState message={error} onRetry={() => void load(query)} retryLabel={t("host_dash_retry", "Retry")} />}
 
       {/* ── Section B: Main Earnings Chart & Performance Dashboard (Design Reference Match) ── */}
       <EarningsPerformanceCard
@@ -517,7 +506,7 @@ export function HostEarningsClient({ initialData, entitlements }: HostEarningsCl
       {/* ── Section C: Earnings Numerical KPI Cards (Numbers BELOW Chart) ── */}
       <section
         aria-busy={isLoadingOverview}
-        className={`rounded-2xl border border-zinc-200 bg-white p-4 shadow-xs sm:p-6 sm:rounded-3xl lg:p-8 transition-opacity ${isLoadingOverview ? "opacity-50" : ""
+        className={`rounded-3xl border border-zinc-200/80 bg-white p-5 sm:p-6 lg:p-7 transition-opacity ${isLoadingOverview ? "opacity-50" : ""
           }`}
       >
         <div className="flex flex-col gap-4 sm:flex-row sm:items-baseline sm:justify-between">
@@ -599,7 +588,7 @@ export function HostEarningsClient({ initialData, entitlements }: HostEarningsCl
 
         {/* Supporting KPIs — payouts remain in the dedicated activity section. */}
         <div className="mt-6 grid grid-cols-1 gap-4 min-[480px]:grid-cols-2 lg:grid-cols-3">
-          <div className="rounded-xl bg-[#F3F4F5] shadow-[0_2px_4px_0px_#00000040] border border-white p-4">
+          <div className="rounded-2xl bg-zinc-50 border border-zinc-200/80 p-4">
             <p className="text-xs sm:text-sm font-normal text-[#727272]">
               {t("host_analytics_col_bookings", "Bookings")}
             </p>
@@ -611,7 +600,7 @@ export function HostEarningsClient({ initialData, entitlements }: HostEarningsCl
             </p>
           </div>
 
-          <div className="rounded-xl bg-[#F3F4F5] shadow-[0_2px_4px_0px_#00000040] border border-white p-4">
+          <div className="rounded-2xl bg-zinc-50 border border-zinc-200/80 p-4">
             <p className="text-xs sm:text-sm font-normal text-[#727272]">
               {t("host_earnings_perf_avg_per_booking", "Average per booking")}
             </p>
@@ -627,7 +616,7 @@ export function HostEarningsClient({ initialData, entitlements }: HostEarningsCl
             type="button"
             disabled={!selectedTotals}
             onClick={() => setShowYtd(true)}
-            className="rounded-xl bg-[#F3F4F5] shadow-[0_2px_4px_0px_#00000040] border border-white p-4 text-left transition-all hover:border-zinc-300 hover:bg-white disabled:cursor-not-allowed disabled:opacity-60"
+            className="rounded-2xl bg-zinc-50 border border-zinc-200/80 p-4 text-left transition-all hover:border-zinc-300 hover:bg-white disabled:cursor-not-allowed disabled:opacity-60"
           >
             <div className="flex items-center justify-between">
               <p className="text-xs sm:text-sm font-normal text-[#727272]">
@@ -663,7 +652,7 @@ export function HostEarningsClient({ initialData, entitlements }: HostEarningsCl
 
       <section
         aria-labelledby="dashboard-plus-analytics-heading"
-        className="flex flex-col gap-4 rounded-2xl border border-white bg-[#1F1F1F] p-3.5 sm:p-5 md:p-6 text-white shadow-[0_2px_4px_0px_#00000040] transition-all w-full min-w-0 overflow-hidden lg:flex-row lg:items-center lg:justify-between lg:gap-6"
+        className="flex flex-col gap-4 rounded-3xl border border-zinc-800 bg-zinc-950 p-5 sm:p-6 text-white transition-all w-full min-w-0 overflow-hidden lg:flex-row lg:items-center lg:justify-between lg:gap-6"
       >
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
@@ -703,9 +692,7 @@ export function HostEarningsClient({ initialData, entitlements }: HostEarningsCl
               className="group inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#FCDF9C] px-5 py-3 text-xs font-medium text-[#1F1F1F] transition-all duration-300 hover:bg-white hover:text-[#1F1F1F] hover:shadow-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FCDF9C] sm:w-auto sm:py-2.5 cursor-pointer"
             >
               <span>{t("host_earnings_plus_cta", "Open advanced analytics")}</span>
-              <span aria-hidden="true" className="transition-transform duration-200 group-hover:translate-x-0.5">
-                →
-              </span>
+              <ReportingNavigationArrow className="transition-transform duration-200 group-hover:translate-x-0.5" />
             </Link>
           </div>
         ) : (
@@ -765,7 +752,7 @@ export function HostEarningsClient({ initialData, entitlements }: HostEarningsCl
       {/* ── Monthly Reports ── */}
       <section
         aria-labelledby="earnings-reports-heading"
-        className="rounded-2xl border border-white bg-[#F3F4F5] p-3.5 sm:p-6 shadow-[0_2px_4px_0px_#00000040] w-full min-w-0 overflow-hidden"
+        className="rounded-3xl border border-zinc-200/80 bg-white p-5 sm:p-6 w-full min-w-0 overflow-hidden"
       >
         <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
           <div className="min-w-0 flex-1">
@@ -903,7 +890,7 @@ function PeriodFinancialMetric({ label, value, comparisonValue, comparisonLabel,
         : t("host_earnings_delta_lower", "Lower");
   const tone = delta === null || delta === 0 ? "text-[#727272]" : delta > 0 ? (unfavorableIncrease ? "text-rose-700" : "text-emerald-700") : (unfavorableIncrease ? "text-emerald-700" : "text-rose-700");
   return (
-    <div className="rounded-xl bg-[#F3F4F5] shadow-[0_2px_4px_0px_#00000040] border border-white p-4">
+    <div className="rounded-2xl border border-zinc-200/80 bg-zinc-50 p-4">
       <p className="text-xs sm:text-sm font-normal text-[#727272]">{label}</p>
       <p className="mt-1 truncate text-xl min-[480px]:text-2xl font-medium tracking-tight text-[#1f1f1f]">
         {fmt(value, currency, language)}
@@ -1371,7 +1358,8 @@ function MethodsModal({
             onClick={onClose}
             className="w-full text-center rounded-full border border-zinc-200 px-4 py-2 text-xs font-medium text-zinc-700 hover:bg-zinc-50 transition-colors"
           >
-            {t("host_earnings_open_payout_settings", "Open Dedicated Payout Settings →")}
+            <span>{withoutNavigationArrow(t("host_earnings_open_payout_settings", "Open Dedicated Payout Settings"))}</span>
+            <ReportingNavigationArrow className="inline-block align-[-0.1em]" />
           </Link>
         </div>
       </div>

@@ -4,6 +4,7 @@ import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useLanguage } from "@/lib/i18n/language-context";
+import { ReportingNavigationArrow, withoutNavigationArrow } from "@/components/host/reporting/reporting-ui";
 import type { HostMonthlyEarningsReportData } from "@/services/host-reporting.service";
 
 interface HostMonthlyReportClientProps {
@@ -125,7 +126,8 @@ export function HostMonthlyReportClient({ initialData }: HostMonthlyReportClient
           href={returnToReportsHref}
           className="inline-flex items-center gap-1.5 text-xs font-medium text-zinc-600 transition-colors hover:text-zinc-950"
         >
-          {t("host_report_back_all", "← Back to all reports")}
+          <ReportingNavigationArrow direction="left" />
+          <span>{withoutNavigationArrow(t("host_report_back_all", "Back to all reports"))}</span>
         </Link>
 
         <div className="mt-4 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
@@ -296,7 +298,7 @@ export function HostMonthlyReportClient({ initialData }: HostMonthlyReportClient
                       <span className="text-[11px] text-zinc-400">
                         {isSelected
                           ? t("host_report_filtered_check", "Filtered ✓")
-                          : t("host_report_filter_arrow", "Filter →")}
+                          : withoutNavigationArrow(t("host_report_filter_arrow", "Filter"))}
                       </span>
                     </div>
                   </button>
@@ -486,7 +488,8 @@ export function HostMonthlyReportClient({ initialData }: HostMonthlyReportClient
                           href={txDetailHref}
                           className="text-xs font-medium text-zinc-900 underline underline-offset-2 hover:text-zinc-600"
                         >
-                          {t("host_report_details_arrow", "Details →")}
+                          <span>{withoutNavigationArrow(t("host_report_details_arrow", "Details"))}</span>
+                          <ReportingNavigationArrow />
                         </Link>
                       </td>
                     </tr>
@@ -538,4 +541,3 @@ export function HostMonthlyReportClient({ initialData }: HostMonthlyReportClient
     </div>
   );
 }
-

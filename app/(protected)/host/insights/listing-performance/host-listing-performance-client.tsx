@@ -6,6 +6,7 @@ import Image from "next/image";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import type { ListingPerformanceData } from "@/services/host-listing-performance.service";
 import { useLanguage } from "@/lib/i18n/language-context";
+import { ReportingNavigationArrow, withoutNavigationArrow } from "@/components/host/reporting/reporting-ui";
 
 export function HostListingPerformanceEmpty() {
   const { t } = useLanguage();
@@ -80,7 +81,8 @@ export function HostListingPerformanceClient({ initialData }: { initialData: Lis
           href={statsHref}
           className="text-sm font-medium text-zinc-600 transition-colors hover:text-zinc-950 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-950"
         >
-          {t("host_insights_lp_back_stats", "← Insights · Stats")}
+          <ReportingNavigationArrow direction="left" />
+          <span>{withoutNavigationArrow(t("host_insights_lp_back_stats", "Insights · Stats"))}</span>
         </Link>
         <div className="flex flex-wrap items-center gap-2">
           {data.availableListings && data.availableListings.length > 1 && (

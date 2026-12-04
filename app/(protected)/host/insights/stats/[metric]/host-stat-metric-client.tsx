@@ -7,6 +7,7 @@ import { useCurrency } from "@/lib/currency-context";
 import type { StatMetricDetailData } from "@/services/host-stats-insights.service";
 import type { DateRangePreset } from "@/lib/dashboard/reporting-filter";
 import { useLanguage } from "@/lib/i18n/language-context";
+import { ReportingNavigationArrow } from "@/components/host/reporting/reporting-ui";
 
 interface HostStatMetricClientProps {
   initialData: StatMetricDetailData;
@@ -68,6 +69,9 @@ export function HostStatMetricClient({ initialData }: HostStatMetricClientProps)
       prevGlobalCurrency.current = globalDisplayCurrency;
       updateFilters({ currency: globalDisplayCurrency });
     }
+    // The filter action deliberately uses the current render's route state;
+    // adding its unstable function identity would re-run this sync on each render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [globalDisplayCurrency]);
 
   // Find max value in trend for proportional SVG chart heights
@@ -84,7 +88,7 @@ export function HostStatMetricClient({ initialData }: HostStatMetricClientProps)
           href={statsHref}
           className="inline-flex items-center gap-2 text-sm font-medium text-zinc-600 transition-colors hover:text-zinc-950"
         >
-          <span className="text-base">←</span>
+          <ReportingNavigationArrow direction="left" />
           <span>{t("host_insights_stat_back_stats", "Back to Stats")}</span>
         </Link>
 
@@ -150,7 +154,7 @@ export function HostStatMetricClient({ initialData }: HostStatMetricClientProps)
             className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-zinc-950 px-4 py-2 text-xs font-medium text-white shadow-xs transition-colors hover:bg-zinc-800 sm:mt-0"
           >
             <span>{data.action.label}</span>
-            <span>→</span>
+            <ReportingNavigationArrow />
           </Link>
         </div>
 

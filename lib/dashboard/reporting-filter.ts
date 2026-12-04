@@ -9,10 +9,13 @@ import { bookingDateKey } from "@/lib/booking/booking-date";
 export type DateRangePreset =
   | "this_month"
   | "last_month"
+  | "last_7_days"
   | "last_30_days"
+  | "last_90_days"
   | "last_3_months"
   | "last_6_months"
   | "last_12_months"
+  | "this_year"
   | "year_to_date"
   | "custom";
 
@@ -46,10 +49,13 @@ export function normalizeDateRangePreset(preset?: string | null): DateRangePrese
   switch (preset) {
     case "this_month":
     case "last_month":
+    case "last_7_days":
     case "last_30_days":
+    case "last_90_days":
     case "last_3_months":
     case "last_6_months":
     case "last_12_months":
+    case "this_year":
     case "year_to_date":
     case "custom":
       return preset;
@@ -98,16 +104,17 @@ export function resolveReportingPeriod(
     };
   }
 
-  if (preset === "last_30_days") {
+  if (preset === "last_7_days" || preset === "last_30_days" || preset === "last_90_days") {
+    const days = preset === "last_7_days" ? 7 : preset === "last_90_days" ? 90 : 30;
     const endDate = new Date(Date.UTC(curYear, curMonth, curDate, 23, 59, 59, 999));
-    const startDate = new Date(Date.UTC(curYear, curMonth, curDate - 29, 0, 0, 0, 0));
+    const startDate = new Date(Date.UTC(curYear, curMonth, curDate - (days - 1), 0, 0, 0, 0));
 
-    const compEnd = new Date(Date.UTC(curYear, curMonth, curDate - 30, 23, 59, 59, 999));
-    const compStart = new Date(Date.UTC(curYear, curMonth, curDate - 59, 0, 0, 0, 0));
+    const compEnd = new Date(Date.UTC(curYear, curMonth, curDate - days, 23, 59, 59, 999));
+    const compStart = new Date(Date.UTC(curYear, curMonth, curDate - ((days * 2) - 1), 0, 0, 0, 0));
 
     return {
-      preset: "last_30_days",
-      label: "Last 30 Days",
+      preset,
+      label: `Last ${days} Days`,
       startDate,
       endDate,
       startDateKey: bookingDateKey(startDate),
@@ -116,8 +123,8 @@ export function resolveReportingPeriod(
       comparisonEndDate: compEnd,
       comparisonStartDateKey: bookingDateKey(compStart),
       comparisonEndDateKey: bookingDateKey(compEnd),
-      comparisonLabel: "vs prior 30 days",
-      durationDays: 30,
+      comparisonLabel: `vs prior ${days} days`,
+      durationDays: days,
     };
   }
 
@@ -153,7 +160,7 @@ export function resolveReportingPeriod(
     };
   }
 
-  if (preset === "year_to_date") {
+  if (preset === "this_year" || preset === "year_to_date") {
     const startDate = new Date(Date.UTC(curYear, 0, 1, 0, 0, 0, 0));
     const endDate = new Date(Date.UTC(curYear, curMonth, curDate, 23, 59, 59, 999));
 
@@ -164,8 +171,8 @@ export function resolveReportingPeriod(
     const durationDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
 
     return {
-      preset: "year_to_date",
-      label: `Year to Date (${curYear})`,
+      preset,
+      label: preset === "this_year" ? `This Year (${curYear})` : `Year to Date (${curYear})`,
       startDate,
       endDate,
       startDateKey: bookingDateKey(startDate),

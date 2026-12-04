@@ -8,16 +8,21 @@ import {
 const periods = new Set<DateRangePreset>([
   "this_month",
   "last_month",
+  "last_7_days",
   "last_30_days",
+  "last_90_days",
   "last_3_months",
   "last_6_months",
   "last_12_months",
+  "this_year",
   "year_to_date",
   "custom",
 ]);
 
 function validIsoDate(value: string | undefined) {
-  return Boolean(value && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(new Date(`${value}T00:00:00.000Z`).getTime()));
+  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const parsed = new Date(`${value}T00:00:00.000Z`);
+  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
 }
 
 /** Validates shared Insights query filters before they reach an aggregation service. */
@@ -33,6 +38,8 @@ export function parseInsightsReportingFilters(url: URL) {
     if (!validIsoDate(startDate) || !validIsoDate(endDate) || startDate! > endDate!) {
       throw AppError.badRequest("A custom Insights period requires a valid start and end date.");
     }
+  } else if (startDate || endDate) {
+    throw AppError.badRequest("Insights start and end dates can only be used with a custom reporting period.");
   }
 
   const currency = url.searchParams.get("currency") || undefined;
@@ -42,7 +49,7 @@ export function parseInsightsReportingFilters(url: URL) {
 
   return {
     listingId: url.searchParams.get("propertyId") || url.searchParams.get("listingId") || undefined,
-    period,
+    period: period ?? "this_month",
     startDate,
     endDate,
     currency: currency?.toUpperCase(),
