@@ -107,7 +107,13 @@ export const envSchema = z.object({
     .pipe(z.number().positive()),
 
   // Third-Party Delivery Services (Optional in Dev)
-  RESEND_API_KEY: z.string().optional(),
+  SMTP_URL: z.string().optional(),
+  SMTP_HOST: z.string().optional(),
+  SMTP_PORT: z.string().optional(),
+  SMTP_SECURE: z.string().optional(),
+  SMTP_USER: z.string().optional(),
+  SMTP_PASS: z.string().optional(),
+  SMTP_FROM: z.string().optional(),
   EMAIL_FROM: z.string().default("Homyz <no-reply@homyz.local>"),
   TWILIO_ACCOUNT_SID: z.string().optional(),
   TWILIO_AUTH_TOKEN: z.string().optional(),
@@ -186,7 +192,7 @@ export function validateEnv() {
   console.log(`• OTP_RESEND_COOLDOWN_SECONDS:     ${data.OTP_RESEND_COOLDOWN_SECONDS} seconds`);
   console.log(`• OTP_TTL_SECONDS:                 ${data.OTP_TTL_SECONDS} seconds`);
   console.log(`• OTP_MAX_ATTEMPTS:                ${data.OTP_MAX_ATTEMPTS} attempts`);
-  console.log(`• RESEND Email Provider:          ${data.RESEND_API_KEY ? "CONFIGURED" : "NOT SET (Dev Console Mode)"}`);
+  console.log(`• SMTP Email Provider:            ${data.SMTP_URL || data.SMTP_HOST ? "CONFIGURED" : "NOT SET (Dev Console Mode)"}`);
   console.log(`• TWILIO SMS Provider:            ${data.TWILIO_ACCOUNT_SID ? "CONFIGURED" : "NOT SET (Dev Console Mode)"}`);
   console.log(`• GOOGLE OAuth:                    ${data.GOOGLE_CLIENT_ID ? "ENABLED" : "DISABLED"}`);
   console.log(`• FACEBOOK OAuth:                  ${data.FACEBOOK_CLIENT_ID ? "ENABLED" : "DISABLED"}`);

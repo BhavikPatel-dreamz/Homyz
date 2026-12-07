@@ -78,7 +78,7 @@ pnpm install
 cp .env.example .env
 #   - set DATABASE_URL to your Postgres instance
 #   - set NEXTAUTH_SECRET / JWT_ACCESS_SECRET / JWT_REFRESH_SECRET (e.g. `openssl rand -base64 32`)
-#   - (optional) OAuth, Resend, Twilio keys — features activate only when set
+#   - (optional) OAuth, SMTP, and Twilio settings — features activate only when set
 #   - ADMIN_EMAIL / ADMIN_PASSWORD seed the initial admin
 
 # 2. Create the schema and seed the first ADMIN

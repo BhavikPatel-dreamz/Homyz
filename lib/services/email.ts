@@ -1,12 +1,11 @@
 import { appendFile } from "node:fs/promises";
 import nodemailer, { type Transporter } from "nodemailer";
-import { Resend } from "resend";
 
-// Email provider abstraction supporting SMTP (nodemailer) and Resend.
-// When SMTP (SMTP_HOST / SMTP_URL / EMAIL_SERVER_HOST) or RESEND_API_KEY is
-// configured in .env, all application emails (co-host invitations, auth OTPs,
-// compliance updates, and notification outbox messages) are sent live.
-// During development without a provider, emails are logged to the console.
+// Email delivery uses SMTP via Nodemailer. When SMTP (SMTP_HOST / SMTP_URL /
+// EMAIL_SERVER_HOST) is configured, all application emails (co-host
+// invitations, auth OTPs, compliance updates, and notification outbox
+// messages) are sent live. During development without SMTP, emails are logged
+// to the console.
 
 interface EmailMessage {
   to: string;
@@ -76,21 +75,8 @@ function resolveSmtpConfig(): SmtpConfig | null {
   };
 }
 
-function resolvePreferredProvider(): "smtp" | "resend" | null {
-  const explicit = (process.env.EMAIL_PROVIDER || "").trim().toLowerCase();
-  const hasSmtp = Boolean(resolveSmtpConfig());
-  const hasResend = Boolean(process.env.RESEND_API_KEY?.trim());
-
-  if (explicit === "smtp") return hasSmtp ? "smtp" : null;
-  if (explicit === "resend") return hasResend ? "resend" : null;
-
-  if (hasSmtp) return "smtp";
-  if (hasResend) return "resend";
-  return null;
-}
-
 export function isEmailDeliveryConfigured(): boolean {
-  return resolvePreferredProvider() !== null;
+  return resolveSmtpConfig() !== null;
 }
 
 function appUrl(): string {
@@ -105,19 +91,6 @@ function escapeHtml(value: string): string {
     '"': "&quot;",
     "'": "&#39;",
   })[character]!);
-}
-
-let cachedResendApiKey: string | null = null;
-let resendClient: Resend | null = null;
-
-function getResendClient(): Resend | null {
-  const apiKey = process.env.RESEND_API_KEY?.trim();
-  if (!apiKey) return null;
-  if (!resendClient || cachedResendApiKey !== apiKey) {
-    resendClient = new Resend(apiKey);
-    cachedResendApiKey = apiKey;
-  }
-  return resendClient;
 }
 
 let cachedSmtpSignature: string | null = null;
@@ -156,18 +129,12 @@ function getSmtpTransporter(): { transporter: Transporter; config: SmtpConfig } 
   return { transporter: smtpTransporter, config };
 }
 
-function formatFromAddress(raw?: string, fallbackEmail: string = "onboarding@resend.dev"): string {
+function formatFromAddress(raw?: string, fallbackEmail: string = "no-reply@homyz.local"): string {
   if (!raw) return `Homyz <${fallbackEmail}>`;
   const trimmed = raw.trim();
 
   // 1. If already contains @
   if (trimmed.includes("@")) {
-    if (
-      fallbackEmail === "onboarding@resend.dev" &&
-      (trimmed.includes("@homyz.local") || trimmed.includes(".local"))
-    ) {
-      return "Homyz <onboarding@resend.dev>";
-    }
     if (trimmed.includes("<") && trimmed.includes(">")) return trimmed;
     return `Homyz <${trimmed}>`;
   }
@@ -220,33 +187,6 @@ async function sendViaSmtp(msg: EmailMessage): Promise<{ providerMessageId: stri
   return { providerMessageId: info.messageId ?? null };
 }
 
-async function sendViaResend(msg: EmailMessage): Promise<{ providerMessageId: string | null }> {
-  const resend = getResendClient();
-  if (!resend) throw new Error("EMAIL_PROVIDER_NOT_CONFIGURED");
-
-  const from = formatFromAddress(process.env.EMAIL_FROM, "onboarding@resend.dev");
-  const replyTo = process.env.EMAIL_REPLY_TO?.trim() || undefined;
-
-  const { data, error } = await resend.emails.send({
-    from,
-    to: msg.to,
-    subject: msg.subject,
-    text: msg.text,
-    ...(msg.html ? { html: msg.html } : {}),
-    ...(replyTo ? { replyTo } : {}),
-  });
-
-  if (error) {
-    console.warn(`[email:resend] delivery rejected: ${error.message}`);
-    throw new Error(`Resend delivery failed: ${error.message}`);
-  }
-
-  if (process.env.NODE_ENV !== "production") {
-    console.log(`[email:resend] Live email dispatched: id=${data?.id} to=${msg.to}`);
-  }
-  return { providerMessageId: data?.id ?? null };
-}
-
 async function deliver(msg: EmailMessage, options: DeliveryOptions = {}): Promise<void> {
   const testOutbox = process.env.HOMYZ_TEST_EMAIL_OUTBOX_FILE?.trim();
   // The database-backed acceptance suite supplies this explicit test-only
@@ -257,9 +197,7 @@ async function deliver(msg: EmailMessage, options: DeliveryOptions = {}): Promis
     return;
   }
 
-  const provider = resolvePreferredProvider();
-
-  if (provider === "smtp") {
+  if (isEmailDeliveryConfigured()) {
     try {
       await sendViaSmtp(msg);
       return;
@@ -271,27 +209,22 @@ async function deliver(msg: EmailMessage, options: DeliveryOptions = {}): Promis
     }
   }
 
-  if (provider === "resend") {
-    await sendViaResend(msg);
-    return;
-  }
-
-  // Development console fallback when neither SMTP nor Resend is configured
+  // Development console fallback when SMTP is not configured.
   const from = formatFromAddress(process.env.SMTP_FROM || process.env.EMAIL_FROM);
   if (process.env.NODE_ENV !== "production") {
     console.log(
-      `\n[email:dev (no SMTP or Resend configured)] to=${msg.to}\n  from=${from}\n  subject: ${msg.subject}\n  ${msg.text}\n`,
+      `\n[email:dev (no SMTP configured)] to=${msg.to}\n  from=${from}\n  subject: ${msg.subject}\n  ${msg.text}\n`,
     );
     if (options.requireDelivery) {
       throw new Error(
-        "Email delivery is not configured (set SMTP_HOST/SMTP_USER/SMTP_PASS or RESEND_API_KEY), so the invitation email was only logged locally.",
+        "Email delivery is not configured (set SMTP_HOST/SMTP_USER/SMTP_PASS), so the invitation email was only logged locally.",
       );
     }
     return;
   }
 
   console.warn(
-    "[email] Neither SMTP nor RESEND_API_KEY configured in production; email not sent",
+    "[email] SMTP is not configured in production; email not sent",
   );
   if (options.requireDelivery) {
     throw new Error("EMAIL_PROVIDER_NOT_CONFIGURED");
@@ -299,34 +232,21 @@ async function deliver(msg: EmailMessage, options: DeliveryOptions = {}): Promis
 }
 
 /**
- * Operational notifications are sent only when a real provider (SMTP or Resend) is configured.
+ * Operational notifications are sent only when SMTP is configured.
  * Console development fallback is intentionally not used: an outbox consumer
  * must never record a pretend email delivery.
  */
 export async function sendOperationalNotificationEmail(
   message: EmailMessage,
 ): Promise<{ providerMessageId: string | null }> {
-  const provider = resolvePreferredProvider();
-  if (!provider) throw new Error("EMAIL_PROVIDER_NOT_CONFIGURED");
-
-  if (provider === "smtp") {
-    try {
-      return await sendViaSmtp(message);
-    } catch (error) {
-      const msg = error instanceof Error ? error.message : String(error);
-      if (msg.startsWith("SMTP delivery rejected:")) {
-        throw new Error(`EMAIL_PROVIDER_REJECTED:${msg}`);
-      }
-      throw error;
-    }
-  }
+  if (!isEmailDeliveryConfigured()) throw new Error("EMAIL_PROVIDER_NOT_CONFIGURED");
 
   try {
-    return await sendViaResend(message);
+    return await sendViaSmtp(message);
   } catch (error) {
     const msg = error instanceof Error ? error.message : String(error);
-    if (msg.startsWith("Resend delivery failed:")) {
-      throw new Error(`EMAIL_PROVIDER_REJECTED:${msg.replace(/^Resend delivery failed:\s*/, "")}`);
+    if (msg.startsWith("SMTP delivery rejected:")) {
+      throw new Error(`EMAIL_PROVIDER_REJECTED:${msg}`);
     }
     throw error;
   }

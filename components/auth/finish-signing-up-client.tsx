@@ -126,7 +126,13 @@ export function FinishSigningUpClient({
     const role = (refreshed as { user?: { role?: string; adminRoleSlug?: string | null } } | null)?.user?.role;
     const adminSlug = (refreshed as { user?: { adminRoleSlug?: string | null } } | null)?.user?.adminRoleSlug;
 
-    let dest = overrideDest || safeCallback;
+    const safeOverrideDest = getSafeCallbackUrl(overrideDest, "/");
+    // OAuth callbacks use NextAuth's callback-url cookie while the signed
+    // pending token intentionally defaults to "/". Preserve a non-root,
+    // validated intended destination instead of dropping the user on home.
+    let dest = safeOverrideDest === "/" && safeCallback !== "/"
+      ? safeCallback
+      : safeOverrideDest;
     if (role === "ADMIN" || adminSlug) {
       dest = "/admin";
     } else if (role === "HOST" && (dest === "/" || dest === "/dashboard")) {

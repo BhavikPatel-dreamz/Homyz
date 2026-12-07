@@ -96,7 +96,9 @@ export function HomyzAuthForm({
 
   const [error, setError] = useState<string | null>(initialError || null);
   const [pending, startTransition] = useTransition();
+  const [socialPendingProvider, setSocialPendingProvider] = useState<SocialProvider | null>(null);
   const [fieldErrors, setFieldErrors] = useState<{ email?: string; password?: string }>({});
+  const isBusy = pending || socialPendingProvider !== null;
 
   useEffect(() => {
     if (resendSeconds <= 0) return;
@@ -196,7 +198,7 @@ export function HomyzAuthForm({
   }
 
   async function handleSocialLogin(providerName: SocialProvider) {
-    if (pending) return;
+    if (isBusy) return;
     setError(null);
 
     const providerLabel =
@@ -217,43 +219,46 @@ export function HomyzAuthForm({
       return;
     }
 
-    startTransition(async () => {
-      try {
-        if (providers.demoSocialEnabled && providers[providerName] === false) {
-          const demoRes = await signIn("credentials", {
-            provider: providerName,
-            redirect: false,
-          });
-          if (demoRes?.ok) {
-            window.location.assign(getPostAuthDestination(await getSession()));
-            return;
-          }
-          setError(
-            t(
-              "auth_err_provider_auth_failed",
-              { provider: providerLabel },
-              "Failed to authenticate with {provider}.",
-            ),
-          );
+    setSocialPendingProvider(providerName);
+    try {
+      if (providers.demoSocialEnabled && providers[providerName] === false) {
+        const demoRes = await signIn("credentials", {
+          provider: providerName,
+          redirect: false,
+        });
+        if (demoRes?.ok) {
+          window.location.assign(getPostAuthDestination(await getSession()));
           return;
         }
-
-        await signIn(providerName, { callbackUrl: targetCallbackUrl });
-      } catch {
         setError(
           t(
-            "auth_err_provider_start_failed",
+            "auth_err_provider_auth_failed",
             { provider: providerLabel },
-            "Unable to start {provider} sign-in. Please try again.",
+            "Failed to authenticate with {provider}.",
           ),
         );
+        return;
       }
-    });
+
+      await signIn(providerName, { callbackUrl: targetCallbackUrl });
+    } catch {
+      setError(
+        t(
+          "auth_err_provider_start_failed",
+          { provider: providerLabel },
+          "Unable to start {provider} sign-in. Please try again.",
+        ),
+      );
+    } finally {
+      // Navigation normally replaces this page. Resetting here also recovers
+      // from a blocked popup, network error, or cancelled provider launch.
+      setSocialPendingProvider(null);
+    }
   }
 
   async function handlePhoneSubmit(e: FormEvent) {
     e.preventDefault();
-    if (pending) return;
+    if (isBusy) return;
     setError(null);
 
     if (!cleanPhoneDigits) {
@@ -323,7 +328,7 @@ export function HomyzAuthForm({
 
   async function handleEmailSubmit(e: FormEvent) {
     e.preventDefault();
-    if (pending) return;
+    if (isBusy) return;
     setError(null);
     setFieldErrors({});
 
@@ -552,7 +557,7 @@ export function HomyzAuthForm({
 
                       <Button
                         type="submit"
-                        disabled={pending || !isPhoneValid}
+                        disabled={isBusy || !isPhoneValid}
                         fullWidth
                         isLoading={pending}
                         loadingText={t("auth_sending_code", "Sending code...")}
@@ -601,7 +606,7 @@ export function HomyzAuthForm({
                       </div>
                       <Button
                         type="submit"
-                        disabled={pending || otpCode.length < 6}
+                        disabled={isBusy || otpCode.length < 6}
                         fullWidth
                         isLoading={pending}
                         loadingText={t("auth_verifying", "Verifying...")}
@@ -615,7 +620,7 @@ export function HomyzAuthForm({
                         ) : (
                           <button
                             type="button"
-                            disabled={pending}
+                            disabled={isBusy}
                             onClick={() => startTransition(() => { void requestUnifiedOtp(normalizedPhoneInput, "SMS"); })}
                             className="font-medium text-[#1F1F1F] underline cursor-pointer disabled:opacity-50"
                           >
@@ -710,7 +715,7 @@ export function HomyzAuthForm({
                         ) : (
                           <button
                             type="button"
-                            disabled={pending}
+                            disabled={isBusy}
                             onClick={() => startTransition(() => { void requestUnifiedOtp(effectiveEmail, "EMAIL"); })}
                             className="font-medium text-[#1F1F1F] underline cursor-pointer"
                           >
@@ -821,7 +826,7 @@ export function HomyzAuthForm({
                   <Button
                     type="submit"
                     disabled={
-                      pending ||
+                      isBusy ||
                       !isValidEmail ||
                       (usePasswordLogin && !password) ||
                       (!usePasswordLogin && emailOtpSent && otpCode.length < 6)
@@ -839,7 +844,10 @@ export function HomyzAuthForm({
                 <>
                   <AuthDivider />
 
-                  <SocialLoginButtons providers={providers} onLogin={handleSocialLogin} />
+                  <SocialLoginButtons
+                    onLogin={handleSocialLogin}
+                    loadingProvider={socialPendingProvider}
+                  />
 
                   <AuthMethodToggle
                     inputMethod={inputMethod}

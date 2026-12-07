@@ -23,9 +23,9 @@ retry `DEAD_LETTER` and `RETRY_PENDING` events. Manual retry is permissioned,
 rate-limited, and audited.
 
 In-app notifications are persisted as delivered when the inbox row is written.
-Email is only attempted with `RESEND_API_KEY`; a Resend API acceptance is stored
-as `SENT`, never `DELIVERED`. Timeouts and ambiguous provider outcomes are sent
-to dead letter rather than automatically resent.
+Email is only attempted when SMTP is configured; SMTP server acceptance is
+stored as `SENT`, never `DELIVERED`. Timeouts and ambiguous provider outcomes
+are sent to dead letter rather than automatically retried.
 
 ## Evidence quarantine
 

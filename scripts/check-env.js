@@ -61,7 +61,13 @@ const definitions = [
   { key: 'OTP_MAX_ATTEMPTS', required: false, default: '5', description: 'Max OTP Verification Attempts' },
 
   // 5. External Services
-  { key: 'RESEND_API_KEY', required: false, default: '', description: 'Resend API Key (Email Delivery)' },
+  { key: 'SMTP_URL', required: false, default: '', description: 'SMTP connection URL (Email Delivery)' },
+  { key: 'SMTP_HOST', required: false, default: '', description: 'SMTP server hostname' },
+  { key: 'SMTP_PORT', required: false, default: '587', description: 'SMTP server port' },
+  { key: 'SMTP_SECURE', required: false, default: 'false', description: 'Use SMTPS (true for port 465)' },
+  { key: 'SMTP_USER', required: false, default: '', description: 'SMTP username' },
+  { key: 'SMTP_PASS', required: false, default: '', description: 'SMTP password' },
+  { key: 'SMTP_FROM', required: false, default: '', description: 'SMTP sender address' },
   { key: 'EMAIL_FROM', required: false, default: 'Homyz <no-reply@homyz.local>', description: 'Default Sender Email Address' },
   { key: 'TWILIO_ACCOUNT_SID', required: false, default: '', description: 'Twilio Account SID (SMS Delivery)' },
   { key: 'TWILIO_AUTH_TOKEN', required: false, default: '', description: 'Twilio Auth Token (SMS Delivery)' },

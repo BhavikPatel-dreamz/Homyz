@@ -23,7 +23,7 @@ ECS Docker
          volume homyz_uploads → /data/uploads
    ├── DATABASE_URL  →  Neon now  →  RDS in Phase 3
    ├── REDIS_URL     →  external (optional)
-   └── Resend / Twilio / OAuth
+   └── SMTP / Twilio / OAuth
 ```
 
 Postgres and Redis are **never** in the Docker image. Uploads are a named volume on the media service (later swap that service to S3/OSS).

@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { getSessionUser } from "@/lib/auth/session";
 import { LoginFormClient } from "./login-form-client";
 import { getSafeCallbackUrl } from "@/lib/auth/redirect";
+import { getAuthErrorMessage } from "@/lib/auth/error-message";
 import { listingCoHostService } from "@/services/listing-cohost.service";
 
 export default async function LoginPage({
@@ -37,16 +38,9 @@ export default async function LoginPage({
     redirect(safeCallbackUrl);
   }
 
-  const errorMessage =
-    error === "account_suspended" || user?.status === "SUSPENDED"
-      ? "This account has been suspended by an administrator. Access has been disabled."
-      : error === "session_revoked"
-        ? "Your session was revoked by an administrator. Please sign in again to continue."
-        : error === "session_expired"
-          ? "Your verification session expired. Please verify your identity again."
-          : error === "AccessDenied"
-            ? "Sign-in could not be completed. Please try again."
-            : undefined;
+  const errorMessage = user?.status === "SUSPENDED"
+    ? getAuthErrorMessage("account_suspended")
+    : getAuthErrorMessage(error);
 
   const demoSocialEnabled = process.env.ALLOW_DEMO_SOCIAL === "true";
   const providers = {

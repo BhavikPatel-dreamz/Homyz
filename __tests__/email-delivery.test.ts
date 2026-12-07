@@ -112,15 +112,13 @@ async function startLocalSmtpRecorder(): Promise<{
   };
 }
 
-test("isEmailDeliveryConfigured respects SMTP, Resend, and explicit EMAIL_PROVIDER", async () => {
+test("isEmailDeliveryConfigured requires SMTP", async () => {
   await withEnv(
     {
-      EMAIL_PROVIDER: undefined,
       SMTP_HOST: undefined,
       SMTP_URL: undefined,
       EMAIL_SERVER: undefined,
       EMAIL_SERVER_HOST: undefined,
-      RESEND_API_KEY: undefined,
     },
     async () => {
       assert.equal(isEmailDeliveryConfigured(), false);
@@ -138,26 +136,13 @@ test("isEmailDeliveryConfigured respects SMTP, Resend, and explicit EMAIL_PROVID
 
   await withEnv(
     {
-      EMAIL_PROVIDER: undefined,
       SMTP_HOST: "smtp.example.test",
-      RESEND_API_KEY: undefined,
     },
     () => {
       assert.equal(isEmailDeliveryConfigured(), true);
     },
   );
 
-  await withEnv(
-    {
-      EMAIL_PROVIDER: "smtp",
-      SMTP_HOST: undefined,
-      SMTP_URL: undefined,
-      RESEND_API_KEY: "re_test_dummy",
-    },
-    () => {
-      assert.equal(isEmailDeliveryConfigured(), false);
-    },
-  );
 });
 
 function decodeMimePayload(raw: string): string {
@@ -176,7 +161,6 @@ test("Co-host invitation, auth emails, and operational outbox emails deliver via
     await withEnv(
       {
         HOMYZ_TEST_EMAIL_OUTBOX_FILE: undefined,
-        EMAIL_PROVIDER: "smtp",
         SMTP_HOST: "127.0.0.1",
         SMTP_PORT: String(smtp.port),
         SMTP_SECURE: "false",

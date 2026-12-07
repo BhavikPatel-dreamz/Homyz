@@ -472,6 +472,37 @@ test("2. Existing complete user logs in directly via Phone OTP without Finish si
   );
 });
 
+test("2b. Existing manual email/password user signs in through the shared Credentials session flow", async () => {
+  const { authService, authOptions, hashPassword } = await getAuthDeps();
+
+  const manualUser = await mockDb.user.create({
+    data: {
+      name: "Manual Password User",
+      email: "manual.password@example.com",
+      emailVerified: new Date(),
+      passwordHash: await hashPassword("ManualPass123!"),
+      role: "USER",
+      status: "ACTIVE",
+    },
+  });
+
+  const verified = await authService.verifyCredentials("MANUAL.PASSWORD@example.com", "ManualPass123!");
+  assert.equal(verified?.id, manualUser.id);
+  assert.equal(await authService.verifyCredentials("manual.password@example.com", "wrong-password"), null);
+
+  const credProvider = authOptions.providers.find(
+    (p) => (p as { id?: string }).id === "credentials",
+  ) as unknown as {
+    options: { authorize: (c: Record<string, string>, r: Record<string, unknown>) => Promise<{ id: string; role: string } | null> };
+  };
+  const signedIn = await credProvider.options.authorize(
+    { email: "manual.password@example.com", password: "ManualPass123!" },
+    {},
+  );
+  assert.equal(signedIn?.id, manualUser.id);
+  assert.equal(signedIn?.role, "USER");
+});
+
 test("3. Brand-new Phone/Email users are NOT persisted before Finish signing up, then atomically created and logged in", async () => {
   const { authService, finishSignupSchema } = await getAuthDeps();
 

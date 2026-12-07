@@ -189,7 +189,7 @@ In `AppHeader`:
 - **Missing Scope:** Co-host financial permission delegation (e.g. Can Co-Host A view earnings? Can Co-Host B manage payout methods?). Currently, co-hosts are either in the listing or not; there is no granular permission tiering for co-hosts.
 
 ### Submodule 6: Host Notifications & Help
-- **Current State:** In-app notification system exists (`Notification` model and `notificationService`), and transactional emails exist (`lib/services/email.ts` via Resend).
+- **Current State:** In-app notification system exists (`Notification` model and `notificationService`), and transactional emails are sent through SMTP (`lib/services/email.ts`).
 - **Missing Scope:** Host-configurable notification preferences (Email/SMS toggles for payout released, payout failed, tax statement ready, payout method verified). Currently, notifications are dispatched globally without host toggle options.
 - **Help Integration:** Needs contextual hosting help links connecting to Homyz support and FAQ resources.
 
@@ -244,4 +244,3 @@ Admins interact with host financial settings through the following existing mech
 The Homyz repository has a robust financial calculation foundation and rigorous database models for bookings, payments, refunds, and taxes. However, **Host Account Settings as a cohesive user management domain does not yet exist**. 
 
 Phase 1 audit is **COMPLETE**. The technical gaps, model deficiencies, and external dependencies are fully cataloged, enabling the final architecture and phase roadmap to be locked with zero guesswork.
-

@@ -2,12 +2,13 @@ import { redirect } from "next/navigation";
 import { getSessionUser } from "@/lib/auth/session";
 import { RegisterFormClient } from "./register-form-client";
 import { getSafeCallbackUrl } from "@/lib/auth/redirect";
+import { getAuthErrorMessage } from "@/lib/auth/error-message";
 import { listingCoHostService } from "@/services/listing-cohost.service";
 
 export default async function RegisterPage({
   searchParams,
 }: {
-  searchParams: Promise<{ callbackUrl?: string; returnUrl?: string; method?: string }>;
+  searchParams: Promise<{ callbackUrl?: string; returnUrl?: string; error?: string; method?: string }>;
 }) {
   const [user, resolvedParams] = await Promise.all([
     getSessionUser(),
@@ -15,7 +16,7 @@ export default async function RegisterPage({
   ]);
 
   const rawCallbackUrl = resolvedParams?.callbackUrl || resolvedParams?.returnUrl;
-  const { method } = resolvedParams || {};
+  const { error, method } = resolvedParams || {};
   const safeCallbackUrl = getSafeCallbackUrl(rawCallbackUrl, "/");
 
   if (user && user.status !== "SUSPENDED") {
@@ -60,6 +61,7 @@ export default async function RegisterPage({
       initialInputMethod={initialInputMethod}
       callbackUrl={safeCallbackUrl}
       providers={providers}
+      initialError={user?.status === "SUSPENDED" ? getAuthErrorMessage("account_suspended") : getAuthErrorMessage(error)}
       lockedInvitationContact={lockedInvitationContact}
     />
   );
