@@ -35,11 +35,17 @@ function withExplicitSslMode(connectionString: string): string {
 const connectionString = withExplicitSslMode(databaseUrl);
 
 function getPoolSize(): number {
-  const configuredSize = Number.parseInt(process.env.DATABASE_POOL_MAX ?? "5", 10);
+  // The database is shared with other app processes and permits a limited
+  // number of clients. One connection is sufficient for a single Node/Next
+  // worker; concurrent Prisma operations queue in the pool instead of opening
+  // several connections and causing P2037 (too many database connections).
+  // Deployments that have an explicit connection budget can opt into more via
+  // DATABASE_POOL_MAX.
+  const configuredSize = Number.parseInt(process.env.DATABASE_POOL_MAX ?? "1", 10);
 
   return Number.isFinite(configuredSize) && configuredSize > 0
     ? configuredSize
-    : 5;
+    : 1;
 }
 
 function getPrismaErrorCode(error: unknown): string | null {

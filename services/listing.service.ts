@@ -4,6 +4,7 @@ import path from "node:path";
 import type { AuthUser } from "@/lib/auth/types";
 import { assertOwnership, authorize } from "@/lib/permissions/authorize";
 import { assertHostPermission } from "@/lib/permissions/host-permissions-server";
+import { assertCoHostCapability } from "@/lib/permissions/listing-cohost";
 import { prisma } from "@/lib/db/prisma";
 import { bookingDateKey, parseBookingDate, shiftBookingDateKey } from "@/lib/booking/booking-date";
 import { resolvePropertyTimeZone } from "@/lib/booking/property-timezone";
@@ -2186,6 +2187,8 @@ async function update(
 
   if (!isCoHost && actor.role === Role.HOST) {
     await assertHostPermission(actor.id, "listing.edit");
+  } else if (isCoHost) {
+    await assertCoHostCapability(actor, id, "listing.manage");
   }
 
   // Automatically promote regular USER to HOST role upon updating a listing
@@ -2423,6 +2426,8 @@ async function submitForReview(actor: AuthUser, id: string): Promise<ListingDTO>
 
   if (!isCoHost && actor.role === Role.HOST) {
     await assertHostPermission(actor.id, "listing.edit");
+  } else if (isCoHost) {
+    await assertCoHostCapability(actor, id, "listing.manage");
   }
   if (!([ListingStatus.DRAFT, ListingStatus.IN_PROGRESS] as ListingStatus[]).includes(existing.status)) {
     throw AppError.badRequest("This listing cannot be submitted in its current state. Edit a draft or resubmit a returned listing.");
@@ -2493,6 +2498,8 @@ async function resubmitForReview(actor: AuthUser, id: string): Promise<ListingDT
 
   if (!isCoHost && actor.role === Role.HOST) {
     await assertHostPermission(actor.id, "listing.edit");
+  } else if (isCoHost) {
+    await assertCoHostCapability(actor, id, "listing.manage");
   }
   if (!([ListingStatus.CHANGES_REQUESTED, ListingStatus.REJECTED] as ListingStatus[]).includes(existing.status)) {
     throw AppError.badRequest("Only listings returned by Admin can be resubmitted.");
@@ -2550,6 +2557,8 @@ async function publishListing(actor: AuthUser, id: string): Promise<ListingDTO> 
 
   if (!isCoHost && actor.role === Role.HOST) {
     await assertHostPermission(actor.id, "listing.edit");
+  } else if (isCoHost) {
+    await assertCoHostCapability(actor, id, "listing.manage");
   }
 
   // An existing Saudi licence link is a legal eligibility constraint, not a
@@ -2628,6 +2637,8 @@ async function unpublishListing(actor: AuthUser, id: string): Promise<ListingDTO
 
   if (!isCoHost && actor.role === Role.HOST) {
     await assertHostPermission(actor.id, "listing.edit");
+  } else if (isCoHost) {
+    await assertCoHostCapability(actor, id, "listing.manage");
   }
 
   const updated = await prisma.listing.update({
@@ -3253,7 +3264,8 @@ async function duplicate(
 async function togglePause(actor: AuthUser, id: string, isPaused: boolean): Promise<ListingDTO> {
   const existing = await prisma.listing.findUnique({ where: { id } });
   if (!existing) throw AppError.notFound("Listing not found");
-  await assertListingAccess(actor, id, existing.hostId);
+  const isCoHost = await assertListingAccess(actor, id, existing.hostId);
+  if (isCoHost) await assertCoHostCapability(actor, id, "calendar.manage");
 
   const updated = await prisma.listing.update({
     where: { id },
@@ -3302,7 +3314,8 @@ async function bulkUpdateAvailability(
   if (existing.deletedAt !== null) {
     throw AppError.forbidden("Cannot modify availability for a removed listing");
   }
-  await assertListingAccess(actor, id, existing.hostId);
+  const isCoHost = await assertListingAccess(actor, id, existing.hostId);
+  if (isCoHost) await assertCoHostCapability(actor, id, "calendar.manage");
 
   // 1. Fetch active bookings (CONFIRMED or non-expired PENDING) to establish immutable protected dates
   const activeBookings = await prisma.booking.findMany({

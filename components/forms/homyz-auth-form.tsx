@@ -13,11 +13,20 @@ import { AuthMethodToggle } from "@/components/auth/auth-method-toggle";
 import { SocialLoginButtons } from "@/components/auth/social-login-buttons";
 import { Footer } from "@/components/dashboard/footer";
 
-import type { AuthMethod, AuthProviders, SocialProvider } from "@/components/auth/auth-form.types";
+import type {
+  AuthMethod,
+  AuthProviders,
+  CoHostInvitationContact,
+  SocialProvider,
+} from "@/components/auth/auth-form.types";
 
 import { authFieldErrorClass, authInputClass, authLabelClass } from "@/components/auth/auth-form.styles";
 import { getSafeCallbackUrl } from "@/lib/auth/redirect";
-import { COUNTRY_CODES, getCountryByCallingCode } from "@/lib/auth/country-codes";
+import {
+  COUNTRY_CODES,
+  getCountryByCallingCode,
+  splitPhoneForInputs,
+} from "@/lib/auth/country-codes";
 import { isValidE164Phone, normalizePhone } from "@/lib/auth/normalization";
 import { useLanguage } from "@/lib/i18n/language-context";
 
@@ -27,6 +36,7 @@ export interface HomyzAuthFormProps {
   callbackUrl?: string;
   initialError?: string;
   providers?: AuthProviders;
+  lockedInvitationContact?: CoHostInvitationContact | null;
 }
 
 export function HomyzAuthForm({
@@ -34,26 +44,46 @@ export function HomyzAuthForm({
   callbackUrl = "/",
   initialError,
   providers = {},
+  lockedInvitationContact = null,
 }: HomyzAuthFormProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { t } = useLanguage();
 
+  const isLockedEmail = lockedInvitationContact?.channel === "email";
+  const isLockedPhone = lockedInvitationContact?.channel === "phone";
+  const isContactLocked = isLockedEmail || isLockedPhone;
+  const lockedPhoneParts = splitPhoneForInputs(isLockedPhone ? lockedInvitationContact.phone : "");
+
   const searchParamMethod = searchParams?.get("method");
   const referralCode = searchParams?.get("ref")?.trim().toUpperCase() || undefined;
-  const effectiveInitialMethod: AuthMethod =
-    initialInputMethod || (searchParamMethod === "email" ? "email" : "phone");
+  const hostReferralCode = searchParams?.get("hostRef")?.trim().toUpperCase() || undefined;
+  const effectiveInitialMethod: AuthMethod = isLockedEmail
+    ? "email"
+    : isLockedPhone
+      ? "phone"
+      : initialInputMethod || (searchParamMethod === "email" ? "email" : "phone");
 
   const [methodOverride, setMethodOverride] = useState<AuthMethod | null>(null);
-  const inputMethod: AuthMethod = methodOverride ?? effectiveInitialMethod;
+  const inputMethod: AuthMethod = isLockedEmail
+    ? "email"
+    : isLockedPhone
+      ? "phone"
+      : methodOverride ?? effectiveInitialMethod;
 
   // Phone OTP states
-  const [countryCode, setCountryCode] = useState("+39");
-  const [phoneNumber, setPhoneNumber] = useState("");
+  const [countryCode, setCountryCode] = useState(
+    isLockedPhone ? lockedPhoneParts.code : "+39",
+  );
+  const [phoneNumber, setPhoneNumber] = useState(
+    isLockedPhone ? lockedPhoneParts.local : "",
+  );
   const [phoneOtpSent, setPhoneOtpSent] = useState(false);
 
   // Email unified states (OTP-first + optional Password mode)
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState(
+    isLockedEmail ? lockedInvitationContact.email : "",
+  );
   const [emailOtpSent, setEmailOtpSent] = useState(false);
   const [usePasswordLogin, setUsePasswordLogin] = useState(false);
   const [password, setPassword] = useState("");
@@ -80,13 +110,21 @@ export function HomyzAuthForm({
   const selectedPhoneCountry = getCountryByCallingCode(countryCode);
   const minPhoneLen = selectedPhoneCountry?.minLength || 7;
   const maxPhoneLen = selectedPhoneCountry?.maxLength || 15;
-  const normalizedPhoneInput = cleanPhoneDigits ? normalizePhone(`${countryCode}${cleanPhoneDigits}`) : "";
-  const isPhoneValid =
-    cleanPhoneDigits.length >= minPhoneLen &&
-    cleanPhoneDigits.length <= maxPhoneLen &&
-    isValidE164Phone(normalizedPhoneInput);
+  const normalizedPhoneInput = isLockedPhone
+    ? lockedInvitationContact.phone
+    : cleanPhoneDigits
+      ? normalizePhone(`${countryCode}${cleanPhoneDigits}`)
+      : "";
+  const isPhoneValid = isLockedPhone
+    ? isValidE164Phone(lockedInvitationContact.phone)
+    : cleanPhoneDigits.length >= minPhoneLen &&
+      cleanPhoneDigits.length <= maxPhoneLen &&
+      isValidE164Phone(normalizedPhoneInput);
 
-  const isValidEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
+  const effectiveEmail = isLockedEmail
+    ? lockedInvitationContact.email
+    : email.trim().toLowerCase();
+  const isValidEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(effectiveEmail);
   const targetCallbackUrl = getSafeCallbackUrl(callbackUrl, "/");
 
   const getPostAuthDestination = (session: Awaited<ReturnType<typeof getSession>>) => {
@@ -262,6 +300,7 @@ export function HomyzAuthForm({
             channel: "SMS",
             callbackUrl: targetCallbackUrl,
             ...(referralCode ? { referralCode } : {}),
+            ...(hostReferralCode ? { hostReferralCode } : {}),
           }),
         });
         const data = await res.json();
@@ -288,7 +327,9 @@ export function HomyzAuthForm({
     setError(null);
     setFieldErrors({});
 
-    const trimmedEmail = email.trim().toLowerCase();
+    const trimmedEmail = isLockedEmail
+      ? lockedInvitationContact.email
+      : email.trim().toLowerCase();
     if (!trimmedEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
       const msg = t("auth_err_email_invalid", "Please enter a valid email address (e.g. name@example.com).");
       setFieldErrors({ email: msg });
@@ -355,6 +396,7 @@ export function HomyzAuthForm({
             channel: "EMAIL",
             callbackUrl: targetCallbackUrl,
             ...(referralCode ? { referralCode } : {}),
+            ...(hostReferralCode ? { hostReferralCode } : {}),
           }),
         });
         const data = await res.json();
@@ -400,7 +442,7 @@ export function HomyzAuthForm({
                   setEmailOtpSent(false);
                   setUsePasswordLogin(false);
                   setOtpCode("");
-                } else if (inputMethod === "email") {
+                } else if (inputMethod === "email" && !isContactLocked) {
                   setMethodOverride("phone");
                 } else {
                   router.back();
@@ -440,9 +482,20 @@ export function HomyzAuthForm({
                           <div className="relative h-[56px]">
                             <select
                               value={countryCode}
-                              onChange={(e) => setCountryCode(e.target.value)}
-                              className="w-full h-full appearance-none rounded-[8px] border border-[#727272] bg-white px-4 pr-10 font-['Poppins'] font-normal text-base sm:text-[16px] text-[#1F1F1F] outline-none focus:border-[#1F1F1F] transition-colors cursor-pointer"
+                              disabled={isLockedPhone}
+                              onChange={(e) => {
+                                if (isLockedPhone) return;
+                                setCountryCode(e.target.value);
+                              }}
+                              className={`w-full h-full appearance-none rounded-[8px] border border-[#727272] px-4 pr-10 font-['Poppins'] font-normal text-base sm:text-[16px] outline-none transition-colors ${
+                                isLockedPhone
+                                  ? "bg-zinc-50 text-[#727272] cursor-not-allowed"
+                                  : "bg-white text-[#1F1F1F] focus:border-[#1F1F1F] cursor-pointer"
+                              }`}
                             >
+                              {isLockedPhone && !COUNTRY_CODES.some((c) => c.code === countryCode) && (
+                                <option value={countryCode}>{countryCode}</option>
+                              )}
                               {COUNTRY_CODES.map((c, idx) => (
                                 <option key={`${c.iso2}-${c.code}-${idx}`} value={c.code}>
                                   {c.flag} {c.name} ({c.code})
@@ -458,18 +511,34 @@ export function HomyzAuthForm({
                         </div>
 
                         <div className="flex flex-col gap-1.5 sm:gap-2 flex-1 w-full min-w-0" suppressHydrationWarning>
-                          <label className="font-['Poppins'] font-medium text-sm sm:text-lg leading-[23px] text-[#1F1F1F]">
-                            {t("auth_phone_number")} *
-                          </label>
+                          <div className="flex items-center justify-between gap-2">
+                            <label className="font-['Poppins'] font-medium text-sm sm:text-lg leading-[23px] text-[#1F1F1F]">
+                              {t("auth_phone_number")} *
+                            </label>
+                            {isLockedPhone && (
+                              <span className="rounded-full border border-zinc-200 bg-zinc-100 px-2.5 py-0.5 text-[11px] font-medium text-[#727272]">
+                                {t("auth_locked_invite_badge", "Co-host invite")}
+                              </span>
+                            )}
+                          </div>
                           <input
                             type="tel"
                             inputMode="numeric"
                             value={phoneNumber}
-                            onChange={(e) => setPhoneNumber(e.target.value.replace(/\D/g, ""))}
+                            readOnly={isLockedPhone}
+                            aria-readonly={isLockedPhone}
+                            onChange={(e) => {
+                              if (isLockedPhone) return;
+                              setPhoneNumber(e.target.value.replace(/\D/g, ""));
+                            }}
                             placeholder={selectedPhoneCountry?.placeholder || "5XX XXX XXX"}
                             required
                             suppressHydrationWarning
-                            className="w-full h-[56px] rounded-[8px] border border-[#727272] bg-white px-4 font-['Poppins'] font-normal text-base sm:text-[16px] text-[#1F1F1F] placeholder:text-[#727272] outline-none focus:border-[#1F1F1F] transition-colors"
+                            className={`w-full h-[56px] rounded-[8px] border border-[#727272] px-4 font-['Poppins'] font-normal text-base sm:text-[16px] placeholder:text-[#727272] outline-none transition-colors ${
+                              isLockedPhone
+                                ? "bg-zinc-50 text-[#727272] cursor-not-allowed"
+                                : "bg-white text-[#1F1F1F] focus:border-[#1F1F1F]"
+                            }`}
                           />
                         </div>
                       </div>
@@ -501,17 +570,19 @@ export function HomyzAuthForm({
                       )}
                       <div className="flex items-center justify-between text-sm text-[#727272]">
                         <span>{t("auth_code_sent_to", "Code sent to")} <span className="font-medium text-[#1F1F1F]">{normalizedPhoneInput}</span></span>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setPhoneOtpSent(false);
-                            setOtpCode("");
-                            setError(null);
-                          }}
-                          className="font-medium text-[#1F1F1F] underline cursor-pointer"
-                        >
-                          {t("auth_change", "Change")}
-                        </button>
+                        {!isLockedPhone && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setPhoneOtpSent(false);
+                              setOtpCode("");
+                              setError(null);
+                            }}
+                            className="font-medium text-[#1F1F1F] underline cursor-pointer"
+                          >
+                            {t("auth_change", "Change")}
+                          </button>
+                        )}
                       </div>
                       <div className="flex flex-col gap-2">
                         <label className="font-['Poppins'] font-medium text-sm sm:text-lg text-[#1F1F1F]">
@@ -563,36 +634,50 @@ export function HomyzAuthForm({
                       <label className={authLabelClass}>
                         {t("auth_email_address")} *
                       </label>
-                      {(emailOtpSent || usePasswordLogin) && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setEmailOtpSent(false);
-                            setUsePasswordLogin(false);
-                            setOtpCode("");
-                            setPassword("");
-                            setError(null);
-                          }}
-                          className="text-xs font-medium text-[#1F1F1F] underline cursor-pointer"
-                        >
-                          {t("auth_change", "Change")}
-                        </button>
+                      {isLockedEmail ? (
+                        <span className="rounded-full border border-zinc-200 bg-zinc-100 px-2.5 py-0.5 text-[11px] font-medium text-[#727272]">
+                          {t("auth_locked_invite_badge", "Co-host invite")}
+                        </span>
+                      ) : (
+                        (emailOtpSent || usePasswordLogin) && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEmailOtpSent(false);
+                              setUsePasswordLogin(false);
+                              setOtpCode("");
+                              setPassword("");
+                              setError(null);
+                            }}
+                            className="text-xs font-medium text-[#1F1F1F] underline cursor-pointer"
+                          >
+                            {t("auth_change", "Change")}
+                          </button>
+                        )
                       )}
                     </div>
                     <input
                       type="email"
                       value={email}
                       onChange={(e) => {
+                        if (isLockedEmail) return;
                         setEmail(e.target.value);
                         if (fieldErrors.email) setFieldErrors((prev) => ({ ...prev, email: undefined }));
                         if (error) setError(null);
                       }}
-                      readOnly={emailOtpSent && !usePasswordLogin}
+                      readOnly={isLockedEmail || (emailOtpSent && !usePasswordLogin)}
+                      aria-readonly={isLockedEmail}
                       placeholder={t("auth_email_placeholder", "emailexample@gmail.com")}
                       required
                       autoComplete="email"
                       suppressHydrationWarning
-                      className={`${authInputClass} placeholder:text-[#1F1F1F]/50 ${emailOtpSent && !usePasswordLogin ? "bg-zinc-50 text-[#727272]" : ""}`}
+                      className={`${authInputClass} placeholder:text-[#1F1F1F]/50 ${
+                        isLockedEmail
+                          ? "bg-zinc-50 text-[#727272] cursor-not-allowed"
+                          : emailOtpSent && !usePasswordLogin
+                            ? "bg-zinc-50 text-[#727272]"
+                            : ""
+                      }`}
                     />
                     {fieldErrors.email && <p className={authFieldErrorClass}>{fieldErrors.email}</p>}
                   </div>
@@ -626,7 +711,7 @@ export function HomyzAuthForm({
                           <button
                             type="button"
                             disabled={pending}
-                            onClick={() => startTransition(() => { void requestUnifiedOtp(email.trim().toLowerCase(), "EMAIL"); })}
+                            onClick={() => startTransition(() => { void requestUnifiedOtp(effectiveEmail, "EMAIL"); })}
                             className="font-medium text-[#1F1F1F] underline cursor-pointer"
                           >
                             {t("auth_resend_code", "Resend code")}
@@ -750,21 +835,25 @@ export function HomyzAuthForm({
                 </form>
               )}
 
-              <AuthDivider />
+              {!isContactLocked && (
+                <>
+                  <AuthDivider />
 
-              <SocialLoginButtons providers={providers} onLogin={handleSocialLogin} />
+                  <SocialLoginButtons providers={providers} onLogin={handleSocialLogin} />
 
-              <AuthMethodToggle
-                inputMethod={inputMethod}
-                onToggle={() => {
-                  setMethodOverride(inputMethod === "phone" ? "email" : "phone");
-                  setPhoneOtpSent(false);
-                  setEmailOtpSent(false);
-                  setUsePasswordLogin(false);
-                  setOtpCode("");
-                  setError(null);
-                }}
-              />
+                  <AuthMethodToggle
+                    inputMethod={inputMethod}
+                    onToggle={() => {
+                      setMethodOverride(inputMethod === "phone" ? "email" : "phone");
+                      setPhoneOtpSent(false);
+                      setEmailOtpSent(false);
+                      setUsePasswordLogin(false);
+                      setOtpCode("");
+                      setError(null);
+                    }}
+                  />
+                </>
+              )}
             </div>
           </div>
 

@@ -810,11 +810,22 @@ export function NewListingGetStarted({
         }
         const savedStep = Math.max(0, Math.min(STEP_SLUGS.length - 1, (listing.currentStep || 1) - 1));
         const requestedStep = initialStepParam?.toLowerCase();
+        const requestedStepIndex = requestedStep ? STEP_SLUGS.indexOf(requestedStep) : -1;
         const requestedRegistration = requestedStep === "registration-details" || requestedStep === "license-approval";
         const requestedPublish = requestedStep === "publish";
+        const resolvedSavedOrRequestedStep =
+          requestedStepIndex >= 0 && requestedStepIndex < 20 ? requestedStepIndex : savedStep;
         const resumeStep = draftIsSaudi
-          ? (requestedPublish && loadedRegistration?.complete ? 21 : requestedRegistration ? 20 : savedStep >= 21 && loadedRegistration?.complete ? 21 : savedStep >= 20 ? 20 : savedStep)
-          : (savedStep === 20 ? 21 : savedStep);
+          ? (requestedPublish && loadedRegistration?.complete
+              ? 21
+              : requestedRegistration
+                ? 20
+                : savedStep >= 21 && loadedRegistration?.complete
+                  ? 21
+                  : savedStep >= 20 && requestedStepIndex < 0
+                    ? 20
+                    : resolvedSavedOrRequestedStep)
+          : (resolvedSavedOrRequestedStep === 20 ? 21 : resolvedSavedOrRequestedStep);
         setStep(resumeStep);
         if (initialAddressView) {
           setAddressView("pin");
@@ -1034,7 +1045,7 @@ export function NewListingGetStarted({
           onSelectCategory={handleSelectCategory}
           onBack={() => goToStep(1)}
           onNext={() => saveDraftAndGoToStep(3)}
-          isLoading={isSavingStep}
+          isLoading={isSavingStep || isHydratingDraft}
         />
       )}
 
@@ -1050,7 +1061,7 @@ export function NewListingGetStarted({
           onChangeTotalPropertyRoomsRange={setTotalPropertyRoomsRange}
           onBack={() => goToStep(2)}
           onNext={() => saveDraftAndGoToStep(4)}
-          isLoading={isSavingStep}
+          isLoading={isSavingStep || isHydratingDraft}
         />
       )}
 

@@ -5,6 +5,7 @@ import {
   Role,
   ListingStatus,
   ListingCoHostStatus,
+  CoHostPermissionLevel,
 } from "@/generated/prisma/enums";
 import {
   savePublicMedia,
@@ -76,10 +77,10 @@ export class ListingMediaService {
         userId: actor.id,
         status: ListingCoHostStatus.ACCEPTED,
       },
-      select: { id: true },
+      select: { id: true, permissionLevel: true },
     });
 
-    if (!coHost) {
+    if (!coHost || coHost.permissionLevel !== CoHostPermissionLevel.FULL_ACCESS) {
       throw AppError.forbidden(
         "You do not have permission to manage media for this listing.",
       );

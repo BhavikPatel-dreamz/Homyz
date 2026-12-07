@@ -1,6 +1,6 @@
 "use client";
 
-import { AppHeader } from "@/components/dashboard/app-header";
+import { OnboardingHeader } from "@/components/host/onboarding/onboarding-header";
 import { Container } from "@/components/ui/container";
 import {
   SkeletonBox,
@@ -35,7 +35,7 @@ export function NewListingWizardSkeleton({ step = "overview" }: { step?: string 
   return (
     <div className="min-h-screen bg-white text-[#1F1F1F] font-sans flex flex-col selection:bg-[#FCDF9C]">
       {/* 1. TOP HEADER */}
-      <AppHeader />
+      <OnboardingHeader onSaveAndExit={() => {}} disabled />
 
       {/* 2. MAIN WIZARD AREA */}
       <main className="min-w-0 flex-1 pt-6 pb-28">

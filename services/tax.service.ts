@@ -20,6 +20,7 @@ import type {
 } from "@/lib/validation/tax";
 import type { z } from "zod";
 import type { Prisma } from "@/generated/prisma/client";
+import { CoHostPermissionLevel } from "@/generated/prisma/enums";
 
 export class TaxService {
   /**
@@ -42,6 +43,7 @@ export class TaxService {
           listingId,
           userId: actor.id,
           status: "ACCEPTED",
+          permissionLevel: CoHostPermissionLevel.FULL_ACCESS,
         },
       });
 

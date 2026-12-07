@@ -1,1362 +1,1229 @@
 "use client";
 
-import React, { useState } from "react";
-import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { toast } from "@/components/ui/toast";
-import { useLanguage } from "@/lib/i18n/language-context";
+import {
+  OnboardingApplicationFooter,
+  OnboardingApplicationHeader,
+} from "@/components/host/application/onboarding-shell";
+import { WelcomeScreen } from "@/components/host/application/welcome-screen";
+import { StepPersonalInfo } from "@/components/host/application/step-personal-info";
+import { StepRegistrationType } from "@/components/host/application/step-registration-type";
+import { StepPropertyDetails } from "@/components/host/application/step-property-details";
+import { StepVerificationDocuments } from "@/components/host/application/step-verification-documents";
+import { StepAdditionalNotes } from "@/components/host/application/step-additional-notes";
+import { StepReviewSubmit } from "@/components/host/application/step-review-submit";
+import { ApplicationStatusView } from "@/components/host/application/application-status-view";
+import { AddressSelectionModal } from "@/components/host/application/address-selection-modal";
+import { WIZARD_STEPS } from "@/components/host/onboarding/wizard-steps";
+import {
+  combinePhoneNumber,
+  composeLocationString,
+  computeStepCompletion,
+  inferDefaultCountryFromAccount,
+  parseLocationParts,
+  splitPhoneNumber,
+  type ActiveDraftListingSummary,
+  type DraftStepNumber,
+  type HostApplicationAccountContext,
+  type HostApplicationData,
+  type HostApplicationWorkspaceInitialData,
+  type HostDocItem,
+  type HostInfoRequestItem,
+  type HostingRegistrationType,
+  type OnboardingAddressSelection,
+  type OnboardingFormState,
+  type OnboardingPropertyDetails,
+} from "@/components/host/application/types";
 
-export interface HostDocItem {
-  id: string;
-  documentType: string;
-  fileName: string;
-  fileUrl: string;
-  mimeType: string | null;
-  fileSize: number | null;
-  status: "PENDING" | "VERIFIED" | "REJECTED" | "EXPIRED";
-  uploadedAt: string;
-  rejectionReason: string | null;
-  resubmissionRequested: boolean;
-  resubmissionInstructions: string | null;
-  version: number;
-}
-
-export interface HostApplicationData {
-  id: string;
-  applicationId: string;
-  applicantName: string;
-  applicantEmail: string;
-  applicantPhone: string | null;
-  registrationType: string;
-  businessName: string | null;
-  propertyCount: number;
-  location: string | null;
-  notes: string | null;
-  status: string;
-  onboardingStage: string;
-  createdAt: string;
-  updatedAt: string;
-  rejectionReason: string | null;
-  documents: HostDocItem[];
-  infoRequests: Array<{
-    id: string;
-    informationRequired: string;
-    reason: string;
-    deadline: string | null;
-    status: string;
-  }>;
-}
+export type { HostDocItem, HostInfoRequestItem, HostApplicationData };
 
 export interface HostApplicationWorkspaceProps {
-  initialData: {
-    application: HostApplicationData;
-    progress: {
-      completedSections: number;
-      totalSections: number;
-      percent: number;
-    };
-    accountState: "DRAFT" | "SUBMITTED" | "IN_REVIEW" | "ACTION_REQUIRED" | "APPROVED" | "REJECTED";
-    message: string;
+  initialData: HostApplicationWorkspaceInitialData;
+  initialViewOverride?: {
+    showWelcome?: boolean;
+    step?: DraftStepNumber;
+    showSubmittedConfirmation?: boolean;
+    showAddressModal?: boolean;
   };
 }
 
-const DOCUMENT_TYPES_CONFIG = [
-  { value: "GOVERNMENT_ID", labelKey: "host_app_doc_type_gov_id", defaultLabel: "Government Issued ID (Passport / Driver's License)", required: true },
-  { value: "PROOF_OF_ADDRESS", labelKey: "host_app_doc_type_proof_address", defaultLabel: "Proof of Address (Utility Bill / Bank Statement)", required: true },
-  { value: "BUSINESS_LICENSE", labelKey: "host_app_doc_type_business_license", defaultLabel: "Business License / Registration", required: false },
-  { value: "PROPERTY_DEED", labelKey: "host_app_doc_type_property_deed", defaultLabel: "Property Deed / Lease Agreement", required: false },
-  { value: "TAX_CERTIFICATE", labelKey: "host_app_doc_type_tax_cert", defaultLabel: "Tax Registration Certificate", required: false },
-] as const;
+interface LocalOnboardingSnapshot {
+  step?: DraftStepNumber;
+  welcomeSeen?: boolean;
+  step2Confirmed?: boolean;
+  notesReviewed?: boolean;
+  registrationReference?: string;
+  propertyDetails?: OnboardingPropertyDetails;
+}
 
-export function HostApplicationWorkspace({ initialData }: HostApplicationWorkspaceProps) {
-  const { t } = useLanguage();
-  const router = useRouter();
-  const searchParams = useSearchParams();
-  const hostingTypeParam = searchParams ? searchParams.get("type") : null;
-  const hostingTypeLabel = hostingTypeParam
-    ? hostingTypeParam.charAt(0).toUpperCase() + hostingTypeParam.slice(1).toLowerCase()
-    : null;
+function parseLocalSnapshot(applicationId: string): LocalOnboardingSnapshot | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.localStorage.getItem(`homyz_host_onboarding_${applicationId}`);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === "object" ? (parsed as LocalOnboardingSnapshot) : null;
+  } catch {
+    return null;
+  }
+}
 
-  const [appState, setAppState] = useState(initialData);
+function writeLocalSnapshot(applicationId: string, snapshot: LocalOnboardingSnapshot) {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(
+      `homyz_host_onboarding_${applicationId}`,
+      JSON.stringify(snapshot),
+    );
+  } catch {
+    // Ignore storage quota issues safely
+  }
+}
 
-  const { application, accountState } = appState;
+function buildInitialFormState(
+  application: HostApplicationData,
+  accountContext?: HostApplicationAccountContext,
+  snapshot?: LocalOnboardingSnapshot | null,
+): OnboardingFormState {
+  const split = splitPhoneNumber(
+    application.applicantPhone || accountContext?.phone || "",
+  );
+  const parsedLoc = parseLocationParts(
+    application.location,
+    accountContext?.residentialAddress,
+  );
+  const defaultCountry = parsedLoc.country || inferDefaultCountryFromAccount(accountContext);
 
-  // Active step for multi-step application form (1 to 6)
-  const [activeStep, setActiveStep] = useState<number>(1);
+  const regType: HostingRegistrationType =
+    application.registrationType === "BUSINESS" ||
+    application.registrationType === "PROPERTY_MANAGER"
+      ? application.registrationType
+      : "INDIVIDUAL";
 
-  // Form input state
-  const [formData, setFormData] = useState({
-    applicantName: application.applicantName || "",
-    applicantEmail: application.applicantEmail || "",
-    applicantPhone: application.applicantPhone || "",
-    registrationType: application.registrationType || "INDIVIDUAL",
+  return {
+    applicantName:
+      application.applicantName || accountContext?.legalName || accountContext?.name || "",
+    applicantEmail: application.applicantEmail || accountContext?.email || "",
+    phoneCountryCode: split.countryCode,
+    phoneLocalNumber: split.localNumber,
+    registrationType: regType,
     businessName: application.businessName || "",
-    propertyCount: application.propertyCount || 1,
+    registrationReference: snapshot?.registrationReference || "",
+    propertyCount: Math.max(1, Number(application.propertyCount) || 1),
     location: application.location || "",
     notes: application.notes || "",
+    propertyDetails: snapshot?.propertyDetails ?? {
+      propertyType: "House",
+      propertyName: "",
+      ownershipType: "OWNER",
+      country: defaultCountry,
+      city: parsedLoc.city,
+      streetAddress: parsedLoc.streetAddress,
+    },
+    declarationAccepted: false,
+  };
+}
+
+function inferInitialStep(
+  application: HostApplicationData,
+  form: OnboardingFormState,
+): DraftStepNumber {
+  const fullPhone = combinePhoneNumber(form.phoneCountryCode, form.phoneLocalNumber);
+  if (!form.applicantName.trim() || !form.applicantEmail.includes("@") || fullPhone.replace(/\D/g, "").length < 6) {
+    return 1;
+  }
+  const hasLocation = composeLocationString(form.propertyDetails, form.location).trim().length > 0;
+  if (!hasLocation) {
+    return 3;
+  }
+  const docs = application.documents || [];
+  const hasGovId = docs.some((d) => d.documentType === "GOVERNMENT_ID" && d.status !== "REJECTED");
+  const hasAddress = docs.some((d) => d.documentType === "PROOF_OF_ADDRESS" && d.status !== "REJECTED");
+  if (!hasGovId || !hasAddress) {
+    return 4;
+  }
+  return 6;
+}
+
+export function HostApplicationWorkspace({
+  initialData,
+  initialViewOverride,
+}: HostApplicationWorkspaceProps) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+
+  const [appState, setAppState] = useState<HostApplicationWorkspaceInitialData>(initialData);
+  const { application, accountContext, accountState } = appState;
+
+  const isDraft = accountState === "DRAFT";
+  const isApprovedHost = accountState === "APPROVED" || accountState === "APPROVED_HOST";
+  const homeHref = isApprovedHost ? "/host/dashboard" : "/";
+
+  const localSnap = useMemo(
+    () => parseLocalSnapshot(application.id),
+    [application.id],
+  );
+
+  const [formData, setFormData] = useState<OnboardingFormState>(() =>
+    buildInitialFormState(application, accountContext, localSnap),
+  );
+
+  const hasSavedDraftActivity = Boolean(
+    application.location?.trim() ||
+      application.businessName?.trim() ||
+      application.notes?.trim() ||
+      (application.documents && application.documents.length > 0),
+  );
+
+  const urlStepParam = searchParams?.get("step");
+  const parsedUrlStep = urlStepParam ? Number(urlStepParam) : NaN;
+  const hasValidUrlStep =
+    Number.isInteger(parsedUrlStep) && parsedUrlStep >= 1 && parsedUrlStep <= 6;
+
+  const [showWelcome, setShowWelcome] = useState<boolean>(() => {
+    if (initialViewOverride?.showWelcome !== undefined) {
+      return initialViewOverride.showWelcome;
+    }
+    if (!isDraft || hasValidUrlStep || initialViewOverride?.step) return false;
+    if (localSnap?.welcomeSeen) return false;
+    return true;
   });
 
-  // UI state
-  const [isSaving, setIsSaving] = useState(false);
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [isUploading, setIsUploading] = useState(false);
-  const [isResubmitting, setIsResubmitting] = useState(false);
-  const [isConverting, setIsConverting] = useState(false);
+  const [activeStep, setActiveStep] = useState<DraftStepNumber>(() => {
+    if (initialViewOverride?.step) return initialViewOverride.step;
+    if (hasValidUrlStep) return parsedUrlStep as DraftStepNumber;
+    if (localSnap?.step && localSnap.step >= 1 && localSnap.step <= 6) return localSnap.step;
+    return inferInitialStep(application, buildInitialFormState(application, accountContext, localSnap));
+  });
 
-  const getDocTypeLabel = (docType: string) => {
-    switch (docType) {
-      case "GOVERNMENT_ID":
-        return t("host_app_doc_type_gov_id", "Government Issued ID (Passport / Driver's License)");
-      case "PROOF_OF_ADDRESS":
-        return t("host_app_doc_type_proof_address", "Proof of Address (Utility Bill / Bank Statement)");
-      case "BUSINESS_LICENSE":
-        return t("host_app_doc_type_business_license", "Business License / Registration");
-      case "PROPERTY_DEED":
-        return t("host_app_doc_type_property_deed", "Property Deed / Lease Agreement");
-      case "TAX_CERTIFICATE":
-        return t("host_app_doc_type_tax_cert", "Tax Registration Certificate");
-      default:
-        return docType.replace(/_/g, " ");
+  const [step2Confirmed, setStep2Confirmed] = useState<boolean>(
+    () => Boolean(localSnap?.step2Confirmed || hasSavedDraftActivity || !isDraft),
+  );
+  const [notesReviewed, setNotesReviewed] = useState<boolean>(
+    () => Boolean(localSnap?.notesReviewed || !isDraft),
+  );
+
+  const [isEditingCorrections, setIsEditingCorrections] = useState<boolean>(false);
+  const [showSubmittedConfirmation, setShowSubmittedConfirmation] = useState<boolean>(
+    () =>
+      initialViewOverride?.showSubmittedConfirmation ??
+      accountState === "SUBMITTED",
+  );
+
+  const [saveStatus, setSaveStatus] = useState<"idle" | "saving" | "saved" | "error">("idle");
+  const [isExiting, setIsExiting] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isResubmitting, setIsResubmitting] = useState(false);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [isActivating, setIsActivating] = useState(false);
+  const [isAddressModalOpen, setIsAddressModalOpen] = useState<boolean>(() =>
+    Boolean(initialViewOverride?.showAddressModal),
+  );
+  const [isStartingListing, setIsStartingListing] = useState(false);
+  const [apiErrorBanner, setApiErrorBanner] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+
+  const skipAutosaveRef = useRef(true);
+  const autosaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const submitLockRef = useRef(false);
+  const listingStartLockRef = useRef(false);
+
+  // Persist local UI snapshot (step + structured property fields) whenever updated
+  useEffect(() => {
+    if (initialViewOverride) return;
+    writeLocalSnapshot(application.id, {
+      step: activeStep,
+      welcomeSeen: !showWelcome,
+      step2Confirmed,
+      notesReviewed,
+      registrationReference: formData.registrationReference,
+      propertyDetails: formData.propertyDetails,
+    });
+  }, [
+    activeStep,
+    application.id,
+    formData.propertyDetails,
+    formData.registrationReference,
+    initialViewOverride,
+    notesReviewed,
+    showWelcome,
+    step2Confirmed,
+  ]);
+
+  // Sync step query parameter cleanly in URL during draft editing (browser back/forward support)
+  useEffect(() => {
+    if (initialViewOverride || !isDraft || showWelcome) return;
+    if (typeof window === "undefined") return;
+    const current = new URLSearchParams(window.location.search);
+    if (current.get("step") !== String(activeStep)) {
+      current.set("step", String(activeStep));
+      router.replace(`${pathname}?${current.toString()}`, { scroll: false });
+    }
+  }, [activeStep, initialViewOverride, isDraft, pathname, router, showWelcome]);
+
+  const handleAuthOrApiError = useCallback(
+    async (res: Response, fallbackMessage: string) => {
+      if (res.status === 401) {
+        router.push("/login?callbackUrl=%2Fhost%2Fonboarding");
+        throw new Error("Your session has expired. Redirecting to login...");
+      }
+      const payload = await res.json().catch(() => null);
+      const message = payload?.error?.message || fallbackMessage;
+      throw new Error(message);
+    },
+    [router],
+  );
+
+  const buildApiPayload = useCallback(
+    (data: OnboardingFormState) => ({
+      applicantName: data.applicantName.trim(),
+      applicantEmail: data.applicantEmail.trim(),
+      applicantPhone: combinePhoneNumber(data.phoneCountryCode, data.phoneLocalNumber),
+      registrationType: data.registrationType,
+      businessName:
+        data.registrationType === "BUSINESS" || data.registrationType === "PROPERTY_MANAGER"
+          ? data.businessName.trim()
+          : "",
+      propertyCount: Math.max(1, Number(data.propertyCount) || 1),
+      location: composeLocationString(data.propertyDetails, data.location),
+      notes: data.notes,
+    }),
+    [],
+  );
+
+  const refreshApplication = useCallback(async () => {
+    setIsRefreshing(true);
+    setApiErrorBanner(null);
+    try {
+      const res = await fetch("/api/v1/host/application", { cache: "no-store" });
+      if (!res.ok) {
+        await handleAuthOrApiError(res, "Unable to refresh your application.");
+      }
+      const payload = await res.json();
+      if (payload?.data) {
+        const nextData = payload.data as HostApplicationWorkspaceInitialData;
+        setAppState(nextData);
+        setFormData((prev) => ({
+          ...buildInitialFormState(nextData.application, nextData.accountContext, {
+            propertyDetails: prev.propertyDetails,
+            registrationReference: prev.registrationReference,
+          }),
+          declarationAccepted: prev.declarationAccepted,
+        }));
+      }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Unable to load application data.";
+      setApiErrorBanner(msg);
+    } finally {
+      setIsRefreshing(false);
+    }
+  }, [handleAuthOrApiError]);
+
+  const persistDraftNow = useCallback(
+    async (overrideData?: OnboardingFormState): Promise<boolean> => {
+      if (initialViewOverride) return true;
+      const source = overrideData ?? formData;
+      setSaveStatus("saving");
+      setApiErrorBanner(null);
+      try {
+        const res = await fetch("/api/v1/host/application", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "draft",
+            ...buildApiPayload(source),
+          }),
+        });
+        if (!res.ok) {
+          await handleAuthOrApiError(res, "Unable to save your draft.");
+        }
+        const payload = await res.json();
+        if (payload?.data?.application) {
+          setAppState((prev) => ({
+            ...prev,
+            application: payload.data.application,
+            progress: payload.data.progress ?? prev.progress,
+            accountContext: payload.data.accountContext ?? prev.accountContext,
+          }));
+        }
+        setSaveStatus("saved");
+        return true;
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : "Failed to save draft.";
+        setSaveStatus("error");
+        setApiErrorBanner(msg);
+        return false;
+      }
+    },
+    [buildApiPayload, formData, handleAuthOrApiError, initialViewOverride],
+  );
+
+  // Controlled debounced autosave during Draft / Action-required editing
+  useEffect(() => {
+    if (initialViewOverride) return;
+    if (!isDraft && !isEditingCorrections) return;
+    if (skipAutosaveRef.current) {
+      skipAutosaveRef.current = false;
+      return;
+    }
+    if (autosaveTimerRef.current) clearTimeout(autosaveTimerRef.current);
+    autosaveTimerRef.current = setTimeout(() => {
+      void persistDraftNow();
+    }, 1500);
+
+    return () => {
+      if (autosaveTimerRef.current) clearTimeout(autosaveTimerRef.current);
+    };
+  }, [
+    formData.applicantName,
+    formData.applicantEmail,
+    formData.phoneCountryCode,
+    formData.phoneLocalNumber,
+    formData.registrationType,
+    formData.businessName,
+    formData.propertyCount,
+    formData.location,
+    formData.propertyDetails,
+    formData.notes,
+    initialViewOverride,
+    isDraft,
+    isEditingCorrections,
+    persistDraftNow,
+  ]);
+
+  const handleFormPatch = (patch: Partial<OnboardingFormState>) => {
+    setFormData((prev) => ({ ...prev, ...patch }));
+    setFieldErrors((prev) => {
+      const next = { ...prev };
+      for (const key of Object.keys(patch)) {
+        delete next[key];
+      }
+      if ("phoneCountryCode" in patch || "phoneLocalNumber" in patch) {
+        delete next.applicantPhone;
+      }
+      return next;
+    });
+  };
+
+  const handlePropertyDetailsPatch = (patch: Partial<OnboardingPropertyDetails>) => {
+    setFormData((prev) => {
+      const nextDetails = { ...prev.propertyDetails, ...patch };
+      return {
+        ...prev,
+        propertyDetails: nextDetails,
+        location: composeLocationString(nextDetails, prev.location),
+      };
+    });
+    setFieldErrors((prev) => {
+      const next = { ...prev };
+      delete next.location;
+      return next;
+    });
+  };
+
+  const handleSyncAccountDefaults = () => {
+    if (!accountContext) return;
+    const split = splitPhoneNumber(accountContext.phone);
+    setFormData((prev) => ({
+      ...prev,
+      applicantName: accountContext.legalName || accountContext.name || prev.applicantName,
+      applicantEmail: accountContext.email || prev.applicantEmail,
+      phoneCountryCode: split.countryCode,
+      phoneLocalNumber: split.localNumber,
+    }));
+    setFieldErrors((prev) => {
+      const next = { ...prev };
+      delete next.applicantName;
+      delete next.applicantEmail;
+      delete next.applicantPhone;
+      return next;
+    });
+    toast.success("Account contact details restored.");
+  };
+
+  const validateStep = (step: DraftStepNumber): Record<string, string> => {
+    const errs: Record<string, string> = {};
+    const fullPhone = combinePhoneNumber(formData.phoneCountryCode, formData.phoneLocalNumber);
+    const fullLocation = composeLocationString(formData.propertyDetails, formData.location);
+
+    if (step === 1 || step === 6) {
+      if (!formData.applicantName.trim()) {
+        errs.applicantName = "Full legal name is required.";
+      }
+      if (!formData.applicantEmail.trim() || !formData.applicantEmail.includes("@")) {
+        errs.applicantEmail = "Enter a valid email address.";
+      }
+      if (!fullPhone || fullPhone.replace(/\D/g, "").length < 6) {
+        errs.applicantPhone = "Enter a valid phone number including country code.";
+      }
+    }
+
+    if (step === 2 || step === 6) {
+      const needsBusiness =
+        formData.registrationType === "BUSINESS" ||
+        formData.registrationType === "PROPERTY_MANAGER";
+      if (needsBusiness && !formData.businessName.trim()) {
+        errs.businessName = "Registered business or agency name is required.";
+      }
+    }
+
+    if (step === 3 || step === 6) {
+      if (!fullLocation.trim()) {
+        errs.location = "Enter your primary property address or operating city and country.";
+      }
+      if (!formData.propertyCount || formData.propertyCount < 1) {
+        errs.propertyCount = "Number of properties must be at least 1.";
+      }
+    }
+
+    if (step === 4 || step === 6) {
+      const docs = application.documents || [];
+      const hasGovId = docs.some(
+        (d) => d.documentType === "GOVERNMENT_ID" && d.status !== "REJECTED",
+      );
+      const hasAddress = docs.some(
+        (d) => d.documentType === "PROOF_OF_ADDRESS" && d.status !== "REJECTED",
+      );
+      if (!hasGovId) {
+        errs.governmentId = "Please upload a valid Government-issued ID before continuing.";
+      }
+      if (!hasAddress) {
+        errs.proofOfAddress = "Please upload a Proof of address document before continuing.";
+      }
+    }
+
+    if (step === 6 && !formData.declarationAccepted) {
+      errs.declaration = "Please confirm the host declaration before submitting.";
+    }
+
+    return errs;
+  };
+
+  const handleSaveAndExit = async () => {
+    setIsExiting(true);
+    if (autosaveTimerRef.current) clearTimeout(autosaveTimerRef.current);
+    const saved = await persistDraftNow();
+    setIsExiting(false);
+    if (saved) {
+      toast.success("Application progress saved.");
+      router.push(homeHref);
+    } else {
+      toast.error("Unable to save draft. Please review and try again.");
     }
   };
 
-  const handleConvertToHost = async () => {
-    setIsConverting(true);
+  const handleUploadFile = async (
+    documentType: string,
+    file: File,
+    onProgress: (percent: number) => void,
+  ): Promise<void> => {
+    if (initialViewOverride) return;
+    await new Promise<void>((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      const body = new FormData();
+      body.append("file", file);
+      body.append("documentType", documentType);
+
+      xhr.open("POST", "/api/v1/host/application/documents");
+
+      xhr.upload.onprogress = (evt) => {
+        if (evt.lengthComputable) {
+          const pct = Math.min(95, Math.max(15, Math.round((evt.loaded / evt.total) * 100)));
+          onProgress(pct);
+        }
+      };
+
+      xhr.onload = async () => {
+        if (xhr.status === 401) {
+          router.push("/login?callbackUrl=%2Fhost%2Fonboarding");
+          reject(new Error("Session expired. Please sign in again."));
+          return;
+        }
+        let payload: { error?: { message?: string } } | null = null;
+        try {
+          payload = JSON.parse(xhr.responseText);
+        } catch {
+          payload = null;
+        }
+        if (xhr.status < 200 || xhr.status >= 300) {
+          reject(new Error(payload?.error?.message || "Document upload failed."));
+          return;
+        }
+        onProgress(100);
+        setFieldErrors((prev) => {
+          const next = { ...prev };
+          delete next.governmentId;
+          delete next.proofOfAddress;
+          return next;
+        });
+        toast.success("Document uploaded.");
+        await refreshApplication();
+        resolve();
+      };
+
+      xhr.onerror = () => {
+        reject(new Error("Network error while uploading document."));
+      };
+
+      xhr.send(body);
+    });
+  };
+
+  const handleRemoveDocument = async (documentId: string) => {
+    if (initialViewOverride) return;
+    const res = await fetch(
+      `/api/v1/host/application/documents?documentId=${encodeURIComponent(documentId)}`,
+      { method: "DELETE" },
+    );
+    if (!res.ok) {
+      await handleAuthOrApiError(res, "Failed to remove document.");
+    }
+    toast.info("Document removed.");
+    await refreshApplication();
+  };
+
+  const handleSubmitApplication = async () => {
+    if (submitLockRef.current || isSubmitting) return;
+    const errs = validateStep(6);
+    if (Object.keys(errs).length > 0) {
+      setFieldErrors(errs);
+      toast.error("Please complete all required sections before submitting.");
+      return;
+    }
+
+    submitLockRef.current = true;
+    setIsSubmitting(true);
+    setApiErrorBanner(null);
+
+    try {
+      if (initialViewOverride) {
+        setShowSubmittedConfirmation(true);
+        return;
+      }
+      const res = await fetch("/api/v1/host/application", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "submit",
+          ...buildApiPayload(formData),
+        }),
+      });
+      if (!res.ok) {
+        await handleAuthOrApiError(res, "Submission failed. Please review your application.");
+      }
+      toast.success("Application submitted for review.");
+      setShowSubmittedConfirmation(true);
+      await refreshApplication();
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Failed to submit application.";
+      setApiErrorBanner(msg);
+      toast.error(msg);
+    } finally {
+      setIsSubmitting(false);
+      submitLockRef.current = false;
+    }
+  };
+
+  const handleResubmit = async () => {
+    if (isResubmitting) return;
+    setIsResubmitting(true);
+    setApiErrorBanner(null);
+    try {
+      const saved = await persistDraftNow();
+      if (!saved) return;
+      const res = await fetch("/api/v1/host/application/resubmit", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(buildApiPayload(formData)),
+      });
+      if (!res.ok) {
+        await handleAuthOrApiError(res, "Unable to resubmit application.");
+      }
+      toast.success("Application resubmitted for review.");
+      setIsEditingCorrections(false);
+      await refreshApplication();
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Unable to resubmit application.";
+      setApiErrorBanner(msg);
+      toast.error(msg);
+    } finally {
+      setIsResubmitting(false);
+    }
+  };
+
+  const handleActivateApprovedHost = async () => {
+    if (!isApprovedHost) return;
+    setIsActivating(true);
     try {
       const res = await fetch("/api/v1/host/application", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action: "convert" }),
       });
-      const payload = await res.json();
       if (!res.ok) {
-        throw new Error(payload.error?.message || t("host_app_toast_convert_fail", "Failed to convert account to Host."));
+        await handleAuthOrApiError(res, "Unable to open host workspace.");
       }
-      toast.success(t("host_app_toast_convert_success", "Congratulations! Your account has been converted to a Host account."));
-      router.push("/host/listings");
-    } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : t("host_app_toast_convert_fail", "Failed to convert account to Host."));
-      setIsConverting(false);
-    }
-  };
-
-  const [selectedDocType, setSelectedDocType] = useState<string>("GOVERNMENT_ID");
-  const [selectedFile, setSelectedFile] = useState<File | null>(null);
-
-  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
-  const [submittedSuccess, setSubmittedSuccess] = useState<boolean>(accountState === "SUBMITTED");
-
-  const showToast = (msg: string, type: "success" | "error" | "info" = "info") => {
-    if (type === "success") toast.success(msg);
-    else if (type === "error") toast.error(msg);
-    else toast.info(msg);
-  };
-
-  // Dynamic Real-time Application Completion Progress
-  const liveCompletedSections = [
-    Boolean(formData.applicantName.trim() && formData.applicantEmail.trim() && formData.applicantPhone.trim()),
-    Boolean(formData.registrationType),
-    Boolean(formData.location.trim() && formData.propertyCount >= 1),
-    Boolean(
-      application.documents &&
-      application.documents.some((d) => d.documentType === "GOVERNMENT_ID") &&
-      application.documents.some((d) => d.documentType === "PROOF_OF_ADDRESS")
-    ),
-    true, // Notes (Optional)
-    accountState !== "DRAFT", // Application Submitted
-  ].filter(Boolean).length;
-
-  const liveProgressPercent = Math.round((liveCompletedSections / 6) * 100);
-
-  // Re-fetch application data from API
-  const refreshApplication = async () => {
-    try {
-      const res = await fetch("/api/v1/host/application");
-      if (res.ok) {
-        const payload = await res.json();
-        if (payload.data) {
-          setAppState(payload.data);
-          const app = payload.data.application;
-          setFormData({
-            applicantName: app.applicantName || "",
-            applicantEmail: app.applicantEmail || "",
-            applicantPhone: app.applicantPhone || "",
-            registrationType: app.registrationType || "INDIVIDUAL",
-            businessName: app.businessName || "",
-            propertyCount: app.propertyCount || 1,
-            location: app.location || "",
-            notes: app.notes || "",
-          });
-        }
-      }
+      router.push("/host/dashboard");
+      router.refresh();
     } catch (err) {
-      console.error("Failed to refresh application data:", err);
-    }
-  };
-
-  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
-    const { name, value } = e.target;
-    setFormData((prev) => ({ ...prev, [name]: value }));
-    if (fieldErrors[name]) {
-      setFieldErrors((prev) => {
-        const next = { ...prev };
-        delete next[name];
-        return next;
-      });
-    }
-  };
-
-  // Save Draft
-  const handleSaveDraft = async () => {
-    setIsSaving(true);
-    try {
-      const res = await fetch("/api/v1/host/application", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          action: "draft",
-          ...formData,
-        }),
-      });
-
-      const payload = await res.json();
-      if (!res.ok) {
-        throw new Error(payload.error?.message || t("host_app_toast_save_fail", "Failed to save draft."));
-      }
-
-      showToast(t("host_app_toast_saved", "Draft saved successfully!"), "success");
-      await refreshApplication();
-    } catch (err: unknown) {
-      showToast(err instanceof Error ? err.message : t("host_app_toast_save_fail", "Failed to save draft."), "error");
+      toast.error(err instanceof Error ? err.message : "Unable to activate host session.");
     } finally {
-      setIsSaving(false);
+      setIsActivating(false);
     }
   };
 
-  // Step Validation Helpers
-  const validateStep1 = (): boolean => {
-    const errs: Record<string, string> = {};
-    if (!formData.applicantName.trim()) errs.applicantName = t("host_app_err_name_req", "Full legal name is required.");
-    if (!formData.applicantEmail.trim() || !formData.applicantEmail.includes("@")) errs.applicantEmail = t("host_app_err_email_req", "Valid email address is required.");
-    if (!formData.applicantPhone.trim()) errs.applicantPhone = t("host_app_err_phone_req", "Phone number is required.");
-
+  const handleFooterNext = async () => {
+    const errs = validateStep(activeStep);
     if (Object.keys(errs).length > 0) {
       setFieldErrors((prev) => ({ ...prev, ...errs }));
-      showToast(t("host_app_toast_fill_personal", "Please fill in all required personal info fields."), "error");
-      return false;
+      toast.error("Please fix the highlighted fields before continuing.");
+      return;
     }
-    return true;
+
+    if (activeStep === 2) setStep2Confirmed(true);
+    if (activeStep === 5) setNotesReviewed(true);
+
+    if (activeStep < 6) {
+      await persistDraftNow();
+      setActiveStep((activeStep + 1) as DraftStepNumber);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      return;
+    }
+
+    await handleSubmitApplication();
   };
 
-  const validateStep3 = (): boolean => {
-    const errs: Record<string, string> = {};
-    if (!formData.location.trim()) errs.location = t("host_app_err_location_req", "Primary operating address/location is required.");
-    if (formData.propertyCount < 1) errs.propertyCount = t("host_app_err_prop_count_min", "Property count must be at least 1.");
+  const handleFooterBack = () => {
+    if (activeStep > 1) {
+      setActiveStep((activeStep - 1) as DraftStepNumber);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    } else if (isDraft) {
+      setShowWelcome(true);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  };
 
+  const handleSelectStepFromBar = (target: DraftStepNumber) => {
+    if (target < activeStep) {
+      setActiveStep(target);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      return;
+    }
+    const currentErrs = validateStep(activeStep);
+    if (Object.keys(currentErrs).length > 0 && target > activeStep) {
+      setFieldErrors((prev) => ({ ...prev, ...currentErrs }));
+      toast.error("Complete the current step before skipping ahead.");
+      return;
+    }
+    if (activeStep === 2) setStep2Confirmed(true);
+    if (activeStep === 5) setNotesReviewed(true);
+    setActiveStep(target);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const handleQuickContinue = () => {
+    const errs = validateStep(1);
     if (Object.keys(errs).length > 0) {
       setFieldErrors((prev) => ({ ...prev, ...errs }));
-      showToast(t("host_app_toast_enter_location", "Please enter operating address/location."), "error");
-      return false;
-    }
-    return true;
-  };
-
-  const validateStep4 = (): boolean => {
-    const docs = application.documents || [];
-    const hasGovId = docs.some((d) => d.documentType === "GOVERNMENT_ID");
-    const hasAddress = docs.some((d) => d.documentType === "PROOF_OF_ADDRESS");
-
-    const errs: Record<string, string> = {};
-    if (!hasGovId) errs.governmentId = t("host_app_err_gov_id_req", "Government Issued ID is required.");
-    if (!hasAddress) errs.proofOfAddress = t("host_app_err_proof_address_req", "Proof of Address document is required.");
-
-    if (Object.keys(errs).length > 0) {
-      setFieldErrors((prev) => ({ ...prev, ...errs }));
-      showToast(t("host_app_toast_upload_mandatory_docs", "Please upload mandatory Government ID & Proof of Address documents."), "error");
-      return false;
-    }
-    return true;
-  };
-
-  const handleNextFromStep1 = () => {
-    if (validateStep1()) setActiveStep(2);
-  };
-
-  const handleNextFromStep3 = () => {
-    if (validateStep3()) setActiveStep(4);
-  };
-
-  const handleNextFromStep4 = () => {
-    if (validateStep4()) setActiveStep(5);
-  };
-
-  // Document Upload
-  const handleDocumentUpload = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!selectedFile) {
-      showToast(t("host_app_toast_select_file", "Please select a file to upload."), "error");
+      toast.error("Please complete your personal information before continuing.");
       return;
     }
+    setIsAddressModalOpen(true);
+  };
 
-    // Max file size: 10MB
-    if (selectedFile.size > 10 * 1024 * 1024) {
-      showToast(t("host_app_toast_file_size_limit", "File size exceeds maximum allowed limit of 10MB."), "error");
-      return;
-    }
+  const handleAddressSaveAndContinue = async (selectedAddress: OnboardingAddressSelection) => {
+    if (listingStartLockRef.current) return;
+    listingStartLockRef.current = true;
+    setIsStartingListing(true);
+    setApiErrorBanner(null);
 
-    // Allowed file types: PDF, PNG, JPG, JPEG, WEBP
-    const allowedTypes = ["application/pdf", "image/jpeg", "image/png", "image/jpg", "image/webp"];
-    if (selectedFile.type && !allowedTypes.includes(selectedFile.type)) {
-      showToast(t("host_app_toast_invalid_file_type", "Invalid file type. Allowed formats: PDF, PNG, JPG, WEBP."), "error");
-      return;
-    }
-
-    setIsUploading(true);
     try {
-      const bodyData = new FormData();
-      bodyData.append("file", selectedFile);
-      bodyData.append("documentType", selectedDocType);
+      const cleanCountryName = selectedAddress.country.replace(/\s-\s[A-Za-z]{2}$/, "").trim();
+      const composedLocation = [
+        selectedAddress.streetAddress,
+        selectedAddress.city,
+        cleanCountryName,
+      ]
+        .filter(Boolean)
+        .join(", ");
 
-      const res = await fetch("/api/v1/host/application/documents", {
-        method: "POST",
-        body: bodyData,
-      });
+      const nextForm: OnboardingFormState = {
+        ...formData,
+        location: composedLocation,
+        propertyDetails: {
+          ...formData.propertyDetails,
+          streetAddress: selectedAddress.streetAddress,
+          city: selectedAddress.city,
+          country: selectedAddress.country,
+        },
+      };
 
-      const payload = await res.json();
-      if (!res.ok) {
-        throw new Error(payload.error?.message || t("host_app_toast_upload_fail", "Upload failed."));
+      // Persist personal details + location on the HostRegistrationRequest draft
+      // without bypassing host approval, identity, or compliance requirements.
+      const applicationSaved = await persistDraftNow(nextForm);
+      if (!applicationSaved) {
+        throw new Error("We couldn't save your host details. Please try again.");
+      }
+      setFormData(nextForm);
+
+      const storageKey = `homyz_host_onboarding_listing_${application.id}`;
+      let existingListing: Partial<ActiveDraftListingSummary> | null =
+        appState.activeDraftListing ?? null;
+      let draftId = existingListing?.id ?? null;
+
+      if (!draftId && typeof window !== "undefined") {
+        const storedId = window.localStorage.getItem(storageKey);
+        if (storedId) {
+          const existingRes = await fetch(`/api/v1/listings/${encodeURIComponent(storedId)}`, {
+            cache: "no-store",
+          });
+          if (existingRes.ok) {
+            const existingPayload = await existingRes.json().catch(() => null);
+            const listingRecord = existingPayload?.data ?? existingPayload;
+            if (listingRecord?.id && listingRecord?.published === false) {
+              draftId = listingRecord.id;
+              existingListing = listingRecord;
+            }
+          }
+        }
       }
 
-      showToast(t("host_app_toast_doc_uploaded", "Document uploaded successfully!"), "success");
-      setSelectedFile(null);
-      // clear doc field errors if resolved
-      setFieldErrors((prev) => {
-        const next = { ...prev };
-        delete next.governmentId;
-        delete next.proofOfAddress;
-        return next;
-      });
-      await refreshApplication();
-    } catch (err: unknown) {
-      showToast(err instanceof Error ? err.message : t("host_app_toast_upload_fail", "Upload failed."), "error");
+      // Compute the appropriate destination step in the existing /host/listings/new wizard.
+      // Because the address & coordinates are complete, never send users to step 4 (location)
+      // or step 5 (address) unnecessarily.
+      let targetStepSlug = "category";
+      let targetCurrentStep = 3; // 1-based index of "category" (WIZARD_STEPS[2])
+
+      if (existingListing?.propertyType && !existingListing?.listingType) {
+        targetStepSlug = "place-type";
+        targetCurrentStep = 4; // WIZARD_STEPS[3]
+      } else if (existingListing?.propertyType && existingListing?.listingType) {
+        const savedZeroIdx = Math.max(0, (existingListing.currentStep || 5) - 1);
+        const resumeIdx = Math.max(4, Math.min(WIZARD_STEPS.length - 1, savedZeroIdx));
+        targetStepSlug = WIZARD_STEPS[resumeIdx]?.slug || "location";
+        targetCurrentStep = resumeIdx + 1;
+      }
+
+      const addressPayload = {
+        locationSearch: selectedAddress.locationSearch,
+        shortAddress: selectedAddress.shortAddress || null,
+        address: selectedAddress.streetAddress,
+        apartment: selectedAddress.aptFloorBldg || null,
+        district: selectedAddress.district || null,
+        city: selectedAddress.city,
+        postalCode: selectedAddress.postalCode || null,
+        country: selectedAddress.country,
+        latitude: selectedAddress.latitude,
+        longitude: selectedAddress.longitude,
+        showExactLocation: selectedAddress.showExactLocation,
+        currentStep: targetCurrentStep,
+      };
+
+      if (draftId) {
+        const updateRes = await fetch(`/api/v1/listings/${encodeURIComponent(draftId)}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(addressPayload),
+        });
+        if (!updateRes.ok) {
+          await handleAuthOrApiError(updateRes, "We couldn't update your property draft.");
+        }
+      } else {
+        const createRes = await fetch("/api/v1/listings", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            title: "Draft Listing",
+            hostingType: "HOME",
+            ...addressPayload,
+          }),
+        });
+        if (!createRes.ok) {
+          await handleAuthOrApiError(createRes, "We couldn't create your property draft.");
+        }
+        const payload = await createRes.json();
+        draftId = payload?.data?.id ?? payload?.id ?? null;
+        if (!draftId) {
+          throw new Error("Your property draft was saved without a draft ID.");
+        }
+      }
+
+      if (typeof window !== "undefined") {
+        window.localStorage.setItem(storageKey, draftId);
+      }
+      setAppState((prev) => ({
+        ...prev,
+        activeDraftListing: {
+          id: draftId!,
+          hostingType: existingListing?.hostingType || "HOME",
+          propertyType: existingListing?.propertyType ?? null,
+          listingType: existingListing?.listingType ?? null,
+          currentStep: targetCurrentStep,
+          locationSearch: addressPayload.locationSearch,
+          shortAddress: addressPayload.shortAddress,
+          address: addressPayload.address,
+          apartment: addressPayload.apartment,
+          city: addressPayload.city,
+          district: addressPayload.district,
+          postalCode: addressPayload.postalCode,
+          country: addressPayload.country,
+          latitude: addressPayload.latitude,
+          longitude: addressPayload.longitude,
+          showExactLocation: addressPayload.showExactLocation,
+          updatedAt: new Date().toISOString(),
+        },
+      }));
+
+      setIsAddressModalOpen(false);
+      router.replace(
+        `/host/listings/new?type=HOME&draftId=${encodeURIComponent(draftId)}&step=${encodeURIComponent(targetStepSlug)}`,
+      );
+    } catch (error) {
+      const message =
+        error instanceof Error ? error.message : "We couldn't start your property listing.";
+      setApiErrorBanner(message);
+      toast.error(message);
     } finally {
-      setIsUploading(false);
+      setIsStartingListing(false);
+      listingStartLockRef.current = false;
     }
   };
 
-  // Delete Document
-  const handleRemoveDocument = async (documentId: string) => {
-    if (!confirm(t("host_app_confirm_remove_doc", "Are you sure you want to remove this document?"))) return;
+  const completionMap = useMemo(
+    () =>
+      computeStepCompletion(
+        formData,
+        application.documents || [],
+        step2Confirmed,
+        notesReviewed,
+        !isDraft,
+      ),
+    [application.documents, formData, isDraft, notesReviewed, step2Confirmed],
+  );
 
-    try {
-      const res = await fetch(`/api/v1/host/application/documents?documentId=${encodeURIComponent(documentId)}`, {
-        method: "DELETE",
-      });
+  const completedCount = Object.values(completionMap).filter(Boolean).length;
 
-      if (!res.ok) {
-        const payload = await res.json();
-        throw new Error(payload.error?.message || t("host_app_toast_remove_fail", "Failed to remove document."));
-      }
+  const showDraftWizard = (isDraft && !showWelcome) || (accountState === "ACTION_REQUIRED" && isEditingCorrections);
 
-      showToast(t("host_app_toast_doc_removed", "Document removed."), "info");
-      await refreshApplication();
-    } catch (err: unknown) {
-      showToast(err instanceof Error ? err.message : t("host_app_toast_remove_fail", "Failed to remove document."), "error");
-    }
-  };
+  if (isDraft) {
+    const draftLocationSource = appState.activeDraftListing;
+    const modalInitialAddress: Partial<OnboardingAddressSelection> = {
+      country:
+        draftLocationSource?.country ||
+        formData.propertyDetails.country ||
+        accountContext?.residentialAddress?.country ||
+        "",
+      shortAddress: draftLocationSource?.shortAddress || "",
+      aptFloorBldg:
+        draftLocationSource?.apartment ||
+        accountContext?.residentialAddress?.apt ||
+        "",
+      streetAddress:
+        draftLocationSource?.address ||
+        formData.propertyDetails.streetAddress ||
+        accountContext?.residentialAddress?.street ||
+        "",
+      district:
+        draftLocationSource?.district ||
+        accountContext?.residentialAddress?.state ||
+        "",
+      postalCode:
+        draftLocationSource?.postalCode ||
+        accountContext?.residentialAddress?.postalCode ||
+        "",
+      city:
+        draftLocationSource?.city ||
+        formData.propertyDetails.city ||
+        accountContext?.residentialAddress?.city ||
+        "",
+      latitude: draftLocationSource?.latitude ?? undefined,
+      longitude: draftLocationSource?.longitude ?? undefined,
+      locationSearch:
+        draftLocationSource?.locationSearch ||
+        formData.location ||
+        accountContext?.residentialAddress?.formatted ||
+        "",
+      showExactLocation: draftLocationSource?.showExactLocation ?? true,
+    };
 
-  // Submit Application
-  const handleSubmitApplication = async () => {
-    const errs: Record<string, string> = {};
-
-    if (!formData.applicantName.trim()) errs.applicantName = t("host_app_err_name_req", "Full legal name is required.");
-    if (!formData.applicantEmail.trim() || !formData.applicantEmail.includes("@")) errs.applicantEmail = t("host_app_err_email_req", "Valid email address is required.");
-    if (!formData.applicantPhone.trim()) errs.applicantPhone = t("host_app_err_phone_req", "Phone number is required.");
-    if (!formData.location.trim()) errs.location = t("host_app_err_location_req", "Primary operating address/location is required.");
-    if (formData.propertyCount < 1) errs.propertyCount = t("host_app_err_prop_count_min", "Property count must be at least 1.");
-
-    const docs = application.documents || [];
-    const hasGovId = docs.some((d) => d.documentType === "GOVERNMENT_ID");
-    const hasAddress = docs.some((d) => d.documentType === "PROOF_OF_ADDRESS");
-
-    if (!hasGovId) errs.governmentId = t("host_app_err_gov_id_req", "Government Issued ID is required.");
-    if (!hasAddress) errs.proofOfAddress = t("host_app_err_proof_address_req", "Proof of Address document is required.");
-
-    if (Object.keys(errs).length > 0) {
-      setFieldErrors(errs);
-      showToast(t("host_app_toast_correct_fields", "Please correct the missing required fields before submitting."), "error");
-      setActiveStep(6); // Stay on step 6 to show prominent error summary & fix buttons
-      return;
-    }
-
-    setIsSubmitting(true);
-    try {
-      const res = await fetch("/api/v1/host/application", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          action: "submit",
-          ...formData,
-        }),
-      });
-
-      const payload = await res.json();
-      if (!res.ok) {
-        throw new Error(payload.error?.message || t("host_app_toast_submit_fail", "Submission failed."));
-      }
-
-      showToast(t("host_app_toast_submitted", "Application submitted successfully!"), "success");
-      setSubmittedSuccess(true);
-      await refreshApplication();
-    } catch (err: unknown) {
-      showToast(err instanceof Error ? err.message : t("host_app_toast_submit_fail", "Submission failed."), "error");
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
-
-  // Resubmit Application (after action required)
-  const handleResubmit = async () => {
-    setIsResubmitting(true);
-    try {
-      const res = await fetch("/api/v1/host/application/resubmit", {
-        method: "POST",
-      });
-
-      const payload = await res.json();
-      if (!res.ok) {
-        throw new Error(payload.error?.message || t("host_app_toast_resubmit_fail", "Resubmission failed."));
-      }
-
-      showToast(t("host_app_toast_resubmitted", "Application resubmitted for review!"), "success");
-      await refreshApplication();
-    } catch (err: unknown) {
-      showToast(err instanceof Error ? err.message : t("host_app_toast_resubmit_fail", "Resubmission failed."), "error");
-    } finally {
-      setIsResubmitting(false);
-    }
-  };
-
-  // Visual Onboarding Timeline stages
-  const onboardingStepsTimeline = [
-    { key: "REGISTRATION", label: t("host_app_stage_registration", "Registration") },
-    { key: "SUBMITTED", label: t("host_app_stage_submitted", "Application Submitted") },
-    { key: "DOCUMENTS", label: t("host_app_stage_documents", "Documents Verification") },
-    { key: "ADMIN_REVIEW", label: t("host_app_stage_admin_review", "Admin Review") },
-    { key: "COMPLIANCE", label: t("host_app_stage_compliance", "Compliance Review") },
-    { key: "APPROVAL", label: t("host_app_stage_approval", "Approval Decision") },
-    { key: "COMPLETE", label: t("host_app_stage_complete", "Onboarding Complete") },
-  ];
-
-  const getTimelineStatus = (stepKey: string) => {
-    const stage = application.onboardingStage || "DRAFT";
-    const status = application.status || accountState;
-    const isDraft = stage === "DRAFT" || accountState === "DRAFT";
-
-    if (status === "APPROVED" || stage === "ONBOARDING_COMPLETE") {
-      return "completed";
-    }
-
-    if (status === "REJECTED") {
-      if (stepKey === "APPROVAL") return "failed";
-      return "completed";
-    }
-
-    if (status === "ACTION_REQUIRED" || accountState === "ACTION_REQUIRED") {
-      if (stepKey === "DOCUMENTS" || stepKey === "COMPLIANCE") return "action_required";
-    }
-
-    switch (stepKey) {
-      case "REGISTRATION":
-        return "completed";
-
-      case "SUBMITTED":
-        return !isDraft ? "completed" : "pending";
-
-      case "DOCUMENTS": {
-        const docs = application.documents || [];
-        const hasRejected = docs.some((d) => d.status === "REJECTED");
-        const allVerified = docs.length >= 2 && docs.every((d) => d.status === "VERIFIED");
-        if (hasRejected) return "action_required";
-        if (allVerified) return "completed";
-        if (!isDraft || docs.length > 0) return "in_progress";
-        return "pending";
-      }
-
-      case "ADMIN_REVIEW":
-        if (isDraft) return "pending";
-        if (["COMPLIANCE_REVIEW", "READY_FOR_APPROVAL", "ONBOARDING_COMPLETE"].includes(stage) || status === "APPROVED") {
-          return "completed";
-        }
-        if (["APPLICATION_REVIEW", "DOCUMENT_VERIFICATION", "REGISTRATION_SUBMITTED"].includes(stage) || status === "IN_REVIEW" || status === "SUBMITTED") {
-          return "in_progress";
-        }
-        return "pending";
-
-      case "COMPLIANCE":
-        if (isDraft) return "pending";
-        if (["READY_FOR_APPROVAL", "ONBOARDING_COMPLETE"].includes(stage) || status === "APPROVED") {
-          return "completed";
-        }
-        if (stage === "COMPLIANCE_REVIEW") {
-          return "in_progress";
-        }
-        return "pending";
-
-      case "APPROVAL":
-        if (isDraft) return "pending";
-        if (status === "APPROVED" || stage === "ONBOARDING_COMPLETE") {
-          return "completed";
-        }
-        if (["READY_FOR_APPROVAL", "APPROVAL_REVIEW"].includes(stage)) {
-          return "in_progress";
-        }
-        return "pending";
-
-      case "COMPLETE":
-        if (isDraft) return "pending";
-        if (status === "APPROVED" || stage === "ONBOARDING_COMPLETE") {
-          return "completed";
-        }
-        return "pending";
-
-      default:
-        return "pending";
-    }
-  };
-
-  return (
-    <div className="mx-auto max-w-5xl space-y-8 px-4 py-8 sm:px-6 lg:px-8">
-      {/* Header Banner */}
-      <div className="relative overflow-hidden rounded-2xl border border-white bg-[#F3F4F5] shadow-[0_2px_4px_0px_#00000040] p-6 sm:p-8 backdrop-blur-md">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <div className="flex flex-wrap items-center gap-3">
-              <span className="rounded-full bg-[#FCDF9C] px-3 py-1 text-xs font-medium text-[#291E05] shadow-xs dark:bg-amber-500 dark:text-zinc-950">
-                {t("host_app_title", "Host Onboarding Portal")}
-              </span>
-              {hostingTypeLabel && (
-                <span className="rounded-full bg-zinc-900 text-white px-3 py-1 text-xs font-medium shadow-xs">
-                  {t("host_app_badge_hosting_type", "Hosting Type:")} {hostingTypeLabel}
-                </span>
-              )}
-              <span className="text-xs font-medium text-[#727272]">
-                {t("host_app_badge_app_id", "Application ID:")} {application.applicationId}
-              </span>
-            </div>
-            <h1 className="mt-2">
-              {t("host_app_header_title", "Become a Homyz Host")}
-            </h1>
-            <p className="mt-1 text-sm text-[#727272]">
-              {t("host_app_header_desc", "Register your properties, complete verification, and join our global hosting community.")}
-            </p>
-          </div>
-
-          <div className="flex items-center gap-3 shrink-0">
-            {accountState === "DRAFT" && (
-              <>
-                <button
-                  type="button"
-                  onClick={handleSaveDraft}
-                  disabled={isSaving || isConverting}
-                  className="inline-flex items-center rounded-full border border-[var(--border)] bg-[var(--surface)] px-4 py-2 text-xs font-medium text-muted-foreground shadow-xs transition-all hover:bg-[var(--muted)] disabled:opacity-50"
-                >
-                  {isSaving ? t("host_app_btn_saving_draft", "Saving Draft...") : t("host_app_btn_save_draft", "Save Draft")}
-                </button>
-                <button
-                  type="button"
-                  onClick={handleConvertToHost}
-                  disabled={isSaving || isConverting}
-                  className="inline-flex items-center rounded-full bg-[#FCDF9C] hover:bg-amber-400 px-5 py-2 text-xs font-medium text-[#291E05] shadow-sm transition-all disabled:opacity-50"
-                >
-                  {isConverting ? t("host_app_btn_converting", "Converting Account...") : `⚡ ${t("host_app_convert_btn", "Become a Host Now")}`}
-                </button>
-              </>
-            )}
-          </div>
-        </div>
-
-        {/* Progress Bar (Only for Draft or Submission flow) */}
-        {accountState === "DRAFT" && (
-          <div className="mt-6 border-t border-[var(--border)] pt-4">
-            <div className="flex items-center justify-between text-xs font-medium text-muted-foreground">
-              <span>{t("host_app_progress_title", "Application Completion")}</span>
-              <span>
-                {liveCompletedSections} / 6 {t("host_app_progress_summary", "sections completed")} ({liveProgressPercent}%)
-              </span>
-            </div>
-            <div className="mt-2 h-2.5 w-full overflow-hidden rounded-full bg-[var(--muted)]">
-              <div
-                className="h-full bg-gradient-to-r from-[#FBDE9B] to-amber-500 transition-all duration-500"
-                style={{ width: `${liveProgressPercent}%` }}
-              />
+    return (
+      <div className="min-h-dvh bg-white text-[#1F1F1F]">
+        <OnboardingApplicationHeader
+          homeHref="/"
+          showSaveAndExit
+          saveStatus={saveStatus}
+          isExiting={isExiting}
+          onSaveAndExit={handleSaveAndExit}
+          applicationId={application.applicationId}
+        />
+        {apiErrorBanner && (
+          <div className="mx-auto mt-4 max-w-[680px] px-4 sm:px-6">
+            <div role="alert" className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-normal text-rose-800">
+              {apiErrorBanner}
             </div>
           </div>
         )}
-      </div>
-
-      {/* Onboarding Stage Tracker (Visible on all states) */}
-      <div className="rounded-2xl border border-white bg-[#F3F4F5] shadow-[0_2px_4px_0px_#00000040] p-6">
-        <div className="flex items-center justify-between">
-          <h2 className="text-base font-medium text-[#1f1f1f]">
-            {t("host_app_workflow_title", "Onboarding Workflow Progress")}
-          </h2>
-          <span className="rounded-full bg-amber-500/10 px-3 py-0.5 text-[11px] font-medium text-amber-600 dark:text-amber-400">
-            {t("host_app_workflow_stage", "Stage:")} {(application.onboardingStage || accountState).replace(/_/g, " ")}
-          </span>
-        </div>
-
-        <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-          {onboardingStepsTimeline.map((st, idx) => {
-            const status = getTimelineStatus(st.key);
-
-            return (
-              <div
-                key={st.key}
-                onClick={() => {
-                  if (st.key === "REGISTRATION") setActiveStep(1);
-                  else if (st.key === "SUBMITTED") setActiveStep(6);
-                  else if (st.key === "DOCUMENTS" || st.key === "COMPLIANCE") setActiveStep(4);
-                  else setActiveStep(6);
-                }}
-                className={`relative flex flex-col gap-2 items-center justify-between min-h-[115px] rounded-lg border p-3 text-center transition-all cursor-pointer select-none hover:shadow-md ${status === "completed"
-                  ? "border-emerald-500/30 hover:border-emerald-800/50 bg-emerald-500/5"
-                  : status === "action_required"
-                    ? "border-rose-500/50 hover:border-rose-500/70 bg-rose-500/10 animate-pulse"
-                    : status === "in_progress"
-                      ? "border-amber-500/40 hover:border-amber-500/60 bg-amber-500/10"
-                      : status === "failed"
-                        ? "border-rose-500/50 hover:border-rose-500/80 bg-rose-500/10"
-                        : "border-[var(--border)] bg-[var(--surface-secondary)]/50"
-                  }`}
-              >
-                <div
-                  className={`flex h-7 w-7 items-center justify-center rounded-full text-sm font-medium border shadow-2xs ${status === "completed"
-                    ? "bg-emerald-500 text-white border-emerald-600"
-                    : status === "action_required"
-                      ? "bg-rose-500 text-white border-rose-600"
-                      : status === "in_progress"
-                        ? "bg-amber-500 text-white border-amber-600"
-                        : "bg-[var(--surface)] text-[#727272] border-[var(--border)]"
-                    }`}
-                >
-                  {status === "completed" ? "✓" : status === "action_required" ? "!" : status === "in_progress" ? "●" : idx + 1}
-                </div>
-
-                <span className="mt-1.5 text-sm font-normal leading-tight text-[#727272]">
-                  {st.label}
-                </span>
-
-                <span
-                  className={`mt-1.5 rounded-full px-3 py-1 text-sm font-medium  ${status === "completed"
-                    ? "bg-emerald-500/20 text-emerald-800 dark:text-emerald-300"
-                    : status === "action_required"
-                      ? "bg-rose-500/20 text-rose-800 dark:text-rose-300 font-medium"
-                      : status === "in_progress"
-                        ? "bg-amber-500/20 text-amber-800 dark:text-amber-300"
-                        : status === "failed"
-                          ? "bg-rose-500/20 text-rose-800 dark:text-rose-300"
-                          : "bg-[var(--muted)] text-[#727272]"
-                    }`}
-                >
-                  {status === "completed"
-                    ? t("host_app_badge_done", "Done")
-                    : status === "action_required"
-                      ? t("host_app_badge_action_needed", "Action Needed")
-                      : status === "in_progress"
-                        ? t("host_app_status_submitted", "In Review")
-                        : status === "failed"
-                          ? t("host_app_badge_rejected", "Rejected")
-                          : t("host_app_badge_pending", "Pending")}
-                </span>
-              </div>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Action Required Banner (If Admin requested changes or rejected docs) */}
-      {accountState === "ACTION_REQUIRED" && (
-        <div className="rounded-3xl border border-rose-500/40 bg-rose-500/10 p-6 backdrop-blur-md">
-          <div className="flex items-start gap-4">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-rose-500 text-white font-medium">
-              !
-            </div>
-            <div className="flex-1">
-              <h3 className="text-lg font-medium text-rose-700 dark:text-rose-400">
-                {t("host_app_action_req_title", "Action Required on Your Application")}
-              </h3>
-              <p className="mt-1 text-xs text-rose-600 dark:text-rose-300">
-                {t("host_app_action_req_desc", "Our verification team has requested updates or document re-submissions before your application can proceed.")}
-              </p>
-
-              {/* Show rejected documents */}
-              {application.documents.filter((d) => d.status === "REJECTED" || d.resubmissionRequested).map((doc) => (
-                <div key={doc.id} className="mt-3 rounded-2xl border border-rose-500/30 bg-[var(--surface)] p-3 text-xs">
-                  <p className="font-medium text-muted-foreground">
-                    {t("host_app_action_doc_label", "Document:")} <span className="text-rose-600 dark:text-rose-400">{getDocTypeLabel(doc.documentType)}</span>
-                  </p>
-                  <p className="mt-0.5 text-[#727272]">
-                    {t("host_app_action_reason_label", "Reason:")} <span className="font-medium text-rose-600 dark:text-rose-400">{doc.rejectionReason || t("host_app_action_default_resub", "Re-submission requested")}</span>
-                  </p>
-                  {doc.resubmissionInstructions && (
-                    <p className="mt-0.5 text-[#727272]">
-                      {t("host_app_action_inst_label", "Instructions:")} <span className="italic">{doc.resubmissionInstructions}</span>
-                    </p>
-                  )}
-                </div>
-              ))}
-
-              {/* Show info requests */}
-              {application.infoRequests.filter((i) => i.status === "PENDING").map((info) => (
-                <div key={info.id} className="mt-3 rounded-2xl border border-amber-500/30 bg-[var(--surface)] p-3 text-xs">
-                  <p className="font-medium text-amber-600 dark:text-amber-400">{t("host_app_action_info_req_label", "Information Required:")} {info.informationRequired}</p>
-                  <p className="mt-0.5 text-[#727272]">{t("host_app_action_reason_label", "Reason:")} {info.reason}</p>
-                </div>
-              ))}
-
-              <div className="mt-4 flex flex-wrap gap-3">
-                <button
-                  type="button"
-                  onClick={() => setActiveStep(4)}
-                  className="rounded-full bg-rose-600 px-4 py-2 text-xs font-medium text-white shadow-xs hover:bg-rose-700"
-                >
-                  {t("host_app_btn_upload_new_doc", "Upload New Document")}
-                </button>
-
-                <button
-                  type="button"
-                  onClick={handleResubmit}
-                  disabled={isResubmitting}
-                  className="rounded-full bg-[#FCDF9C] px-4 py-2 text-xs font-medium text-[#291E05] shadow-xs hover:bg-amber-400 dark:bg-amber-500 dark:text-zinc-950"
-                >
-                  {isResubmitting ? t("host_app_btn_resubmitting", "Resubmitting...") : t("host_app_btn_resubmit", "Resubmit Application")}
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Confirmation Screen After Submission */}
-      {(accountState === "SUBMITTED" || submittedSuccess) && accountState !== "APPROVED" && accountState !== "ACTION_REQUIRED" && (
-        <div className="rounded-3xl border border-emerald-500/30 bg-emerald-500/5 p-8 text-center backdrop-blur-md">
-          <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-emerald-500 text-2xl font-medium text-white shadow-lg">
-            ✓
-          </div>
-          <h2 className="mt-4 text-2xl font-medium text-muted-foreground">{t("host_app_submitted_title", "Application Submitted Successfully!")}</h2>
-          <p className="mx-auto mt-2 max-w-md text-sm text-[#727272]">
-            {t("host_app_submitted_desc", "Your host registration application has been received.")} (<strong className="text-muted-foreground">{application.applicationId}</strong>)
-          </p>
-
-          <div className="mx-auto mt-6 max-w-sm rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 text-left shadow-2xs">
-            <div className="flex justify-between border-b border-[var(--border)] pb-2 text-xs">
-              <span className="text-[#727272]">{t("host_app_info_app_id", "Application ID:")}</span>
-              <span className="font-medium text-muted-foreground">{application.applicationId}</span>
-            </div>
-            <div className="flex justify-between border-b border-[var(--border)] py-2 text-xs">
-              <span className="text-[#727272]">{t("host_app_info_status", "Status:")}</span>
-              <span className="rounded-full bg-amber-500/20 px-2 py-0.5 text-[10px] font-medium text-amber-700 dark:text-amber-400">
-                {application.status || t("host_app_info_status_in_review", "Submitted / In Review")}
-              </span>
-            </div>
-            <div className="flex justify-between pt-2 text-xs">
-              <span className="text-[#727272]">{t("host_app_info_next_step", "Next Step:")}</span>
-              <span className="font-medium text-muted-foreground">{t("host_app_info_next_step_val", "Admin Review & Compliance")}</span>
-            </div>
-          </div>
-
-          <p className="mt-6 text-xs text-[#727272]">
-            {t("host_app_submitted_footer", "Our verification team will inspect your submitted documents. You will receive an email update as soon as review is completed.")}
-          </p>
-        </div>
-      )}
-
-      {/* Approved Host Card */}
-      {accountState === "APPROVED" && (
-        <div className="rounded-3xl border border-emerald-500/40 bg-emerald-500/10 p-8 text-center">
-          <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-emerald-500 text-2xl font-medium text-white shadow-lg">
-            🎉
-          </div>
-          <h2 className="mt-4 text-2xl font-medium text-emerald-700 dark:text-emerald-400">{t("host_app_approved_title", "Host Application Approved!")}</h2>
-          <p className="mx-auto mt-2 max-w-md text-sm text-[#727272]">
-            {t("host_app_approved_desc", "Your host account is fully activated. You can now start creating and publishing listings on Homyz.")}
-          </p>
-          <div className="mt-6 flex justify-center gap-4">
-            <Link
-              href="/host/listings"
-              className="rounded-full bg-[#FCDF9C] px-6 py-2.5 text-xs font-medium text-[#291E05] shadow-md transition-all hover:scale-102 dark:bg-amber-500 dark:text-zinc-950"
-            >
-              {t("host_app_btn_go_to_portal", "Go to Host Portal & Listings")}
-            </Link>
-          </div>
-        </div>
-      )}
-
-      {/* Rejected Application Card */}
-      {accountState === "REJECTED" && (
-        <div className="rounded-3xl border border-rose-500/40 bg-rose-500/10 p-8 text-center">
-          <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-rose-500 text-2xl font-medium text-white shadow-lg">
-            ✕
-          </div>
-          <h2 className="mt-4 text-2xl font-medium text-rose-700 dark:text-rose-400">{t("host_app_rejected_title", "Application Not Approved")}</h2>
-          <p className="mx-auto mt-2 max-w-md text-sm text-[#727272]">
-            {t("host_app_rejected_desc", "We are unable to approve your application at this time.")}
-          </p>
-          {application.rejectionReason && (
-            <div className="mx-auto mt-4 max-w-md rounded-2xl border border-rose-500/30 bg-[var(--surface)] p-4 text-xs font-medium text-rose-600 dark:text-rose-400">
-              {t("host_app_rejected_reason_label", "Reason:")} {application.rejectionReason}
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* Multi-Step Application Form */}
-      {(accountState === "DRAFT" || accountState === "ACTION_REQUIRED" || accountState === "SUBMITTED" || accountState === "IN_REVIEW") && (
-        <div className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-6 shadow-sm sm:p-8">
-          {/* Stepper Tabs */}
-          <div className="mb-8 flex flex-wrap gap-2 border-b border-[var(--border)] pb-4">
-            {[
-              { num: 1, title: `1. ${t("host_app_step_personal", "Personal")}` },
-              { num: 2, title: `2. ${t("host_app_step_business", "Business")}` },
-              { num: 3, title: `3. ${t("host_app_step_property", "Address & Property")}` },
-              { num: 4, title: `4. ${t("host_app_step_documents", "Documents Upload")}` },
-              { num: 5, title: `5. ${t("host_app_step_notes", "Notes")}` },
-              { num: 6, title: `6. ${t("host_app_step_review", "Review & Submit")}` },
-            ].map((st) => (
-              <button
-                key={st.num}
-                type="button"
-                onClick={() => setActiveStep(st.num)}
-                className={`rounded-full px-4 py-2 text-xs font-medium transition-all ${activeStep === st.num
-                  ? "bg-[#FCDF9C] text-[#291E05] shadow-xs dark:bg-amber-500 dark:text-zinc-950"
-                  : "text-[#727272] hover:bg-[var(--muted)]"
-                  }`}
-              >
-                {st.title}
-              </button>
-            ))}
-          </div>
-
-          {/* STEP 1: Personal Information */}
-          {activeStep === 1 && (
-            <div className="space-y-6 animate-in fade-in">
-              <h3 className="text-lg font-medium text-muted-foreground">{t("host_app_step_1_title", "Step 1: Personal Information")}</h3>
-
-              <div className="grid gap-4 sm:grid-cols-2">
-                <div>
-                  <label className="block text-xs font-medium text-muted-foreground">{t("host_app_label_legal_name", "Full Legal Name *")}</label>
-                  <input
-                    type="text"
-                    name="applicantName"
-                    value={formData.applicantName}
-                    onChange={handleInputChange}
-                    placeholder={t("host_app_ph_legal_name", "e.g. John Smith")}
-                    className="mt-1 w-full rounded-2xl border border-[var(--border)] bg-[var(--surface-secondary)] px-4 py-2.5 text-xs text-muted-foreground focus:border-amber-500 focus:outline-none"
-                  />
-                  {fieldErrors.applicantName && <p className="mt-1 text-[11px] text-rose-500">{fieldErrors.applicantName}</p>}
-                </div>
-
-                <div>
-                  <label className="block text-xs font-medium text-muted-foreground">{t("host_app_label_email", "Email Address *")}</label>
-                  <input
-                    type="email"
-                    name="applicantEmail"
-                    value={formData.applicantEmail}
-                    onChange={handleInputChange}
-                    placeholder={t("host_app_ph_email", "e.g. john@example.com")}
-                    className="mt-1 w-full rounded-2xl border border-[var(--border)] bg-[var(--surface-secondary)] px-4 py-2.5 text-xs text-muted-foreground focus:border-amber-500 focus:outline-none"
-                  />
-                  {fieldErrors.applicantEmail && <p className="mt-1 text-[11px] text-rose-500">{fieldErrors.applicantEmail}</p>}
-                </div>
-
-                <div>
-                  <label className="block text-xs font-medium text-muted-foreground">{t("host_app_label_phone", "Phone Number *")}</label>
-                  <input
-                    type="tel"
-                    name="applicantPhone"
-                    value={formData.applicantPhone}
-                    onChange={handleInputChange}
-                    placeholder={t("host_app_ph_phone", "e.g. +1 (555) 019-2834")}
-                    className="mt-1 w-full rounded-2xl border border-[var(--border)] bg-[var(--surface-secondary)] px-4 py-2.5 text-xs text-muted-foreground focus:border-amber-500 focus:outline-none"
-                  />
-                  {fieldErrors.applicantPhone && <p className="mt-1 text-[11px] text-rose-500">{fieldErrors.applicantPhone}</p>}
-                </div>
-              </div>
-
-              <div className="flex justify-end gap-3 pt-4">
-                <button
-                  type="button"
-                  onClick={handleNextFromStep1}
-                  className="rounded-full bg-[#FCDF9C] px-6 py-2 text-xs font-medium text-[#291E05] hover:bg-amber-400 dark:bg-amber-500 dark:text-zinc-950"
-                >
-                  {t("host_app_btn_next", "Next step")} →
-                </button>
-              </div>
-            </div>
-          )}
-
-          {/* STEP 2: Business Information */}
-          {activeStep === 2 && (
-            <div className="space-y-6 animate-in fade-in">
-              <h3 className="text-lg font-medium text-muted-foreground">{t("host_app_step_2_title", "Step 2: Business & Host Type")}</h3>
-
-              <div className="grid gap-4 sm:grid-cols-2">
-                <div>
-                  <label className="block text-xs font-medium text-muted-foreground">{t("host_app_label_reg_type", "Host Registration Type *")}</label>
-                  <select
-                    name="registrationType"
-                    value={formData.registrationType}
-                    onChange={handleInputChange}
-                    className="mt-1 w-full rounded-2xl border border-[var(--border)] bg-[var(--surface-secondary)] px-4 py-2.5 text-xs text-muted-foreground focus:border-amber-500 focus:outline-none"
-                  >
-                    <option value="INDIVIDUAL">{t("host_app_opt_individual", "Individual Owner")}</option>
-                    <option value="BUSINESS">{t("host_app_opt_business", "Registered Business / LLC")}</option>
-                    <option value="PROPERTY_MANAGER">{t("host_app_opt_property_manager", "Property Management Agency")}</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-medium text-muted-foreground">{t("host_app_label_biz_name", "Business Name (Optional)")}</label>
-                  <input
-                    type="text"
-                    name="businessName"
-                    value={formData.businessName}
-                    onChange={handleInputChange}
-                    placeholder={t("host_app_ph_biz_name", "e.g. Apex Hospitality Group")}
-                    className="mt-1 w-full rounded-2xl border border-[var(--border)] bg-[var(--surface-secondary)] px-4 py-2.5 text-xs text-muted-foreground focus:border-amber-500 focus:outline-none"
-                  />
-                </div>
-              </div>
-
-              <div className="flex justify-between gap-3 pt-4">
-                <button
-                  type="button"
-                  onClick={() => setActiveStep(1)}
-                  className="rounded-full border border-[var(--border)] px-6 py-2 text-xs font-medium text-muted-foreground hover:bg-[var(--muted)]"
-                >
-                  ← {t("host_app_btn_back", "Back")}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setActiveStep(3)}
-                  className="rounded-full bg-[#FCDF9C] px-6 py-2 text-xs font-medium text-[#291E05] hover:bg-amber-400 dark:bg-amber-500 dark:text-zinc-950"
-                >
-                  {t("host_app_btn_next", "Next step")} →
-                </button>
-              </div>
-            </div>
-          )}
-
-          {/* STEP 3: Address & Property Details */}
-          {activeStep === 3 && (
-            <div className="space-y-6 animate-in fade-in">
-              <h3 className="text-lg font-medium text-muted-foreground">{t("host_app_step_3_title", "Step 3: Address & Property Information")}</h3>
-
-              <div className="grid gap-4 sm:grid-cols-2">
-                <div className="sm:col-span-2">
-                  <label className="block text-xs font-medium text-muted-foreground">{t("host_app_label_location", "Primary Property / Operating Address *")}</label>
-                  <input
-                    type="text"
-                    name="location"
-                    value={formData.location}
-                    onChange={handleInputChange}
-                    placeholder={t("host_app_ph_location", "e.g. 100 Ocean Drive, Miami Beach, FL 33139")}
-                    className="mt-1 w-full rounded-2xl border border-[var(--border)] bg-[var(--surface-secondary)] px-4 py-2.5 text-xs text-muted-foreground focus:border-amber-500 focus:outline-none"
-                  />
-                  {fieldErrors.location && <p className="mt-1 text-[11px] text-rose-500">{fieldErrors.location}</p>}
-                </div>
-
-                <div>
-                  <label className="block text-xs font-medium text-muted-foreground">{t("host_app_label_prop_count", "Number of Properties to List *")}</label>
-                  <input
-                    type="number"
-                    name="propertyCount"
-                    min={1}
-                    max={500}
-                    value={formData.propertyCount}
-                    onChange={handleInputChange}
-                    className="mt-1 w-full rounded-2xl border border-[var(--border)] bg-[var(--surface-secondary)] px-4 py-2.5 text-xs text-muted-foreground focus:border-amber-500 focus:outline-none"
-                  />
-                  {fieldErrors.propertyCount && <p className="mt-1 text-[11px] text-rose-500">{fieldErrors.propertyCount}</p>}
-                </div>
-              </div>
-
-              <div className="flex justify-between gap-3 pt-4">
-                <button
-                  type="button"
-                  onClick={() => setActiveStep(2)}
-                  className="rounded-full border border-[var(--border)] px-6 py-2 text-xs font-medium text-muted-foreground hover:bg-[var(--muted)]"
-                >
-                  ← {t("host_app_btn_back", "Back")}
-                </button>
-                <button
-                  type="button"
-                  onClick={handleNextFromStep3}
-                  className="rounded-full bg-[#FCDF9C] px-6 py-2 text-xs font-medium text-[#291E05] hover:bg-amber-400 dark:bg-amber-500 dark:text-zinc-950"
-                >
-                  {t("host_app_btn_next", "Next step")} →
-                </button>
-              </div>
-            </div>
-          )}
-
-          {/* STEP 4: Document Verification Upload */}
-          {activeStep === 4 && (
-            <div className="space-y-6 animate-in fade-in">
-              <h3 className="text-lg font-medium text-muted-foreground">{t("host_app_step_4_title", "Step 4: Upload Verification Documents")}</h3>
-              <p className="text-xs text-[#727272]">
-                {t("host_app_step_4_desc", "Upload clear digital copies of your identity and property ownership documents (Accepted: PDF, PNG, JPG, WEBP. Max: 10MB per file).")}
-              </p>
-
-              {/* Upload Form Box */}
-              <form onSubmit={handleDocumentUpload} className="rounded-2xl border border-[var(--border)] bg-[var(--surface-secondary)]/50 p-4 sm:p-6">
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <div>
-                    <label className="block text-xs font-medium text-muted-foreground">{t("host_app_label_select_doc_type", "Select Document Type *")}</label>
-                    <select
-                      value={selectedDocType}
-                      onChange={(e) => setSelectedDocType(e.target.value)}
-                      className="mt-1 w-full rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-4 py-2 text-xs text-muted-foreground focus:border-amber-500 focus:outline-none"
-                    >
-                      {DOCUMENT_TYPES_CONFIG.map((d) => (
-                        <option key={d.value} value={d.value}>
-                          {t(d.labelKey, d.defaultLabel)} {d.required ? t("host_app_required_tag", "(Required)") : t("host_app_optional_tag", "(Optional)")}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-medium text-muted-foreground">{t("host_app_label_select_file", "Select File *")}</label>
-                    <input
-                      type="file"
-                      accept=".pdf,.png,.jpg,.jpeg,.webp"
-                      onChange={(e) => setSelectedFile(e.target.files?.[0] || null)}
-                      className="mt-1 w-full rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5 text-xs text-muted-foreground file:mr-3 file:rounded-xl file:border-0 file:bg-[#FCDF9C] file:px-3 file:py-1 file:text-xs file:font-medium file:text-[#291E05]"
-                    />
-                  </div>
-                </div>
-
-                <div className="mt-4 flex justify-end">
-                  <button
-                    type="submit"
-                    disabled={isUploading || !selectedFile}
-                    className="rounded-full bg-[#FCDF9C] px-5 py-2 text-xs font-medium text-[#291E05] shadow-xs hover:bg-amber-400 disabled:opacity-50 dark:bg-amber-500 dark:text-zinc-950"
-                  >
-                    {isUploading ? t("host_app_btn_uploading", "Uploading…") : t("host_app_btn_upload", "Upload document")}
-                  </button>
-                </div>
-              </form>
-
-              {fieldErrors.governmentId && <p className="text-xs text-rose-500">{fieldErrors.governmentId}</p>}
-              {fieldErrors.proofOfAddress && <p className="text-xs text-rose-500">{fieldErrors.proofOfAddress}</p>}
-
-              {/* Uploaded Documents List */}
-              <div className="space-y-3 pt-2">
-                <h4 className="text-sm font-medium text-[#727272]">
-                  {t("host_app_heading_uploaded_docs", "Uploaded Documents")} ({application.documents?.length || 0})
-                </h4>
-
-                {(!application.documents || application.documents.length === 0) ? (
-                  <p className="text-xs text-[#727272] italic">{t("host_app_no_docs_yet", "No documents uploaded yet.")}</p>
-                ) : (
-                  application.documents.map((doc) => (
-                    <div
-                      key={doc.id}
-                      className="flex flex-col gap-2 rounded-2xl border border-[var(--border)] bg-[var(--surface-secondary)]/30 p-3.5 sm:flex-row sm:items-center sm:justify-between"
-                    >
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <span className="font-medium text-xs text-muted-foreground">{getDocTypeLabel(doc.documentType)}</span>
-                          <span
-                            className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${doc.status === "VERIFIED"
-                              ? "bg-emerald-500/20 text-emerald-600 dark:text-emerald-400"
-                              : doc.status === "REJECTED"
-                                ? "bg-rose-500/20 text-rose-600 dark:text-rose-400"
-                                : "bg-amber-500/20 text-amber-600 dark:text-amber-400"
-                              }`}
-                          >
-                            {doc.status}
-                          </span>
-                        </div>
-                        <p className="mt-0.5 text-[11px] text-[#727272]">
-                          {t("host_app_doc_file_info", "File:")} {doc.fileName} • {new Date(doc.uploadedAt).toLocaleDateString()}
-                        </p>
-                        {doc.rejectionReason && (
-                          <p className="mt-0.5 text-[11px] text-rose-500 font-medium">
-                            {t("host_app_doc_rejection_note", "Rejection Note:")} {doc.rejectionReason}
-                          </p>
-                        )}
-                      </div>
-
-                      <div className="flex items-center gap-2">
-                        <a
-                          href={doc.fileUrl}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-1 text-[11px] font-medium text-muted-foreground hover:bg-[var(--muted)]"
-                        >
-                          {t("host_app_btn_view", "View")}
-                        </a>
-                        <button
-                          type="button"
-                          onClick={() => handleRemoveDocument(doc.id)}
-                          className="rounded-xl border border-rose-500/30 px-3 py-1 text-[11px] font-medium text-rose-500 hover:bg-rose-500/10"
-                        >
-                          {t("host_app_btn_remove", "Remove")}
-                        </button>
-                      </div>
-                    </div>
-                  ))
-                )}
-              </div>
-
-              <div className="flex justify-between gap-3 pt-4">
-                <button
-                  type="button"
-                  onClick={() => setActiveStep(3)}
-                  className="rounded-full border border-[var(--border)] px-6 py-2 text-xs font-medium text-muted-foreground hover:bg-[var(--muted)]"
-                >
-                  ← {t("host_app_btn_back", "Back")}
-                </button>
-                <button
-                  type="button"
-                  onClick={handleNextFromStep4}
-                  className="rounded-full bg-[#FCDF9C] px-6 py-2 text-xs font-medium text-[#291E05] hover:bg-amber-400 dark:bg-amber-500 dark:text-zinc-950"
-                >
-                  {t("host_app_btn_next", "Next step")} →
-                </button>
-              </div>
-            </div>
-          )}
-
-          {/* STEP 5: Notes & Additional Info */}
-          {activeStep === 5 && (
-            <div className="space-y-6 animate-in fade-in">
-              <h3 className="text-lg font-medium text-muted-foreground">{t("host_app_step_5_title", "Step 5: Additional Information / Notes")}</h3>
-
-              <div>
-                <label className="block text-xs font-medium text-muted-foreground">{t("host_app_label_notes", "Notes for Review Team (Optional)")}</label>
-                <textarea
-                  name="notes"
-                  rows={4}
-                  value={formData.notes}
-                  onChange={handleInputChange}
-                  placeholder={t("host_app_ph_notes", "Mention any special details about your properties, hosting experience, or questions...")}
-                  className="mt-1 w-full rounded-2xl border border-[var(--border)] bg-[var(--surface-secondary)] p-4 text-xs text-muted-foreground focus:border-amber-500 focus:outline-none"
-                />
-              </div>
-
-              <div className="flex justify-between gap-3 pt-4">
-                <button
-                  type="button"
-                  onClick={() => setActiveStep(4)}
-                  className="rounded-full border border-[var(--border)] px-6 py-2 text-xs font-medium text-muted-foreground hover:bg-[var(--muted)]"
-                >
-                  ← {t("host_app_btn_back", "Back")}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setActiveStep(6)}
-                  className="rounded-full bg-[#FCDF9C] px-6 py-2 text-xs font-medium text-[#291E05] hover:bg-amber-400 dark:bg-amber-500 dark:text-zinc-950"
-                >
-                  {t("host_app_step_review", "Review & Submit")} →
-                </button>
-              </div>
-            </div>
-          )}
-
-          {/* STEP 6: Review & Submit */}
-          {activeStep === 6 && (
-            <div className="space-y-6 animate-in fade-in">
-              <div>
-                <h3 className="text-lg font-medium text-muted-foreground">{t("host_app_step_6_title", "Step 6: Review Application Summary")}</h3>
-                <p className="text-xs text-[#727272]">
-                  {t("host_app_step_6_desc", "Review all information before submitting your application to the administrative team.")}
+        <main className="px-4 py-8 pb-36 sm:px-6 sm:py-12 sm:pb-36">
+          {draftLocationSource && (
+            <div className="mx-auto mb-6 flex max-w-[680px] flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#EBEBEB] bg-[#FAFAFA] px-4 py-3 text-xs">
+              <div className="min-w-0">
+                <p className="font-medium text-[#1F1F1F]">
+                  Existing property draft found
+                </p>
+                <p className="mt-0.5 truncate font-normal text-[#717171]">
+                  {[draftLocationSource.address, draftLocationSource.city, draftLocationSource.country?.replace(/\s-\s[A-Za-z]{2}$/, "")]
+                    .filter(Boolean)
+                    .join(", ") || "Draft ready to continue in the listing wizard."}
                 </p>
               </div>
-
-              {/* Validation Warning Alert Banner if any required fields are missing */}
-              {Object.keys(fieldErrors).length > 0 && (
-                <div className="rounded-2xl border border-rose-500/40 bg-rose-500/10 p-5 text-xs">
-                  <div className="flex items-center gap-2 font-medium text-rose-700 dark:text-rose-400 text-sm">
-                    <span>⚠️ {t("host_app_warn_missing_fields_title", "Cannot Submit Application — Missing Required Fields")}</span>
-                  </div>
-                  <p className="mt-1 text-rose-600 dark:text-rose-300">
-                    {t("host_app_warn_missing_fields_desc", "Please complete all required fields highlighted below before submitting:")}
-                  </p>
-                  <ul className="mt-3 space-y-1.5 border-t border-rose-500/20 pt-3">
-                    {fieldErrors.applicantName && (
-                      <li className="flex items-center justify-between font-medium text-rose-700 dark:text-rose-300">
-                        <span>• {t("host_app_warn_name_req", "Full Legal Name is required")}</span>
-                        <button type="button" onClick={() => setActiveStep(1)} className="rounded-lg bg-rose-600 px-3 py-1 text-[11px] font-medium text-white shadow-2xs hover:bg-rose-700">
-                          {t("host_app_btn_edit_step_1", "Edit Step 1 →")}
-                        </button>
-                      </li>
-                    )}
-                    {fieldErrors.applicantEmail && (
-                      <li className="flex items-center justify-between font-medium text-rose-700 dark:text-rose-300">
-                        <span>• {t("host_app_warn_email_req", "Valid Email Address is required")}</span>
-                        <button type="button" onClick={() => setActiveStep(1)} className="rounded-lg bg-rose-600 px-3 py-1 text-[11px] font-medium text-white shadow-2xs hover:bg-rose-700">
-                          {t("host_app_btn_edit_step_1", "Edit Step 1 →")}
-                        </button>
-                      </li>
-                    )}
-                    {fieldErrors.applicantPhone && (
-                      <li className="flex items-center justify-between font-medium text-rose-700 dark:text-rose-300">
-                        <span>• {t("host_app_warn_phone_req", "Phone Number is required")}</span>
-                        <button type="button" onClick={() => setActiveStep(1)} className="rounded-lg bg-rose-600 px-3 py-1 text-[11px] font-medium text-white shadow-2xs hover:bg-rose-700">
-                          {t("host_app_btn_edit_step_1", "Edit Step 1 →")}
-                        </button>
-                      </li>
-                    )}
-                    {fieldErrors.location && (
-                      <li className="flex items-center justify-between font-medium text-rose-700 dark:text-rose-300">
-                        <span>• {t("host_app_warn_location_req", "Operating Address / Location is required")}</span>
-                        <button type="button" onClick={() => setActiveStep(3)} className="rounded-lg bg-rose-600 px-3 py-1 text-[11px] font-medium text-white shadow-2xs hover:bg-rose-700">
-                          {t("host_app_btn_edit_step_3", "Edit Step 3 →")}
-                        </button>
-                      </li>
-                    )}
-                    {fieldErrors.governmentId && (
-                      <li className="flex items-center justify-between font-medium text-rose-700 dark:text-rose-300">
-                        <span>• {t("host_app_warn_gov_id_req", "Government Issued ID document is required")}</span>
-                        <button type="button" onClick={() => setActiveStep(4)} className="rounded-lg bg-rose-600 px-3 py-1 text-[11px] font-medium text-white shadow-2xs hover:bg-rose-700">
-                          {t("host_app_btn_upload_step_4", "Upload in Step 4 →")}
-                        </button>
-                      </li>
-                    )}
-                    {fieldErrors.proofOfAddress && (
-                      <li className="flex items-center justify-between font-medium text-rose-700 dark:text-rose-300">
-                        <span>• {t("host_app_warn_proof_address_req", "Proof of Address document is required")}</span>
-                        <button type="button" onClick={() => setActiveStep(4)} className="rounded-lg bg-rose-600 px-3 py-1 text-[11px] font-medium text-white shadow-2xs hover:bg-rose-700">
-                          {t("host_app_btn_upload_step_4", "Upload in Step 4 →")}
-                        </button>
-                      </li>
-                    )}
-                  </ul>
-                </div>
-              )}
-
-              <div className="grid gap-4 sm:grid-cols-2">
-                {/* Summary Box 1: Personal & Contact */}
-                <div className={`rounded-2xl border p-4 ${!formData.applicantName || !formData.applicantPhone ? "border-rose-500/40 bg-rose-500/5" : "border-[var(--border)] bg-[var(--surface-secondary)]/30"}`}>
-                  <div className="flex items-center justify-between">
-                    <h4 className="text-xs font-medium  text-muted-foreground">{t("host_app_summary_personal_title", "Personal & Contact")}</h4>
-                    <button onClick={() => setActiveStep(1)} className="text-[11px] font-medium text-amber-600 hover:underline">
-                      {t("host_app_btn_edit", "Edit")}
-                    </button>
-                  </div>
-                  <div className="mt-2 text-xs space-y-1.5 text-[#727272]">
-                    <p className="flex items-center justify-between">
-                      <strong className="text-muted-foreground">{t("host_app_sum_name", "Name:")}</strong>
-                      {formData.applicantName.trim() ? (
-                        <span>{formData.applicantName}</span>
-                      ) : (
-                        <span className="rounded-md bg-rose-500/20 px-2 py-0.5 text-[10px] font-medium text-rose-600 dark:text-rose-400">
-                          {t("host_app_sum_missing_tag", "Missing (Required)")}
-                        </span>
-                      )}
-                    </p>
-                    <p className="flex items-center justify-between">
-                      <strong className="text-muted-foreground">{t("host_app_sum_email", "Email:")}</strong>
-                      {formData.applicantEmail.trim() ? (
-                        <span>{formData.applicantEmail}</span>
-                      ) : (
-                        <span className="rounded-md bg-rose-500/20 px-2 py-0.5 text-[10px] font-medium text-rose-600 dark:text-rose-400">
-                          {t("host_app_sum_missing_tag", "Missing (Required)")}
-                        </span>
-                      )}
-                    </p>
-                    <p className="flex items-center justify-between">
-                      <strong className="text-muted-foreground">{t("host_app_sum_phone", "Phone:")}</strong>
-                      {formData.applicantPhone.trim() ? (
-                        <span>{formData.applicantPhone}</span>
-                      ) : (
-                        <span className="rounded-md bg-rose-500/20 px-2 py-0.5 text-[10px] font-medium text-rose-600 dark:text-rose-400">
-                          {t("host_app_sum_missing_tag", "Missing (Required)")}
-                        </span>
-                      )}
-                    </p>
-                  </div>
-                </div>
-
-                {/* Summary Box 2: Business & Properties */}
-                <div className={`rounded-2xl border p-4 ${!formData.location ? "border-rose-500/40 bg-rose-500/5" : "border-[var(--border)] bg-[var(--surface-secondary)]/30"}`}>
-                  <div className="flex items-center justify-between">
-                    <h4 className="text-xs font-medium  text-muted-foreground">{t("host_app_summary_business_title", "Business & Properties")}</h4>
-                    <button onClick={() => setActiveStep(2)} className="text-[11px] font-medium text-amber-600 hover:underline">
-                      {t("host_app_btn_edit", "Edit")}
-                    </button>
-                  </div>
-                  <div className="mt-2 text-xs space-y-1.5 text-[#727272]">
-                    <p className="flex items-center justify-between"><strong className="text-muted-foreground">{t("host_app_sum_host_type", "Host Type:")}</strong> <span>{formData.registrationType}</span></p>
-                    <p className="flex items-center justify-between"><strong className="text-muted-foreground">{t("host_app_sum_business", "Business:")}</strong> <span>{formData.businessName || t("host_app_sum_individual_fallback", "Individual")}</span></p>
-                    <p className="flex items-center justify-between"><strong className="text-muted-foreground">{t("host_app_sum_prop_count", "Property Count:")}</strong> <span>{formData.propertyCount}</span></p>
-                    <p className="flex items-center justify-between">
-                      <strong className="text-muted-foreground">{t("host_app_sum_location", "Location:")}</strong>
-                      {formData.location.trim() ? (
-                        <span>{formData.location}</span>
-                      ) : (
-                        <span className="rounded-md bg-rose-500/20 px-2 py-0.5 text-[10px] font-medium text-rose-600 dark:text-rose-400">
-                          {t("host_app_sum_missing_tag", "Missing (Required)")}
-                        </span>
-                      )}
-                    </p>
-                  </div>
-                </div>
-
-                {/* Summary Box 3: Uploaded Documents */}
-                <div className="sm:col-span-2 rounded-2xl border border-[var(--border)] bg-[var(--surface-secondary)]/30 p-4">
-                  <div className="flex items-center justify-between">
-                    <h4 className="text-xs font-medium  text-muted-foreground">
-                      {t("host_app_summary_docs_title", "Uploaded Documents")} ({application.documents?.length || 0})
-                    </h4>
-                    <button onClick={() => setActiveStep(4)} className="text-[11px] font-medium text-amber-600 hover:underline">
-                      {t("host_app_btn_manage_docs", "Manage Documents")}
-                    </button>
-                  </div>
-                  <div className="mt-3 flex flex-wrap gap-2">
-                    {application.documents?.map((d) => (
-                      <span key={d.id} className="rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-1 text-[11px] font-medium text-muted-foreground">
-                        ✓ {getDocTypeLabel(d.documentType)} ({d.fileName})
-                      </span>
-                    ))}
-                    {(!application.documents || !application.documents.some((d) => d.documentType === "GOVERNMENT_ID")) && (
-                      <span className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-1 text-[11px] font-medium text-rose-500">
-                        ✕ {t("host_app_sum_missing_gov_id", "Missing: Government ID (Required)")}
-                      </span>
-                    )}
-                    {(!application.documents || !application.documents.some((d) => d.documentType === "PROOF_OF_ADDRESS")) && (
-                      <span className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-1 text-[11px] font-medium text-rose-500">
-                        ✕ {t("host_app_sum_missing_proof_address", "Missing: Proof of Address (Required)")}
-                      </span>
-                    )}
-                  </div>
-                </div>
-              </div>
-
-              <div className="flex justify-between gap-3 pt-4 border-t border-[var(--border)]">
-                <button
-                  type="button"
-                  onClick={() => setActiveStep(5)}
-                  className="rounded-full border border-[var(--border)] px-6 py-2 text-xs font-medium text-muted-foreground hover:bg-[var(--muted)]"
-                >
-                  ← {t("host_app_btn_back", "Back")}
-                </button>
-                <button
-                  type="button"
-                  onClick={handleSubmitApplication}
-                  disabled={isSubmitting}
-                  className="rounded-full bg-[#FCDF9C] px-8 py-3 text-xs font-medium text-[#291E05] shadow-md transition-all hover:scale-102 disabled:opacity-50 dark:bg-amber-500 dark:text-zinc-950"
-                >
-                  {isSubmitting ? t("host_app_btn_submitting", "Submitting…") : t("host_app_btn_submit", "Submit application")}
-                </button>
-              </div>
+              <span className="shrink-0 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 font-medium text-emerald-800">
+                Resuming draft
+              </span>
             </div>
           )}
+
+          <StepPersonalInfo
+            formData={formData}
+            accountContext={accountContext}
+            fieldErrors={fieldErrors}
+            stepLabel="Step 1 of 2 · Personal information"
+            onChange={handleFormPatch}
+            onSyncAccountDefaults={handleSyncAccountDefaults}
+          />
+        </main>
+        <footer className="fixed inset-x-0 bottom-0 z-30 border-t border-zinc-200 bg-white/95 backdrop-blur-sm">
+          {/* Two-step onboarding progress bar */}
+          <div className="grid h-1 w-full grid-cols-2 bg-zinc-100">
+            <div className="h-full bg-[#1F1F1F] transition-all" />
+            <div className={`h-full transition-all ${isAddressModalOpen ? "bg-[#1F1F1F]" : "bg-transparent"}`} />
+          </div>
+          <div className="mx-auto flex max-w-[680px] items-center justify-between gap-4 px-4 py-3.5 sm:px-6">
+            <div className="text-xs font-normal text-[#717171]">
+              Next: <span className="font-medium text-[#1F1F1F]">Select your property location</span>
+            </div>
+            <button
+              type="button"
+              onClick={handleQuickContinue}
+              disabled={isStartingListing}
+              className="inline-flex h-11 items-center justify-center rounded-full bg-[#1F1F1F] px-7 text-sm font-medium text-white transition hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              Continue
+            </button>
+          </div>
+        </footer>
+        <AddressSelectionModal
+          isOpen={isAddressModalOpen}
+          isSubmitting={isStartingListing}
+          errorMessage={apiErrorBanner}
+          initialAddress={modalInitialAddress}
+          onClose={() => setIsAddressModalOpen(false)}
+          onSaveAndContinue={handleAddressSaveAndContinue}
+        />
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-dvh bg-white text-[#1F1F1F]">
+      <OnboardingApplicationHeader
+        homeHref={homeHref}
+        showSaveAndExit={isDraft || isEditingCorrections}
+        saveStatus={saveStatus}
+        isExiting={isExiting}
+        onSaveAndExit={handleSaveAndExit}
+        applicationId={application.applicationId}
+      />
+
+      {apiErrorBanner && (
+        <div className="mx-auto mt-4 max-w-3xl px-4 sm:px-6">
+          <div
+            role="alert"
+            className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-medium text-rose-800"
+          >
+            <span>{apiErrorBanner}</span>
+            <button
+              type="button"
+              onClick={() => void refreshApplication()}
+              className="rounded-full border border-rose-300 bg-white px-3 py-1 text-xs font-medium text-rose-800 hover:border-rose-500 cursor-pointer"
+            >
+              Retry
+            </button>
+          </div>
         </div>
+      )}
+
+      {/* Welcome Intro Screen for Draft Users */}
+      {isDraft && showWelcome && (
+        <main>
+          <WelcomeScreen
+            applicationId={application.applicationId}
+            isReturningDraft={hasSavedDraftActivity || completedCount >= 1}
+            resumeStep={activeStep}
+            completedSections={completedCount}
+            hasReferral={Boolean(accountContext?.hasReferral)}
+            onStart={() => {
+              setShowWelcome(false);
+              window.scrollTo({ top: 0, behavior: "smooth" });
+            }}
+          />
+        </main>
+      )}
+
+      {/* Guided 6-Step Application Flow */}
+      {showDraftWizard && (
+        <>
+          <main className="px-4 py-8 pb-32 sm:px-6 sm:py-12 sm:pb-36">
+            {accountState === "ACTION_REQUIRED" && isEditingCorrections && (
+              <div className="mx-auto mb-6 flex max-w-[780px] flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-[#FEF9EE] px-4 py-3 text-xs">
+                <p className="font-normal text-[#1F1F1F]">
+                  <span className="font-medium">Updating application for review:</span> Make your updates below, then save or resubmit your application.
+                </p>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setIsEditingCorrections(false)}
+                    className="rounded-full border border-zinc-300 bg-white px-3 py-1 font-medium text-[#1F1F1F] cursor-pointer"
+                  >
+                    Back to status
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void handleResubmit()}
+                    disabled={isResubmitting}
+                    className="rounded-full bg-[#1F1F1F] px-3.5 py-1 font-medium text-white disabled:opacity-50 cursor-pointer"
+                  >
+                    {isResubmitting ? "Resubmitting…" : "Resubmit application"}
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {activeStep === 1 && (
+              <StepPersonalInfo
+                formData={formData}
+                accountContext={accountContext}
+                fieldErrors={fieldErrors}
+                stepLabel={
+                  accountState === "ACTION_REQUIRED"
+                    ? "Step 1 of 6 · Personal information"
+                    : "Step 1 of 2 · Personal information"
+                }
+                onChange={handleFormPatch}
+                onSyncAccountDefaults={handleSyncAccountDefaults}
+              />
+            )}
+
+            {activeStep === 2 && (
+              <StepRegistrationType
+                formData={formData}
+                fieldErrors={fieldErrors}
+                onChange={handleFormPatch}
+                onConfirmTypeSelected={() => setStep2Confirmed(true)}
+              />
+            )}
+
+            {activeStep === 3 && (
+              <StepPropertyDetails
+                formData={formData}
+                fieldErrors={fieldErrors}
+                onChange={handleFormPatch}
+                onPropertyDetailsChange={handlePropertyDetailsPatch}
+              />
+            )}
+
+            {activeStep === 4 && (
+              <StepVerificationDocuments
+                documents={application.documents || []}
+                registrationType={formData.registrationType}
+                fieldErrors={fieldErrors}
+                onUploadFile={handleUploadFile}
+                onRemoveDocument={handleRemoveDocument}
+              />
+            )}
+
+            {activeStep === 5 && (
+              <StepAdditionalNotes
+                formData={formData}
+                onChange={handleFormPatch}
+              />
+            )}
+
+            {activeStep === 6 && (
+              <StepReviewSubmit
+                formData={formData}
+                documents={application.documents || []}
+                fieldErrors={fieldErrors}
+                onEditStep={(step) => {
+                  setActiveStep(step);
+                  window.scrollTo({ top: 0, behavior: "smooth" });
+                }}
+                onToggleDeclaration={(checked) => {
+                  setFormData((prev) => ({ ...prev, declarationAccepted: checked }));
+                  setFieldErrors((prev) => {
+                    const next = { ...prev };
+                    delete next.declaration;
+                    return next;
+                  });
+                }}
+              />
+            )}
+          </main>
+
+          <OnboardingApplicationFooter
+            currentStep={activeStep}
+            completionMap={completionMap}
+            onSelectStep={handleSelectStepFromBar}
+            onBack={handleFooterBack}
+            onNext={() => void handleFooterNext()}
+            nextLabel={
+              activeStep === 6
+                ? accountState === "ACTION_REQUIRED"
+                  ? isResubmitting
+                    ? "Resubmitting…"
+                    : "Resubmit application"
+                  : isSubmitting
+                    ? "Submitting…"
+                    : "Submit application"
+                : activeStep === 5
+                  ? "Review application"
+                  : "Next"
+            }
+            isSubmitting={isSubmitting || isResubmitting}
+            isBusy={saveStatus === "saving" && activeStep === 6}
+            disableBack={activeStep === 1 && !isDraft}
+            backLabel={activeStep === 1 && isDraft ? "Intro" : "Back"}
+          />
+        </>
+      )}
+
+      {/* Post-Submission Status, Corrections, Approval & Rejection Experience */}
+      {!isDraft && !isEditingCorrections && (
+        <main className="pb-16">
+          <ApplicationStatusView
+            application={application}
+            accountState={accountState}
+            accountContext={accountContext}
+            showSubmittedConfirmation={showSubmittedConfirmation}
+            onStartTrackingTimeline={() => setShowSubmittedConfirmation(false)}
+            onOpenDocumentsFix={() => {
+              const hasRejectedDocs = (application.documents || []).some(
+                (d) => d.status === "REJECTED" || d.resubmissionRequested,
+              );
+              setActiveStep(hasRejectedDocs ? 4 : 5);
+              setIsEditingCorrections(true);
+              window.scrollTo({ top: 0, behavior: "smooth" });
+            }}
+            onUpdateAndResubmit={() => void handleResubmit()}
+            onRefreshStatus={refreshApplication}
+            onActivateApprovedHost={handleActivateApprovedHost}
+            isRefreshing={isRefreshing}
+            isResubmitting={isResubmitting}
+            isActivating={isActivating}
+          />
+        </main>
       )}
     </div>
   );

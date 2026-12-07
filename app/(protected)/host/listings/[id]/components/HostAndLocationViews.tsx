@@ -13,6 +13,7 @@ import type { StructuredAddress } from "@/lib/location/geocoding";
 import {
   inviteListingCoHostAction,
   revokeListingCoHostAction,
+  resendListingCoHostAction,
 } from "@/actions/host/cohosts";
 import { COUNTRY_CODES, getCountryByCallingCode } from "@/lib/auth/country-codes";
 import {
@@ -29,6 +30,7 @@ type CoHost = {
   email: string | null;
   phone: string | null;
   status: "PENDING" | "ACCEPTED" | "DECLINED" | "EXPIRED" | "REVOKED";
+  permissionLevel: "FULL_ACCESS" | "CALENDAR_AND_MESSAGING" | "CALENDAR_ONLY";
   invitedAt: Date | string;
   expiresAt: Date | string | null;
   acceptedAt: Date | string | null;
@@ -835,6 +837,7 @@ function CoHostView(props: Props) {
   const [email, setEmail] = useState("");
   const [countryCode, setCountryCode] = useState("+39");
   const [phoneNumber, setPhoneNumber] = useState("");
+  const [permissionLevel, setPermissionLevel] = useState<CoHost["permissionLevel"]>("CALENDAR_ONLY");
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [inviteError, setInviteError] = useState<string | null>(null);
@@ -878,7 +881,7 @@ function CoHostView(props: Props) {
     }
     setSaving(true);
     setInviteError(null);
-    const result = await inviteListingCoHostAction(listingId, hasEmail ? { email: email.trim() } : { phone });
+    const result = await inviteListingCoHostAction(listingId, hasEmail ? { email: email.trim(), permissionLevel } : { phone, permissionLevel });
     setSaving(false);
     if (result.ok) {
       setCoHosts((items) => [result.data as CoHost, ...items]);
@@ -901,6 +904,13 @@ function CoHostView(props: Props) {
         items.map((item) => (item.id === id ? (result.data as CoHost) : item)),
       );
     else setMessage(result.error);
+  };
+  const resend = async (id: string) => {
+    const result = await resendListingCoHostAction(listingId, id);
+    if (result.ok) {
+      setCoHosts((items) => items.map((item) => item.id === id ? (result.data as CoHost) : item));
+      setMessage("Invitation resent.");
+    } else setMessage(result.error);
   };
   const active = coHosts.filter(
     (item) => item.status === "PENDING" || item.status === "ACCEPTED",
@@ -981,14 +991,9 @@ function CoHostView(props: Props) {
                           : (t("host_cohost_status_pending_text") || "Invitation pending · sent by text"))
                         : (t("host_cohost_status_accepted") || "Accepted co-host")}
                     </p>
+                    <p className="mt-1 text-xs text-[#727272]">{item.permissionLevel === "FULL_ACCESS" ? "Full access" : item.permissionLevel === "CALENDAR_AND_MESSAGING" ? "Calendar and messaging" : "Calendar only"}</p>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => revoke(item.id)}
-                    className="text-base font-medium underline hover:text-[#727272] transition-all duration-300"
-                  >
-                    {item.status === "PENDING" ? (t("host_cohost_cancel_button") || "Cancel") : (t("host_cohost_remove_button") || "Remove")}
-                  </button>
+                  <div className="flex shrink-0 gap-3"><button type="button" onClick={() => revoke(item.id)} className="text-base font-medium underline hover:text-[#727272] transition-all duration-300">{item.status === "PENDING" ? (t("host_cohost_cancel_button") || "Cancel") : (t("host_cohost_remove_button") || "Remove")}</button>{item.status === "PENDING" && <button type="button" onClick={() => resend(item.id)} className="text-sm font-medium underline">Resend</button>}</div>
                 </div>
               ))}
             </div>
@@ -1085,6 +1090,15 @@ function CoHostView(props: Props) {
                   aria-describedby={inviteError ? "co-host-invite-error" : undefined}
                   className="mt-1.5 h-11 w-full rounded-lg border border-[#b0b0b0] px-3 text-sm text-[#1f1f1f] outline-none transition placeholder:text-[#9a9a9a] font-normal"
                 />
+              </label>
+
+              <label className="mt-4 block text-sm font-medium leading-5">Permission level
+                <select value={permissionLevel} onChange={(event) => setPermissionLevel(event.target.value as CoHost["permissionLevel"])} className="mt-1.5 h-11 w-full rounded-lg border border-[#b0b0b0] bg-white px-3 text-sm font-normal">
+                  <option value="CALENDAR_ONLY">Calendar only</option>
+                  <option value="CALENDAR_AND_MESSAGING">Calendar and messaging</option>
+                  <option value="FULL_ACCESS">Full access</option>
+                </select>
+                <span className="mt-1 block text-xs font-normal text-[#717171]">Only full access can edit listing, pricing, and reservations. Account and payout settings stay private.</span>
               </label>
 
               {inviteError && <p id="co-host-invite-error" role="alert" className="mt-3 text-xs text-rose-700">{inviteError}</p>}

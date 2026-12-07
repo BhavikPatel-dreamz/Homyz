@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { getSessionUser } from "@/lib/auth/session";
 import { LoginFormClient } from "./login-form-client";
 import { getSafeCallbackUrl } from "@/lib/auth/redirect";
+import { listingCoHostService } from "@/services/listing-cohost.service";
 
 export default async function LoginPage({
   searchParams,
@@ -55,7 +56,15 @@ export default async function LoginPage({
     demoSocialEnabled,
   };
 
-  const initialInputMethod = method === "email" ? "email" : method === "phone" ? "phone" : undefined;
+  const lockedInvitationContact =
+    await listingCoHostService.resolveCoHostInvitationFromCallbackUrl(safeCallbackUrl);
+  const initialInputMethod = lockedInvitationContact
+    ? lockedInvitationContact.channel
+    : method === "email"
+      ? "email"
+      : method === "phone"
+        ? "phone"
+        : undefined;
 
   return (
     <LoginFormClient
@@ -64,6 +73,7 @@ export default async function LoginPage({
       callbackUrl={safeCallbackUrl}
       providers={providers}
       initialError={errorMessage}
+      lockedInvitationContact={lockedInvitationContact}
     />
   );
 }

@@ -1,6 +1,7 @@
 "use client";
 
-import React, { createContext, useContext, useEffect, useState, ReactNode, useRef } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useState, ReactNode, useRef } from "react";
+import { useSession } from "next-auth/react";
 
 type FavoriteItem = { id: string; listingId: string; createdAt: string; listing: unknown | null };
 type FavoritesResponse = { listingIds?: unknown; items?: unknown };
@@ -18,8 +19,11 @@ type WishlistContextType = {
 const WishlistContext = createContext<WishlistContextType | undefined>(undefined);
 
 export function WishlistProvider({ children }: { children: ReactNode }) {
+  const { data: session, status: sessionStatus } = useSession();
   const [ids, setIds] = useState<Set<string>>(new Set());
   const [loading, setLoading] = useState(true);
+  const [adding, setAdding] = useState<Set<string>>(new Set());
+  const [removeInFlight, setRemoveInFlight] = useState<Set<string>>(new Set());
   const addingRef = useRef(new Set<string>());
   const removingRef = useRef(new Set<string>());
   const pendingIntentRef = useRef<Map<string, "add" | "remove">>(new Map());
@@ -36,7 +40,7 @@ export function WishlistProvider({ children }: { children: ReactNode }) {
     return (payload as FavoritesResponse) ?? {};
   };
 
-  const syncFromServer = async (includeItems = false): Promise<{ listingIds: string[]; items: FavoriteItem[] } | null> => {
+  const syncFromServer = useCallback(async (includeItems = false): Promise<{ listingIds: string[]; items: FavoriteItem[] } | null> => {
     const syncVersion = ++syncVersionRef.current;
 
     try {
@@ -56,7 +60,7 @@ export function WishlistProvider({ children }: { children: ReactNode }) {
     } catch {
       return null;
     }
-  };
+  }, []);
 
   const enqueueMutation = (mutation: () => Promise<void>) => {
     const queued = mutationQueueRef.current.then(mutation, mutation);
@@ -71,9 +75,22 @@ export function WishlistProvider({ children }: { children: ReactNode }) {
     // Do not issue a protected favorites request while those isolated pages are
     // being inspected in the browser.
     if (window.location.pathname.startsWith("/visual-audit/")) {
-      setLoading(false);
+      void Promise.resolve().then(() => setLoading(false));
       return;
     }
+
+    // Wait for NextAuth to resolve before calling the protected endpoint. On
+    // public pages this avoids an avoidable 401 (and a browser console error)
+    // while preserving the signed-in user's server-backed wishlist sync.
+    if (sessionStatus === "loading") return;
+    if (!session?.user) {
+      void Promise.resolve().then(() => {
+        setIds(new Set());
+        setLoading(false);
+      });
+      return;
+    }
+
     let mounted = true;
     (async () => {
       await syncFromServer();
@@ -82,7 +99,7 @@ export function WishlistProvider({ children }: { children: ReactNode }) {
     return () => {
       mounted = false;
     };
-  }, []);
+  }, [session?.user, sessionStatus, syncFromServer]);
 
   const has = (id: string) => ids.has(id);
 
@@ -91,6 +108,7 @@ export function WishlistProvider({ children }: { children: ReactNode }) {
 
     pendingIntentRef.current.set(id, "add");
     addingRef.current.add(id);
+    setAdding(new Set(addingRef.current));
 
     return enqueueMutation(async () => {
       try {
@@ -115,6 +133,7 @@ export function WishlistProvider({ children }: { children: ReactNode }) {
       } finally {
         pendingIntentRef.current.delete(id);
         addingRef.current.delete(id);
+        setAdding(new Set(addingRef.current));
       }
     });
   };
@@ -124,6 +143,7 @@ export function WishlistProvider({ children }: { children: ReactNode }) {
 
     pendingIntentRef.current.set(id, "remove");
     removingRef.current.add(id);
+    setRemoveInFlight(new Set(removingRef.current));
 
     return enqueueMutation(async () => {
       try {
@@ -150,14 +170,15 @@ export function WishlistProvider({ children }: { children: ReactNode }) {
       } finally {
         pendingIntentRef.current.delete(id);
         removingRef.current.delete(id);
+        setRemoveInFlight(new Set(removingRef.current));
       }
     });
   };
 
   const context: WishlistContextType = {
     has,
-    adding: addingRef.current,
-    removeInFlight: removingRef.current,
+    adding,
+    removeInFlight,
     ids,
     add,
     remove,

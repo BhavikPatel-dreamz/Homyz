@@ -2,14 +2,16 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { signOut, useSession } from "next-auth/react";
-import { acceptListingCoHostAction } from "@/actions/host/cohosts";
+import { acceptListingCoHostAction, declineListingCoHostAction } from "@/actions/host/cohosts";
+import type { CoHostInvitationContact } from "@/components/auth/auth-form.types";
 import { AppHeader } from "@/components/dashboard/app-header";
 import { Footer } from "@/components/dashboard/footer";
 import { useLanguage } from "@/lib/i18n/language-context";
 
 type ResultState =
-  | { tone: "success"; message: string }
+  | { tone: "success"; message: string; outcome: "accepted" | "declined" }
   | { tone: "error"; message: string }
   | null;
 
@@ -31,15 +33,23 @@ function CoHostIcon() {
   );
 }
 
-export function CoHostInvitationAcceptance({ token }: { token: string }) {
+export function CoHostInvitationAcceptance({
+  token,
+  invitedContact = null,
+}: {
+  token: string;
+  invitedContact?: CoHostInvitationContact | null;
+}) {
   const { t } = useLanguage();
-  const { data: session, status } = useSession();
+  const router = useRouter();
+  const { data: session, status, update } = useSession();
   const [result, setResult] = useState<ResultState>(null);
   const [pending, setPending] = useState(false);
   const [switchingAccount, setSwitchingAccount] = useState(false);
   const callbackUrl = `/co-host-invitations/accept?token=${encodeURIComponent(token)}`;
-  const signInHref = `/login?callbackUrl=${encodeURIComponent(callbackUrl)}`;
-  const signUpHref = `/register?callbackUrl=${encodeURIComponent(callbackUrl)}`;
+  const methodParam = invitedContact ? `&method=${invitedContact.channel}` : "";
+  const signInHref = `/login?callbackUrl=${encodeURIComponent(callbackUrl)}${methodParam}`;
+  const signUpHref = `/register?callbackUrl=${encodeURIComponent(callbackUrl)}${methodParam}`;
   const isSignedIn = Boolean(session?.user);
 
   async function accept() {
@@ -47,10 +57,39 @@ export function CoHostInvitationAcceptance({ token }: { token: string }) {
     setPending(true);
     setResult(null);
     const response = await acceptListingCoHostAction(token);
+    if (!response.ok) {
+      setPending(false);
+      setResult({ tone: "error", message: response.error });
+      return;
+    }
+
+    setResult({
+      tone: "success",
+      outcome: "accepted",
+      message: t(
+        "cohost_inv_accepted_success",
+        "You are now a co-host for this listing. Opening your host listings...",
+      ),
+    });
+
+    try {
+      await update?.();
+    } catch {
+      // Server navigation will read the updated role from the database cookie/session
+    }
+    router.replace("/host/listings");
+    router.refresh();
+  }
+
+  async function decline() {
+    if (!token || pending) return;
+    setPending(true);
+    setResult(null);
+    const response = await declineListingCoHostAction(token);
     setPending(false);
     setResult(
       response.ok
-        ? { tone: "success", message: t("cohost_inv_accepted_success", "You are now a co-host for this listing.") }
+        ? { tone: "success", outcome: "declined", message: t("cohost_inv_declined_success", "Invitation declined. You have not been added to this listing.") }
         : { tone: "error", message: response.error },
     );
   }
@@ -122,12 +161,17 @@ export function CoHostInvitationAcceptance({ token }: { token: string }) {
                     <CheckIcon className="size-5" />
                   </span>
                   <h3 className="mt-4 text-base font-medium">
-                    {t("cohost_inv_accepted_title", "Invitation accepted")}
+                    {result.outcome === "accepted" ? t("cohost_inv_accepted_title", "Invitation accepted") : "Invitation declined"}
                   </h3>
                   <p className="mt-1 text-sm leading-6 text-emerald-900">{result.message}</p>
-                  <Link href="/dashboard" className="mt-5 inline-flex rounded-full bg-[#1F1F1F] px-5 py-3 text-sm font-medium text-white transition-colors hover:bg-[#3f3f3f] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-900">
-                    {t("cohost_inv_go_dashboard", "Go to dashboard")}
-                  </Link>
+                  {result.outcome === "accepted" && (
+                    <Link
+                      href="/host/listings"
+                      className="mt-5 inline-flex rounded-full bg-[#1F1F1F] px-5 py-3 text-sm font-medium text-white transition-colors hover:bg-[#3f3f3f] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-900"
+                    >
+                      {t("cohost_inv_go_listings", "Go to listings")}
+                    </Link>
+                  )}
                 </div>
               ) : (
                 <>
@@ -139,7 +183,19 @@ export function CoHostInvitationAcceptance({ token }: { token: string }) {
                           {t("cohost_inv_step_1_title", "Sign in to your Homyz account")}
                         </p>
                         <p className="mt-0.5 text-xs leading-5 text-[#717171]">
-                          {t("cohost_inv_step_1_desc", "Use the same email address or phone number that received the invite.")}
+                          {invitedContact ? (
+                            <>
+                              {t("cohost_inv_step_1_locked_prefix", "Sign in or create your account using")}{" "}
+                              <span className="font-medium text-[#1F1F1F]">
+                                {invitedContact.channel === "email"
+                                  ? invitedContact.email
+                                  : invitedContact.phone}
+                              </span>
+                              .
+                            </>
+                          ) : (
+                            t("cohost_inv_step_1_desc", "Use the same email address or phone number that received the invite.")
+                          )}
                         </p>
                       </div>
                     </li>
@@ -185,14 +241,24 @@ export function CoHostInvitationAcceptance({ token }: { token: string }) {
                     {status === "loading" ? (
                       <div className="h-12 w-44 animate-pulse rounded-full bg-zinc-200" aria-label={t("cohost_inv_checking_signin_aria", "Checking sign-in status")} />
                     ) : isSignedIn ? (
-                      <button
-                        type="button"
-                        onClick={accept}
-                        disabled={pending}
-                        className="inline-flex min-h-12 items-center justify-center rounded-full bg-[#FCDF9C] px-6 text-sm font-medium text-[#1F1F1F] transition-colors hover:bg-[#F7D37D] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-900 disabled:cursor-wait disabled:opacity-60 cursor-pointer"
-                      >
-                        {pending ? t("cohost_inv_btn_accepting", "Accepting invitation…") : t("cohost_inv_btn_accept", "Accept invitation")}
-                      </button>
+                      <div className="flex flex-wrap gap-3">
+                        <button
+                          type="button"
+                          onClick={accept}
+                          disabled={pending}
+                          className="inline-flex min-h-12 items-center justify-center rounded-full bg-[#FCDF9C] px-6 text-sm font-medium text-[#1F1F1F] transition-colors hover:bg-[#F7D37D] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-900 disabled:cursor-wait disabled:opacity-60 cursor-pointer"
+                        >
+                          {pending ? t("cohost_inv_btn_accepting", "Accepting invitation…") : t("cohost_inv_btn_accept", "Accept invitation")}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={decline}
+                          disabled={pending}
+                          className="inline-flex min-h-12 items-center justify-center rounded-full border border-zinc-300 bg-white px-5 text-sm font-medium text-[#1F1F1F] transition-colors hover:bg-zinc-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-900 disabled:cursor-wait disabled:opacity-60 cursor-pointer"
+                        >
+                          Decline
+                        </button>
+                      </div>
                     ) : (
                       <div className="flex flex-wrap items-center gap-3">
                         <Link href={signInHref} className="inline-flex min-h-12 items-center justify-center rounded-full bg-[#FCDF9C] px-6 text-sm font-medium text-[#1F1F1F] transition-colors hover:bg-[#F7D37D] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-900">

@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { getSessionUser } from "@/lib/auth/session";
 import { RegisterFormClient } from "./register-form-client";
 import { getSafeCallbackUrl } from "@/lib/auth/redirect";
+import { listingCoHostService } from "@/services/listing-cohost.service";
 
 export default async function RegisterPage({
   searchParams,
@@ -43,7 +44,15 @@ export default async function RegisterPage({
     demoSocialEnabled,
   };
 
-  const initialInputMethod = method === "email" ? "email" : method === "phone" ? "phone" : undefined;
+  const lockedInvitationContact =
+    await listingCoHostService.resolveCoHostInvitationFromCallbackUrl(safeCallbackUrl);
+  const initialInputMethod = lockedInvitationContact
+    ? lockedInvitationContact.channel
+    : method === "email"
+      ? "email"
+      : method === "phone"
+        ? "phone"
+        : undefined;
 
   return (
     <RegisterFormClient
@@ -51,6 +60,7 @@ export default async function RegisterPage({
       initialInputMethod={initialInputMethod}
       callbackUrl={safeCallbackUrl}
       providers={providers}
+      lockedInvitationContact={lockedInvitationContact}
     />
   );
 }

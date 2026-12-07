@@ -1,3 +1,4 @@
+import { listingCoHostService } from "@/services/listing-cohost.service";
 import { CoHostInvitationAcceptance } from "./co-host-invitation-acceptance";
 
 export const metadata = {
@@ -11,5 +12,9 @@ export default async function CoHostInvitationAcceptancePage({
   searchParams: Promise<{ token?: string }>;
 }) {
   const { token } = await searchParams;
-  return <CoHostInvitationAcceptance token={token ?? ""} />;
+  const cleanToken = token?.trim() ?? "";
+  const invitedContact = cleanToken
+    ? await listingCoHostService.getInvitationAuthContext(cleanToken)
+    : null;
+  return <CoHostInvitationAcceptance token={cleanToken} invitedContact={invitedContact} />;
 }

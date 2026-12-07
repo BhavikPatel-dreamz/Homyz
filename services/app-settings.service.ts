@@ -22,8 +22,21 @@ export interface ReferralProgramConfig {
   qualifyingCondition: "FIRST_COMPLETED_STAY";
 }
 
+/**
+ * Host referral rewards need an explicit business approval. Unlike guest
+ * loyalty points, there is intentionally no fallback amount or live payout.
+ */
+export interface HostReferralProgramConfig {
+  enabled: boolean;
+  rewardAmountCents: number;
+  currency: string;
+  attributionDeadlineDays: number;
+  qualifyingCondition: "FIRST_COMPLETED_GUEST_STAY";
+}
+
 const HOMEPAGE_POPULAR_HOMES_CONFIG_KEY = "HOMEPAGE_POPULAR_HOMES_CONFIG";
 const REFERRAL_PROGRAM_CONFIG_KEY = "REFERRAL_PROGRAM_CONFIG";
+const HOST_REFERRAL_PROGRAM_CONFIG_KEY = "HOST_REFERRAL_PROGRAM_CONFIG";
 const DEFAULT_HOMEPAGE_POPULAR_HOMES_CONFIG: HomepagePopularHomesConfig = {
   mode: "STATIC",
   city: "Riyadh",
@@ -76,6 +89,36 @@ export async function getReferralProgramConfig(): Promise<ReferralProgramConfig 
     };
   } catch (error) {
     console.error("[AppSettings] Error fetching referral program configuration:", error);
+    return null;
+  }
+}
+
+export async function getHostReferralProgramConfig(): Promise<HostReferralProgramConfig | null> {
+  try {
+    const setting = await prisma.appSettings.findUnique({
+      where: { key: HOST_REFERRAL_PROGRAM_CONFIG_KEY },
+    });
+    if (!setting?.value) return null;
+    const parsed = JSON.parse(setting.value) as Partial<HostReferralProgramConfig>;
+    const amount = Number(parsed.rewardAmountCents);
+    const deadlineDays = Number(parsed.attributionDeadlineDays);
+    const currency = typeof parsed.currency === "string" ? parsed.currency.trim().toUpperCase() : "";
+    if (
+      parsed.enabled !== true ||
+      parsed.qualifyingCondition !== "FIRST_COMPLETED_GUEST_STAY" ||
+      !Number.isInteger(amount) || amount <= 0 ||
+      !Number.isInteger(deadlineDays) || deadlineDays < 1 || deadlineDays > 365 ||
+      !/^[A-Z]{3}$/.test(currency)
+    ) return null;
+    return {
+      enabled: true,
+      rewardAmountCents: amount,
+      currency,
+      attributionDeadlineDays: deadlineDays,
+      qualifyingCondition: "FIRST_COMPLETED_GUEST_STAY",
+    };
+  } catch (error) {
+    console.error("[AppSettings] Error fetching host referral program configuration:", error);
     return null;
   }
 }
@@ -322,4 +365,5 @@ export const appSettingsService = {
   getHomepagePopularHomesConfig,
   updateHomepagePopularHomesConfig,
   getReferralProgramConfig,
+  getHostReferralProgramConfig,
 };

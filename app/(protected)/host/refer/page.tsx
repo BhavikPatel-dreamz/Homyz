@@ -1,12 +1,13 @@
 import { ReferClient } from "./refer-client";
+import { Role } from "@/generated/prisma/enums";
+import { requirePageRole } from "@/lib/permissions/page-guards";
 
 export const metadata = {
   title: "Refer a Host - Homyz",
-  description: "Refer friends to host on Homyz and earn rewards.",
+  description: "Share a dedicated host referral link and follow host reward eligibility.",
 };
 
-export default function ReferAHostPage() {
+export default async function ReferAHostPage() {
+  await requirePageRole([Role.HOST, Role.ADMIN], "/host/refer");
   return <ReferClient />;
 }
-
-

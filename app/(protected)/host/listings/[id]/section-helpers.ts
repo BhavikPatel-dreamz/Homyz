@@ -394,6 +394,7 @@ export interface HostListingData {
     email: string | null;
     phone: string | null;
     status: "PENDING" | "ACCEPTED" | "DECLINED" | "EXPIRED" | "REVOKED";
+    permissionLevel: "FULL_ACCESS" | "CALENDAR_AND_MESSAGING" | "CALENDAR_ONLY";
     invitedAt: Date | string;
     expiresAt: Date | string | null;
     acceptedAt: Date | string | null;
@@ -611,6 +612,7 @@ export function serializeListingForEditor(
           email: coHost.email,
           phone: coHost.phone,
           status: coHost.status,
+          permissionLevel: coHost.permissionLevel ?? "CALENDAR_ONLY",
           invitedAt:
             typeof coHost.invitedAt === "string"
               ? coHost.invitedAt

@@ -22,6 +22,12 @@ export const registerSchema = z.object({
     .toUpperCase()
     .regex(/^HMY-[A-Z0-9]{10}$/, { message: "This referral link is invalid." })
     .optional(),
+  hostReferralCode: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .regex(/^HST-[A-Z0-9]{10}$/, { message: "This host referral link is invalid." })
+    .optional(),
 });
 export type RegisterInput = z.infer<typeof registerSchema>;
 
@@ -83,6 +89,12 @@ export const unifiedVerifyOtpSchema = z.object({
     .trim()
     .toUpperCase()
     .regex(/^HMY-[A-Z0-9]{10}$/, { message: "This referral link is invalid." })
+    .optional(),
+  hostReferralCode: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .regex(/^HST-[A-Z0-9]{10}$/, { message: "This host referral link is invalid." })
     .optional(),
 });
 export type UnifiedVerifyOtpInput = z.infer<typeof unifiedVerifyOtpSchema>;

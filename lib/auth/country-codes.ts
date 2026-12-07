@@ -1,6 +1,7 @@
 /**
  * Centralized Country Code Dataset and Utilities for Homyz
  */
+import { parsePhoneNumberFromString } from "libphonenumber-js";
 import { normalizePhone, isValidE164Phone } from "./normalization";
 
 export interface Country {
@@ -73,6 +74,24 @@ export function searchCountries(query: string): Country[] {
       c.code.includes(q) ||
       c.iso2.toLowerCase().includes(q)
   );
+}
+
+export function splitPhoneForInputs(e164: string): { code: string; local: string } {
+  if (!e164) return { code: "+39", local: "" };
+  const clean = normalizePhone(e164);
+  const parsed = parsePhoneNumberFromString(clean);
+  if (parsed?.countryCallingCode && parsed.nationalNumber) {
+    return {
+      code: `+${parsed.countryCallingCode}`,
+      local: String(parsed.nationalNumber),
+    };
+  }
+  const sorted = [...COUNTRY_CODES].sort((a, b) => b.code.length - a.code.length);
+  const matched = sorted.find((c) => clean.startsWith(c.code));
+  if (matched) {
+    return { code: matched.code, local: clean.slice(matched.code.length) };
+  }
+  return { code: "+39", local: clean.replace(/^\+/, "") };
 }
 
 export { normalizePhone as normalizePhoneNumber, isValidE164Phone as validatePhoneNumber };

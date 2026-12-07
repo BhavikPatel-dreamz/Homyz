@@ -1,8 +1,12 @@
+import { appendFile } from "node:fs/promises";
+import nodemailer, { type Transporter } from "nodemailer";
 import { Resend } from "resend";
 
-// Email provider abstraction powered by Resend.
-// When RESEND_API_KEY is configured in .env, emails are dispatched via the official Resend SDK.
-// During development without a key, emails and security codes are printed to the console for testing.
+// Email provider abstraction supporting SMTP (nodemailer) and Resend.
+// When SMTP (SMTP_HOST / SMTP_URL / EMAIL_SERVER_HOST) or RESEND_API_KEY is
+// configured in .env, all application emails (co-host invitations, auth OTPs,
+// compliance updates, and notification outbox messages) are sent live.
+// During development without a provider, emails are logged to the console.
 
 interface EmailMessage {
   to: string;
@@ -20,8 +24,73 @@ interface DeliveryOptions {
   requireDelivery?: boolean;
 }
 
+type SmtpConfig =
+  | {
+      kind: "url";
+      url: string;
+      user?: string;
+    }
+  | {
+      kind: "host";
+      host: string;
+      port: number;
+      secure: boolean;
+      user?: string;
+      pass?: string;
+      rejectUnauthorized: boolean;
+    };
+
+function resolveSmtpConfig(): SmtpConfig | null {
+  const url = (process.env.SMTP_URL || process.env.EMAIL_SERVER || "").trim();
+  if (url) {
+    return {
+      kind: "url",
+      url,
+      user: (process.env.SMTP_USER || process.env.EMAIL_SERVER_USER || "").trim() || undefined,
+    };
+  }
+
+  const host = (process.env.SMTP_HOST || process.env.EMAIL_SERVER_HOST || "").trim();
+  if (!host) return null;
+
+  const rawPort = (process.env.SMTP_PORT || process.env.EMAIL_SERVER_PORT || "").trim();
+  const parsedPort = rawPort ? Number.parseInt(rawPort, 10) : 587;
+  const port = Number.isFinite(parsedPort) && parsedPort > 0 ? parsedPort : 587;
+
+  const rawSecure = (process.env.SMTP_SECURE || process.env.EMAIL_SERVER_SECURE || "").trim().toLowerCase();
+  const secure = rawSecure ? rawSecure === "true" || rawSecure === "1" : port === 465;
+
+  const user = (process.env.SMTP_USER || process.env.EMAIL_SERVER_USER || "").trim() || undefined;
+  const pass = (process.env.SMTP_PASS || process.env.EMAIL_SERVER_PASSWORD || "").trim() || undefined;
+  const rawRejectUnauthorized = (process.env.SMTP_TLS_REJECT_UNAUTHORIZED || "").trim().toLowerCase();
+  const rejectUnauthorized = rawRejectUnauthorized === "false" || rawRejectUnauthorized === "0" ? false : true;
+
+  return {
+    kind: "host",
+    host,
+    port,
+    secure,
+    user,
+    pass,
+    rejectUnauthorized,
+  };
+}
+
+function resolvePreferredProvider(): "smtp" | "resend" | null {
+  const explicit = (process.env.EMAIL_PROVIDER || "").trim().toLowerCase();
+  const hasSmtp = Boolean(resolveSmtpConfig());
+  const hasResend = Boolean(process.env.RESEND_API_KEY?.trim());
+
+  if (explicit === "smtp") return hasSmtp ? "smtp" : null;
+  if (explicit === "resend") return hasResend ? "resend" : null;
+
+  if (hasSmtp) return "smtp";
+  if (hasResend) return "resend";
+  return null;
+}
+
 export function isEmailDeliveryConfigured(): boolean {
-  return Boolean(process.env.RESEND_API_KEY?.trim());
+  return resolvePreferredProvider() !== null;
 }
 
 function appUrl(): string {
@@ -38,24 +107,65 @@ function escapeHtml(value: string): string {
   })[character]!);
 }
 
+let cachedResendApiKey: string | null = null;
 let resendClient: Resend | null = null;
 
 function getResendClient(): Resend | null {
   const apiKey = process.env.RESEND_API_KEY?.trim();
   if (!apiKey) return null;
-  if (!resendClient) {
+  if (!resendClient || cachedResendApiKey !== apiKey) {
     resendClient = new Resend(apiKey);
+    cachedResendApiKey = apiKey;
   }
   return resendClient;
 }
 
-function formatFromAddress(raw?: string): string {
-  if (!raw) return "Homyz <onboarding@resend.dev>";
+let cachedSmtpSignature: string | null = null;
+let smtpTransporter: Transporter | null = null;
+
+function getSmtpTransporter(): { transporter: Transporter; config: SmtpConfig } | null {
+  const config = resolveSmtpConfig();
+  if (!config) return null;
+
+  const signature =
+    config.kind === "url"
+      ? `url:${config.url}`
+      : `host:${config.host}:${config.port}:${config.secure}:${config.user || ""}:${config.pass || ""}:${config.rejectUnauthorized}`;
+
+  if (!smtpTransporter || cachedSmtpSignature !== signature) {
+    smtpTransporter =
+      config.kind === "url"
+        ? nodemailer.createTransport(config.url, {
+            connectionTimeout: 10_000,
+            greetingTimeout: 10_000,
+            socketTimeout: 15_000,
+          })
+        : nodemailer.createTransport({
+            host: config.host,
+            port: config.port,
+            secure: config.secure,
+            ...(config.user ? { auth: { user: config.user, pass: config.pass ?? "" } } : {}),
+            tls: { rejectUnauthorized: config.rejectUnauthorized },
+            connectionTimeout: 10_000,
+            greetingTimeout: 10_000,
+            socketTimeout: 15_000,
+          });
+    cachedSmtpSignature = signature;
+  }
+
+  return { transporter: smtpTransporter, config };
+}
+
+function formatFromAddress(raw?: string, fallbackEmail: string = "onboarding@resend.dev"): string {
+  if (!raw) return `Homyz <${fallbackEmail}>`;
   const trimmed = raw.trim();
 
   // 1. If already contains @
   if (trimmed.includes("@")) {
-    if (trimmed.includes("@homyz.local") || trimmed.includes(".local")) {
+    if (
+      fallbackEmail === "onboarding@resend.dev" &&
+      (trimmed.includes("@homyz.local") || trimmed.includes(".local"))
+    ) {
       return "Homyz <onboarding@resend.dev>";
     }
     if (trimmed.includes("<") && trimmed.includes(">")) return trimmed;
@@ -75,70 +185,166 @@ function formatFromAddress(raw?: string): string {
     return `Homyz <no-reply@${trimmed}>`;
   }
 
-  return "Homyz <onboarding@resend.dev>";
+  return `Homyz <${fallbackEmail}>`;
+}
+
+function formatSmtpFromAddress(config: SmtpConfig): string {
+  const explicitFrom = (process.env.SMTP_FROM || process.env.EMAIL_FROM || "").trim();
+  const fallbackUser = config.user && config.user.includes("@") ? config.user : "no-reply@homyz.local";
+  return formatFromAddress(explicitFrom || fallbackUser, fallbackUser);
+}
+
+async function sendViaSmtp(msg: EmailMessage): Promise<{ providerMessageId: string | null }> {
+  const ctx = getSmtpTransporter();
+  if (!ctx) throw new Error("EMAIL_PROVIDER_NOT_CONFIGURED");
+
+  const from = formatSmtpFromAddress(ctx.config);
+  const replyTo = process.env.EMAIL_REPLY_TO?.trim() || undefined;
+
+  const info = await ctx.transporter.sendMail({
+    from,
+    to: msg.to,
+    subject: msg.subject,
+    text: msg.text,
+    ...(msg.html ? { html: msg.html } : {}),
+    ...(replyTo ? { replyTo } : {}),
+  });
+
+  if ((!info.accepted || info.accepted.length === 0) && info.rejected?.length > 0) {
+    throw new Error(`SMTP delivery rejected: ${info.rejected.join(", ")}`);
+  }
+
+  if (process.env.NODE_ENV !== "production") {
+    console.log(`[email:smtp] Live email dispatched: id=${info.messageId} to=${msg.to}`);
+  }
+  return { providerMessageId: info.messageId ?? null };
+}
+
+async function sendViaResend(msg: EmailMessage): Promise<{ providerMessageId: string | null }> {
+  const resend = getResendClient();
+  if (!resend) throw new Error("EMAIL_PROVIDER_NOT_CONFIGURED");
+
+  const from = formatFromAddress(process.env.EMAIL_FROM, "onboarding@resend.dev");
+  const replyTo = process.env.EMAIL_REPLY_TO?.trim() || undefined;
+
+  const { data, error } = await resend.emails.send({
+    from,
+    to: msg.to,
+    subject: msg.subject,
+    text: msg.text,
+    ...(msg.html ? { html: msg.html } : {}),
+    ...(replyTo ? { replyTo } : {}),
+  });
+
+  if (error) {
+    console.warn(`[email:resend] delivery rejected: ${error.message}`);
+    throw new Error(`Resend delivery failed: ${error.message}`);
+  }
+
+  if (process.env.NODE_ENV !== "production") {
+    console.log(`[email:resend] Live email dispatched: id=${data?.id} to=${msg.to}`);
+  }
+  return { providerMessageId: data?.id ?? null };
 }
 
 async function deliver(msg: EmailMessage, options: DeliveryOptions = {}): Promise<void> {
-  const apiKey = process.env.RESEND_API_KEY?.trim();
-  const from = formatFromAddress(process.env.EMAIL_FROM);
-
-  // 1. Deliver via Resend SDK if API key is provided
-  if (apiKey) {
-    const resend = getResendClient();
-    if (!resend) throw new Error("Failed to initialize Resend client.");
-
-    const { data, error } = await resend.emails.send({
-      from,
-      to: msg.to,
-      subject: msg.subject,
-      text: msg.text,
-      ...(msg.html ? { html: msg.html } : {}),
-    });
-
-    if (error) {
-      console.warn(`[email:resend] delivery rejected: ${error.message}`);
-      throw new Error(`Resend delivery failed: ${error.message}`);
-    }
-
-    if (process.env.NODE_ENV !== "production") {
-      console.log(`[email:resend] Live email dispatched: id=${data?.id} to=${msg.to}`);
-    }
+  const testOutbox = process.env.HOMYZ_TEST_EMAIL_OUTBOX_FILE?.trim();
+  // The database-backed acceptance suite supplies this explicit test-only
+  // outbox. Capturing before provider selection prevents any network delivery
+  // while still exercising the invitation service and its generated URL.
+  if (testOutbox) {
+    await appendFile(testOutbox, `${JSON.stringify(msg)}\n`, "utf8");
     return;
   }
 
-  // 2. Development console fallback when key is not yet set in .env
+  const provider = resolvePreferredProvider();
+
+  if (provider === "smtp") {
+    try {
+      await sendViaSmtp(msg);
+      return;
+    } catch (error) {
+      console.warn(
+        `[email:smtp] delivery failed: ${error instanceof Error ? error.message : String(error)}`,
+      );
+      throw error;
+    }
+  }
+
+  if (provider === "resend") {
+    await sendViaResend(msg);
+    return;
+  }
+
+  // Development console fallback when neither SMTP nor Resend is configured
+  const from = formatFromAddress(process.env.SMTP_FROM || process.env.EMAIL_FROM);
   if (process.env.NODE_ENV !== "production") {
     console.log(
-      `\n[email:dev (Resend not set)] to=${msg.to}\n  from=${from}\n  subject: ${msg.subject}\n  ${msg.text}\n`,
+      `\n[email:dev (no SMTP or Resend configured)] to=${msg.to}\n  from=${from}\n  subject: ${msg.subject}\n  ${msg.text}\n`,
     );
     if (options.requireDelivery) {
-      throw new Error("Resend is not configured, so the invitation email was only logged locally.");
+      throw new Error(
+        "Email delivery is not configured (set SMTP_HOST/SMTP_USER/SMTP_PASS or RESEND_API_KEY), so the invitation email was only logged locally.",
+      );
     }
     return;
   }
 
   console.warn(
-    "[email] RESEND_API_KEY not configured in production; email not sent",
+    "[email] Neither SMTP nor RESEND_API_KEY configured in production; email not sent",
   );
+  if (options.requireDelivery) {
+    throw new Error("EMAIL_PROVIDER_NOT_CONFIGURED");
+  }
 }
 
 /**
- * Operational notifications are sent only when the real provider is configured.
+ * Operational notifications are sent only when a real provider (SMTP or Resend) is configured.
  * Console development fallback is intentionally not used: an outbox consumer
  * must never record a pretend email delivery.
  */
-export async function sendOperationalNotificationEmail(message: EmailMessage): Promise<{ providerMessageId: string | null }> {
-  const resend = getResendClient();
-  if (!resend) throw new Error("EMAIL_PROVIDER_NOT_CONFIGURED");
-  const { data, error } = await resend.emails.send({
-    from: formatFromAddress(process.env.EMAIL_FROM),
-    to: message.to,
-    subject: message.subject,
-    text: message.text,
-    ...(message.html ? { html: message.html } : {}),
-  });
-  if (error) throw new Error(`EMAIL_PROVIDER_REJECTED:${error.message}`);
-  return { providerMessageId: data?.id ?? null };
+export async function sendOperationalNotificationEmail(
+  message: EmailMessage,
+): Promise<{ providerMessageId: string | null }> {
+  const provider = resolvePreferredProvider();
+  if (!provider) throw new Error("EMAIL_PROVIDER_NOT_CONFIGURED");
+
+  if (provider === "smtp") {
+    try {
+      return await sendViaSmtp(message);
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : String(error);
+      if (msg.startsWith("SMTP delivery rejected:")) {
+        throw new Error(`EMAIL_PROVIDER_REJECTED:${msg}`);
+      }
+      throw error;
+    }
+  }
+
+  try {
+    return await sendViaResend(message);
+  } catch (error) {
+    const msg = error instanceof Error ? error.message : String(error);
+    if (msg.startsWith("Resend delivery failed:")) {
+      throw new Error(`EMAIL_PROVIDER_REJECTED:${msg.replace(/^Resend delivery failed:\s*/, "")}`);
+    }
+    throw error;
+  }
+}
+
+function wrapBasicEmailHtml(title: string, bodyHtml: string, footerNote: string): string {
+  return `<!DOCTYPE html>
+<html>
+  <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head>
+  <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #f9f9f8; margin: 0; padding: 24px; color: #18181b;">
+    <div style="max-width: 520px; margin: 0 auto; background: #ffffff; border: 1px solid #e4e4e7; border-radius: 16px; padding: 32px;">
+      <div style="font-size: 20px; font-weight: 500; margin-bottom: 18px; color: #18181b;">homyz</div>
+      <h2 style="font-size: 20px; font-weight: 500; margin: 0 0 12px 0; color: #18181b;">${escapeHtml(title)}</h2>
+      <div style="font-size: 14px; line-height: 1.6; color: #3f3f46;">${bodyHtml}</div>
+      <div style="margin-top: 24px; font-size: 11px; color: #a1a1aa; border-top: 1px solid #f4f4f5; padding-top: 16px;">${escapeHtml(footerNote)}</div>
+    </div>
+  </body>
+</html>`;
 }
 
 export async function sendVerificationEmail(
@@ -150,6 +356,11 @@ export async function sendVerificationEmail(
     to,
     subject: "Verify your email",
     text: `Confirm your email address to finish setting up your Homyz account:\n${url}`,
+    html: wrapBasicEmailHtml(
+      "Verify your email address",
+      `<p style="margin:0 0 16px;">Confirm your email address to finish setting up your Homyz account.</p><p style="margin:0 0 18px;"><a href="${escapeHtml(url)}" style="display:inline-block;background:#1f1f1f;color:#ffffff;font-weight:500;font-size:14px;text-decoration:none;padding:12px 24px;border-radius:9999px;">Verify email</a></p><p style="margin:0;font-size:12px;color:#71717a;word-break:break-all;">Or open this link: ${escapeHtml(url)}</p>`,
+      "© 2026 Homyz, Inc. • Account Security",
+    ),
   });
 }
 
@@ -162,6 +373,11 @@ export async function sendPasswordResetEmail(
     to,
     subject: "Reset your password",
     text: `Reset your Homyz password using this link (expires in 1 hour):\n${url}`,
+    html: wrapBasicEmailHtml(
+      "Reset your password",
+      `<p style="margin:0 0 16px;">Use the button below to reset your Homyz password. This link expires in 1 hour.</p><p style="margin:0 0 18px;"><a href="${escapeHtml(url)}" style="display:inline-block;background:#1f1f1f;color:#ffffff;font-weight:500;font-size:14px;text-decoration:none;padding:12px 24px;border-radius:9999px;">Reset password</a></p><p style="margin:0;font-size:12px;color:#71717a;word-break:break-all;">Or open this link: ${escapeHtml(url)}</p>`,
+      "© 2026 Homyz, Inc. • Account Security",
+    ),
   });
 }
 
@@ -180,7 +396,11 @@ export async function sendListingCoHostInvitationEmail(params: {
       to: params.to,
       subject: `You're invited to co-host “${params.listingTitle}” on Homyz`,
       text: `${host} invited you to co-host “${params.listingTitle}” on Homyz. Sign in or create an account, then accept the invitation:\n${params.invitationUrl}\n\nThis invitation expires in 7 days.`,
-      html: `<p>${hostHtml} invited you to co-host <strong>${listingTitleHtml}</strong> on Homyz.</p><p><a href="${invitationUrlHtml}">Accept co-host invitation</a></p><p>This invitation expires in 7 days.</p>`,
+      html: wrapBasicEmailHtml(
+        "You're invited to co-host on Homyz",
+        `<p style="margin:0 0 14px;">${hostHtml} invited you to help co-host <span style="font-weight:500;color:#18181b;">${listingTitleHtml}</span> on Homyz.</p><p style="margin:0 0 20px;"><a href="${invitationUrlHtml}" style="display:inline-block;background:#1f1f1f;color:#ffffff;font-weight:500;font-size:14px;text-decoration:none;padding:12px 24px;border-radius:9999px;">Accept co-host invitation</a></p><p style="margin:0 0 10px;font-size:12px;color:#71717a;">This invitation expires in 7 days.</p><p style="margin:0;font-size:12px;color:#71717a;word-break:break-all;">If the button doesn't work, open: ${invitationUrlHtml}</p>`,
+        "© 2026 Homyz, Inc. • Co-Hosting Invitations",
+      ),
     },
     { requireDelivery: true },
   );
@@ -191,6 +411,11 @@ export async function sendOtpEmail(to: string, code: string): Promise<void> {
     to,
     subject: "Your Homyz verification code",
     text: `Your verification code is ${code}. It expires shortly. Do not share it with anyone.`,
+    html: wrapBasicEmailHtml(
+      "Your verification code",
+      `<p style="margin:0 0 16px;">Enter the following verification code to continue on Homyz:</p><div style="background:#fafaf9;border:1px dashed #d4d4d8;border-radius:12px;padding:18px;text-align:center;margin:0 0 16px;font-family:'Courier New',Courier,monospace;font-size:30px;font-weight:500;letter-spacing:6px;color:#18181b;">${escapeHtml(code)}</div><p style="margin:0;font-size:12px;color:#71717a;">Do not share this code with anyone.</p>`,
+      "© 2026 Homyz, Inc. • Verification",
+    ),
   });
 }
 

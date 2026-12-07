@@ -11,6 +11,8 @@ interface LeafletMapInstance {
   remove: () => void;
   setView: (center: [number, number], zoom: number) => void;
   flyTo?: (center: [number, number], zoom: number, options?: { animate?: boolean; duration?: number }) => void;
+  invalidateSize?: (animate?: boolean) => void;
+  getSize?: () => { x: number; y: number };
   getZoom: () => number;
   zoomIn: () => void;
   zoomOut: () => void;
@@ -177,7 +179,12 @@ export function RealMap({
       // completes. This also persists the selected point if that request is
       // slow or unavailable.
       markerRef.current?.setLatLng([newLat, newLng]);
-      mapInstanceRef.current?.setView([newLat, newLng], mapInstanceRef.current.getZoom());
+      if (mapInstanceRef.current) {
+        const currentZoom = mapInstanceRef.current.getZoom();
+        const safeZoom =
+          typeof currentZoom === "number" && Number.isFinite(currentZoom) ? currentZoom : 14;
+        mapInstanceRef.current.setView([newLat, newLng], safeZoom);
+      }
       isInternalUpdateRef.current = true;
       onLocationChange?.(newLat, newLng);
 
@@ -376,6 +383,18 @@ export function RealMap({
 
       circleRef.current = circle;
       mapInstanceRef.current = map;
+
+      // Ensure Leaflet computes a non-zero pane size when mounted inside tabs or collapsed drawers
+      if (typeof ResizeObserver !== "undefined" && mapContainerRef.current) {
+        const resizeObserver = new ResizeObserver((entries) => {
+          const rect = entries[0]?.contentRect;
+          if (rect && rect.width > 0 && rect.height > 0 && mapInstanceRef.current) {
+            mapInstanceRef.current.invalidateSize?.(false);
+          }
+        });
+        resizeObserver.observe(mapContainerRef.current);
+        (map as LeafletMapInstance & { __resizeObserver?: ResizeObserver }).__resizeObserver = resizeObserver;
+      }
     }).catch(() => {
       if (isMounted) setMapLoadError(true);
     });
@@ -383,6 +402,10 @@ export function RealMap({
     return () => {
       isMounted = false;
       if (mapInstanceRef.current) {
+        const maybeObserver = (
+          mapInstanceRef.current as LeafletMapInstance & { __resizeObserver?: ResizeObserver }
+        ).__resizeObserver;
+        maybeObserver?.disconnect();
         mapInstanceRef.current.remove();
         mapInstanceRef.current = null;
       }
@@ -396,10 +419,39 @@ export function RealMap({
       return;
     }
 
-    const targetZoom = mapInstanceRef.current.getZoom() || (showExactLocation ? 14 : 13);
-    if (typeof mapInstanceRef.current.flyTo === "function") {
-      mapInstanceRef.current.flyTo([coords.lat, coords.lng], targetZoom, { duration: 0.8 });
-    } else {
+    const container = mapContainerRef.current;
+    const rawZoom = mapInstanceRef.current.getZoom();
+    const targetZoom =
+      typeof rawZoom === "number" && Number.isFinite(rawZoom)
+        ? rawZoom
+        : showExactLocation
+          ? 14
+          : 13;
+    const mapSize =
+      typeof mapInstanceRef.current.getSize === "function"
+        ? mapInstanceRef.current.getSize()
+        : null;
+    const hasRenderableViewport = Boolean(
+      container &&
+        container.isConnected &&
+        container.offsetWidth > 0 &&
+        container.offsetHeight > 0 &&
+        (!mapSize ||
+          (Number.isFinite(mapSize.x) &&
+            Number.isFinite(mapSize.y) &&
+            mapSize.x > 0 &&
+            mapSize.y > 0)),
+    );
+
+    // Leaflet's flyTo divides by container size and throws `Invalid LatLng object: (NaN, NaN)`
+    // when the container has 0x0 dimensions (e.g., hidden tab/drawer). Fall back to setView.
+    try {
+      if (hasRenderableViewport && typeof mapInstanceRef.current.flyTo === "function") {
+        mapInstanceRef.current.flyTo([coords.lat, coords.lng], targetZoom, { duration: 0.8 });
+      } else {
+        mapInstanceRef.current.setView([coords.lat, coords.lng], targetZoom);
+      }
+    } catch {
       mapInstanceRef.current.setView([coords.lat, coords.lng], targetZoom);
     }
     if (markerRef.current) {

@@ -4,7 +4,7 @@ import { AppError } from "@/lib/api/errors";
 import { auditService } from "./audit.service";
 import { notificationService } from "./notification.service";
 import type { AuthUser } from "@/lib/auth/types";
-import { NotificationType, Role } from "@/generated/prisma/enums";
+import { HostingType, ListingStatus, NotificationType, Role } from "@/generated/prisma/enums";
 import { sendHostApplicationSubmittedEmail } from "@/lib/services/email";
 import {
   deleteManagedMediaUrl,
@@ -12,6 +12,11 @@ import {
   savePrivateMedia,
 } from "@/lib/storage/media";
 import { validateDocumentUpload } from "@/lib/media/document-validation";
+
+import {
+  normalizeIdentityVerificationStatus,
+  type IdentityVerificationStatus,
+} from "@/lib/identity/verification-lifecycle";
 
 export const REQUIRED_HOST_DOCUMENT_TYPES = [
   "GOVERNMENT_ID",
@@ -47,35 +52,245 @@ export interface SubmitHostApplicationInput {
   notes?: string;
 }
 
+export interface HostApplicationAccountContext {
+  name: string;
+  legalName: string;
+  email: string;
+  emailVerified: boolean;
+  phone: string;
+  phoneVerified: boolean;
+  identityStatus: IdentityVerificationStatus;
+  residentialAddress: {
+    street?: string;
+    apt?: string;
+    city?: string;
+    state?: string;
+    postalCode?: string;
+    country?: string;
+    formatted?: string;
+  } | null;
+  hasReferral: boolean;
+  isHostRole: boolean;
+}
+
+function parsePersonalInfoSnapshot(raw: unknown): {
+  legalName: string;
+  identityStatus: IdentityVerificationStatus;
+  residentialAddress: HostApplicationAccountContext["residentialAddress"];
+} {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+    return {
+      legalName: "",
+      identityStatus: normalizeIdentityVerificationStatus(undefined),
+      residentialAddress: null,
+    };
+  }
+  const info = raw as Record<string, unknown>;
+  const first = typeof info.legalFirstName === "string" ? info.legalFirstName.trim() : "";
+  const last = typeof info.legalLastName === "string" ? info.legalLastName.trim() : "";
+  const legalName = `${first} ${last}`.trim();
+  const rawAddr = info.residentialAddress;
+  const residentialAddress =
+    rawAddr && typeof rawAddr === "object" && !Array.isArray(rawAddr)
+      ? (rawAddr as HostApplicationAccountContext["residentialAddress"])
+      : null;
+
+  return {
+    legalName,
+    identityStatus: normalizeIdentityVerificationStatus(
+      typeof info.identityStatus === "string" ? info.identityStatus : undefined,
+    ),
+    residentialAddress,
+  };
+}
+
+interface SafeDocumentShape {
+  id: string;
+  documentType: string;
+  fileName: string;
+  fileUrl: string;
+  mimeType: string | null;
+  fileSize: number | null;
+  status: string;
+  uploadedAt: Date | string;
+  expiryDate?: Date | string | null;
+  rejectionReason: string | null;
+  resubmissionRequested: boolean;
+  resubmissionInstructions: string | null;
+  version: number;
+}
+
+interface SafeInfoRequestShape {
+  id: string;
+  informationRequired: string;
+  reason: string;
+  deadline: Date | string | null;
+  status: string;
+}
+
+interface ApplicationShape {
+  id: string;
+  applicationId: string;
+  applicantName: string;
+  applicantEmail: string;
+  applicantPhone: string | null;
+  registrationType: string;
+  businessName: string | null;
+  propertyCount: number;
+  location: string | null;
+  notes: string | null;
+  status: string;
+  onboardingStage: string;
+  complianceStatus?: string | null;
+  rejectionReason?: string | null;
+  approvedAt?: Date | string | null;
+  createdAt: Date | string;
+  updatedAt: Date | string;
+  documents?: SafeDocumentShape[];
+  infoRequests?: SafeInfoRequestShape[];
+}
+
+function toHostSafeApplication(req: ApplicationShape): ApplicationShape {
+  const safeDocuments: SafeDocumentShape[] = Array.isArray(req.documents)
+    ? req.documents.map((doc) => ({
+        id: doc.id,
+        documentType: doc.documentType,
+        fileName: doc.fileName,
+        fileUrl: doc.fileUrl,
+        mimeType: doc.mimeType,
+        fileSize: doc.fileSize,
+        status: doc.status,
+        uploadedAt: doc.uploadedAt,
+        expiryDate: doc.expiryDate ?? null,
+        rejectionReason: doc.rejectionReason ?? null,
+        resubmissionRequested: Boolean(doc.resubmissionRequested),
+        resubmissionInstructions: doc.resubmissionInstructions ?? null,
+        version: doc.version ?? 1,
+      }))
+    : [];
+
+  const safeInfoRequests: SafeInfoRequestShape[] = Array.isArray(req.infoRequests)
+    ? req.infoRequests.map((info) => ({
+        id: info.id,
+        informationRequired: info.informationRequired,
+        reason: info.reason,
+        deadline: info.deadline ?? null,
+        status: info.status,
+      }))
+    : [];
+
+  return {
+    id: req.id,
+    applicationId: req.applicationId,
+    applicantName: req.applicantName,
+    applicantEmail: req.applicantEmail,
+    applicantPhone: req.applicantPhone,
+    registrationType: req.registrationType,
+    businessName: req.businessName,
+    propertyCount: req.propertyCount,
+    location: req.location,
+    notes: req.notes,
+    status: req.status,
+    onboardingStage: req.onboardingStage,
+    complianceStatus: req.complianceStatus,
+    rejectionReason: req.rejectionReason ?? null,
+    approvedAt: req.approvedAt ?? null,
+    createdAt: req.createdAt,
+    updatedAt: req.updatedAt,
+    documents: safeDocuments,
+    infoRequests: safeInfoRequests,
+  };
+}
+
 export class HostApplicationService {
   /**
-   * Helper: Calculates completion sections out of 6 total standard sections
+   * Fetch authenticated account profile/verification status and referral presence
+   * without leaking internal admin fields or marking unverified contacts as verified.
    */
-  private calculateProgress(req: any) {
+  private async getAccountContext(user: AuthUser): Promise<HostApplicationAccountContext> {
+    const [dbUser, referral] = await Promise.all([
+      prisma.user.findUnique({
+        where: { id: user.id },
+        select: {
+          name: true,
+          email: true,
+          emailVerified: true,
+          phone: true,
+          phoneVerified: true,
+          role: true,
+          personalInfo: true,
+        },
+      }),
+      prisma.hostReferral.findUnique({
+        where: { referredUserId: user.id },
+        select: { id: true },
+      }),
+    ]);
+
+    const parsed = parsePersonalInfoSnapshot(dbUser?.personalInfo);
+    const email = dbUser?.email || user.email || "";
+    const phone = dbUser?.phone || (user as { phone?: string | null }).phone || "";
+    const name = dbUser?.name || user.name || "";
+
+    return {
+      name,
+      legalName: parsed.legalName || name,
+      email,
+      emailVerified: Boolean(dbUser?.emailVerified) && Boolean(email),
+      phone,
+      phoneVerified: Boolean(dbUser?.phoneVerified) && Boolean(phone),
+      identityStatus: parsed.identityStatus,
+      residentialAddress: parsed.residentialAddress,
+      hasReferral: Boolean(referral),
+      isHostRole:
+        (dbUser?.role ?? user.role) === Role.HOST ||
+        (dbUser?.role ?? user.role) === Role.ADMIN,
+    };
+  }
+
+  /**
+   * Helper: Calculates actual completed required sections out of 6 total sections.
+   */
+  private calculateProgress(req: ApplicationShape) {
     let completedSections = 0;
     const totalSections = 6;
 
-    if (req.applicantName && req.applicantName.trim().length > 0)
+    const hasValidName = Boolean(req.applicantName && req.applicantName.trim().length > 0);
+    const hasValidEmail = Boolean(req.applicantEmail && req.applicantEmail.trim().includes("@"));
+    const hasValidPhone = Boolean(req.applicantPhone && req.applicantPhone.trim().length >= 6);
+    if (hasValidName && hasValidEmail && hasValidPhone) {
       completedSections++;
-    if (
-      req.applicantEmail &&
-      req.applicantPhone &&
-      req.applicantPhone.trim().length > 0
-    )
-      completedSections++;
-    if (req.registrationType) completedSections++;
-    if (req.location && req.location.trim().length > 0 && req.propertyCount > 0)
-      completedSections++;
+    }
 
-    const docs: any[] = (req as any).documents || [];
-    const hasGovId = docs.some((d: any) => d.documentType === "GOVERNMENT_ID");
+    const regType = req.registrationType || "";
+    const needsBusinessName = regType === "BUSINESS" || regType === "PROPERTY_MANAGER";
+    const hasBusinessName = Boolean(req.businessName && req.businessName.trim().length > 0);
+    if (
+      ["INDIVIDUAL", "BUSINESS", "PROPERTY_MANAGER"].includes(regType) &&
+      (!needsBusinessName || hasBusinessName) &&
+      Boolean(req.location?.trim() || (req.documents || []).length > 0 || req.onboardingStage !== "DRAFT")
+    ) {
+      completedSections++;
+    }
+
+    if (req.location && req.location.trim().length > 0 && req.propertyCount > 0) {
+      completedSections++;
+    }
+
+    const docs = req.documents || [];
+    const hasGovId = docs.some((d) => d.documentType === "GOVERNMENT_ID" && d.status !== "REJECTED");
     const hasAddress = docs.some(
-      (d: any) => d.documentType === "PROOF_OF_ADDRESS",
+      (d) => d.documentType === "PROOF_OF_ADDRESS" && d.status !== "REJECTED",
     );
     if (hasGovId && hasAddress) completedSections++;
 
-    if (req.status !== "DRAFT" && req.onboardingStage !== "DRAFT")
+    if (req.notes && req.notes.trim().length > 0) {
+      completedSections++;
+    }
+
+    if (req.status !== "PENDING" || req.onboardingStage !== "DRAFT") {
       completedSections = 6;
+    }
 
     return {
       completedSections,
@@ -88,38 +303,112 @@ export class HostApplicationService {
    * Check existing account & get/create Host Application for authenticated user.
    */
   async getApplicationForUser(user: AuthUser) {
-    const userEmail = user.email || "";
+    const userEmail = (user.email || "").trim();
+    const accountContext = await this.getAccountContext(user);
 
-    // 1. Check if user is already an active APPROVED host
+    const activeDraftListingRecord = await prisma.listing.findFirst({
+      where: {
+        hostId: user.id,
+        hostingType: HostingType.HOME,
+        status: ListingStatus.DRAFT,
+        published: false,
+        deletedAt: null,
+      },
+      orderBy: { updatedAt: "desc" },
+      select: {
+        id: true,
+        hostingType: true,
+        propertyType: true,
+        listingType: true,
+        currentStep: true,
+        locationSearch: true,
+        shortAddress: true,
+        address: true,
+        apartment: true,
+        city: true,
+        district: true,
+        postalCode: true,
+        country: true,
+        latitude: true,
+        longitude: true,
+        showExactLocation: true,
+        updatedAt: true,
+      },
+    });
+
+    const activeDraftListing = activeDraftListingRecord
+      ? {
+          id: activeDraftListingRecord.id,
+          hostingType: activeDraftListingRecord.hostingType,
+          propertyType: activeDraftListingRecord.propertyType,
+          listingType: activeDraftListingRecord.listingType,
+          currentStep: activeDraftListingRecord.currentStep,
+          locationSearch: activeDraftListingRecord.locationSearch,
+          shortAddress: activeDraftListingRecord.shortAddress,
+          address: activeDraftListingRecord.address,
+          apartment: activeDraftListingRecord.apartment,
+          city: activeDraftListingRecord.city,
+          district: activeDraftListingRecord.district,
+          postalCode: activeDraftListingRecord.postalCode,
+          country: activeDraftListingRecord.country,
+          latitude: activeDraftListingRecord.latitude,
+          longitude: activeDraftListingRecord.longitude,
+          showExactLocation: activeDraftListingRecord.showExactLocation,
+          updatedAt: activeDraftListingRecord.updatedAt.toISOString(),
+        }
+      : null;
+
+    // 1. Check if user is already an active APPROVED host (unless currently completing an unapproved onboarding draft)
     if (user.role === Role.HOST) {
-      const activeHostReq = await prisma.hostRegistrationRequest.findFirst({
-        where: {
-          OR: [
-            { hostId: user.id },
-            ...(userEmail ? [{ applicantEmail: userEmail }] : []),
-          ],
-        },
-        include: { documents: true, infoRequests: true },
-        orderBy: { createdAt: "desc" },
-      });
+      const [activeHostReq, publishedListingCount] = await Promise.all([
+        prisma.hostRegistrationRequest.findFirst({
+          where: {
+            OR: [
+              { hostId: user.id },
+              ...(userEmail ? [{ applicantEmail: { equals: userEmail, mode: "insensitive" as const } }] : []),
+            ],
+          },
+          include: {
+            documents: { orderBy: { uploadedAt: "desc" } },
+            infoRequests: { orderBy: { createdAt: "desc" } },
+          },
+          orderBy: { createdAt: "desc" },
+        }),
+        prisma.listing.count({
+          where: {
+            hostId: user.id,
+            published: true,
+            deletedAt: null,
+          },
+        }),
+      ]);
 
-      if (activeHostReq) {
-        const progress = this.calculateProgress(activeHostReq);
+      const isDraftOnlyOnboarding =
+        activeHostReq &&
+        activeHostReq.status === "PENDING" &&
+        activeHostReq.onboardingStage === "DRAFT" &&
+        publishedListingCount === 0;
+
+      if (activeHostReq && !isDraftOnlyOnboarding) {
+        const safeReq = toHostSafeApplication(activeHostReq);
+        const progress = this.calculateProgress(safeReq);
         return {
-          application: activeHostReq,
+          application: safeReq,
           progress,
+          accountContext,
+          activeDraftListing,
           accountState: "APPROVED_HOST" as const,
           message: "Your host account is approved and active.",
         };
       }
     }
 
-    // 2. Look for existing host registration request for this user by hostId or email
+    // 2. Look for existing host registration request for this user by hostId or case-insensitive email
     let req = await prisma.hostRegistrationRequest.findFirst({
       where: {
         OR: [
           { hostId: user.id },
-          ...(userEmail ? [{ applicantEmail: userEmail }] : []),
+          ...(userEmail ? [{ applicantEmail: { equals: userEmail, mode: "insensitive" as const } }] : []),
         ],
       },
       include: {
@@ -138,9 +427,9 @@ export class HostApplicationService {
       req = await prisma.hostRegistrationRequest.create({
         data: {
           applicationId,
-          applicantName: user.name || "",
-          applicantEmail: userEmail,
-          applicantPhone: (user as any).phone || "",
+          applicantName: accountContext.legalName || user.name || "",
+          applicantEmail: accountContext.email || userEmail,
+          applicantPhone: accountContext.phone || "",
           registrationType: "INDIVIDUAL",
           propertyCount: 1,
           location: "",
@@ -164,11 +453,18 @@ export class HostApplicationService {
       });
     } else {
       // Sync hostId, name, or phone if missing in existing draft request
-      const updateData: Record<string, any> = {};
+      const updateData: {
+        hostId?: string;
+        applicantName?: string;
+        applicantPhone?: string;
+      } = {};
       if (!req.hostId) updateData.hostId = user.id;
-      if (!req.applicantName && user.name) updateData.applicantName = user.name;
-      if (!req.applicantPhone && (user as any).phone)
-        updateData.applicantPhone = (user as any).phone;
+      if (!req.applicantName && (accountContext.legalName || user.name)) {
+        updateData.applicantName = accountContext.legalName || user.name || undefined;
+      }
+      if (!req.applicantPhone && accountContext.phone) {
+        updateData.applicantPhone = accountContext.phone;
+      }
 
       if (Object.keys(updateData).length > 0) {
         req = await prisma.hostRegistrationRequest.update({
@@ -176,13 +472,14 @@ export class HostApplicationService {
           data: updateData,
           include: {
             documents: { orderBy: { uploadedAt: "desc" } },
-            infoRequests: true,
+            infoRequests: { orderBy: { createdAt: "desc" } },
           },
         });
       }
     }
 
-    const progress = this.calculateProgress(req);
+    const safeReq = toHostSafeApplication(req);
+    const progress = this.calculateProgress(safeReq);
 
     // Determine account/application state for host UI
     let accountState:
@@ -193,34 +490,36 @@ export class HostApplicationService {
       | "APPROVED"
       | "REJECTED" = "DRAFT";
 
-    const docs: any[] = (req as any).documents || [];
-    const reqInfo: any[] = (req as any).infoRequests || [];
+    const docs = safeReq.documents || [];
+    const reqInfo = safeReq.infoRequests || [];
 
-    if (req.status === "APPROVED") {
+    if (safeReq.status === "APPROVED") {
       accountState = "APPROVED";
-    } else if (req.status === "REJECTED") {
+    } else if (safeReq.status === "REJECTED") {
       accountState = "REJECTED";
     } else if (
-      req.status === "WAITING_FOR_DOCUMENTS" ||
-      req.onboardingStage === "ACTION_REQUIRED" ||
+      safeReq.status === "WAITING_FOR_DOCUMENTS" ||
+      safeReq.onboardingStage === "ACTION_REQUIRED" ||
       docs.some(
-        (d: any) => d.status === "REJECTED" || d.resubmissionRequested,
+        (d) => d.status === "REJECTED" || d.resubmissionRequested,
       ) ||
-      reqInfo.some((i: any) => i.status === "PENDING")
+      reqInfo.some((i) => i.status === "PENDING")
     ) {
       accountState = "ACTION_REQUIRED";
     } else if (
-      req.status === "IN_REVIEW" ||
-      req.status === "DOCUMENTS_UNDER_REVIEW"
+      safeReq.status === "IN_REVIEW" ||
+      safeReq.status === "DOCUMENTS_UNDER_REVIEW"
     ) {
       accountState = "IN_REVIEW";
-    } else if (req.status === "PENDING" && req.onboardingStage !== "DRAFT") {
+    } else if (safeReq.status === "PENDING" && safeReq.onboardingStage !== "DRAFT") {
       accountState = "SUBMITTED";
     }
 
     return {
-      application: req,
+      application: safeReq,
       progress,
+      accountContext,
+      activeDraftListing,
       accountState,
       message:
         accountState === "DRAFT"
@@ -233,18 +532,21 @@ export class HostApplicationService {
                 ? "Action required: Please update requested documents or details."
                 : accountState === "APPROVED"
                   ? "Your application is approved! You are an active Host."
-                  : `Application rejected: ${req.rejectionReason || "Criteria not met."}`,
+                  : `Application rejected: ${safeReq.rejectionReason || "Criteria not met."}`,
     };
   }
 
   /**
-   * Save draft application (Partial validation allowed, keeps in DRAFT state)
+   * Save draft application (Partial validation allowed; allows updates during DRAFT or ACTION_REQUIRED)
    */
   async saveDraft(user: AuthUser, input: SaveHostDraftInput) {
-    const { application: req } = await this.getApplicationForUser(user);
+    const { application: req, accountState, accountContext } = await this.getApplicationForUser(user);
 
-    if (req.status === "APPROVED") {
+    if (req.status === "APPROVED" || accountState === "APPROVED" || accountState === "APPROVED_HOST") {
       throw AppError.badRequest("Application is already approved and active.");
+    }
+    if (accountState === "SUBMITTED" || accountState === "IN_REVIEW") {
+      throw AppError.badRequest("Application is currently under review and cannot be edited.");
     }
 
     const updated = await prisma.hostRegistrationRequest.update({
@@ -280,7 +582,7 @@ export class HostApplicationService {
       },
       include: {
         documents: { orderBy: { uploadedAt: "desc" } },
-        infoRequests: true,
+        infoRequests: { orderBy: { createdAt: "desc" } },
       },
     });
 
@@ -293,9 +595,12 @@ export class HostApplicationService {
       description: `Saved host application draft (${req.applicationId})`,
     });
 
+    const safeUpdated = toHostSafeApplication(updated);
+
     return {
-      application: updated,
-      progress: this.calculateProgress(updated),
+      application: safeUpdated,
+      progress: this.calculateProgress(safeUpdated),
+      accountContext,
     };
   }
 
@@ -333,6 +638,13 @@ export class HostApplicationService {
     if (!input.applicantPhone || !input.applicantPhone.trim()) {
       errors.applicantPhone = "Phone number is required.";
     }
+    if (
+      (input.registrationType === "BUSINESS" ||
+        input.registrationType === "PROPERTY_MANAGER") &&
+      (!input.businessName || !input.businessName.trim())
+    ) {
+      errors.businessName = "Business or agency name is required for this hosting type.";
+    }
     if (!input.location || !input.location.trim()) {
       errors.location = "Property/business address or location is required.";
     }
@@ -340,11 +652,13 @@ export class HostApplicationService {
       errors.propertyCount = "Property count must be at least 1.";
     }
 
-    // 2. Validate required documents present
-    const docs: any[] = (req as any).documents || [];
-    const hasGovId = docs.some((d: any) => d.documentType === "GOVERNMENT_ID");
+    // 2. Validate required documents present and not rejected
+    const docs = req.documents || [];
+    const hasGovId = docs.some(
+      (d) => d.documentType === "GOVERNMENT_ID" && d.status !== "REJECTED",
+    );
     const hasAddress = docs.some(
-      (d: any) => d.documentType === "PROOF_OF_ADDRESS",
+      (d) => d.documentType === "PROOF_OF_ADDRESS" && d.status !== "REJECTED",
     );
 
     if (!hasGovId) {
@@ -414,9 +728,15 @@ export class HostApplicationService {
       })
       .catch(() => undefined);
 
+    const [safeUpdated, accountContext] = await Promise.all([
+      Promise.resolve(toHostSafeApplication(updated)),
+      this.getAccountContext(user),
+    ]);
+
     return {
-      application: updated,
-      progress: this.calculateProgress(updated),
+      application: safeUpdated,
+      progress: this.calculateProgress(safeUpdated),
+      accountContext,
     };
   }
 
@@ -575,31 +895,58 @@ export class HostApplicationService {
   /**
    * Resubmit host application after action items / rejected document replacement
    */
-  async resubmitApplication(user: AuthUser) {
-    const { application: req } = await this.getApplicationForUser(user);
+  async resubmitApplication(user: AuthUser, input?: SaveHostDraftInput) {
+    const { application: req, accountState } = await this.getApplicationForUser(user);
 
-    if (req.status === "APPROVED") {
+    if (req.status === "APPROVED" || accountState === "APPROVED" || accountState === "APPROVED_HOST") {
       throw AppError.badRequest("Application is already approved.");
     }
 
     // Check that there are no unresolved rejected documents
-    const docs: any[] = (req as any).documents || [];
+    const docs = req.documents || [];
     const rejectedDocs = docs.filter(
-      (d: any) => d.status === "REJECTED" || d.resubmissionRequested,
+      (d) => d.status === "REJECTED" || d.resubmissionRequested,
     );
     if (rejectedDocs.length > 0) {
       throw AppError.badRequest(
-        `Please replace all rejected documents (${rejectedDocs.map((d: any) => d.documentType).join(", ")}) before resubmitting.`,
+        `Please replace all rejected documents (${rejectedDocs.map((d) => d.documentType).join(", ")}) before resubmitting.`,
       );
     }
+
+    await prisma.hostInfoRequest.updateMany({
+      where: { requestId: req.id, status: "PENDING" },
+      data: { status: "RESPONDED" },
+    });
 
     const updated = await prisma.hostRegistrationRequest.update({
       where: { id: req.id },
       data: {
+        ...(input?.applicantName !== undefined && {
+          applicantName: input.applicantName.trim(),
+        }),
+        ...(input?.applicantPhone !== undefined && {
+          applicantPhone: input.applicantPhone.trim(),
+        }),
+        ...(input?.businessName !== undefined && {
+          businessName: input.businessName.trim() || null,
+        }),
+        ...(input?.propertyCount !== undefined && {
+          propertyCount: Number(input.propertyCount) || req.propertyCount,
+        }),
+        ...(input?.location !== undefined && {
+          location: input.location.trim(),
+        }),
+        ...(input?.notes !== undefined && {
+          notes: input.notes.trim() || null,
+        }),
         status: "DOCUMENTS_UNDER_REVIEW",
         onboardingStage: "DOCUMENT_VERIFICATION",
         complianceStatus: "UNDER_REVIEW",
         updatedAt: new Date(),
+      },
+      include: {
+        documents: { orderBy: { uploadedAt: "desc" } },
+        infoRequests: { orderBy: { createdAt: "desc" } },
       },
     });
 
@@ -612,7 +959,7 @@ export class HostApplicationService {
       description: `Resubmitted host application ${req.applicationId} after updates.`,
     });
 
-    return updated;
+    return toHostSafeApplication(updated);
   }
 
   /**
@@ -677,7 +1024,7 @@ export class HostApplicationService {
     });
 
     // 2. Find or create host registration request and mark APPROVED
-    let req = await prisma.hostRegistrationRequest.findFirst({
+    const req = await prisma.hostRegistrationRequest.findFirst({
       where: {
         OR: [
           { hostId: user.id },
@@ -707,7 +1054,7 @@ export class HostApplicationService {
           applicationId,
           applicantName: user.name || user.email || "Host User",
           applicantEmail: user.email || "",
-          applicantPhone: (user as any).phone || "",
+          applicantPhone: (user as { phone?: string | null }).phone || "",
           registrationType: "INDIVIDUAL",
           propertyCount: 1,
           location: "Global",

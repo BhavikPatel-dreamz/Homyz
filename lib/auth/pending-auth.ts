@@ -34,6 +34,7 @@ export interface PendingSignupPayload {
     image?: string | null;
   };
   referralCode?: string;
+  hostReferralCode?: string;
   callbackUrl: string;
 }
 
@@ -159,4 +160,3 @@ export function splitDisplayName(fullName: string | null | undefined): {
     lastName: parts.slice(1).join(" "),
   };
 }
-

@@ -12,7 +12,7 @@ import { ADDRESS_COUNTRIES, isSaudiArabia } from "@/lib/location/address-countri
 
 import { reviveBookingDTO, toBookingDTO, type BookingDTO } from "./mappers";
 
-import { BookingStatus, PaymentStatus, PaymentProvider, RefundStatus, ListingStatus, NotificationType, Role, ConversationStatus, SpecialOfferStatus, MessageType, ListingCoHostStatus, ReviewDirection } from "@/generated/prisma/enums";
+import { BookingStatus, PaymentStatus, PaymentProvider, RefundStatus, ListingStatus, NotificationType, Role, ConversationStatus, SpecialOfferStatus, MessageType, ListingCoHostStatus, ReviewDirection, CoHostPermissionLevel } from "@/generated/prisma/enums";
 import { nanoid } from "nanoid";
 import { notificationService } from "./notification.service";
 import { messagingService } from "./messaging.service";
@@ -1361,9 +1361,9 @@ async function acceptBookingRequest(
           listingId: booking.listingId,
           userId: actor.id,
           status: ListingCoHostStatus.ACCEPTED,
-        },
+        }, select: { permissionLevel: true },
       });
-      isAcceptedCoHost = !!coHost;
+      isAcceptedCoHost = coHost?.permissionLevel === CoHostPermissionLevel.FULL_ACCESS;
     }
 
     if (!isOwner && !isAcceptedCoHost && actor.role !== Role.ADMIN) {
@@ -1633,9 +1633,9 @@ async function rejectBookingRequest(
           listingId: b.listingId,
           userId: actor.id,
           status: ListingCoHostStatus.ACCEPTED,
-        },
+        }, select: { permissionLevel: true },
       });
-      isAcceptedCoHost = !!coHost;
+      isAcceptedCoHost = coHost?.permissionLevel === CoHostPermissionLevel.FULL_ACCESS;
     }
 
     if (!isOwner && !isAcceptedCoHost && actor.role !== Role.ADMIN) {
@@ -2400,9 +2400,10 @@ async function cancelBookingByHost(
           userId: actor.id,
           status: ListingCoHostStatus.ACCEPTED,
         },
+        select: { permissionLevel: true },
       });
-      if (!coHost) {
-        throw AppError.forbidden("Only the listing owner or accepted co-host can cancel this reservation");
+      if (!coHost || coHost.permissionLevel !== CoHostPermissionLevel.FULL_ACCESS) {
+        throw AppError.forbidden("Only the listing owner or a full-access co-host can cancel this reservation");
       }
     }
 

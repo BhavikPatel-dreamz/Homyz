@@ -13,6 +13,8 @@ import {
   BookingStatus,
   ListingStatus,
   Role,
+  ListingCoHostStatus,
+  CoHostPermissionLevel,
 } from "@/generated/prisma/enums";
 import type { Prisma } from "@/generated/prisma/client";
 import { AppError } from "@/lib/api/errors";
@@ -380,6 +382,29 @@ function emitMessageCreated(
   });
 }
 
+async function hasCoHostMessagingAccess(actor: AuthUser, listingId: string): Promise<boolean> {
+  if (actor.role === Role.ADMIN) return true;
+  const assignment = await prisma.listingCoHost.findFirst({
+    where: {
+      listingId,
+      userId: actor.id,
+      status: ListingCoHostStatus.ACCEPTED,
+      permissionLevel: { in: [CoHostPermissionLevel.FULL_ACCESS, CoHostPermissionLevel.CALENDAR_AND_MESSAGING] },
+    },
+    select: { id: true },
+  });
+  return Boolean(assignment);
+}
+
+async function hasFullCoHostReservationAccess(actor: AuthUser, listingId: string): Promise<boolean> {
+  if (actor.role === Role.ADMIN) return true;
+  const assignment = await prisma.listingCoHost.findFirst({
+    where: { listingId, userId: actor.id, status: ListingCoHostStatus.ACCEPTED, permissionLevel: CoHostPermissionLevel.FULL_ACCESS },
+    select: { id: true },
+  });
+  return Boolean(assignment);
+}
+
 /**
  * List conversations for the authenticated user with filters and search.
  */
@@ -402,8 +427,8 @@ async function listConversationsForUser(
     roleFilter === "guest"
       ? { guestId: actor.id }
       : roleFilter === "host"
-        ? { hostId: actor.id }
-        : { OR: [{ guestId: actor.id }, { hostId: actor.id }] };
+        ? { OR: [{ hostId: actor.id }, { listing: { coHosts: { some: { userId: actor.id, status: ListingCoHostStatus.ACCEPTED, permissionLevel: { in: [CoHostPermissionLevel.FULL_ACCESS, CoHostPermissionLevel.CALENDAR_AND_MESSAGING] } } } } }] }
+        : { OR: [{ guestId: actor.id }, { hostId: actor.id }, { listing: { coHosts: { some: { userId: actor.id, status: ListingCoHostStatus.ACCEPTED, permissionLevel: { in: [CoHostPermissionLevel.FULL_ACCESS, CoHostPermissionLevel.CALENDAR_AND_MESSAGING] } } } } }] };
 
   let searchCondition: Prisma.ConversationWhereInput = {};
   if (params.search && params.search.trim()) {
@@ -693,7 +718,7 @@ async function getConversationById(
     conversation.hostId === actor.id ||
     actor.role === Role.ADMIN;
 
-  if (!isParticipant) {
+  if (!isParticipant && !(await hasCoHostMessagingAccess(actor, conversation.listingId))) {
     throw AppError.forbidden(
       "You do not have permission to access this conversation",
     );
@@ -761,7 +786,7 @@ async function getConversationMessages(
 }> {
   const conversation = await prisma.conversation.findUnique({
     where: { id: conversationId },
-    select: { id: true, guestId: true, hostId: true },
+    select: { id: true, guestId: true, hostId: true, listingId: true },
   });
 
   if (!conversation) {
@@ -771,7 +796,8 @@ async function getConversationMessages(
   if (
     conversation.guestId !== actor.id &&
     conversation.hostId !== actor.id &&
-    actor.role !== Role.ADMIN
+    actor.role !== Role.ADMIN &&
+    !(await hasCoHostMessagingAccess(actor, conversation.listingId))
   ) {
     throw AppError.forbidden(
       "You do not have permission to view messages in this conversation",
@@ -960,7 +986,7 @@ async function uploadAttachment(
 ): Promise<MessageAttachmentDTO> {
   const conversation = await prisma.conversation.findUnique({
     where: { id: conversationId },
-    select: { id: true, guestId: true, hostId: true },
+    select: { id: true, guestId: true, hostId: true, listingId: true },
   });
 
   if (!conversation) {
@@ -972,7 +998,7 @@ async function uploadAttachment(
     conversation.hostId === actor.id ||
     actor.role === Role.ADMIN;
 
-  if (!isParticipant) {
+  if (!isParticipant && !(await hasCoHostMessagingAccess(actor, conversation.listingId))) {
     throw AppError.forbidden(
       "You do not have permission to upload attachments to this conversation",
     );
@@ -1204,8 +1230,9 @@ async function sendMessage(
 
   const isGuest = conversation.guestId === actor.id;
   const isHost = conversation.hostId === actor.id;
+  const isCoHost = !isGuest && !isHost && actor.role !== Role.ADMIN && await hasCoHostMessagingAccess(actor, conversation.listingId);
 
-  if (!isGuest && !isHost && actor.role !== Role.ADMIN) {
+  if (!isGuest && !isHost && !isCoHost && actor.role !== Role.ADMIN) {
     throw AppError.forbidden(
       "You do not have permission to send messages in this conversation",
     );
@@ -1317,7 +1344,7 @@ async function markConversationRead(
 ): Promise<{ markedRead: number }> {
   const conversation = await prisma.conversation.findUnique({
     where: { id: conversationId },
-    select: { id: true, guestId: true, hostId: true },
+    select: { id: true, guestId: true, hostId: true, listingId: true },
   });
 
   if (!conversation) {
@@ -1327,7 +1354,8 @@ async function markConversationRead(
   if (
     conversation.guestId !== actor.id &&
     conversation.hostId !== actor.id &&
-    actor.role !== Role.ADMIN
+    actor.role !== Role.ADMIN &&
+    !(await hasCoHostMessagingAccess(actor, conversation.listingId))
   ) {
     throw AppError.forbidden(
       "You do not have permission to modify this conversation",
@@ -1747,7 +1775,7 @@ async function preApproveInquiry(
     throw AppError.notFound("Conversation not found");
   }
 
-  if (conversation.hostId !== actor.id && actor.role !== Role.ADMIN) {
+  if (conversation.hostId !== actor.id && actor.role !== Role.ADMIN && !(await hasFullCoHostReservationAccess(actor, conversation.listingId))) {
     throw AppError.forbidden("Only the host can pre-approve an inquiry");
   }
 
@@ -1822,7 +1850,7 @@ async function sendSpecialOffer(
     throw AppError.notFound("Conversation not found");
   }
 
-  if (conversation.hostId !== actor.id && actor.role !== Role.ADMIN) {
+  if (conversation.hostId !== actor.id && actor.role !== Role.ADMIN && !(await hasFullCoHostReservationAccess(actor, conversation.listingId))) {
     throw AppError.forbidden("Only the host can send a special offer");
   }
 
@@ -2042,7 +2070,7 @@ async function declineInquiry(
     throw AppError.notFound("Conversation not found");
   }
 
-  if (conversation.hostId !== actor.id && actor.role !== Role.ADMIN) {
+  if (conversation.hostId !== actor.id && actor.role !== Role.ADMIN && !(await hasFullCoHostReservationAccess(actor, conversation.listingId))) {
     throw AppError.forbidden("Only the host can decline an inquiry");
   }
 

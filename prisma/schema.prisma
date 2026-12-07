@@ -26,6 +26,7 @@ model User {
   publicProfile                                 Json?
   referralCode                                  String?                        @unique
   referredById                                  String?
+  hostReferralCode                              String?                        @unique
   birthDate                                     DateTime?                      @db.Date
   personalInfo                                  Json?
   isSuperhost                                   Boolean                        @default(false)
@@ -112,6 +113,9 @@ model User {
   profileLikesGiven                             ProfileLike[]                  @relation("ProfileLikesGiven")
   profileLikesReceived                          ProfileLike[]                  @relation("ProfileLikesReceived")
   referralRewards                               ReferralReward[]               @relation("ReferralRewardInviter")
+  hostReferralsSent                             HostReferral[]                 @relation("HostReferralInviter")
+  hostReferralReceived                          HostReferral?                  @relation("HostReferralReferredHost")
+  reviewedHostReferrals                         HostReferral[]                 @relation("HostReferralReviewer")
   referralRewardEarnedFor                       ReferralReward?                @relation("ReferralRewardReferredGuest")
   reviewedReferralRewards                       ReferralReward[]               @relation("ReferralRewardReviewer")
   refreshTokens                                 RefreshToken[]
@@ -438,6 +442,9 @@ model RefreshToken {
 model Listing {
   id                           String                            @id @default(cuid())
   hostId                       String
+  // The account that owns the listing remains `hostId`. This optional link is
+  // only the guest-facing primary co-host designation.
+  primaryHostCoHostId          String?                           @unique
   title                        String
   description                  String
   price                        Int
@@ -595,6 +602,7 @@ model Listing {
   host                         User                              @relation(fields: [hostId], references: [id], onDelete: Cascade)
   analyticsEvents              ListingAnalyticsEvent[]
   coHosts                      ListingCoHost[]
+  primaryHostCoHost            ListingCoHost?                   @relation("ListingPrimaryHost", fields: [primaryHostCoHostId], references: [id], onDelete: SetNull)
   favorites                    ListingFavorite[]
   qualityIncidents             ListingQualityIncident[]
   searchRankingObservations    ListingSearchRankingObservation[]
@@ -784,6 +792,8 @@ model ListingCoHost {
   email         String?
   phone         String?
   status        ListingCoHostStatus @default(PENDING)
+  // Legacy assignments deliberately map to the least-privileged level.
+  permissionLevel CoHostPermissionLevel @default(CALENDAR_ONLY)
   tokenHash     String?             @unique
   invitedAt     DateTime            @default(now())
   expiresAt     DateTime?
@@ -795,6 +805,8 @@ model ListingCoHost {
   inviterHost   User                @relation("ListingCoHostInviter", fields: [inviterHostId], references: [id], onDelete: Cascade)
   listing       Listing             @relation(fields: [listingId], references: [id], onDelete: Cascade)
   user          User?               @relation("ListingCoHostUser", fields: [userId], references: [id])
+  primaryHostFor Listing?            @relation("ListingPrimaryHost")
+  auditEvents   ListingCoHostAudit[]
 
   @@unique([listingId, email])
   @@unique([listingId, phone])
@@ -802,6 +814,20 @@ model ListingCoHost {
   @@index([listingId, status])
   @@index([email, status])
   @@index([phone, status])
+}
+
+model ListingCoHostAudit {
+  id              String   @id @default(cuid())
+  listingCoHostId String
+  actorId         String?
+  action          String
+  previousLevel   CoHostPermissionLevel?
+  nextLevel       CoHostPermissionLevel?
+  metadata        Json?
+  createdAt       DateTime @default(now())
+  listingCoHost   ListingCoHost @relation(fields: [listingCoHostId], references: [id], onDelete: Cascade)
+
+  @@index([listingCoHostId, createdAt])
 }
 
 model Booking {
@@ -842,6 +868,7 @@ model Booking {
   conversations               Conversation[]
   HostGuestReview             HostGuestReview?
   taxDocuments                HostTaxDocument[]           @relation("BookingTaxDocuments")
+  hostReferralQualification   HostReferral?
   qualityIncidents            ListingQualityIncident[]
   moderationReports           ModerationReport[]
   operatingExpenses           OperatingExpense[]
@@ -1211,6 +1238,38 @@ model ReferralReward {
   @@index([inviterId, createdAt])
   @@index([status, createdAt])
   @@index([reviewedById])
+}
+
+// This program is deliberately independent from `ReferralReward`, which is a
+// guest-loyalty ledger. A host referral stays attributable while the invited
+// account completes onboarding and earns no money automatically.
+model HostReferral {
+  id                    String                   @id @default(cuid())
+  inviterHostId         String
+  referredUserId        String                   @unique
+  status                HostReferralStatus       @default(ATTRIBUTED)
+  rewardStatus          HostReferralRewardStatus @default(PENDING)
+  rewardAmountCents     Int?
+  currency              String                   @default("SAR")
+  attributionDeadlineAt DateTime?
+  onboardingStartedAt   DateTime?
+  listingPublishedAt    DateTime?
+  qualifyingBookingId   String?                  @unique
+  qualifiedAt           DateTime?
+  reviewedById          String?
+  reviewedAt            DateTime?
+  rejectionReason       String?
+  paidAt                DateTime?
+  createdAt             DateTime                 @default(now())
+  updatedAt             DateTime                 @updatedAt
+  inviterHost           User                     @relation("HostReferralInviter", fields: [inviterHostId], references: [id], onDelete: Cascade)
+  referredUser          User                     @relation("HostReferralReferredHost", fields: [referredUserId], references: [id], onDelete: Cascade)
+  qualifyingBooking     Booking?                 @relation(fields: [qualifyingBookingId], references: [id])
+  reviewedBy            User?                    @relation("HostReferralReviewer", fields: [reviewedById], references: [id])
+
+  @@index([inviterHostId, createdAt])
+  @@index([rewardStatus, createdAt])
+  @@index([status, attributionDeadlineAt])
 }
 
 model Review {
@@ -3619,6 +3678,28 @@ enum ListingCoHostStatus {
   DECLINED
   EXPIRED
   REVOKED
+}
+
+enum CoHostPermissionLevel {
+  FULL_ACCESS
+  CALENDAR_AND_MESSAGING
+  CALENDAR_ONLY
+}
+
+enum HostReferralStatus {
+  ATTRIBUTED
+  ONBOARDING_STARTED
+  LISTING_PUBLISHED
+  QUALIFYING_STAY_COMPLETED
+  CLOSED
+}
+
+enum HostReferralRewardStatus {
+  PENDING
+  QUALIFIED
+  APPROVED
+  REJECTED
+  PAID
 }
 
 enum UserStatus {

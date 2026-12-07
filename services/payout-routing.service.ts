@@ -2,7 +2,7 @@ import "server-only";
 
 import { prisma } from "@/lib/db/prisma";
 import { AppError } from "@/lib/api/errors";
-import { Role, BookingStatus } from "@/generated/prisma/enums";
+import { CoHostPermissionLevel, Role, BookingStatus } from "@/generated/prisma/enums";
 import type { AuthUser } from "@/lib/auth/types";
 import { assertRole } from "@/lib/permissions/authorize";
 import { auditService } from "@/services/audit.service";
@@ -152,6 +152,7 @@ export async function getListingEligibleRecipients(
     where: {
       listingId,
       status: "ACCEPTED",
+      permissionLevel: CoHostPermissionLevel.FULL_ACCESS,
       userId: { not: null },
     },
     include: {
@@ -286,11 +287,12 @@ export async function saveListingRoutingRules(
           listingId,
           userId: r.recipientUserId,
           status: "ACCEPTED",
+          permissionLevel: CoHostPermissionLevel.FULL_ACCESS,
         },
       });
       if (!coHost) {
         throw AppError.badRequest(
-          `Recipient ${r.recipientUserId} is not an authorized accepted co-host for this listing.`,
+          `Recipient ${r.recipientUserId} is not an authorized full-access co-host for this listing.`,
         );
       }
     }

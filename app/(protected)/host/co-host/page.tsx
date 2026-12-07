@@ -1,12 +1,11 @@
 import { CoHostClient } from "./co-host-client";
 
 export const metadata = {
-  title: "Find a Co-Host - Homyz",
-  description: "Partner with an experienced local co-host to manage your property.",
+  title: "Manage Co-Hosting - Homyz",
+  description: "Invite and manage listing-specific co-host access.",
 };
 
 export default function FindCoHostPage() {
   return <CoHostClient />;
 }
-
 

@@ -20,12 +20,15 @@ const HostHeaderManagedContext = createContext(false);
 export function HostLayoutShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const isMessagesWorkspace = pathname === "/host/messages" || pathname?.startsWith("/host/messages/");
-  const isListingCreationFlow = pathname === "/host/listings/new";
+  const isListingCreationFlow =
+    pathname === "/host/listings/new" || pathname?.startsWith("/host/listings/new/");
+  const isApplicationOnboardingFlow =
+    pathname === "/host/onboarding" || pathname?.startsWith("/host/onboarding/");
 
-  // The listing wizard owns its focused onboarding header and footer. Keeping
-  // the host navigation around it creates a duplicate header and leaves the
-  // mobile sub-navigation over the wizard controls.
-  if (isListingCreationFlow) {
+  // Dedicated onboarding flows (/host/onboarding and /host/listings/new) own
+  // their minimal header and sticky action footer so unapproved applicants and
+  // listing setup do not show Today, Calendar, Listings, or Messages chrome.
+  if (isListingCreationFlow || isApplicationOnboardingFlow) {
     return (
       <HostHeaderManagedContext.Provider value>
         {children}

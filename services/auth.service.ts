@@ -40,6 +40,7 @@ import {
   type PendingOAuthAccountData,
 } from "@/lib/auth/pending-auth";
 import { referralService } from "./referral.service";
+import { hostReferralService } from "./host-referral.service";
 import { notificationService } from "./notification.service";
 
 // ── Internal helpers ────────────────────────────────────────────────────────
@@ -133,8 +134,12 @@ async function register(input: RegisterInput): Promise<PublicUser> {
   // SECURITY: role is whitelisted to USER | HOST by validation; enforce again
   // here so ADMIN can never be created through this path.
   const role = input.role === "HOST" ? Role.HOST : Role.USER;
+  if (input.hostReferralCode && role !== Role.USER) {
+    throw AppError.badRequest("Start as a guest account before beginning a host referral journey.");
+  }
   const passwordHash = await hashPassword(input.password);
   const referredById = await referralService.resolveReferrerId(input.referralCode);
+  await hostReferralService.validateCode(input.hostReferralCode);
 
   try {
     const user = await prisma.user.create({
@@ -147,6 +152,8 @@ async function register(input: RegisterInput): Promise<PublicUser> {
         ...(normalizedPhone ? { phone: normalizedPhone, phoneVerified: new Date() } : {}),
       },
     });
+
+    await hostReferralService.attributeOnRegistration(user.id, input.hostReferralCode);
 
     await sendEmailVerification(emailAddr);
 
@@ -1028,6 +1035,7 @@ async function resolveUnifiedOtpVerification(input: UnifiedVerifyOtpInput): Prom
     ...(isSms ? { verifiedPhone: normalizedIdentifier } : { verifiedEmail: normalizedIdentifier }),
     prefill: isSms ? { phone: normalizedIdentifier } : { email: normalizedIdentifier },
     referralCode: input.referralCode,
+    hostReferralCode: input.hostReferralCode,
     callbackUrl: safeCallbackUrl,
   });
 
@@ -1190,9 +1198,12 @@ async function finishUnifiedSignup(input: {
     throw AppError.conflict("An account with this mobile number already exists. Please log in instead.");
   }
 
-  await consumeOneTimeJti(pending.jti);
-
   const role = input.data.role === "HOST" ? Role.HOST : Role.USER;
+  if (pending.hostReferralCode && role !== Role.USER) {
+    throw AppError.badRequest("Start as a guest account before beginning a host referral journey.");
+  }
+  await hostReferralService.validateCode(pending.hostReferralCode);
+  await consumeOneTimeJti(pending.jti);
   const passwordHash = input.data.password ? await hashPassword(input.data.password) : null;
   const referredById = await referralService.resolveReferrerId(pending.referralCode);
 
@@ -1239,6 +1250,8 @@ async function finishUnifiedSignup(input: {
 
       return user;
     });
+
+    await hostReferralService.attributeOnRegistration(createdUser.id, pending.hostReferralCode);
 
     if (!pending.verifiedEmail && finalEmail) {
       await sendEmailVerification(finalEmail).catch(() => {});
