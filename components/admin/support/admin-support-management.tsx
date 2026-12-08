@@ -2,7 +2,9 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
+import type { SupportAnalyticsQuery } from "@/services/support-analytics.service";
 import { AdminSupportCaseDetail } from "./admin-support-case-detail";
+import { SupportAnalyticsDashboard, type SupportAnalyticsData } from "./support-analytics-dashboard";
 
 type Status =
   | "OPEN"
@@ -127,16 +129,44 @@ async function api<T>(url: string, init?: RequestInit): Promise<T> {
   return json.data as T;
 }
 
-export function AdminSupportManagement({ caseId }: { caseId?: string }) {
+export type SupportSectionTab = "cases" | "analytics";
+
+export function AdminSupportManagement({
+  caseId,
+  initialTab = "cases",
+  initialAnalytics = null,
+  initialAnalyticsFilters = {},
+}: {
+  caseId?: string;
+  initialTab?: SupportSectionTab;
+  initialAnalytics?: SupportAnalyticsData | null;
+  initialAnalyticsFilters?: SupportAnalyticsQuery;
+}) {
   // If specific caseId is provided, render the comprehensive case detail screen directly
   if (caseId) {
     return <AdminSupportCaseDetail caseId={caseId} />;
   }
 
-  return <AdminSupportDashboardView />;
+  return (
+    <AdminSupportDashboardView
+      initialTab={initialTab}
+      initialAnalytics={initialAnalytics}
+      initialAnalyticsFilters={initialAnalyticsFilters}
+    />
+  );
 }
 
-function AdminSupportDashboardView() {
+function AdminSupportDashboardView({
+  initialTab = "cases",
+  initialAnalytics = null,
+  initialAnalyticsFilters = {},
+}: {
+  initialTab?: SupportSectionTab;
+  initialAnalytics?: SupportAnalyticsData | null;
+  initialAnalyticsFilters?: SupportAnalyticsQuery;
+}) {
+  const [activeSectionTab, setActiveSectionTab] = useState<SupportSectionTab>(initialTab);
+  const [cachedAnalytics, setCachedAnalytics] = useState<SupportAnalyticsData | null>(initialAnalytics);
   const [metrics, setMetrics] = useState<Metrics | null>(null);
   const [cases, setCases] = useState<SupportCase[]>([]);
   const [agents, setAgents] = useState<Agent[]>([]);
@@ -263,50 +293,115 @@ function AdminSupportDashboardView() {
     (metrics?.waitingForHost || 0) +
     (metrics?.waitingForAdmin || 0);
 
+  const handleSectionTabChange = (nextTab: SupportSectionTab) => {
+    setActiveSectionTab(nextTab);
+    if (typeof window === "undefined") return;
+    if (nextTab === "analytics") {
+      const current = new URLSearchParams(window.location.search);
+      current.set("view", "analytics");
+      window.history.replaceState(null, "", `/admin/support?${current.toString()}`);
+    } else {
+      window.history.replaceState(null, "", "/admin/support");
+    }
+  };
+
   return (
     <div className="space-y-6 text-zinc-900">
-      {/* Top Header */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between border-b border-zinc-200 pb-5">
-        <div>
-          <div className="flex items-center gap-2 text-xs text-zinc-500 font-normal">
-            <span>Administration</span>
-            <span>/</span>
-            <span className="text-zinc-800 font-medium">Support Operations</span>
+      {/* Top Header + Unified Tab Bar */}
+      <div className="space-y-4 border-b border-zinc-200 pb-4">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <div className="flex items-center gap-2 text-xs text-zinc-500 font-normal">
+              <span>Administration</span>
+              <span>/</span>
+              <span className="text-zinc-800 font-medium">Support Operations</span>
+            </div>
+            <h1 className="mt-1.5 text-2xl sm:text-3xl font-medium tracking-tight text-zinc-950">
+              {activeSectionTab === "analytics" ? "Support Analytics" : "Support Case Management"}
+            </h1>
+            <p className="mt-1 text-sm font-normal text-zinc-500 max-w-2xl">
+              {activeSectionTab === "analytics"
+                ? "Monitor SLA compliance, resolution efficiency, complaint categories, and agent workload across support cases."
+                : "Triage, monitor, and resolve Guest and Host support cases with automated SLA tracking and audit trails."}
+            </p>
           </div>
-          <h1 className="mt-1.5 text-2xl sm:text-3xl font-medium tracking-tight text-zinc-950">
-            Support Case Management
-          </h1>
-          <p className="mt-1 text-sm font-normal text-zinc-500 max-w-2xl">
-            Triage, monitor, and resolve Guest and Host support cases with automated SLA tracking and audit trails.
-          </p>
+
+          {activeSectionTab === "cases" && (
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={() => {
+                  void loadMetricsAndAgents();
+                  void loadList(page);
+                }}
+                disabled={loading}
+                className="inline-flex items-center gap-2 rounded-xl border border-zinc-200 bg-white px-3.5 py-2 text-sm font-medium text-zinc-700 shadow-2xs hover:bg-zinc-50 transition-colors disabled:opacity-50"
+              >
+                <svg
+                  className={`size-4 ${loading ? "animate-spin text-zinc-400" : "text-zinc-600"}`}
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                >
+                  <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+                  <path d="M3 3v5h5" />
+                  <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16" />
+                  <path d="M16 21h5v-5" />
+                </svg>
+                <span>Refresh</span>
+              </button>
+            </div>
+          )}
         </div>
 
-        <div className="flex items-center gap-3">
+        {/* Section Switcher: Support Cases | Support Analytics */}
+        <div role="tablist" aria-label="Support Operations Views" className="inline-flex rounded-xl border border-zinc-200 bg-zinc-100/80 p-1">
           <button
             type="button"
-            onClick={() => {
-              void loadMetricsAndAgents();
-              void loadList(page);
-            }}
-            disabled={loading}
-            className="inline-flex items-center gap-2 rounded-xl border border-zinc-200 bg-white px-3.5 py-2 text-sm font-medium text-zinc-700 shadow-2xs hover:bg-zinc-50 transition-colors disabled:opacity-50"
+            role="tab"
+            aria-selected={activeSectionTab === "cases"}
+            onClick={() => handleSectionTabChange("cases")}
+            className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-colors cursor-pointer ${
+              activeSectionTab === "cases"
+                ? "bg-white text-zinc-950 shadow-2xs"
+                : "text-zinc-600 hover:text-zinc-950"
+            }`}
           >
-            <svg
-              className={`size-4 ${loading ? "animate-spin text-zinc-400" : "text-zinc-600"}`}
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-            >
-              <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
-              <path d="M3 3v5h5" />
-              <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16" />
-              <path d="M16 21h5v-5" />
-            </svg>
-            <span>Refresh</span>
+            <span>Support Cases</span>
+            {metrics && (
+              <span className={`rounded-full px-2 py-0.5 text-[11px] tabular-nums ${
+                activeSectionTab === "cases" ? "bg-zinc-900 text-white" : "bg-zinc-200/80 text-zinc-700"
+              }`}>
+                {metrics.total}
+              </span>
+            )}
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeSectionTab === "analytics"}
+            onClick={() => handleSectionTabChange("analytics")}
+            className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-colors cursor-pointer ${
+              activeSectionTab === "analytics"
+                ? "bg-white text-zinc-950 shadow-2xs"
+                : "text-zinc-600 hover:text-zinc-950"
+            }`}
+          >
+            <span>Support Analytics</span>
           </button>
         </div>
       </div>
+
+      {activeSectionTab === "analytics" ? (
+        <SupportAnalyticsDashboard
+          embedded
+          initialAnalytics={cachedAnalytics}
+          initialFilters={initialAnalyticsFilters}
+          onAnalyticsLoaded={setCachedAnalytics}
+        />
+      ) : (
+        <>
 
       {notice && (
         <div
@@ -824,6 +919,8 @@ function AdminSupportDashboardView() {
             </div>
           </div>
         </div>
+      )}
+        </>
       )}
     </div>
   );

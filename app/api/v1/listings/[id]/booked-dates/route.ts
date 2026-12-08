@@ -2,7 +2,7 @@ import { apiHandler } from "@/lib/api/handler";
 import { ok } from "@/lib/api/response";
 import { prisma } from "@/lib/db/prisma";
 import { AppError } from "@/lib/api/errors";
-import { ListingStatus } from "@/generated/prisma/enums";
+import { PUBLIC_LISTING_VISIBILITY_WHERE } from "@/lib/listings/public-visibility";
 import { getExpiryThresholdDate } from "@/lib/booking/booking-expiry";
 import {
   bookingDateKey,
@@ -55,10 +55,7 @@ export const GET = apiHandler(
       prisma.listing.findFirst({
         where: {
           id,
-          published: true,
-          status: ListingStatus.ACTIVE,
-          isPaused: false,
-          deletedAt: null,
+          ...PUBLIC_LISTING_VISIBILITY_WHERE,
         },
         select: { blockedDates: true },
       }),

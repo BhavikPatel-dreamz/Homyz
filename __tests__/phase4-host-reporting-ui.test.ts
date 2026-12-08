@@ -33,10 +33,32 @@ test("Insights filters and drilldowns preserve context with accessible navigatio
   assert.match(tabs, /role="tablist"/);
   assert.match(tabs, /aria-selected/);
   assert.match(tabs, /focus-visible:outline/);
+  assert.match(bookingAnalytics, /PropertySelector/);
   assert.match(bookingAnalytics, /host_insights_ba_breadcrumb_aria.*Breadcrumb/);
   assert.match(bookingAnalytics, /const statsHref = scoped/);
   assert.match(listingPerformance, /const statsHref/);
   assert.match(listingPerformance, /Insights · Stats/);
+});
+
+test("all 7 host reporting sections use the shared PropertySelector dropdown", () => {
+  for (const path of [
+    "components/host/dashboard/host-kpi-overview.tsx",
+    "app/(protected)/host/earnings/host-earnings-client.tsx",
+    "app/(protected)/host/earnings/reports/host-earnings-reports-client.tsx",
+    "app/(protected)/host/earnings/host-transactions-client.tsx",
+    "components/host/analytics/analytics-page-header.tsx",
+    "components/host/insights/insights-header.tsx",
+    "app/(protected)/host/operations/host-operations-client.tsx",
+    "app/(protected)/host/insights/stats/booking-analytics/host-booking-analytics-client.tsx",
+    "app/(protected)/host/insights/stats/[metric]/host-stat-metric-client.tsx",
+    "app/(protected)/host/insights/stats/guests/host-guest-insights-client.tsx",
+    "app/(protected)/host/insights/stats/guests/origins/host-guest-origins-client.tsx",
+    "app/(protected)/host/insights/stats/guests/returning/host-returning-guests-client.tsx",
+    "app/(protected)/host/insights/stats/guests/check-in/host-checkin-engagement-client.tsx",
+  ]) {
+    const file = source(path);
+    assert.match(file, /<PropertySelector\b/, `${path} must render the shared PropertySelector`);
+  }
 });
 
 test("reporting shells retain responsive loading geometry instead of a full-page flash", () => {

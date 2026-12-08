@@ -6,6 +6,7 @@ import { OperationalTaskStatus } from "@/generated/prisma/enums";
 import { useLanguage } from "@/lib/i18n/language-context";
 import { HostReportingNav } from "@/components/host/reporting/host-reporting-nav";
 import { ReportingBreadcrumbs } from "@/components/host/reporting/reporting-ui";
+import { PropertySelector } from "@/components/host/reporting/property-selector";
 
 type OperationsData = Awaited<
   ReturnType<typeof import("@/services/host-operational-records.service")["hostOperationalRecordsService"]["overview"]>
@@ -128,10 +129,10 @@ export function HostOperationsClient({
 
     // Update browser URL query without reload
     const url = new URL(window.location.href);
+    url.searchParams.delete("listingId");
     if (listingId) {
-      url.searchParams.set("listingId", listingId);
+      url.searchParams.set("propertyId", listingId);
     } else {
-      url.searchParams.delete("listingId");
       url.searchParams.delete("propertyId");
     }
     window.history.replaceState({}, "", url.toString());
@@ -444,29 +445,26 @@ export function HostOperationsClient({
           </div>
         </div>
 
-        <div className="mt-5 flex flex-wrap items-center gap-4 border-t border-zinc-200/70 pt-4">
-          <label className="block w-full max-w-full min-w-0 text-xs font-medium text-zinc-700 sm:w-auto sm:max-w-sm">
-            <span>{t("host_ops_filter_by_prop", "Filter by property:")}</span>
-            <select
-              aria-label={t("host_ops_filter_prop_aria", "Filter operations by property")}
-              value={filterListingId}
-              onChange={(event) => void changeFilter(event.target.value)}
-              className="mt-1 block w-full max-w-full truncate rounded-xl border border-zinc-300 bg-white px-3 py-2 text-xs font-normal text-zinc-900 shadow-2xs focus:border-[#1F1F1F] focus:outline-hidden sm:min-w-[260px]"
-            >
-              <option value="">{t("host_ops_all_listings_count", { count: data.listings.length }, "All authorized listings ({count})")}</option>
-              {data.listings.map((listing) => (
-                <option key={listing.id} value={listing.id}>
-                  {listing.title}
-                </option>
-              ))}
-            </select>
-          </label>
+        <div className="mt-5 flex flex-wrap items-center gap-3 border-t border-zinc-200/70 pt-4">
+          <PropertySelector
+            listings={data.listings.map((listing) => ({
+              id: listing.id,
+              title: listing.title,
+              photo: listing.coverPhotoUrl ?? null,
+              city: listing.city ?? null,
+              country: listing.country ?? null,
+            }))}
+            selectedListingId={filterListingId || null}
+            onSelect={(id) => void changeFilter(id ?? "")}
+            className="w-full sm:w-auto"
+            align="left"
+          />
 
           {data.selectedListingId && (
             <button
               type="button"
               onClick={() => void changeFilter("")}
-              className="mt-5 text-xs font-medium text-amber-800 hover:underline cursor-pointer"
+              className="text-xs font-medium text-amber-800 hover:underline cursor-pointer"
             >
               {t("host_ops_clear_filter", "Clear filter")}
             </button>

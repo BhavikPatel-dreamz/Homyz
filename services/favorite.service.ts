@@ -1,5 +1,5 @@
-import { ListingStatus } from "@/generated/prisma/enums";
 import { AppError } from "@/lib/api/errors";
+import { PUBLIC_LISTING_VISIBILITY_WHERE } from "@/lib/listings/public-visibility";
 import { prisma } from "@/lib/db/prisma";
 import { getCounter, getOrSetCache, incrCounter } from "@/lib/redis/cache";
 import { CACHE_KEYS } from "@/lib/redis/keys";
@@ -75,15 +75,16 @@ async function listUserFavoriteCards(
   return getOrSetCache(
     cacheKey,
     async () => {
+      const favoriteWhere = { userId, listing: PUBLIC_LISTING_VISIBILITY_WHERE };
       const [favorites, total] = await Promise.all([
         prisma.listingFavorite.findMany({
-          where: { userId },
+          where: favoriteWhere,
           orderBy: [{ createdAt: "desc" }, { id: "desc" }],
           skip,
           take: safeTake,
           include: { listing: { select: publicListingCardSelect } },
         }),
-        prisma.listingFavorite.count({ where: { userId } }),
+        prisma.listingFavorite.count({ where: favoriteWhere }),
       ]);
       return {
         items: favorites.map((favorite: {
@@ -126,10 +127,7 @@ async function saveFavorite(userId: string, listingId: string): Promise<void> {
   const listing = await prisma.listing.findFirst({
     where: {
       id: listingId,
-      published: true,
-      status: ListingStatus.ACTIVE,
-      isPaused: false,
-      deletedAt: null,
+      ...PUBLIC_LISTING_VISIBILITY_WHERE,
     },
     select: { id: true },
   });

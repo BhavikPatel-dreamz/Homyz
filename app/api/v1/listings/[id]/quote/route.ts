@@ -1,5 +1,6 @@
 import { apiHandler } from "@/lib/api/handler";
 import { ok } from "@/lib/api/response";
+import { differenceInBookingNights, parseBookingDate } from "@/lib/booking/booking-date";
 import { quoteBookingSchema } from "@/lib/validation/booking";
 import { bookingService } from "@/services/booking.service";
 import { getAuthContext } from "@/lib/auth/context";
@@ -12,12 +13,7 @@ type Ctx = { params: Promise<{ id: string }> };
 export const GET = apiHandler(async (req, ctx: Ctx) => {
   const { id } = await ctx.params;
   const searchParams = req.nextUrl.searchParams;
-  // Standard marketplace quotes are public and do not need an auth lookup.
-  // Resolving the development fallback user here added an avoidable database
-  // round-trip to every date change. Special offers still require the caller
-  // context because their guest/host authorization is validated server-side.
   const specialOfferId = searchParams.get("specialOfferId") || undefined;
-  const actor = await getAuthContext(req);
 
   const parsed = quoteBookingSchema.parse({
     listingId: id,
@@ -30,20 +26,33 @@ export const GET = apiHandler(async (req, ctx: Ctx) => {
     couponCode: searchParams.get("couponCode") || undefined,
   });
 
-  const quote = await bookingService.getBookingQuote({
-    listingId: parsed.listingId,
-    checkIn: parsed.startDate,
-    checkOut: parsed.endDate,
-    guests: parsed.guests,
-    pets: parsed.pets,
-    nonRefundable: parsed.nonRefundable,
-    specialOfferId: parsed.specialOfferId,
-    couponCode: parsed.couponCode,
-    actor: actor || undefined,
-  });
+  // Skip token/DB auth resolution completely for anonymous quote requests.
+  const hasSessionCredentials = Boolean(
+    req.headers.get("authorization") ||
+    req.cookies.getAll().some((cookie) => cookie.name.includes("session-token")),
+  );
+  const actor = hasSessionCredentials ? await getAuthContext(req) : null;
+  const parsedNights = Math.max(
+    1,
+    differenceInBookingNights(parseBookingDate(parsed.startDate), parseBookingDate(parsed.endDate)),
+  );
 
   // Eligibility metadata is intentionally non-financial while commercial
   // decisions remain blocked; quote totals always remain pricing-service only.
-  const stayElite = actor ? await getStayEliteCheckoutEligibility(actor.id, quote.nights) : undefined;
+  const [quote, stayElite] = await Promise.all([
+    bookingService.getBookingQuote({
+      listingId: parsed.listingId,
+      checkIn: parsed.startDate,
+      checkOut: parsed.endDate,
+      guests: parsed.guests,
+      pets: parsed.pets,
+      nonRefundable: parsed.nonRefundable,
+      specialOfferId: parsed.specialOfferId,
+      couponCode: parsed.couponCode,
+      actor: actor || undefined,
+    }),
+    actor ? getStayEliteCheckoutEligibility(actor.id, parsedNights) : Promise.resolve(undefined),
+  ]);
+
   return ok({ ...quote, ...(stayElite ? { stayElite } : {}) });
 });

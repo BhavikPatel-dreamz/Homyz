@@ -72,12 +72,21 @@ export interface PayoutMethodBreakdown {
   currency: string;
 }
 
+export interface ReportingListingSummary {
+  id: string;
+  title: string;
+  photo?: string | null;
+  city?: string | null;
+  country?: string | null;
+  status?: string | null;
+}
+
 export interface HostEarningsReportsLandingData {
   selectedYear: number;
   availableYears: number[];
   selectedListingId: string | null;
   selectedCurrency: string | null;
-  listings: Array<{ id: string; title: string }>;
+  listings: ReportingListingSummary[];
   currencies: string[];
   yearlySummary: {
     grossEarnings: number;
@@ -117,7 +126,7 @@ export interface HostMonthlyEarningsReportData {
   payoutMethodBreakdown: PayoutMethodBreakdown[];
   transactions: HostEarningsPayoutPreview[];
   adjustmentsList: PayoutAdjustmentRecord[];
-  listings: Array<{ id: string; title: string }>;
+  listings: ReportingListingSummary[];
   currencies: string[];
 }
 
@@ -143,8 +152,39 @@ export interface HostYearlyEarningsReportData {
   earningsTypeBreakdown: EarningsTypeBreakdown;
   payoutStatusBreakdown: PayoutStatusBreakdown;
   payoutMethodBreakdown: PayoutMethodBreakdown[];
-  listings: Array<{ id: string; title: string }>;
+  listings: ReportingListingSummary[];
   currencies: string[];
+}
+
+const REPORT_LISTING_SELECT = {
+  id: true,
+  title: true,
+  photos: true,
+  city: true,
+  country: true,
+  status: true,
+  published: true,
+} as const;
+
+function mapReportListings(
+  rows: Array<{
+    id: string;
+    title: string;
+    photos: string[] | null;
+    city: string | null;
+    country: string | null;
+    status: string | null;
+    published: boolean | null;
+  }>,
+): ReportingListingSummary[] {
+  return rows.map((listing) => ({
+    id: listing.id,
+    title: listing.title,
+    photo: Array.isArray(listing.photos) && listing.photos[0] ? String(listing.photos[0]) : null,
+    city: listing.city || null,
+    country: listing.country || null,
+    status: listing.status || (listing.published ? "PUBLISHED" : "DRAFT"),
+  }));
 }
 
 export interface CustomReportQuery {
@@ -263,11 +303,12 @@ export const hostReportingService = {
       ? info.payoutAdjustments
       : [];
 
-    const listings = await prisma.listing.findMany({
+    const listingRows = await prisma.listing.findMany({
       where: { hostId },
-      select: { id: true, title: true },
+      select: REPORT_LISTING_SELECT,
       orderBy: { title: "asc" },
     });
+    const listings = mapReportListings(listingRows);
     const selectedListingId = resolveOwnedListingId(listings, query.listingId);
     const scopedListingIds = selectedListingId
       ? [selectedListingId]
@@ -519,11 +560,12 @@ export const hostReportingService = {
       ? info.payoutAdjustments
       : [];
 
-    const listings = await prisma.listing.findMany({
+    const listingRows = await prisma.listing.findMany({
       where: { hostId },
-      select: { id: true, title: true },
+      select: REPORT_LISTING_SELECT,
       orderBy: { title: "asc" },
     });
+    const listings = mapReportListings(listingRows);
     const selectedListingId = resolveOwnedListingId(listings, query.listingId);
     const scopedListingIds = selectedListingId
       ? [selectedListingId]

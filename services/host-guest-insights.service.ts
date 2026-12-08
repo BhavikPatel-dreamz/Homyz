@@ -81,7 +81,7 @@ export interface CheckInEngagementData {
 export interface GuestInsightsOverviewData {
   reportingPeriod: HostDashboardData["reportingPeriod"];
   selectedListingId: string | null;
-  listings: Array<{ id: string; title: string }>;
+  listings: HostDashboardData["listings"];
   summary: {
     uniqueGuestsCount: number;
     completedGuestStaysCount: number;
@@ -208,7 +208,9 @@ export const hostGuestInsightsService = {
     // Determine the current reporting cohort separately from the guest's
     // authorized host history. A guest is not reclassified as new merely
     // because their earlier completed stays happened before this period.
-    const scopedListings = dashboardData.listings;
+    const scopedListings = query.propertyId
+      ? dashboardData.listings.filter((l) => l.id === query.propertyId)
+      : dashboardData.listings;
     const scopedListingIds = query.propertyId ? [query.propertyId] : scopedListings.map((l) => l.id);
     const hostListingIds = (await prisma.listing.findMany({
       where: accessibleHostListingWhere(actor), select: { id: true },
@@ -374,7 +376,7 @@ export const hostGuestInsightsService = {
     return {
       reportingPeriod: dashboardData.reportingPeriod,
       selectedListingId: dashboardData.filterListingId ?? null,
-      listings: scopedListings.map((l) => ({ id: l.id, title: l.title })),
+      listings: dashboardData.listings,
       summary: {
         uniqueGuestsCount: totalGuests,
         completedGuestStaysCount: guestAnalytics.completedGuestStaysCount,

@@ -4,13 +4,14 @@ import React from "react";
 import Link from "next/link";
 import { useLanguage } from "@/lib/i18n/language-context";
 import { DatePeriodPicker, type DatePeriodPickerState } from "@/components/host/reporting/date-period-picker";
+import { PropertySelector, type PropertyListingOption } from "@/components/host/reporting/property-selector";
 import { ReportingNavigationArrow } from "@/components/host/reporting/reporting-ui";
 
 interface AnalyticsPageHeaderProps {
   eyebrow?: string;
   title?: string;
   subtitle?: string;
-  listings: Array<{ id: string; title: string }>;
+  listings: PropertyListingOption[];
   selectedListingId: string | null;
   onListingChange: (listingId: string | null) => void;
   periodPickerState: DatePeriodPickerState;
@@ -76,36 +77,27 @@ export function AnalyticsPageHeader({
             <span>{t("host_analytics_link_ops", "Property operations")}</span>
             <ReportingNavigationArrow />
           </Link>
-          <Link
+          {/* <Link
             href="/host/earnings"
             className="inline-flex items-center gap-1.5 rounded-full border border-zinc-300 bg-white px-3.5 py-1.5 text-[#1F1F1F] hover:border-zinc-900 transition"
           >
             <ReportingNavigationArrow direction="left" />
             <span>{t("host_analytics_link_back_earnings", "Back to earnings")}</span>
-          </Link>
+          </Link> */}
         </div>
       </div>
 
       {/* ── Filter Bar ── */}
       <div className="mt-6 flex flex-col items-stretch gap-3 sm:flex-row sm:flex-wrap sm:items-center">
         {/* Listing Selector Dropdown */}
-        <div className="relative w-full sm:w-auto">
-          <select
-            aria-label={t("host_analytics_aria_filter_property", "Filter analytics by property")}
-            value={selectedListingId ?? ""}
-            onChange={(e) => onListingChange(e.target.value || null)}
-            className="w-full rounded-full border border-zinc-300 bg-white px-4 py-2 text-xs font-medium text-zinc-800 outline-none transition hover:border-zinc-400 focus:border-amber-400 focus:ring-2 focus:ring-amber-200 sm:w-auto sm:max-w-[280px] sm:text-sm"
-          >
-            <option value="">
-              {t("host_analytics_all_listings_total", { count: listings.length }, "All listings · {count} properties total")}
-            </option>
-            {listings.map((listing) => (
-              <option key={listing.id} value={listing.id}>
-                {listing.title}
-              </option>
-            ))}
-          </select>
-        </div>
+        <PropertySelector
+          listings={listings}
+          selectedListingId={selectedListingId}
+          onSelect={onListingChange}
+          disabled={loading}
+          className="w-full sm:w-auto"
+          align="left"
+        />
 
         {/* Date Period Picker */}
         <div className="relative w-full sm:w-auto">
@@ -123,7 +115,7 @@ export function AnalyticsPageHeader({
           <button
             type="button"
             onClick={onOpenCompare}
-            className={`inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full border px-4 py-2 text-xs font-medium transition cursor-pointer sm:min-h-0 sm:text-sm ${
+            className={`inline-flex h-11 items-center justify-center gap-1.5 rounded-full border px-4 text-xs font-medium transition cursor-pointer sm:text-sm ${
               hasActiveComparison
                 ? "border-amber-300 bg-amber-50 text-amber-900"
                 : "border-zinc-300 bg-white text-zinc-800 hover:bg-zinc-50 hover:border-zinc-400"

@@ -9,6 +9,7 @@ import type { HostEarningsReportsLandingData } from "@/services/host-reporting.s
 import { GenerateReportModal } from "@/components/host/earnings/generate-report-modal";
 import { ReportingBreadcrumbs, ReportingNavigationArrow, withoutNavigationArrow } from "@/components/host/reporting/reporting-ui";
 import { HostReportingNav } from "@/components/host/reporting/host-reporting-nav";
+import { PropertySelector } from "@/components/host/reporting/property-selector";
 
 interface HostEarningsReportsClientProps {
   initialData: HostEarningsReportsLandingData;
@@ -174,7 +175,7 @@ export function HostEarningsReportsClient({
         <div className="mt-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex flex-wrap items-center gap-3">
             {/* Year Selector */}
-            <div className="group relative inline-flex items-center rounded-xl border border-zinc-300 bg-white pl-3 pr-7 py-1.5 text-sm font-medium text-[#1f1f1f] transition hover:border-zinc-950">
+            <div className="group relative inline-flex h-11 items-center rounded-full border border-zinc-200/90 bg-white pl-4 pr-8 text-sm font-medium text-[#1f1f1f] shadow-2xs transition hover:border-[#1f1f1f]">
               <span className="text-xs text-[#727272] mr-1.5">
                 {t("host_report_filter_year", "Year:")}
               </span>
@@ -190,7 +191,7 @@ export function HostEarningsReportsClient({
                   </option>
                 ))}
               </select>
-              <div className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-[#727272] transition-colors group-hover:text-[#1f1f1f]">
+              <div className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[#727272] transition-colors group-hover:text-[#1f1f1f]">
                 <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                   <path d="m6 9 6 6 6-6" />
                 </svg>
@@ -198,33 +199,18 @@ export function HostEarningsReportsClient({
             </div>
 
             {/* Listing Filter */}
-            <div className="group relative inline-flex items-center rounded-xl border border-zinc-300 bg-white pl-3 pr-7 py-1.5 text-sm font-medium text-[#1f1f1f] transition hover:border-zinc-950">
-              <span className="text-xs text-[#727272] mr-1.5">
-                {t("host_report_filter_listing", "Listing:")}
-              </span>
-              <select
-                aria-label={t("host_report_label_listing", "Listing / Property")}
-                value={data?.selectedListingId || ""}
-                onChange={(e) => update({ propertyId: e.target.value || null })}
-                className="max-w-[180px] truncate appearance-none cursor-pointer bg-transparent font-medium focus:outline-none"
-              >
-                <option value="">{t("host_calendar_all_listings", "All listings")}</option>
-                {listings.map((item) => (
-                  <option key={item.id} value={item.id}>
-                    {item.title}
-                  </option>
-                ))}
-              </select>
-              <div className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-[#727272] transition-colors group-hover:text-[#1f1f1f]">
-                <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                  <path d="m6 9 6 6 6-6" />
-                </svg>
-              </div>
-            </div>
+            <PropertySelector
+              listings={listings}
+              selectedListingId={data?.selectedListingId ?? null}
+              onSelect={(id) => update({ propertyId: id })}
+              disabled={isPending}
+              className="w-full sm:w-auto"
+              align="left"
+            />
 
             {/* Currency Filter if multiple */}
             {currencies.length > 1 && (
-              <div className="group relative inline-flex items-center rounded-xl border border-zinc-300 bg-white pl-3 pr-7 py-1.5 text-sm font-medium text-[#1f1f1f] transition hover:border-zinc-950">
+              <div className="group relative inline-flex h-11 items-center rounded-full border border-zinc-200/90 bg-white pl-4 pr-8 text-sm font-medium text-[#1f1f1f] shadow-2xs transition hover:border-[#1f1f1f]">
                 <span className="text-xs text-[#727272] mr-1.5">
                   {t("host_report_filter_currency", "Currency:")}
                 </span>

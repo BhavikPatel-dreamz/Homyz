@@ -54,7 +54,7 @@ export interface HostInsightsData {
   entitlements: HostDashboardEntitlements;
   reportingPeriod: HostDashboardData["reportingPeriod"];
   selectedListingId: string | null;
-  listings: Array<{ id: string; title: string }>;
+  listings: HostDashboardData["listings"];
   reviews: {
     overallRating: number | null;
     totalReviewsCount: number;
@@ -368,7 +368,7 @@ export const hostInsightsService = {
       entitlements,
       reportingPeriod: dashboardData.reportingPeriod,
       selectedListingId: dashboardData.filterListingId ?? null,
-      listings: dashboardData.listings.map((l) => ({ id: l.id, title: l.title })),
+      listings: dashboardData.listings,
       reviews: {
         overallRating: reviewsOverview.overallRating,
         totalReviewsCount: reviewsOverview.totalReviewsCount,

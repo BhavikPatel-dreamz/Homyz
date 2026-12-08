@@ -36,6 +36,11 @@ import {
   type FlexibleDuration,
 } from "@/lib/search/flexible-stays";
 import { isSaudiArabia } from "@/lib/location/address-countries";
+import {
+  isPubliclyBookableListing,
+  PUBLIC_LISTING_VISIBILITY_WHERE,
+  SAUDI_LICENSE_BOOKABLE_WHERE,
+} from "@/lib/listings/public-visibility";
 import { normalizeCountry } from "@/lib/location/country-normalization";
 import {
   expandPropertyTypeFilterTerms,
@@ -254,10 +259,7 @@ async function getPublicCardsByIds(listingIds: string[], maxItems = 12): Promise
   const records = await prisma.listing.findMany({
     where: {
       id: { in: ids },
-      published: true,
-      status: ListingStatus.ACTIVE,
-      isPaused: false,
-      deletedAt: null,
+      ...PUBLIC_LISTING_VISIBILITY_WHERE,
     },
     select: publicListingCardSelect,
   });
@@ -354,7 +356,7 @@ async function queryList(opts: {
 }): Promise<{ items: PublicListingCardDTO[]; total: number }> {
   const where = opts.publishedOnly === false
     ? {}
-    : { published: true, status: ListingStatus.ACTIVE, isPaused: false, deletedAt: null };
+    : PUBLIC_LISTING_VISIBILITY_WHERE;
   const [items, total] = await Promise.all([
     prisma.listing.findMany({
       where,
@@ -598,6 +600,7 @@ async function searchPublicListings(
     { status: ListingStatus.ACTIVE },
     { isPaused: false },
     { deletedAt: null },
+    SAUDI_LICENSE_BOOKABLE_WHERE,
   ];
 
   // Guest capacity belongs to the search context (header search bar).
@@ -1155,7 +1158,7 @@ async function searchPublicListings(
     skip,
     take,
   });
-  const cacheKey = `homyz:listings:search:card:v2:v${cacheVersion}:${filterHash}:s${skip}:t${take}`;
+  const cacheKey = `homyz:listings:search:card:v3:v${cacheVersion}:${filterHash}:s${skip}:t${take}`;
   type CachePayload = {
     items: PublicListingCardDTO[];
     total: number;
@@ -1248,7 +1251,7 @@ async function getPublicListingDetail(
     },
   });
 
-  if (!listing || !listing.published || listing.status !== ListingStatus.ACTIVE || listing.isPaused || listing.deletedAt) {
+  if (!listing || !isPubliclyBookableListing(listing)) {
     throw AppError.notFound("Listing is not available or does not exist");
   }
 

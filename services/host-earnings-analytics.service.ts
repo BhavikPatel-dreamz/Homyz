@@ -41,7 +41,14 @@ export interface HostEarningsAnalyticsData {
   };
   selectedListingId: string | null;
   currency: string | null;
-  listings: Array<{ id: string; title: string }>;
+  listings: Array<{
+    id: string;
+    title: string;
+    photo?: string | null;
+    city?: string | null;
+    country?: string | null;
+    status?: string | null;
+  }>;
   revenue: {
     recordedGrossBookingRevenueCents: number | null;
     eligibleAccommodationRevenueCents: number;
@@ -457,7 +464,14 @@ export const hostEarningsAnalyticsService = {
       },
       selectedListingId: query.listingId ?? null,
       currency: selectedCurrency,
-      listings: listings.map((listing) => ({ id: listing.id, title: listing.title })),
+      listings: listings.map((listing) => ({
+        id: listing.id,
+        title: listing.title,
+        photo: Array.isArray(listing.photos) && listing.photos[0] ? String(listing.photos[0]) : null,
+        city: listing.city || null,
+        country: listing.country || null,
+        status: listing.status || (listing.published ? "PUBLISHED" : "DRAFT"),
+      })),
       revenue: {
         recordedGrossBookingRevenueCents: current.grossCount === current.bookings ? current.gross : null,
         eligibleAccommodationRevenueCents: current.accommodation,

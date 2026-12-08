@@ -23,7 +23,7 @@ const ROUTE_NAV_KEY: Array<{ prefix: string; key: string; exact?: boolean }> = [
   { prefix: "/admin/bookings/payouts", key: "payouts" },
   // Support & Operations
   { prefix: "/admin/support/notifications", key: "support-notifications" },
-  { prefix: "/admin/support/analytics", key: "support-analytics" },
+  { prefix: "/admin/support/analytics", key: "support-cases" },
   { prefix: "/admin/support", key: "support-cases" },
   { prefix: "/admin/bookings/disputes", key: "disputes" },
   { prefix: "/admin/bookings/communications", key: "communications" },
@@ -399,25 +399,12 @@ export function AdminSidebar({
       items: [
         {
           key: "support-cases",
-          label: "Support Cases",
+          label: "Support & Analytics",
           href: "/admin/support",
           requiredPermission: PERMISSIONS.DISPUTES_VIEW,
           icon: (
             <svg className="size-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24">
               <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
-            </svg>
-          ),
-        },
-        {
-          key: "support-analytics",
-          label: "Support Analytics",
-          href: "/admin/support/analytics",
-          requiredPermission: PERMISSIONS.DISPUTES_VIEW,
-          icon: (
-            <svg className="size-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24">
-              <line x1="18" y1="20" x2="18" y2="10" />
-              <line x1="12" y1="20" x2="12" y2="4" />
-              <line x1="6" y1="20" x2="6" y2="14" />
             </svg>
           ),
         },

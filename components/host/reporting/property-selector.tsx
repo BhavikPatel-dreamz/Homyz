@@ -20,7 +20,7 @@ interface PropertySelectorProps {
   onSelect: (listingId: string | null) => void;
   disabled?: boolean;
   className?: string;
-  align?: "left" | "right";
+  align?: "left" | "right" | "responsive";
 }
 
 /* ─── Robust Thumbnail with Graceful SVG Fallback ────────────────────────── */
@@ -87,7 +87,12 @@ export function PropertySelector({
   const [search, setSearch] = useState("");
   const containerRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
-  const popoverAlignClass = align === "right" ? "right-0 sm:right-0 sm:left-auto" : "left-0 sm:left-0 sm:right-auto";
+  const popoverAlignClass =
+    align === "right"
+      ? "right-0 sm:right-0 sm:left-auto"
+      : align === "responsive"
+        ? "left-0 lg:right-0 lg:left-auto"
+        : "left-0 sm:left-0 sm:right-auto";
 
   const selectedListing = useMemo(
     () => listings.find((l) => l.id === selectedListingId) || null,
@@ -145,23 +150,23 @@ export function PropertySelector({
         onClick={() => setIsOpen((prev) => !prev)}
         aria-haspopup="listbox"
         aria-expanded={isOpen}
-        className={`group flex h-11 w-full sm:w-auto sm:min-w-[190px] lg:min-w-[220px] lg:max-w-[300px] shrink-0 items-center justify-between gap-2.5 sm:gap-3 rounded-full border bg-white px-3 sm:px-3.5 text-left text-xs sm:text-sm font-medium transition-all shadow-2xs cursor-pointer ${isOpen
+        className={`group flex h-11 w-full sm:w-auto sm:min-w-[210px] lg:min-w-[230px] lg:max-w-[300px] shrink-0 items-center justify-between gap-2.5 sm:gap-3 rounded-full border bg-white px-2.5 sm:px-3.5 text-left text-xs sm:text-sm font-medium transition-all shadow-2xs cursor-pointer ${isOpen
             ? "border-[#1F1F1F] ring-2 ring-[#1F1F1F]/5"
-            : "border-[#D7D7D7] hover:border-[#1F1F1F]"
+            : "border-zinc-200/90 hover:border-[#1F1F1F]"
           } disabled:cursor-not-allowed disabled:opacity-50`}
       >
-        <div className="flex min-w-0 items-center gap-2 sm:gap-2.5">
+        <div className="flex min-w-0 items-center gap-2.5">
           {/* Thumbnail / Portfolio Icon */}
           {selectedListing ? (
             <SafeListingThumbnail
               src={selectedListing.photo}
-              size="size-8"
+              size="size-7"
               rounded="rounded-full"
             />
           ) : (
-            <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-[#1F1F1F] text-white">
+            <div className="flex size-7 shrink-0 items-center justify-center rounded-full bg-[#1F1F1F] text-white">
               <svg
-                className="h-4 w-4"
+                className="h-3.5 w-3.5"
                 viewBox="0 0 24 24"
                 fill="none"
                 stroke="currentColor"
@@ -176,11 +181,11 @@ export function PropertySelector({
             </div>
           )}
 
-          <div className="min-w-0 flex-1 truncate">
-            <p className="truncate text-sm font-normal text-[#1F1F1F] lg:max-w-[170px]">
+          <div className="min-w-0 flex-1 truncate leading-tight">
+            <p className="truncate text-[13px] font-medium text-[#1F1F1F] lg:max-w-[175px]">
               {selectedListing ? selectedListing.title : t("host_reporting_all_listings", "All listings")}
             </p>
-            <p className="truncate text-xs font-normal text-[#727272] lg:max-w-[170px]">
+            <p className="truncate text-[11px] font-normal text-[#727272] lg:max-w-[175px]">
               {selectedListing
                 ? [selectedListing.city, selectedListing.country].filter(Boolean).join(", ") ||
                   t("host_reporting_selected_property", "Selected property")

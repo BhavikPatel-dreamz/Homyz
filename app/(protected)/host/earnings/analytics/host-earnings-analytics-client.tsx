@@ -735,7 +735,7 @@ export function HostEarningsAnalyticsClient({
             <button
               type="button"
               onClick={() => setIsExpenseHistoryOpen(true)}
-              className="font-medium text-zinc-800 hover:text-amber-800 underline underline-offset-4 cursor-pointer shrink-0 ml-2"
+              className="font-medium text-zinc-800 hover:text-amber-800 underline underline-offset-4 cursor-pointer shrink-0 ml-2 flex items-center gap-1.5 transition"
             >
               <span>{withoutNavigationArrow(t("host_analytics_view_all_arrow", "View all"))}</span>
               <ReportingNavigationArrow />
@@ -929,7 +929,7 @@ export function HostEarningsAnalyticsClient({
             </span>
             <Link
               href="/host/earnings/transactions"
-              className="font-medium text-zinc-800 hover:text-amber-800 underline underline-offset-4 cursor-pointer"
+              className="font-medium text-zinc-800 hover:text-amber-800 underline underline-offset-4 cursor-pointer flex gap-1 items-center"
             >
               <span>{withoutNavigationArrow(t("host_analytics_view_earning_tx", "View earning transactions"))}</span>
               <ReportingNavigationArrow />

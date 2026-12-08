@@ -362,89 +362,91 @@ export function HostEarningsClient({ initialData, entitlements }: HostEarningsCl
         eyebrow={t("host_earnings_eyebrow", "Host financial reporting")}
         title={t("host_nav_earnings", "Earnings")}
         description={t("host_earnings_header_desc", "Follow realized host earnings, upcoming settlements, and booking-based estimates for the selected period.")}
-        actions={<div className="flex w-full flex-col gap-3 sm:items-end">
-          <div className="flex shrink-0 flex-col gap-2.5 sm:flex-row sm:items-center sm:gap-3">
-            {/* Left: Searchable Property Selector */}
-            <div className="w-full sm:w-auto">
-              <PropertySelector
-                listings={reporting.listings}
-                selectedListingId={reporting.selectedListingId}
-                onSelect={(id) => update({ propertyId: id })}
-                className="w-full sm:w-auto"
-                align="left"
-              />
+        toolbar={
+          <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+            <div className="flex min-w-0 flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3">
+              {/* Searchable Property Selector */}
+              <div className="w-full sm:w-auto">
+                <PropertySelector
+                  listings={reporting.listings}
+                  selectedListingId={reporting.selectedListingId}
+                  onSelect={(id) => update({ propertyId: id })}
+                  className="w-full sm:w-auto"
+                  align="left"
+                />
+              </div>
+
+              {/* Reporting Period / Date Range Picker */}
+              <div className="w-full sm:w-auto">
+                <DatePeriodPicker
+                  value={{
+                    timeframe: activeTimeframe,
+                    date: query.get("date") || undefined,
+                    weekStart: query.get("weekStart") || undefined,
+                    month: Number(query.get("month")) || reporting.selectedMonth,
+                    year: Number(query.get("year")) || reporting.selectedYear,
+                    quarter: Number(query.get("quarter")) || undefined,
+                    startDate: query.get("startDate") || undefined,
+                    endDate: query.get("endDate") || undefined,
+                  }}
+                  onChange={handlePeriodChange}
+                  displayLabel={reporting.timeframeLabel || reporting.monthLabel}
+                  className="w-full sm:w-auto"
+                  align="left"
+                />
+              </div>
             </div>
 
-            {/* Center: Reporting Period / Date Range Picker */}
-            <div className="w-full sm:w-auto">
-              <DatePeriodPicker
-                value={{
-                  timeframe: activeTimeframe,
-                  date: query.get("date") || undefined,
-                  weekStart: query.get("weekStart") || undefined,
-                  month: Number(query.get("month")) || reporting.selectedMonth,
-                  year: Number(query.get("year")) || reporting.selectedYear,
-                  quarter: Number(query.get("quarter")) || undefined,
-                  startDate: query.get("startDate") || undefined,
-                  endDate: query.get("endDate") || undefined,
-                }}
-                onChange={handlePeriodChange}
-                displayLabel={reporting.timeframeLabel || reporting.monthLabel}
-                className="w-full sm:w-auto"
-                align="left"
-              />
-            </div>
-          </div>
-
-          {/* Right: Compare Periods Action Button */}
-          <div className="flex w-full shrink-0 items-center gap-2 sm:w-auto">
-            <button
-              type="button"
-              onClick={() => setShowCompareModal(true)}
-              className={`group inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-full h-11 border px-4 text-xs sm:text-sm font-medium transition-all duration-200 shadow-2xs cursor-pointer ${
-                reporting.comparison?.enabled
-                  ? "bg-[#1f1f1f] text-white border-[#1f1f1f] hover:border-[#FCDF9C] hover:bg-[#FCDF9C] hover:text-[#1f1f1f]"
-                  : "border-[#D7D7D7] bg-white text-zinc-800 hover:border-[#1F1F1F] hover:bg-zinc-50"
-              }`}
-            >
-              <svg
-                className="size-4 shrink-0 transition-transform group-hover:scale-105"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
-              >
-                <path d="m16 3 4 4-4 4" />
-                <path d="M20 7H4" />
-                <path d="m8 21-4-4 4-4" />
-                <path d="M4 17h16" />
-              </svg>
-              <span>
-                {reporting.comparison?.enabled
-                  ? t("host_earnings_btn_comparing", "Comparing")
-                  : t("host_earnings_btn_compare_periods", "Compare Periods")}
-              </span>
-            </button>
-
-            {reporting.comparison?.enabled && (
+            {/* Right: Compare Periods Action Button */}
+            <div className="flex w-full shrink-0 items-center gap-2 md:w-auto md:justify-end">
               <button
                 type="button"
-                onClick={() => handleApplyComparison(null)}
-                title={t("host_earnings_clear_comparison", "Clear comparison")}
-                aria-label={t("host_earnings_clear_comparison", "Clear comparison")}
-                className="flex size-9 items-center justify-center rounded-full text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700 transition-colors cursor-pointer border border-zinc-200"
+                onClick={() => setShowCompareModal(true)}
+                className={`group inline-flex h-11 w-full items-center justify-center gap-2 rounded-full border px-4 text-[13px] font-medium transition-all duration-200 shadow-2xs cursor-pointer md:w-auto ${
+                  reporting.comparison?.enabled
+                    ? "bg-[#1f1f1f] text-white border-[#1f1f1f] hover:border-[#FCDF9C] hover:bg-[#FCDF9C] hover:text-[#1f1f1f]"
+                    : "border-zinc-200/90 bg-white text-[#1F1F1F] hover:border-[#1F1F1F] hover:bg-zinc-50"
+                }`}
               >
-                <svg className="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                  <line x1="18" y1="6" x2="6" y2="18" />
-                  <line x1="6" y1="6" x2="18" y2="18" />
+                <svg
+                  className="size-4 shrink-0 transition-transform group-hover:scale-105"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="m16 3 4 4-4 4" />
+                  <path d="M20 7H4" />
+                  <path d="m8 21-4-4 4-4" />
+                  <path d="M4 17h16" />
                 </svg>
+                <span className="whitespace-nowrap">
+                  {reporting.comparison?.enabled
+                    ? t("host_earnings_btn_comparing", "Comparing")
+                    : t("host_earnings_btn_compare_periods", "Compare Periods")}
+                </span>
               </button>
-            )}
+
+              {reporting.comparison?.enabled && (
+                <button
+                  type="button"
+                  onClick={() => handleApplyComparison(null)}
+                  title={t("host_earnings_clear_comparison", "Clear comparison")}
+                  aria-label={t("host_earnings_clear_comparison", "Clear comparison")}
+                  className="flex size-11 shrink-0 items-center justify-center rounded-full border border-zinc-200/90 text-zinc-500 transition-colors hover:border-[#1F1F1F] hover:bg-zinc-50 hover:text-[#1F1F1F] cursor-pointer"
+                >
+                  <svg className="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <line x1="18" y1="6" x2="6" y2="18" />
+                    <line x1="6" y1="6" x2="18" y2="18" />
+                  </svg>
+                </button>
+              )}
+            </div>
           </div>
-        </div>}
+        }
       />
 
       {reporting.comparison?.enabled && (

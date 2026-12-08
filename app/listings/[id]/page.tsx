@@ -206,7 +206,7 @@ export default async function PublicListingPage({ params, searchParams }: Listin
   );
 
   // Stage 2: Fetch initial availability window, client-only reviews page 1, review stats breakdown, and booking quote in parallel
-  const [initialBookedDateRanges, initialReviewsPage, initialReviewStats, initialQuote] = await Promise.all([
+  const [initialBookedDateRanges, initialReviewsPage, initialReviewStats, initialQuoteResult] = await Promise.all([
     getPublicListingBookedDateRanges({
       listingId: listing.id,
       rangeStartKey: availStartKey,
@@ -230,9 +230,17 @@ export default async function PublicListingPage({ params, searchParams }: Listin
           specialOfferId,
           couponCode: campaign?.campaignType === "COUPON" ? campaign.couponCode || undefined : undefined,
           actor: campaignSession || undefined,
-        }).catch(() => null)
-      : Promise.resolve(null),
+        })
+          .then((quote) => ({ quote, error: undefined as string | undefined }))
+          .catch((error: unknown) => ({
+            quote: null,
+            error: error instanceof Error ? error.message : "Unable to calculate price quotation.",
+          }))
+      : Promise.resolve({ quote: null, error: undefined as string | undefined }),
   ]);
+
+  const initialQuote = initialQuoteResult.quote;
+  const resolvedSelectionError = initialSelectionError || initialQuoteResult.error;
 
   const jsonLd = buildListingJsonLd({ bundle: seoBundle, listing });
 
@@ -248,7 +256,7 @@ export default async function PublicListingPage({ params, searchParams }: Listin
         searchChildren={searchChildren}
         searchInfants={searchInfants}
         searchPets={searchPets}
-        initialSelectionError={initialSelectionError}
+        initialSelectionError={resolvedSelectionError}
         initialSpecialOfferId={specialOfferId}
         initialQuote={initialQuote}
         initialBookedDateRanges={initialBookedDateRanges}

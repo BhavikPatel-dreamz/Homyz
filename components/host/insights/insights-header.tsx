@@ -3,14 +3,14 @@
 import React, { useRef, useState } from "react";
 import type { DateRangePreset } from "@/lib/dashboard/reporting-filter";
 import type { InsightsTab } from "@/services/host-insights.service";
-import { PropertySelector } from "@/components/host/reporting/property-selector";
+import { PropertySelector, type PropertyListingOption } from "@/components/host/reporting/property-selector";
 import { ModalOverlay } from "@/components/ui/modal-overlay";
 import { useLanguage } from "@/lib/i18n/language-context";
 import { formatReportingDate } from "@/lib/dashboard/formatters";
 
 interface InsightsHeaderProps {
   activeTab: InsightsTab;
-  listings: Array<{ id: string; title: string }>;
+  listings: PropertyListingOption[];
   selectedListingId: string | null;
   onListingChange: (listingId: string | null) => void;
   selectedPeriod: DateRangePreset;

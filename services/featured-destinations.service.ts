@@ -1,10 +1,11 @@
 import { Country } from "country-state-city";
-import { CmsContentStatus, CmsContentTypeEnum, ListingStatus } from "@/generated/prisma/enums";
+import { CmsContentStatus, CmsContentTypeEnum } from "@/generated/prisma/enums";
 import { prisma } from "@/lib/db/prisma";
 import { AppError } from "@/lib/api/errors";
 import { cmsPublicService } from "@/services/cms-public.service";
 import { getOrCreateDestination } from "@/services/travel-destination.service";
 import { selectFeaturedDestinations } from "@/lib/featured-destinations/selection";
+import { PUBLIC_LISTING_VISIBILITY_WHERE } from "@/lib/listings/public-visibility";
 
 export const FEATURED_DESTINATIONS_SLUG = "homepage-featured-destinations";
 const DEFAULT_DESTINATION_IMAGE = "/images/home/hero-banner.png";
@@ -210,7 +211,7 @@ export function normalizeFeaturedDestinationConfig(input: unknown): FeaturedDest
 }
 
 export async function getListingStats(): Promise<Map<string, ListingStat>> {
-  const where = { published: true, status: ListingStatus.ACTIVE, isPaused: false, deletedAt: null, city: { not: null }, country: { not: null } };
+  const where = { ...PUBLIC_LISTING_VISIBILITY_WHERE, city: { not: null }, country: { not: null } };
   const groups = await prisma.listing.groupBy({ by: ["city", "country"], where, _count: { _all: true } });
   const stats = new Map<string, ListingStat>();
   for (const group of groups) {

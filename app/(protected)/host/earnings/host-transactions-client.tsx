@@ -9,6 +9,7 @@ import { useLanguage, type TranslationKey } from "@/lib/i18n/language-context";
 import { ModalOverlay } from "@/components/ui/modal-overlay";
 import { ReportingBreadcrumbs, StatusBadge } from "@/components/host/reporting/reporting-ui";
 import { HostReportingNav } from "@/components/host/reporting/host-reporting-nav";
+import { PropertySelector } from "@/components/host/reporting/property-selector";
 import type {
   HostEarningsTransactionKind,
   HostEarningsTransactionResult,
@@ -305,7 +306,7 @@ export function HostTransactionsClient({
           <button
             type="button"
             onClick={openDateFilter}
-            className="inline-flex items-center gap-2 shrink-0 rounded-full border border-[#D7D7D7] bg-white pl-3.5 pr-3 py-1.5 text-xs font-medium text-[#1F1F1F] transition hover:border-[#1F1F1F] sm:hidden"
+            className="inline-flex h-11 items-center gap-2 shrink-0 rounded-full border border-[#D7D7D7] bg-white pl-3.5 pr-3 text-xs font-medium text-[#1F1F1F] transition hover:border-[#1F1F1F] sm:hidden"
           >
             <span>
               {datePresetLabel(datePreset)}
@@ -342,7 +343,7 @@ export function HostTransactionsClient({
                   update({ datePreset: v === "all" ? null : v, startDate: null, endDate: null });
                 }
               }}
-              className="appearance-none cursor-pointer rounded-full border border-[#D7D7D7] bg-white pl-3.5 pr-8.5 py-1.5 text-sm font-normal text-[#1F1F1F] transition hover:border-[#1F1F1F] focus:border-[#1F1F1F] focus:outline-none"
+              className="h-11 appearance-none cursor-pointer rounded-full border border-[#D7D7D7] bg-white pl-4 pr-9 text-sm font-normal text-[#1F1F1F] transition hover:border-[#1F1F1F] focus:border-[#1F1F1F] focus:outline-none"
             >
               <option value="all">{t("host_tx_date_all", "All dates")}</option>
               {isUpcoming && (
@@ -375,35 +376,14 @@ export function HostTransactionsClient({
           </div>
 
           {/* Listing filter */}
-          <div className="group relative shrink-0 inline-flex items-center">
-            <select
-              aria-label={t("host_tx_aria_listing_filter", "Listing filter")}
-              value={searchParams.get("propertyId") || ""}
-              onChange={(e) => update({ propertyId: e.target.value || null })}
-              className="max-w-[260px] sm:max-w-[320px] truncate appearance-none cursor-pointer rounded-full border border-[#D7D7D7] bg-white pl-3.5 pr-8.5 py-1.5 text-sm font-normal text-[#1F1F1F] transition hover:border-[#1F1F1F] focus:border-[#1F1F1F] focus:outline-none"
-            >
-              <option value="">{t("host_calendar_all_listings", "All listings")}</option>
-              {data.listings.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.title}
-                </option>
-              ))}
-            </select>
-            <div className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[#727272] transition-colors group-hover:text-[#1F1F1F]">
-              <svg
-                className="h-3.5 w-3.5"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
-              >
-                <path d="m6 9 6 6 6-6" />
-              </svg>
-            </div>
-          </div>
+          <PropertySelector
+            listings={data.listings}
+            selectedListingId={searchParams.get("propertyId") || searchParams.get("listingId") || null}
+            onSelect={(id) => update({ propertyId: id })}
+            disabled={loading}
+            className="w-full sm:w-auto"
+            align="left"
+          />
 
           {/* Payout status filter */}
           <div className="group relative shrink-0 inline-flex items-center">
@@ -411,7 +391,7 @@ export function HostTransactionsClient({
               aria-label={t("host_report_label_payout_status", "Payout Status")}
               value={searchParams.get("payoutStatus") || ""}
               onChange={(e) => update({ payoutStatus: e.target.value || null })}
-              className="appearance-none cursor-pointer rounded-full border border-[#D7D7D7] bg-white pl-3.5 pr-8.5 py-1.5 text-sm font-normal text-[#1F1F1F] transition hover:border-[#1F1F1F] focus:border-[#1F1F1F] focus:outline-none"
+              className="h-11 appearance-none cursor-pointer rounded-full border border-[#D7D7D7] bg-white pl-4 pr-9 text-sm font-normal text-[#1F1F1F] transition hover:border-[#1F1F1F] focus:border-[#1F1F1F] focus:outline-none"
             >
               <option value="">{t("host_tx_all_statuses", "All statuses")}</option>
               {isUpcoming ? (
@@ -448,7 +428,7 @@ export function HostTransactionsClient({
               onChange={(e) =>
                 update({ sort: e.target.value === "date_desc" ? null : e.target.value })
               }
-              className="appearance-none cursor-pointer rounded-full border border-[#D7D7D7] bg-white pl-3.5 pr-8.5 py-1.5 text-sm font-normal text-[#1F1F1F] transition hover:border-[#1F1F1F] focus:border-[#1F1F1F] focus:outline-none"
+              className="h-11 appearance-none cursor-pointer rounded-full border border-[#D7D7D7] bg-white pl-4 pr-9 text-sm font-normal text-[#1F1F1F] transition hover:border-[#1F1F1F] focus:border-[#1F1F1F] focus:outline-none"
             >
               <option value="date_desc">{t("host_tx_sort_recent", "Most recent")}</option>
               <option value="date_asc">{t("host_tx_sort_oldest", "Oldest first")}</option>
@@ -477,7 +457,7 @@ export function HostTransactionsClient({
               aria-label={t("host_tx_aria_per_page", "Transactions per page")}
               value={searchParams.get("limit") || String(data.pagination.limit)}
               onChange={(e) => update({ limit: e.target.value === "20" ? null : e.target.value })}
-              className="appearance-none cursor-pointer rounded-full border border-[#D7D7D7] bg-white pl-3.5 pr-8.5 py-1.5 text-sm font-normal text-[#1F1F1F] transition hover:border-[#1F1F1F] focus:border-[#1F1F1F] focus:outline-none"
+              className="h-11 appearance-none cursor-pointer rounded-full border border-[#D7D7D7] bg-white pl-4 pr-9 text-sm font-normal text-[#1F1F1F] transition hover:border-[#1F1F1F] focus:border-[#1F1F1F] focus:outline-none"
             >
               <option value="10">{t("host_tx_per_page", { count: 10 }, "{count} per page")}</option>
               <option value="20">{t("host_tx_per_page", { count: 20 }, "{count} per page")}</option>

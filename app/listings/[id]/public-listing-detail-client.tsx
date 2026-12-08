@@ -740,7 +740,7 @@ export function PublicListingDetailClient({
   // Initialize with server-computed authoritative quote if available to prevent layout shift and quote flash
   const [quote, setQuote] = useState<BookingQuote | null>(initialQuote ?? null);
   const initialCapacityGuests = (searchAdults ?? Math.max(1, searchGuests ?? 1)) + (searchChildren ?? 0);
-  const initialQueryKey = initialQuote && checkIn && checkOut
+  const initialQueryKey = (initialQuote || initialSelectionError) && checkIn && checkOut
     ? `${listing.id}:${checkIn}:${checkOut}:${initialCapacityGuests}:${searchPets ?? 0}:false:${initialSpecialOfferId || ""}:${campaignCouponCode || ""}`
     : "";
   const lastQuoteQueryRef = useRef<string>(initialQueryKey);
@@ -1333,7 +1333,7 @@ export function PublicListingDetailClient({
     const effectiveSpecialOffer = initialSpecialOfferId || searchParams.get("specialOfferId") || undefined;
     const currentQueryKey = `${listing.id}:${checkIn}:${checkOut}:${totalCapacityGuests}:${petsCount}:${isNonRefundable}:${effectiveSpecialOffer || ""}:${campaignCouponCode || ""}`;
 
-    if (lastQuoteQueryRef.current === currentQueryKey && quote) {
+    if (lastQuoteQueryRef.current === currentQueryKey && (quote || quoteError)) {
       return;
     }
 
@@ -2391,9 +2391,9 @@ export function PublicListingDetailClient({
 
                         {/* Live Itemized Price Breakdown */}
                         {quote && (
-                          <div className="space-y-2.5 border-t border-zinc-200 pt-3.5 text-sm">
-                            <div className="flex items-center justify-between text-[#1f1f1f]">
-                              <span className="underline decoration-zinc-300 underline-offset-2">
+                          <div className="space-y-3 border-t border-zinc-200 pt-4 text-sm">
+                            <div className="flex items-baseline justify-between gap-4 text-[#1f1f1f]">
+                              <span className="min-w-0 flex-1 leading-snug text-[#3f3f46]">
                                 {new Set(quote.breakdown.map((night) => night.price)).size <= 1
                                   ? quote.nights === 1
                                     ? t(
@@ -2408,7 +2408,9 @@ export function PublicListingDetailClient({
                                       )
                                   : t("listing_detail_accommodation_varying", { count: quote.nights }, `Accommodation · ${quote.nights} nights (varying rates)`)}
                               </span>
-                              <span className="tabular-nums">{formatPrice(quote.nightlySubtotal, listing.currency ?? getCurrencyForCountry(listing.country))}</span>
+                              <span className="shrink-0 whitespace-nowrap text-right font-medium text-[#1f1f1f] tabular-nums">
+                                {formatPrice(quote.nightlySubtotal, listing.currency ?? getCurrencyForCountry(listing.country))}
+                              </span>
                             </div>
 
                             {quote.customPricedNights !== undefined && quote.customPricedNights > 0 && (
@@ -2420,77 +2422,99 @@ export function PublicListingDetailClient({
                             )}
 
                             {quote.weekendNights > 0 && quote.weekendNightlyPrice && (
-                              <div className="flex items-center justify-between text-xs text-[#727272]">
-                                <span>{t("listing_detail_includes_weekend_nights", { count: quote.weekendNights }, `Includes ${quote.weekendNights} weekend nights`)}</span>
-                                <span className="tabular-nums">{formatPrice(quote.weekendNightlyPrice, currencyCode)} {t("listing_detail_per_night", "/ night")}</span>
+                              <div className="flex items-baseline justify-between gap-4 text-xs text-[#727272]">
+                                <span className="min-w-0 flex-1 leading-snug">
+                                  {t("listing_detail_includes_weekend_nights", { count: quote.weekendNights }, `Includes ${quote.weekendNights} weekend nights`)}
+                                </span>
+                                <span className="shrink-0 whitespace-nowrap text-right tabular-nums">
+                                  {formatPrice(quote.weekendNightlyPrice, currencyCode)} {t("listing_detail_per_night", "/ night")}
+                                </span>
                               </div>
                             )}
 
                             {quote.extraGuestFee !== undefined && quote.extraGuestFee > 0 && (
-                              <div className="flex items-center justify-between text-[#1f1f1f]">
-                                <span>{t("listing_detail_extra_guest_fee", "Extra guest fee")}</span>
-                                <span className="tabular-nums">{formatPrice(quote.extraGuestFee, listing.currency ?? getCurrencyForCountry(listing.country))}</span>
+                              <div className="flex items-baseline justify-between gap-4 text-[#1f1f1f]">
+                                <span className="min-w-0 flex-1 text-[#3f3f46]">
+                                  {t("listing_detail_extra_guest_fee", "Extra guest fee")}
+                                </span>
+                                <span className="shrink-0 whitespace-nowrap text-right tabular-nums">
+                                  {formatPrice(quote.extraGuestFee, listing.currency ?? getCurrencyForCountry(listing.country))}
+                                </span>
                               </div>
                             )}
 
                             {quote.appliedDiscount && (
-                              <div className="flex items-center justify-between font-medium text-emerald-700">
-                                <span>{quote.selectedDiscount?.label ? `${quote.selectedDiscount.label} (${quote.selectedDiscount.percentage}%)` : quote.appliedDiscount.name}</span>
-                                <span className="tabular-nums">−{formatPrice(quote.selectedDiscount?.amount ?? quote.appliedDiscount.amount, currencyCode)}</span>
+                              <div className="flex items-baseline justify-between gap-4 font-medium text-emerald-700">
+                                <span className="min-w-0 flex-1 leading-snug">
+                                  {quote.selectedDiscount?.label ? `${quote.selectedDiscount.label} (${quote.selectedDiscount.percentage}%)` : quote.appliedDiscount.name}
+                                </span>
+                                <span className="shrink-0 whitespace-nowrap text-right tabular-nums">
+                                  −{formatPrice(quote.selectedDiscount?.amount ?? quote.appliedDiscount.amount, currencyCode)}
+                                </span>
                               </div>
                             )}
 
                             {quote.campaignDiscount && (
-                              <div className="flex items-center justify-between gap-2 rounded-lg bg-emerald-50/80 px-2.5 py-1.5 text-xs font-medium text-emerald-800">
+                              <div className="flex items-center justify-between gap-3 rounded-lg bg-emerald-50/80 px-2.5 py-1.5 text-xs font-medium text-emerald-800">
                                 <span className="min-w-0 truncate">
                                   {quote.campaignDiscount.source === "COUPON" && campaignCouponCode
                                     ? `Coupon (${campaignCouponCode})`
                                     : quote.campaignDiscount.label}
                                 </span>
-                                <span className="shrink-0 tabular-nums">
+                                <span className="shrink-0 whitespace-nowrap text-right tabular-nums">
                                   −{formatPrice(quote.campaignDiscount.amount, currencyCode)}
                                 </span>
                               </div>
                             )}
 
                             {quote.nonRefundableDiscount && (
-                              <div className="flex items-center justify-between font-medium text-emerald-700">
-                                <span>{quote.nonRefundableDiscount.name} ({quote.nonRefundableDiscount.percentage}%)</span>
-                                <span className="tabular-nums">−{formatPrice(quote.nonRefundableDiscount.amount, currencyCode)}</span>
+                              <div className="flex items-baseline justify-between gap-4 font-medium text-emerald-700">
+                                <span className="min-w-0 flex-1 leading-snug">
+                                  {quote.nonRefundableDiscount.name} ({quote.nonRefundableDiscount.percentage}%)
+                                </span>
+                                <span className="shrink-0 whitespace-nowrap text-right tabular-nums">
+                                  −{formatPrice(quote.nonRefundableDiscount.amount, currencyCode)}
+                                </span>
                               </div>
                             )}
 
                             {quote.taxes && quote.taxes.length > 0 && (
-                              <div className="space-y-1.5 border-t border-zinc-100 pt-2">
-                                <div className="flex items-center justify-between text-[#1f1f1f]">
-                                  <span className="flex items-center gap-1.5">
+                              <div className="space-y-1.5 border-t border-zinc-100 pt-2.5">
+                                <div className="flex items-baseline justify-between gap-4 text-[#1f1f1f]">
+                                  <span className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5 text-[#3f3f46]">
                                     <span>{t("listing_detail_taxes_and_fees", "Taxes & fees")}</span>
-                                      {quote.taxes.some((tax) => tax.exemptionApplied) && (
-                                        <span className="rounded-full border border-emerald-200/60 bg-emerald-50 px-1.5 py-0.5 text-[10px] font-medium text-emerald-700">
-                                          {t("listing_detail_exemption_applied", "Exemption applied")}
-                                        </span>
-                                      )}
-                                    </span>
-                                    <span className="tabular-nums">{formatPrice(quote.taxTotal, listing.currency ?? getCurrencyForCountry(listing.country))}</span>
-                                  </div>
-                                  <div className="space-y-1 border-l-2 border-[#FCDF9C] pl-2.5 text-xs font-normal text-[#727272]">
-                                    {quote.taxes.map((tax, idx) => (
-                                      <div key={idx} className="flex items-center justify-between gap-2">
-                                        <span>
-                                          {tax.taxName}
-                                          {tax.rate ? ` (${tax.rate}%)` : ""}
-                                          {tax.exemptionApplied ? ` • ${tax.exemptionReason || t("listing_detail_exemption_applied", "Exemption applied")}` : ""}
-                                        </span>
-                                        <span className="shrink-0 tabular-nums">{formatPrice(tax.taxAmount, listing.currency ?? getCurrencyForCountry(listing.country))}</span>
-                                      </div>
-                                    ))}
-                                  </div>
+                                    {quote.taxes.some((tax) => tax.exemptionApplied) && (
+                                      <span className="rounded-full border border-emerald-200/60 bg-emerald-50 px-1.5 py-0.5 text-[10px] font-medium text-emerald-700">
+                                        {t("listing_detail_exemption_applied", "Exemption applied")}
+                                      </span>
+                                    )}
+                                  </span>
+                                  <span className="shrink-0 whitespace-nowrap text-right tabular-nums">
+                                    {formatPrice(quote.taxTotal, listing.currency ?? getCurrencyForCountry(listing.country))}
+                                  </span>
                                 </div>
-                              )}
+                                <div className="space-y-1 border-l-2 border-[#FCDF9C] pl-2.5 text-xs font-normal text-[#727272]">
+                                  {quote.taxes.map((tax, idx) => (
+                                    <div key={idx} className="flex items-baseline justify-between gap-3">
+                                      <span className="min-w-0 flex-1 leading-snug">
+                                        {tax.taxName}
+                                        {tax.rate ? ` (${tax.rate}%)` : ""}
+                                        {tax.exemptionApplied ? ` • ${tax.exemptionReason || t("listing_detail_exemption_applied", "Exemption applied")}` : ""}
+                                      </span>
+                                      <span className="shrink-0 whitespace-nowrap text-right tabular-nums">
+                                        {formatPrice(tax.taxAmount, listing.currency ?? getCurrencyForCountry(listing.country))}
+                                      </span>
+                                    </div>
+                                  ))}
+                                </div>
+                              </div>
+                            )}
 
-                              <div className="flex items-center justify-between border-t border-zinc-200 pt-3 text-base font-medium text-[#1f1f1f]">
-                                <span>{campaignDiscountApplied ? t("listing_detail_final_total", "Final total") : t("listing_detail_total", "Total")}</span>
-                              <span className="tabular-nums">{formatPrice((quote.guestTotal ?? quote.totalPrice) || 0, listing.currency ?? getCurrencyForCountry(listing.country))}</span>
+                            <div className="flex items-baseline justify-between gap-4 border-t border-zinc-200 pt-3 text-base font-medium text-[#1f1f1f]">
+                              <span>{campaignDiscountApplied ? t("listing_detail_final_total", "Final total") : t("listing_detail_total", "Total")}</span>
+                              <span className="shrink-0 whitespace-nowrap text-right tabular-nums">
+                                {formatPrice((quote.guestTotal ?? quote.totalPrice) || 0, listing.currency ?? getCurrencyForCountry(listing.country))}
+                              </span>
                             </div>
                           </div>
                         )}

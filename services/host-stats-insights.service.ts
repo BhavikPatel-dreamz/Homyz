@@ -74,7 +74,7 @@ export interface StatMetricDetailData {
   };
   reportingPeriod: HostDashboardData["reportingPeriod"];
   selectedListingId: string | null;
-  listings: Array<{ id: string; title: string }>;
+  listings: HostDashboardData["listings"];
 }
 
 export const hostStatsInsightsService = {
@@ -95,7 +95,7 @@ export const hostStatsInsightsService = {
     return {
       reportingPeriod: dashboardData.reportingPeriod,
       selectedListingId: dashboardData.filterListingId,
-      listings: dashboardData.listings.map((l) => ({ id: l.id, title: l.title })),
+      listings: dashboardData.listings,
       performance: {
         confirmedBookingsCount: dashboardData.reportingActivity.confirmedBookingsCount,
         completedStaysCount: dashboardData.kpis.averageStayLength.completedStaysCount,

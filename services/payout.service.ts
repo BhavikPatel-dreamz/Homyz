@@ -2214,7 +2214,7 @@ export interface HostEarningsTransactionResult {
     paidAmount: number;
     pendingAmount: number;
   }>;
-  listings: Array<{ id: string; title: string }>;
+  listings: Array<EarningsListingItem>;
   /**
    * A unified ledger uses the executed date for paid records and the scheduled
    * payout date for records that have not executed yet.
@@ -2623,11 +2623,27 @@ export async function listHostEarningsTransactions(
   );
   const now = new Date();
   const actor = await resolveFinancialTransactionActor(hostId);
-  const listings = await prisma.listing.findMany({
+  const listingRows = await prisma.listing.findMany({
     where: accessibleHostListingWhere(actor),
-    select: { id: true, title: true },
+    select: {
+      id: true,
+      title: true,
+      photos: true,
+      city: true,
+      country: true,
+      status: true,
+      published: true,
+    },
     orderBy: { title: "asc" },
   });
+  const listings: EarningsListingItem[] = listingRows.map((l) => ({
+    id: l.id,
+    title: l.title,
+    photo: Array.isArray(l.photos) && l.photos[0] ? String(l.photos[0]) : null,
+    city: l.city || null,
+    country: l.country || null,
+    status: l.status || (l.published ? "PUBLISHED" : "DRAFT"),
+  }));
   if (
     input.listingId &&
     !listings.some((listing: { id: string }) => listing.id === input.listingId)

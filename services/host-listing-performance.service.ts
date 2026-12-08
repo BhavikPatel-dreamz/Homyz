@@ -12,6 +12,7 @@ import { notificationService } from "@/services/notification.service";
 import { NotificationType } from "@/generated/prisma/enums";
 import { getListingAnalyticsSummary } from "@/services/listing-analytics.service";
 import { accessibleHostListingWhere } from "@/lib/permissions/host-listing-access";
+import { SAUDI_LICENSE_BOOKABLE_WHERE } from "@/lib/listings/public-visibility";
 
 const MIN_COMPARABLES = 3;
 const MAX_SEARCH_RESULTS_CHECKED = 100;
@@ -193,6 +194,7 @@ async function selectComparables(
       published: true,
       status: ListingStatus.ACTIVE,
       isPaused: false,
+      AND: [SAUDI_LICENSE_BOOKABLE_WHERE],
       city: { equals: listing.city.trim(), mode: "insensitive" },
       propertyType: { equals: listing.propertyType.trim(), mode: "insensitive" },
       bedrooms: { gte: Math.max(0, listing.bedrooms - 1), lte: listing.bedrooms + 1 },
@@ -243,6 +245,7 @@ async function selectComparables(
       published: true,
       status: ListingStatus.ACTIVE,
       isPaused: false,
+      AND: [SAUDI_LICENSE_BOOKABLE_WHERE],
       city: { equals: listing.city.trim(), mode: "insensitive" },
       bedrooms: { gte: Math.max(0, listing.bedrooms - 1), lte: listing.bedrooms + 1 },
       guests: { gte: context.guests, lte: Math.max(context.guests + 3, listing.guests + 4) },

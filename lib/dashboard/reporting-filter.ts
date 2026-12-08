@@ -582,8 +582,9 @@ export function resolveTimeframeBounds(
   ));
 
   const monthLabel = startDate.toLocaleDateString("en-US", { month: "long", year: "numeric", timeZone: "UTC" });
+  const shortMonthLabel = startDate.toLocaleDateString("en-US", { month: "short", timeZone: "UTC" });
   const timeframeLabel = isCurrentMonth
-    ? `${monthLabel} 1–${endDay} (month to date)`
+    ? `${shortMonthLabel} 1–${endDay}, ${year} (MTD)`
     : monthLabel;
   const compMonthLabel = isCurrentMonth
     ? `${compStart.toLocaleDateString("en-US", { month: "short", timeZone: "UTC" })} 1–${compEnd.getUTCDate()}`

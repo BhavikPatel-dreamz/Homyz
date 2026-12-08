@@ -15,12 +15,12 @@ import { deleteManagedMediaUrl } from "@/lib/storage/media";
 import { getTravelProfileStats } from "@/services/travel-profile.service";
 import type { Prisma } from "@/generated/prisma/client";
 import {
-  ListingStatus,
   ReviewDirection,
   ReviewStatus,
   TravelProfileVisibility,
   UserStatus,
 } from "@/generated/prisma/enums";
+import { PUBLIC_LISTING_VISIBILITY_WHERE } from "@/lib/listings/public-visibility";
 import { qualificationService } from "@/services/qualification.service";
 import { getMissingProfileFields, hasUsableProfileEmail } from "@/lib/auth/profile-completion";
 import { normalizeEmail, normalizePhone } from "@/lib/auth/normalization";
@@ -444,10 +444,7 @@ async function getPublicHostProfile(userId: string, options: { reviewLimit?: num
     : {};
   const publicListingWhere = {
     hostId: host.id,
-    published: true,
-    status: ListingStatus.ACTIVE,
-    isPaused: false,
-    deletedAt: null,
+    ...PUBLIC_LISTING_VISIBILITY_WHERE,
   };
 
   // `profileVisible` belonged to the older, general user-profile experience.

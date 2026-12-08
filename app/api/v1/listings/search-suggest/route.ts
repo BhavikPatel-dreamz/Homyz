@@ -1,8 +1,8 @@
 import { apiHandler } from "@/lib/api/handler";
 import { ok } from "@/lib/api/response";
 import { prisma } from "@/lib/db/prisma";
-import { ListingStatus } from "@/generated/prisma/enums";
 import { getCache, setCache } from "@/lib/redis/cache";
+import { PUBLIC_LISTING_VISIBILITY_WHERE } from "@/lib/listings/public-visibility";
 import {
   searchPlacesAutocomplete,
   type UnifiedLocationSuggestion,
@@ -78,16 +78,11 @@ export const GET = apiHandler(async (req) => {
   const { searchParams } = new URL(req.url);
   const q = (searchParams.get("q") ?? "").trim();
 
-  const where = {
-    published: true,
-    status: ListingStatus.ACTIVE,
-    isPaused: false,
-    deletedAt: null,
-  } as const;
+  const where = PUBLIC_LISTING_VISIBILITY_WHERE;
 
   // For empty queries, return dynamic popular destinations & DB stays (cached)
   if (q.length < 2) {
-    const defaultCacheKey = "homyz:loc:suggest:default";
+    const defaultCacheKey = "homyz:loc:suggest:default:v2";
     try {
       const cached = await getCache<any>(defaultCacheKey);
       if (cached) return ok(cached);

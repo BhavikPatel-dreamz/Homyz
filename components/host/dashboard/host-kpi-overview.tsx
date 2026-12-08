@@ -9,6 +9,7 @@ import { useLanguage, type TranslationKey } from "@/lib/i18n/language-context";
 import type { DateRangePreset } from "@/lib/dashboard/reporting-filter";
 import { MetricTrend, ReportingErrorState, ReportingNavigationArrow, StatusBadge } from "@/components/host/reporting/reporting-ui";
 import { HostReportingNav } from "@/components/host/reporting/host-reporting-nav";
+import { PropertySelector, type PropertyListingOption } from "@/components/host/reporting/property-selector";
 import {
   describeListingStatus,
   describePayoutStatus,
@@ -122,12 +123,10 @@ export function HostKpiOverview({
     ),
   );
 
-  const [propertyDropdownOpen, setPropertyDropdownOpen] = useState(false);
   const [dateDropdownOpen, setDateDropdownOpen] = useState(false);
   const [trendMode, setTrendMode] = useState<"earnings" | "occupancy">("earnings");
   const [scheduleTab, setScheduleTab] = useState<"check_ins" | "check_outs">("check_ins");
 
-  const propertyDropdownRef = useRef<HTMLDivElement>(null);
   const dateDropdownRef = useRef<HTMLDivElement>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
   const isInitialMount = useRef(true);
@@ -269,15 +268,26 @@ export function HostKpiOverview({
   }, [selectedPropertyId, selectedPeriod, customStartDate, customEndDate, selectedCurrency, reloadVersion]);
 
   const kpis = data?.kpis;
-  const propertyOptions =
+  const propertyOptions: PropertyListingOption[] =
     listings.length > 0
-      ? listings.map((listing) => ({ id: listing.id, title: listing.title }))
-      : (initialData?.listingHealth.listings ?? data?.listingHealth.listings ?? []).map(
-          (listing) => ({
-            id: listing.listingId,
-            title: listing.title,
-          }),
-        );
+      ? listings.map((listing) => ({
+          id: listing.id,
+          title: listing.title,
+          photo: Array.isArray(listing.photos) && listing.photos[0] ? String(listing.photos[0]) : null,
+          city: listing.city || null,
+          country: listing.country || null,
+          status: listing.status || null,
+        }))
+      : data?.listings && data.listings.length > 0
+        ? data.listings
+        : (initialData?.listingHealth.listings ?? data?.listingHealth.listings ?? []).map(
+            (listing) => ({
+              id: listing.listingId,
+              title: listing.title,
+              photo: listing.coverPhotoUrl ?? null,
+              status: listing.status ?? null,
+            }),
+          );
   const currentListing = selectedPropertyId
     ? propertyOptions.find((listing) => listing.id === selectedPropertyId)
     : null;
@@ -294,12 +304,6 @@ export function HostKpiOverview({
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
       if (
-        propertyDropdownRef.current &&
-        !propertyDropdownRef.current.contains(event.target as Node)
-      ) {
-        setPropertyDropdownOpen(false);
-      }
-      if (
         dateDropdownRef.current &&
         !dateDropdownRef.current.contains(event.target as Node)
       ) {
@@ -312,7 +316,6 @@ export function HostKpiOverview({
 
   const handleSelectProperty = (propertyId: string | null) => {
     setSelectedPropertyId(propertyId);
-    setPropertyDropdownOpen(false);
     updateUrlHistory(propertyId, selectedPeriod, customStartDate, customEndDate, selectedCurrency);
   };
 
@@ -492,83 +495,15 @@ export function HostKpiOverview({
         </div>
 
         {/* Filter Controls: Property and Reporting Period */}
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2.5 w-full sm:w-auto">
           {/* Property Selector Dropdown */}
-          {propertyOptions.length > 1 && (
-            <div ref={propertyDropdownRef} className="relative">
-              <button
-                type="button"
-                aria-label={t("host_dash_filter_property_aria", "Filter dashboard by property")}
-                aria-expanded={propertyDropdownOpen}
-                aria-haspopup="listbox"
-                onClick={() => setPropertyDropdownOpen((prev) => !prev)}
-                className="inline-flex h-10 min-w-36 max-w-[240px] items-center justify-between gap-2 rounded-full border border-zinc-300 bg-white px-3.5 text-xs sm:text-sm font-medium text-[#1F1F1F] hover:border-zinc-500 transition-colors cursor-pointer outline-none shadow-2xs"
-              >
-                <span className="truncate">
-                  {currentListing ? currentListing.title : t("host_dash_all_properties", "All properties")}
-                </span>
-                <svg
-                  className={`size-3.5 shrink-0 text-[#727272] transition-transform duration-200 ${
-                    propertyDropdownOpen ? "rotate-180" : ""
-                  }`}
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  aria-hidden="true"
-                >
-                  <path d="m6 9 6 6 6-6" />
-                </svg>
-              </button>
-
-              {propertyDropdownOpen && (
-                <div
-                  role="listbox"
-                  aria-label={t("host_dash_filter_property_aria", "Filter dashboard by property")}
-                  className="visible-scrollbar absolute right-0 top-full z-50 mt-1.5 min-w-52 max-w-xs w-max max-h-72 overflow-y-auto rounded-2xl border border-zinc-200 bg-white p-1.5 shadow-xl"
-                >
-                  <button
-                    type="button"
-                    role="option"
-                    aria-selected={selectedPropertyId === null}
-                    onClick={() => handleSelectProperty(null)}
-                    className={`flex w-full items-center justify-between gap-3 rounded-xl px-3.5 py-2 text-left text-xs sm:text-sm transition-colors cursor-pointer ${
-                      selectedPropertyId === null
-                        ? "bg-[#FDE29B] font-medium text-[#1F1F1F]"
-                        : "text-[#1F1F1F] hover:bg-[#F3F4F6]"
-                    }`}
-                  >
-                    <span className="truncate">{t("host_dash_all_properties", "All properties")}</span>
-                    {selectedPropertyId === null && (
-                      <svg className="size-4 shrink-0 text-[#1F1F1F]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><polyline points="20 6 9 17 4 12" /></svg>
-                    )}
-                  </button>
-                  {propertyOptions.map((listing) => {
-                    const isSelected = selectedPropertyId === listing.id;
-                    return (
-                      <button
-                        key={listing.id}
-                        type="button"
-                        role="option"
-                        aria-selected={isSelected}
-                        onClick={() => handleSelectProperty(listing.id)}
-                        className={`flex w-full items-center justify-between gap-3 rounded-xl px-3.5 py-2 text-left text-xs sm:text-sm transition-colors cursor-pointer ${
-                          isSelected
-                            ? "bg-[#FDE29B] font-medium text-[#1F1F1F]"
-                            : "text-[#1F1F1F] hover:bg-[#F3F4F6]"
-                        }`}
-                      >
-                        <span className="truncate">{listing.title}</span>
-                        {isSelected && (
-                          <svg className="size-4 shrink-0 text-[#1F1F1F]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><polyline points="20 6 9 17 4 12" /></svg>
-                        )}
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          )}
+          <PropertySelector
+            listings={propertyOptions}
+            selectedListingId={selectedPropertyId}
+            onSelect={handleSelectProperty}
+            align="responsive"
+            className="w-full sm:w-auto"
+          />
 
           {/* Date Range Filter Dropdown */}
           <div ref={dateDropdownRef} className="relative">
@@ -578,7 +513,7 @@ export function HostKpiOverview({
               aria-expanded={dateDropdownOpen}
               aria-haspopup="listbox"
               onClick={() => setDateDropdownOpen((prev) => !prev)}
-              className="inline-flex h-10 min-w-32 items-center justify-between gap-2 rounded-full border border-zinc-300 bg-white px-3.5 text-xs sm:text-sm font-medium text-[#1F1F1F] hover:border-zinc-500 transition-colors cursor-pointer outline-none shadow-2xs"
+              className="inline-flex h-11 min-w-32 items-center justify-between gap-2 rounded-full border border-zinc-200/90 bg-white px-4 text-xs sm:text-sm font-medium text-[#1F1F1F] hover:border-[#1F1F1F] transition-colors cursor-pointer outline-none shadow-2xs"
             >
               <span className="truncate">{t(activePeriodConfig.labelKey, activePeriodConfig.fallback)}</span>
               <svg
@@ -1812,6 +1747,27 @@ function ReservationSkeleton() {
   );
 }
 
+function getNiceCurrencyMaxCents(rawMaxCents: number): number {
+  const major = Math.max(100, Math.ceil(rawMaxCents / 100));
+  const magnitude = 10 ** Math.floor(Math.log10(major));
+  const normalized = major / magnitude;
+  // Multiples of 4 produce clean 4-interval Y-axis grid ticks (0%, 25%, 50%, 75%, 100%)
+  const niceMultipliers = [1, 1.2, 1.6, 2, 2.4, 3.2, 4, 4.8, 6, 8, 10];
+  const chosen = niceMultipliers.find((m) => m >= normalized) ?? 10;
+  return chosen * magnitude * 100;
+}
+
+function formatCompactChartCurrency(cents: number, currency = "SAR"): string {
+  const major = cents / 100;
+  if (major === 0) return `${currency} 0`;
+  if (Math.abs(major) >= 1000) {
+    const k = major / 1000;
+    const formatted = Number.isInteger(k) ? String(k) : k.toFixed(1).replace(/\.0$/, "");
+    return `${currency} ${formatted}k`;
+  }
+  return `${currency} ${Math.round(major).toLocaleString()}`;
+}
+
 function DashboardPerformanceChart({
   points,
   mode,
@@ -1828,14 +1784,15 @@ function DashboardPerformanceChart({
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
 
   if (refreshing) {
-    return <div className="mt-4 h-44 animate-pulse rounded-2xl bg-zinc-100" />;
+    return <div className="mt-4 h-56 animate-pulse rounded-2xl bg-zinc-100" />;
   }
 
   const values = points.map((p) => (mode === "earnings" ? p.earningsCents : p.occupancyRatePercentage));
-  const hasData = values.some((v) => v > 0) || points.some((p) => p.previousEarningsCents > 0);
+  const hasPreviousEarnings = points.some((p) => p.previousEarningsCents > 0);
+  const hasData = values.some((v) => v > 0) || hasPreviousEarnings;
   if (!points.length || !hasData) {
     return (
-      <div className="mt-4 rounded-2xl border border-dashed border-zinc-200 bg-zinc-50/70 px-4 py-7 text-center">
+      <div className="mt-4 rounded-2xl border border-dashed border-zinc-200 bg-zinc-50/70 px-4 py-8 text-center">
         <p className="text-sm font-medium text-[#1F1F1F]">
           {mode === "earnings"
             ? "No realized earnings recorded in this period"
@@ -1850,76 +1807,222 @@ function DashboardPerformanceChart({
     );
   }
 
-  const maxValue = mode === "occupancy"
-    ? 100
-    : Math.max(10000, ...points.map((p) => Math.max(p.earningsCents, p.previousEarningsCents)));
+  const rawMaxValue =
+    mode === "occupancy"
+      ? 100
+      : Math.max(10000, ...points.map((p) => Math.max(p.earningsCents, p.previousEarningsCents)));
+  const maxValue = mode === "occupancy" ? 100 : getNiceCurrencyMaxCents(rawMaxValue);
+
+  const gridTicks = [1, 0.75, 0.5, 0.25, 0].map((ratio) => Math.round(maxValue * ratio));
+  const showComparisonSeries = mode === "earnings" && hasPreviousEarnings;
+  const showBarValueLabels = points.length <= 12;
+  const denseLabels = points.length > 16;
+  const labelStride = denseLabels ? Math.ceil(points.length / 8) : 1;
+
+  const barWidthClass =
+    points.length <= 6
+      ? showComparisonSeries
+        ? "w-7 sm:w-9"
+        : "w-10 sm:w-14"
+      : points.length <= 14
+        ? showComparisonSeries
+          ? "w-4 sm:w-5"
+          : "w-6 sm:w-8"
+        : showComparisonSeries
+          ? "w-2 sm:w-2.5"
+          : "w-2.5 sm:w-3.5";
+
+  const totalEarningsCents = points.reduce((acc, pt) => acc + pt.earningsCents, 0);
+  const totalStays = points.reduce((acc, pt) => acc + pt.bookingsCount, 0);
+  const peakPoint = points.reduce(
+    (best, pt) => {
+      const val = mode === "earnings" ? pt.earningsCents : pt.occupancyRatePercentage;
+      const bestVal = mode === "earnings" ? best.earningsCents : best.occupancyRatePercentage;
+      return val > bestVal ? pt : best;
+    },
+    points[0],
+  );
+  const activePoint = hoveredIdx !== null ? points[hoveredIdx] : null;
 
   return (
     <div className="mt-5">
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-3 text-xs text-[#727272]">
-        <div className="flex items-center gap-4">
+      {/* Legend & Live Summary Header */}
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3 text-xs text-[#727272]">
+        <div className="flex flex-wrap items-center gap-4">
           <span className="inline-flex items-center gap-1.5">
-            <span className="size-2.5 rounded-sm bg-[#D97706]" aria-hidden="true" />
-            <span>{mode === "earnings" ? "Selected period" : "Occupancy rate"}</span>
+            <span className="size-2.5 rounded-full bg-[#D97706]" aria-hidden="true" />
+            <span className="font-medium text-[#1F1F1F]">
+              {mode === "earnings" ? "Selected period" : "Occupancy rate"}
+            </span>
           </span>
           {mode === "earnings" && (
             <span className="inline-flex items-center gap-1.5">
-              <span className="size-2.5 rounded-sm bg-zinc-300" aria-hidden="true" />
+              <span className="size-2.5 rounded-full bg-zinc-300" aria-hidden="true" />
               <span>{comparisonLabel}</span>
             </span>
           )}
         </div>
-        {hoveredIdx !== null && points[hoveredIdx] && (
-          <span className="font-medium text-[#1F1F1F]">
-            {points[hoveredIdx].label}:{" "}
-            {mode === "earnings"
-              ? `${formatExactCurrency(points[hoveredIdx].earningsCents, currency)} (prior ${formatExactCurrency(points[hoveredIdx].previousEarningsCents, currency)})`
-              : `${formatPercentage(points[hoveredIdx].occupancyRatePercentage)} (${points[hoveredIdx].bookingsCount} stays)`}
-          </span>
-        )}
+
+        <div className="inline-flex items-center gap-2 rounded-full border border-zinc-200/90 bg-zinc-50/80 px-3 py-1 text-xs">
+          {activePoint ? (
+            <span className="font-medium text-[#1F1F1F] tabular-nums">
+              {activePoint.label}:{" "}
+              {mode === "earnings"
+                ? `${formatExactCurrency(activePoint.earningsCents, currency)}${
+                    hasPreviousEarnings
+                      ? ` · prior ${formatExactCurrency(activePoint.previousEarningsCents, currency)}`
+                      : ""
+                  }`
+                : `${formatPercentage(activePoint.occupancyRatePercentage)} · ${activePoint.bookingsCount} ${
+                    activePoint.bookingsCount === 1 ? "stay" : "stays"
+                  }`}
+            </span>
+          ) : (
+            <span className="text-[#727272] tabular-nums">
+              {mode === "earnings" ? (
+                <>
+                  Total <span className="font-medium text-[#1F1F1F]">{formatExactCurrency(totalEarningsCents, currency)}</span>
+                  {" · "}
+                  Peak <span className="font-medium text-[#1F1F1F]">{peakPoint.label}</span>
+                </>
+              ) : (
+                <>
+                  Peak <span className="font-medium text-[#1F1F1F]">{peakPoint.label}</span> ({formatPercentage(peakPoint.occupancyRatePercentage)})
+                  {" · "}
+                  {totalStays} {totalStays === 1 ? "stay" : "stays"}
+                </>
+              )}
+            </span>
+          )}
+        </div>
       </div>
 
-      <div className="flex h-44 items-end gap-2 border-b border-zinc-200 pb-2 pt-4">
-        {points.map((pt, idx) => {
-          const val = mode === "earnings" ? pt.earningsCents : pt.occupancyRatePercentage;
-          const prevVal = mode === "earnings" ? pt.previousEarningsCents : 0;
-          const pct = Math.min(100, Math.max(val > 0 ? 4 : 0, (val / maxValue) * 100));
-          const prevPct = Math.min(100, Math.max(prevVal > 0 ? 4 : 0, (prevVal / maxValue) * 100));
-          return (
-            <div
-              key={`${pt.label}-${idx}`}
-              onMouseEnter={() => setHoveredIdx(idx)}
-              onMouseLeave={() => setHoveredIdx(null)}
-              className="flex flex-1 flex-col items-center justify-end h-full min-w-0 cursor-pointer"
-            >
-              <div className="flex h-full w-full max-w-[38px] items-end justify-center gap-1">
-                {mode === "earnings" && prevPct > 0 && (
-                  <div
-                    className="w-2.5 rounded-t bg-zinc-300/90 transition-all"
-                    style={{ height: `${prevPct}%` }}
-                    title={`${pt.label} prior: ${formatExactCurrency(prevVal, currency)}`}
-                  />
-                )}
-                <div
-                  className={`w-3.5 rounded-t transition-all ${hoveredIdx === idx ? "bg-[#1F1F1F]" : "bg-[#D97706]"}`}
-                  style={{ height: `${pct}%` }}
-                  title={
+      {/* Chart Canvas with Y-Axis Scale & Dashed Gridlines */}
+      <div className="flex items-stretch gap-2.5 sm:gap-4">
+        {/* Left Y-Axis Labels */}
+        <div
+          className="flex h-52 w-14 shrink-0 flex-col justify-between pb-6 pt-5 text-right text-[11px] font-normal text-[#727272] tabular-nums sm:w-[72px]"
+          aria-hidden="true"
+        >
+          {gridTicks.map((tick, idx) => (
+            <span key={idx} className="leading-none">
+              {mode === "earnings" ? formatCompactChartCurrency(tick, currency) : `${tick}%`}
+            </span>
+          ))}
+        </div>
+
+        {/* Bars & Grid Area */}
+        <div className="relative min-w-0 flex-1">
+          {/* Horizontal Dashed Gridlines */}
+          <div
+            className="pointer-events-none absolute inset-x-0 top-5 bottom-6 flex flex-col justify-between"
+            aria-hidden="true"
+          >
+            {gridTicks.map((_, idx) => (
+              <div
+                key={idx}
+                className={`w-full border-b ${
+                  idx === gridTicks.length - 1
+                    ? "border-zinc-200"
+                    : "border-dashed border-zinc-200/80"
+                }`}
+              />
+            ))}
+          </div>
+
+          {/* Interactive Bars Row */}
+          <div className="relative z-10 flex h-52 items-end gap-1.5 pb-6 pt-5 sm:gap-2">
+            {points.map((pt, idx) => {
+              const val = mode === "earnings" ? pt.earningsCents : pt.occupancyRatePercentage;
+              const prevVal = mode === "earnings" ? pt.previousEarningsCents : 0;
+              const pct = val > 0 ? Math.min(100, Math.max(4, (val / maxValue) * 100)) : 0;
+              const prevPct = prevVal > 0 ? Math.min(100, Math.max(4, (prevVal / maxValue) * 100)) : 0;
+              const isHovered = hoveredIdx === idx;
+              const valueLabel =
+                mode === "earnings"
+                  ? formatCompactChartCurrency(val, currency)
+                  : formatPercentage(val);
+
+              return (
+                <button
+                  key={`${pt.label}-${idx}`}
+                  type="button"
+                  onMouseEnter={() => setHoveredIdx(idx)}
+                  onMouseLeave={() => setHoveredIdx(null)}
+                  onFocus={() => setHoveredIdx(idx)}
+                  onBlur={() => setHoveredIdx(null)}
+                  aria-label={
                     mode === "earnings"
                       ? `${pt.label}: ${formatExactCurrency(val, currency)}`
                       : `${pt.label}: ${formatPercentage(val)}`
                   }
-                />
-              </div>
-            </div>
-          );
-        })}
-      </div>
-      <div className="mt-2 flex items-center justify-between gap-2 text-[11px] text-[#727272]">
-        {points.map((pt, idx) => (
-          <span key={`${pt.label}-lbl-${idx}`} className="flex-1 truncate text-center">
-            {pt.label}
-          </span>
-        ))}
+                  className={`group relative flex h-full min-w-0 flex-1 flex-col items-center justify-end rounded-t-xl px-0.5 transition-colors cursor-pointer focus:outline-none ${
+                    isHovered ? "bg-zinc-100/75" : "hover:bg-zinc-50/80"
+                  }`}
+                >
+                  <div className="relative flex h-full w-full items-end justify-center gap-1 sm:gap-1.5">
+                    {showComparisonSeries && (
+                      <div
+                        className={`${barWidthClass} rounded-t-md bg-zinc-300/90 transition-all duration-200 ${
+                          isHovered ? "bg-zinc-400" : ""
+                        }`}
+                        style={{ height: `${prevPct}%` }}
+                        title={`${pt.label} prior: ${formatExactCurrency(prevVal, currency)}`}
+                      />
+                    )}
+
+                    <div className="relative flex h-full items-end justify-center">
+                      {showBarValueLabels && val > 0 && (
+                        <span
+                          className={`pointer-events-none absolute whitespace-nowrap text-[11px] tabular-nums transition-colors ${
+                            isHovered
+                              ? "font-medium text-[#1F1F1F]"
+                              : "font-normal text-[#727272]"
+                          }`}
+                          style={{
+                            bottom: `calc(${pct}% + 5px)`,
+                          }}
+                        >
+                          {valueLabel}
+                        </span>
+                      )}
+                      <div
+                        className={`${barWidthClass} rounded-t-lg transition-all duration-200 ${
+                          val === 0
+                            ? "h-[2px] bg-zinc-200"
+                            : isHovered
+                              ? "bg-[#1F1F1F] shadow-sm"
+                              : "bg-gradient-to-t from-[#D97706] to-[#F59E0B]"
+                        }`}
+                        style={val > 0 ? { height: `${pct}%` } : undefined}
+                        title={
+                          mode === "earnings"
+                            ? `${pt.label}: ${formatExactCurrency(val, currency)}`
+                            : `${pt.label}: ${formatPercentage(val)}`
+                        }
+                      />
+                    </div>
+                  </div>
+
+                  {/* X-Axis Label aligned cleanly under bar */}
+                  <span
+                    className={`absolute inset-x-0 -bottom-5 truncate text-center text-[11px] transition-colors ${
+                      isHovered
+                        ? "font-medium text-[#1F1F1F]"
+                        : "font-normal text-[#727272]"
+                    } ${
+                      denseLabels && idx % labelStride !== 0 && idx !== points.length - 1
+                        ? "opacity-0 sm:opacity-60"
+                        : ""
+                    }`}
+                  >
+                    {pt.label}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
       </div>
     </div>
   );

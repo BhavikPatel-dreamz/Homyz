@@ -7,6 +7,7 @@ import type { GuestInsightsOverviewData } from "@/services/host-guest-insights.s
 import type { DateRangePreset } from "@/lib/dashboard/reporting-filter";
 import { useLanguage } from "@/lib/i18n/language-context";
 import { ReportingNavigationArrow } from "@/components/host/reporting/reporting-ui";
+import { PropertySelector } from "@/components/host/reporting/property-selector";
 
 interface HostGuestOriginsClientProps {
   initialData: GuestInsightsOverviewData;
@@ -74,22 +75,15 @@ export function HostGuestOriginsClient({ initialData }: HostGuestOriginsClientPr
         </Link>
 
         {/* Filter Controls */}
-        <div className="flex flex-wrap items-center gap-2.5">
-          {data.listings.length > 1 && (
-            <select
-              value={data.selectedListingId || "all"}
-              onChange={(e) => updateFilters({ propertyId: e.target.value === "all" ? null : e.target.value })}
-              className="rounded-full border border-zinc-200 bg-white px-3.5 py-1.5 text-xs font-medium text-zinc-800 shadow-2xs focus:border-zinc-900 focus:outline-hidden"
-              disabled={isPending}
-            >
-              <option value="all">{t("host_dash_all_properties", "All properties")}</option>
-              {data.listings.map((l) => (
-                <option key={l.id} value={l.id}>
-                  {l.title}
-                </option>
-              ))}
-            </select>
-          )}
+        <div className="flex flex-wrap items-center gap-2.5 w-full sm:w-auto">
+          <PropertySelector
+            listings={data.listings}
+            selectedListingId={data.selectedListingId}
+            onSelect={(id) => updateFilters({ propertyId: id })}
+            disabled={isPending}
+            className="w-full sm:w-auto"
+            align="responsive"
+          />
 
           <select
             value={data.reportingPeriod.preset}

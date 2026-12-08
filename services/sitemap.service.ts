@@ -1,4 +1,5 @@
-import { CmsContentStatus, CmsContentTypeEnum, ListingStatus } from "@/generated/prisma/enums";
+import { CmsContentStatus, CmsContentTypeEnum } from "@/generated/prisma/enums";
+import { PUBLIC_LISTING_VISIBILITY_WHERE } from "@/lib/listings/public-visibility";
 import { getCampaignEffectiveStatus, validateCampaignPayload, type HostParticipationRecord } from "@/lib/cms/campaign-registry";
 import { extractCmsStaticPageSlug } from "@/lib/cms/marketing-sections";
 import { prisma } from "@/lib/db/prisma";
@@ -94,12 +95,7 @@ export function renderSitemapIndexXml(entries: Array<{ loc: string; lastModified
   ].join("\n");
 }
 
-const ACTIVE_LISTING_WHERE = {
-  published: true,
-  status: ListingStatus.ACTIVE,
-  isPaused: false,
-  deletedAt: null,
-} as const;
+const ACTIVE_LISTING_WHERE = PUBLIC_LISTING_VISIBILITY_WHERE;
 
 class SitemapService {
   private async getVersion(): Promise<number> {

@@ -3,7 +3,7 @@ import type { AuthUser } from "@/lib/auth/types";
 import { assertOwnership, assertRole } from "@/lib/permissions/authorize";
 import { sanitizeListingSecrets, resolveCancellationDetails, isAuthoritativeCancellation, type CancellationInitiator } from "@/lib/booking/booking-lifecycle";
 import { prisma } from "@/lib/db/prisma";
-import { getOrSetCache } from "@/lib/redis/cache";
+import { getCounter, getOrSetCache } from "@/lib/redis/cache";
 import { CACHE_KEYS, hashFilters } from "@/lib/redis/keys";
 import { CACHE_TTL } from "@/lib/redis/ttl";
 import { invalidateBookingCache } from "@/lib/redis/invalidation";
@@ -197,6 +197,44 @@ function hasBookableSaudiLicense(listing: Pick<QuoteListing, "country" | "licens
   return !isSaudiArabia(listing.country) || listing.licenseEligibilityStatus === "ELIGIBLE";
 }
 
+function reviveQuoteListing(cached: QuoteListing | null): QuoteListing | null {
+  if (!cached) return null;
+  return {
+    ...cached,
+    createdAt: new Date(cached.createdAt),
+    updatedAt: new Date(cached.updatedAt),
+    approvedAt: cached.approvedAt ? new Date(cached.approvedAt) : null,
+    resubmittedAt: cached.resubmittedAt ? new Date(cached.resubmittedAt) : null,
+    reviewStartedAt: cached.reviewStartedAt ? new Date(cached.reviewStartedAt) : null,
+    submittedAt: cached.submittedAt ? new Date(cached.submittedAt) : null,
+    guestFavoriteSince: cached.guestFavoriteSince ? new Date(cached.guestFavoriteSince) : null,
+    guestFavoriteLastEvaluatedAt: cached.guestFavoriteLastEvaluatedAt ? new Date(cached.guestFavoriteLastEvaluatedAt) : null,
+    licenseUnlistedAt: cached.licenseUnlistedAt ? new Date(cached.licenseUnlistedAt) : null,
+    licenseRegistrationUpdatedAt: cached.licenseRegistrationUpdatedAt ? new Date(cached.licenseRegistrationUpdatedAt) : null,
+    deletedAt: cached.deletedAt ? new Date(cached.deletedAt) : null,
+    taxes: Array.isArray(cached.taxes)
+      ? cached.taxes.map((tax) => ({
+          ...tax,
+          createdAt: new Date(tax.createdAt),
+          updatedAt: new Date(tax.updatedAt),
+        }))
+      : [],
+  };
+}
+
+async function getCachedQuoteListing(listingId: string): Promise<QuoteListing | null> {
+  const version = await getCounter(CACHE_KEYS.LISTINGS_PUBLIC_VER());
+  return getOrSetCache<QuoteListing | null>(
+    `homyz:listings:quote:v1:v${version}:${listingId}`,
+    () =>
+      prisma.listing.findUnique({
+        where: { id: listingId },
+        include: { taxes: { where: { isActive: true } } },
+      }),
+    { ttl: CACHE_TTL.LISTING_DETAIL, revive: reviveQuoteListing },
+  );
+}
+
 export { parseCutoffHour, parseRequiredAdvanceDays };
 
 export async function getBookingQuote(opts: {
@@ -212,22 +250,39 @@ export async function getBookingQuote(opts: {
   /** Internal fast path for booking submission after the listing was validated. */
   preloadedListing?: QuoteListing;
 }): Promise<BookingQuote> {
-  // Start the independent platform-fee lookup immediately. It affects host
-  // payout only, but resolving it in parallel avoids a database waterfall.
+  const cIn = parseBookingDate(opts.checkIn);
+  const cOut = parseBookingDate(opts.checkOut);
+  const hasValidRange = !isNaN(cIn.getTime()) && !isNaN(cOut.getTime()) && differenceInBookingNights(cIn, cOut) >= 1;
+
+  // Resolve independent inputs (platform fee, non-refundable percentage,
+  // cached listing+taxes, and date-overlap check) in one parallel fan-out so
+  // remote PostgreSQL round-trips never stack sequentially.
   const hostServiceFeePromise = getHostServiceFeePercentage().catch(() => 15);
-  const listing = opts.preloadedListing?.id === opts.listingId
-    ? opts.preloadedListing
-    : await prisma.listing.findUnique({
-        where: { id: opts.listingId },
-        include: { taxes: { where: { isActive: true } } },
-      });
+  const nonRefundableDiscountPromise = getNonRefundableDiscountPercentage().catch(() => null);
+  const listingPromise = opts.preloadedListing?.id === opts.listingId
+    ? Promise.resolve(opts.preloadedListing)
+    : getCachedQuoteListing(opts.listingId);
+  const expiryThreshold = getExpiryThresholdDate();
+  const overlappingBookingPromise = hasValidRange
+    ? prisma.booking.findFirst({
+        where: {
+          listingId: opts.listingId,
+          startDate: { lt: cOut },
+          endDate: { gt: cIn },
+          OR: [
+            { status: BookingStatus.CONFIRMED },
+            { status: BookingStatus.PENDING, createdAt: { gt: expiryThreshold } },
+          ],
+        },
+        select: { id: true },
+      })
+    : Promise.resolve(null);
+
+  const listing = await listingPromise;
 
   if (!listing || !listing.published || listing.status !== ListingStatus.ACTIVE || listing.isPaused || !hasBookableSaudiLicense(listing)) {
     throw AppError.notFound("Listing is not available or does not exist");
   }
-
-  const cIn = parseBookingDate(opts.checkIn);
-  const cOut = parseBookingDate(opts.checkOut);
 
   if (isNaN(cIn.getTime()) || isNaN(cOut.getTime())) {
     throw AppError.badRequest("Invalid check-in or check-out date");
@@ -313,19 +368,7 @@ export async function getBookingQuote(opts: {
   // Quotes are used to decide whether Reserve is enabled, so they must use the
   // same availability rules as final booking creation. The transaction in
   // create() rechecks this again to close the select-to-reserve race window.
-  const expiryThreshold = getExpiryThresholdDate();
-  const overlappingBooking = await prisma.booking.findFirst({
-    where: {
-      listingId: listing.id,
-      startDate: { lt: cOut },
-      endDate: { gt: cIn },
-      OR: [
-        { status: BookingStatus.CONFIRMED },
-        { status: BookingStatus.PENDING, createdAt: { gt: expiryThreshold } },
-      ],
-    },
-    select: { id: true },
-  });
+  const overlappingBooking = await overlappingBookingPromise;
   if (overlappingBooking) throw AppError.conflict("The selected dates are not available");
 
   const requestedPets = opts.pets ?? 0;
@@ -353,7 +396,7 @@ export async function getBookingQuote(opts: {
   const listingConfiguredPercentage = typeof legacyPercentage === "number" && legacyPercentage > 0 && legacyPercentage <= 100
     ? legacyPercentage
     : null;
-  const configuredNonRefundablePercentage = listingConfiguredPercentage ?? await getNonRefundableDiscountPercentage();
+  const configuredNonRefundablePercentage = listingConfiguredPercentage ?? await nonRefundableDiscountPromise;
   const nonRefundableAvailable = cancellationPolicyType === "SHORT_TERM"
     && listingOffersNonRefundable
     && configuredNonRefundablePercentage !== null;

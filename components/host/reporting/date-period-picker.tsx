@@ -281,7 +281,7 @@ export function DatePeriodPicker({
       className={`relative inline-flex h-11 w-full sm:w-auto shrink-0 items-center justify-between rounded-full border bg-white shadow-2xs transition-all ${
         isOpen
           ? "border-[#1F1F1F] ring-2 ring-[#1F1F1F]/5"
-          : "border-[#D7D7D7] hover:border-[#1F1F1F]"
+          : "border-zinc-200/90 hover:border-[#1F1F1F]"
       } ${className}`}
     >
       {/* Quick Step Left Chevron */}
@@ -313,7 +313,7 @@ export function DatePeriodPicker({
           <line x1="8" y1="2" x2="8" y2="6" />
           <line x1="3" y1="10" x2="21" y2="10" />
         </svg>
-        <span className="truncate max-w-[200px]">{labelText}</span>
+        <span className="max-w-[240px] truncate text-[13px] font-medium text-[#1F1F1F] sm:max-w-[280px]">{labelText}</span>
         <svg
           className={`h-4 w-4 shrink-0 text-[#727272] transition-transform duration-200 ${isOpen ? "rotate-180 text-[#1F1F1F]" : ""}`}
           fill="none"

@@ -408,7 +408,14 @@ export interface HostDashboardData {
   isAccountInGoodStanding: boolean;
   filterListingId?: string | null;
   /** Listings accessible within the current dashboard scope. */
-  listings: Array<{ id: string; title: string }>;
+  listings: Array<{
+    id: string;
+    title: string;
+    photo?: string | null;
+    city?: string | null;
+    country?: string | null;
+    status?: string | null;
+  }>;
   /** Financial figures are always native to this selected currency. */
   filterCurrency: string;
   availableCurrencies: string[];
@@ -1793,7 +1800,14 @@ export async function getHostDashboardData(
     accountStatus,
     isAccountInGoodStanding,
     filterListingId: opts?.listingId || null,
-    listings: scopedListings.map((listing) => ({ id: listing.id, title: listing.title })),
+    listings: listings.map((listing) => ({
+      id: listing.id,
+      title: listing.title,
+      photo: Array.isArray(listing.photos) && listing.photos[0] ? String(listing.photos[0]) : null,
+      city: listing.city || null,
+      country: listing.country || null,
+      status: listing.status || (listing.published ? "PUBLISHED" : "DRAFT"),
+    })),
     filterCurrency: primaryCurrency,
     availableCurrencies,
     reportingPeriod: {

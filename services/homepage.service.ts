@@ -4,7 +4,7 @@ import { getCounter, getOrSetCache } from "@/lib/redis/cache";
 import type { CampaignAppearance } from "@/lib/cms/campaign-registry";
 import { CACHE_KEYS } from "@/lib/redis/keys";
 import { CACHE_TTL } from "@/lib/redis/ttl";
-import { BookingStatus, CmsContentStatus, CmsContentTypeEnum, ListingStatus, ReviewDirection, ReviewStatus } from "@/generated/prisma/enums";
+import { BookingStatus, CmsContentStatus, CmsContentTypeEnum, ReviewDirection, ReviewStatus } from "@/generated/prisma/enums";
 import {
   getEarliestCheckInKey,
   getMinimumStayForCheckIn,
@@ -28,6 +28,7 @@ import { resolveFeaturedDestinations } from "@/services/featured-destinations.se
 import { cmsPublicService } from "@/services/cms-public.service";
 import { FeaturedListingsPayloadSchema } from "@/lib/cms/content-types";
 import { homepageSectionsService } from "@/services/homepage-sections.service";
+import { PUBLIC_LISTING_VISIBILITY_WHERE } from "@/lib/listings/public-visibility";
 import { SECTION_TEMPLATE_REGISTRY, getSectionTypeConfig, isCampaignPresentationTemplate, type SectionTemplateId } from "@/lib/cms/section-registry";
 import {
   MarketingConfigSchema,
@@ -883,12 +884,9 @@ const DISCOVERY_LISTING_SELECT = {
 } as const;
 
 const DISCOVERY_ELIGIBILITY_WHERE = {
-  published: true,
-  status: ListingStatus.ACTIVE,
-  isPaused: false,
-  deletedAt: null,
+  ...PUBLIC_LISTING_VISIBILITY_WHERE,
   photos: { isEmpty: false },
-} as const;
+};
 
 async function enrichDiscoveryListings(
   listings: Omit<DiscoveryListing, "rating" | "reviewsCount">[],
@@ -1653,10 +1651,7 @@ async function getMostBookedCitiesForCountry(
       createdAt: { gte: windowStart },
       listing: {
         country: { equals: visitorCountryCode, mode: "insensitive" },
-        published: true,
-        status: "ACTIVE",
-        isPaused: false,
-        deletedAt: null,
+        ...PUBLIC_LISTING_VISIBILITY_WHERE,
       },
     },
     select: {
@@ -2111,10 +2106,7 @@ async function resolvePublishedMarketingHomepageSections(): Promise<MarketingHom
       ? prisma.listing.findMany({
           where: {
             id: { in: listingIds },
-            published: true,
-            status: ListingStatus.ACTIVE,
-            isPaused: false,
-            deletedAt: null,
+            ...PUBLIC_LISTING_VISIBILITY_WHERE,
           },
           select: { id: true, customSlug: true },
         })
@@ -2281,7 +2273,7 @@ export async function getPublishedCmsSectionResults(input: {
 
 export async function getDiscoveryCandidateListings(): Promise<DiscoveryListing[]> {
   const version = await getCounter(CACHE_KEYS.LISTINGS_PUBLIC_VER());
-  const cacheKey = `homyz:discovery:candidates:${version}`;
+  const cacheKey = `homyz:discovery:candidates:v2:${version}`;
   const cachedCandidates = await getOrSetCache<DiscoveryListing[]>(
     cacheKey,
     async () => {
@@ -2333,7 +2325,7 @@ export async function getDiscoveryCandidateListings(): Promise<DiscoveryListing[
 
 async function loadTrendingLocations(): Promise<TrendingLocation[]> {
   const version = await getCounter(CACHE_KEYS.LISTINGS_PUBLIC_VER());
-  const cacheKey = `homyz:discovery:trending_locations:${version}`;
+  const cacheKey = `homyz:discovery:trending_locations:v2:${version}`;
   return getOrSetCache(
     cacheKey,
     async () => {
@@ -2363,10 +2355,7 @@ async function loadTrendingLocations(): Promise<TrendingLocation[]> {
       if (cityCounts.size === 0) {
         const fallbackCities = await prisma.listing.findMany({
           where: {
-            published: true,
-            status: ListingStatus.ACTIVE,
-            isPaused: false,
-            deletedAt: null,
+            ...PUBLIC_LISTING_VISIBILITY_WHERE,
             photos: { isEmpty: false },
           },
           select: { city: true, country: true, photos: true },
@@ -2393,10 +2382,7 @@ async function loadTrendingLocations(): Promise<TrendingLocation[]> {
 
       const cityDetails: Array<{ id: string; city: string | null; country: string | null; photos: string[]; title: string }> = await prisma.listing.findMany({
         where: {
-          published: true,
-          status: ListingStatus.ACTIVE,
-          isPaused: false,
-          deletedAt: null,
+          ...PUBLIC_LISTING_VISIBILITY_WHERE,
           photos: { isEmpty: false },
           OR: rankedCities.map((entry) => ({ city: { equals: entry.city, mode: "insensitive" } })),
         },
@@ -2867,7 +2853,7 @@ async function getHomepageData(input: {
 
   // Partition cache by resolved visitor country for country-aware sections
   const cacheCountryCode = visitorLocation.countryCode?.toLocaleLowerCase() || "none";
-  const cacheKey = `${CACHE_KEYS.HOMEPAGE_DISCOVERY(version, cacheKeyCity)}:${cacheMode}:${cacheQuery}:location:${cacheLocationCity}:country:${cacheCountryCode}:destinations:${featuredDestinationsVersion}:cms:${homepageCmsVersion}`;
+  const cacheKey = `${CACHE_KEYS.HOMEPAGE_DISCOVERY(version, cacheKeyCity)}:${cacheMode}:${cacheQuery}:location:${cacheLocationCity}:country:${cacheCountryCode}:destinations:${featuredDestinationsVersion}:cms:${homepageCmsVersion}:elig2`;
 
   // Cache public discovery response
   const cachedHomepageData = await getOrSetCache<CachedHomepageData>(

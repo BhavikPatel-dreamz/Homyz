@@ -8,6 +8,7 @@ import type { StatMetricDetailData } from "@/services/host-stats-insights.servic
 import type { DateRangePreset } from "@/lib/dashboard/reporting-filter";
 import { useLanguage } from "@/lib/i18n/language-context";
 import { ReportingNavigationArrow } from "@/components/host/reporting/reporting-ui";
+import { PropertySelector } from "@/components/host/reporting/property-selector";
 
 interface HostStatMetricClientProps {
   initialData: StatMetricDetailData;
@@ -93,23 +94,16 @@ export function HostStatMetricClient({ initialData }: HostStatMetricClientProps)
         </Link>
 
         {/* Filters Row */}
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2.5 w-full sm:w-auto">
           {/* Listing Selector */}
-          {data.listings.length > 1 && (
-            <select
-              value={data.selectedListingId || "all"}
-              onChange={(e) => updateFilters({ propertyId: e.target.value === "all" ? null : e.target.value })}
-              className="rounded-full border border-zinc-200 bg-white px-3.5 py-1.5 text-xs font-medium text-zinc-800 shadow-2xs focus:border-zinc-900 focus:outline-hidden"
-              disabled={isPending}
-            >
-              <option value="all">{t("host_dash_all_properties", "All properties")}</option>
-              {data.listings.map((l) => (
-                <option key={l.id} value={l.id}>
-                  {l.title}
-                </option>
-              ))}
-            </select>
-          )}
+          <PropertySelector
+            listings={data.listings}
+            selectedListingId={data.selectedListingId}
+            onSelect={(id) => updateFilters({ propertyId: id })}
+            disabled={isPending}
+            className="w-full sm:w-auto"
+            align="responsive"
+          />
 
           {/* Period Selector */}
           <select

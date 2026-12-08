@@ -58,6 +58,7 @@ export function ReportingPageHeader({
   title,
   description,
   actions,
+  toolbar,
   breadcrumbs,
   meta,
   className = "",
@@ -66,6 +67,7 @@ export function ReportingPageHeader({
   title: ReactNode;
   description?: ReactNode;
   actions?: ReactNode;
+  toolbar?: ReactNode;
   breadcrumbs?: BreadcrumbItem[];
   meta?: ReactNode;
   className?: string;
@@ -98,6 +100,11 @@ export function ReportingPageHeader({
           </div>
         )}
       </div>
+      {toolbar && (
+        <div className="mt-5 border-t border-zinc-100 pt-4">
+          {toolbar}
+        </div>
+      )}
     </header>
   );
 }

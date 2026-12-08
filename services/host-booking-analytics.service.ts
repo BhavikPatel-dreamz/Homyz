@@ -59,7 +59,14 @@ export interface HostBookingAnalyticsQuery {
 export interface HostBookingAnalyticsData {
   reportingPeriod: { label: string; startDateKey: string; endDateKey: string; comparisonLabel: string };
   selectedListingId: string | null;
-  listings: Array<{ id: string; title: string }>;
+  listings: Array<{
+    id: string;
+    title: string;
+    photo?: string | null;
+    city?: string | null;
+    country?: string | null;
+    status?: string | null;
+  }>;
   currency: string;
   definitions: {
     bookingTime: string;
@@ -166,7 +173,17 @@ export const hostBookingAnalyticsService = {
     const comparisonStart = comparison?.startDate ?? period.comparisonStartDate;
     const listings = await prisma.listing.findMany({
       where: accessibleHostListingWhere(actor),
-      select: { id: true, title: true, published: true, status: true, isPaused: true, blockedDates: true },
+      select: {
+        id: true,
+        title: true,
+        published: true,
+        status: true,
+        isPaused: true,
+        blockedDates: true,
+        photos: true,
+        city: true,
+        country: true,
+      },
       orderBy: { title: "asc" },
     });
     if (query.listingId && !listings.some((listing) => listing.id === query.listingId)) throw AppError.forbidden("Listing not found or access denied for this host.");
@@ -358,7 +375,14 @@ export const hostBookingAnalyticsService = {
     return {
       reportingPeriod: { label: period.label, startDateKey: period.startDateKey, endDateKey: period.endDateKey, comparisonLabel: comparison ? `Compared with ${comparison.label}` : period.comparisonLabel },
       selectedListingId: query.listingId ?? null,
-      listings: listings.map((listing) => ({ id: listing.id, title: listing.title })),
+      listings: listings.map((listing) => ({
+        id: listing.id,
+        title: listing.title,
+        photo: Array.isArray(listing.photos) && listing.photos[0] ? String(listing.photos[0]) : null,
+        city: listing.city || null,
+        country: listing.country || null,
+        status: listing.status || (listing.published ? "PUBLISHED" : "DRAFT"),
+      })),
       currency: selectedCurrency,
       definitions: {
         bookingTime: "Confirmed reservations grouped by their booking creation timestamp (UTC).",

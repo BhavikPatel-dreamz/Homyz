@@ -13,11 +13,12 @@ import {
   validateHomepageSectionsConfiguration,
 } from "@/lib/cms/section-registry";
 import { invalidateHomepagePropertySectionsCache } from "@/lib/cms/cache";
-import { CmsContentStatus, CmsContentTypeEnum, ListingStatus, ReviewDirection, ReviewStatus } from "@/generated/prisma/enums";
+import { CmsContentStatus, CmsContentTypeEnum, ReviewDirection, ReviewStatus } from "@/generated/prisma/enums";
 import { financialCampaignDiscountsEnabled } from "@/services/campaign-discount.service";
 import { campaignEligibilityService } from "@/services/campaign-eligibility.service";
 import { getCampaignEffectiveStatus, type HostParticipationRecord, validateCampaignPayload } from "@/lib/cms/campaign-registry";
 import { extractCmsStaticPageSlug, isAllowedInternalRoute, isMarketingSectionTemplate } from "@/lib/cms/marketing-sections";
+import { PUBLIC_LISTING_VISIBILITY_WHERE } from "@/lib/listings/public-visibility";
 
 export const HOMEPAGE_PROPERTY_SECTIONS_KEY = "homepage-property-sections";
 
@@ -557,10 +558,7 @@ async function validateMarketingSectionReferences(
     const activeListings = await prisma.listing.findMany({
       where: {
         id: { in: listingIds },
-        published: true,
-        status: ListingStatus.ACTIVE,
-        isPaused: false,
-        deletedAt: null,
+        ...PUBLIC_LISTING_VISIBILITY_WHERE,
       },
       select: { id: true },
     });
