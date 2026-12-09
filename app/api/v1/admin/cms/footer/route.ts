@@ -5,7 +5,7 @@ import { PERMISSIONS } from "@/lib/permissions/permissions";
 import { cmsFooterService } from "@/services/cms-footer.service";
 import { AppError } from "@/lib/api/errors";
 
-// GET /api/v1/admin/cms/footer?locale=en — Fetch draft and version history for footer editor
+// GET /api/v1/admin/cms/footer?locale=en — Fetch draft, published snapshot, link targets & history
 export const GET = apiHandler(async (req) => {
   await requireApiPermission(req, PERMISSIONS.CMS_VIEW);
 
@@ -16,7 +16,7 @@ export const GET = apiHandler(async (req) => {
   return ok(data);
 });
 
-// POST /api/v1/admin/cms/footer — Save draft, publish, or rollback footer configuration
+// POST /api/v1/admin/cms/footer — Save draft, publish, discard draft, restore defaults, or rollback
 export const POST = apiHandler(async (req) => {
   const body = await req.json();
   const action = body.action || "draft";
@@ -24,23 +24,57 @@ export const POST = apiHandler(async (req) => {
 
   if (action === "draft") {
     const actor = await requireApiPermission(req, PERMISSIONS.CMS_EDIT);
-    const result = await cmsFooterService.saveDraft(
+    await cmsFooterService.saveDraft(
       actor,
       body.payload,
       body.changeSummary || "Updated footer configuration draft",
-      locale
+      locale,
+      body.expectedDraftVersionId
     );
-    return ok(result);
+    const refreshed = await cmsFooterService.getDraftFooter(locale);
+    return ok(refreshed);
   }
 
   if (action === "publish") {
     const actor = await requireApiPermission(req, PERMISSIONS.CMS_PUBLISH);
-    const result = await cmsFooterService.publishFooter(
-      actor,
-      body.versionId,
-      locale
+    if (body.payload) {
+      await requireApiPermission(req, PERMISSIONS.CMS_EDIT);
+      await cmsFooterService.saveAndPublishFooter(
+        actor,
+        body.payload,
+        body.changeSummary || "Updated & published footer configuration",
+        locale,
+        body.expectedDraftVersionId,
+        body.expectedPublishedVersionId
+      );
+    } else {
+      await cmsFooterService.publishFooter(
+        actor,
+        body.versionId,
+        locale,
+        body.expectedPublishedVersionId
+      );
+    }
+    const refreshed = await cmsFooterService.getDraftFooter(locale);
+    return ok(refreshed);
+  }
+
+  if (action === "discard_draft") {
+    const actor = await requireApiPermission(req, PERMISSIONS.CMS_EDIT);
+    await cmsFooterService.discardDraft(actor, locale, body.expectedDraftVersionId);
+    const refreshed = await cmsFooterService.getDraftFooter(locale);
+    return ok(refreshed);
+  }
+
+  if (action === "restore_defaults") {
+    const mode = body.mode === "publish" ? "publish" : "draft";
+    const actor = await requireApiPermission(
+      req,
+      mode === "publish" ? PERMISSIONS.CMS_PUBLISH : PERMISSIONS.CMS_EDIT
     );
-    return ok(result);
+    await cmsFooterService.restoreDefaultFooter(actor, mode, locale);
+    const refreshed = await cmsFooterService.getDraftFooter(locale);
+    return ok(refreshed);
   }
 
   if (action === "rollback") {
@@ -48,14 +82,10 @@ export const POST = apiHandler(async (req) => {
     if (!body.versionId) {
       throw AppError.badRequest("versionId is required for rollback");
     }
-    const result = await cmsFooterService.rollbackFooter(
-      actor,
-      body.versionId,
-      locale
-    );
-    return ok(result);
+    await cmsFooterService.rollbackFooter(actor, body.versionId, locale);
+    const refreshed = await cmsFooterService.getDraftFooter(locale);
+    return ok(refreshed);
   }
 
   throw AppError.badRequest(`Unsupported action: ${action}`);
 });
-

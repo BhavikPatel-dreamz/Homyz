@@ -56,6 +56,10 @@ export const CACHE_KEYS = {
   /** Versioned published SEO metadata settings & page overrides. */
   SEO_CONFIG_VER: () => `${NS}:cms:seo:ver`,
   SEO_PUBLIC_BUNDLE: (ver: number) => `${NS}:cms:seo:bundle:v${ver}`,
+  /** Versioned published footer configuration bundle. */
+  FOOTER_CONFIG_VER: () => `${NS}:cms:footer:ver`,
+  FOOTER_PUBLIC_BUNDLE: (ver: number, locale: string) =>
+    `${NS}:cms:footer:bundle:v${ver}:${locale.toLowerCase()}`,
   /** Versioned dynamic XML sitemap snapshots. */
   SEO_SITEMAP_VER: () => `${NS}:cms:sitemap:ver`,
   SEO_SITEMAP_DOC: (ver: number, docId: string) => `${NS}:cms:sitemap:doc:v${ver}:${docId}`,

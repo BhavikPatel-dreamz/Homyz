@@ -119,8 +119,10 @@ export async function invalidateCmsCache(type: string, slug?: string | null) {
         revalidatePathWhenAvailable("/help");
         break;
       case "NAVIGATION_CONFIG":
-      case "FOOTER_CONFIG":
         revalidatePathWhenAvailable("/", "layout");
+        break;
+      case "FOOTER_CONFIG":
+        await invalidateFooterCache();
         break;
       default:
         break;
@@ -167,5 +169,28 @@ export async function invalidateSeoCache(options: { paths?: string[]; includeRoo
     }
   } catch (err) {
     console.warn("[cms-cache] SEO Next.js cache revalidation warning:", err);
+  }
+}
+
+/**
+ * Invalidate published footer caches across L1, Redis, Next.js tags, and
+ * client/host layouts when a footer publish/rollback/reset occurs.
+ */
+export async function invalidateFooterCache() {
+  try {
+    await Promise.all([
+      incrCounter(CACHE_KEYS.FOOTER_CONFIG_VER()),
+      deleteCacheByPattern("homyz:cms:footer:bundle:*"),
+    ]);
+  } catch (err) {
+    console.warn("[cms-cache] Footer Redis version bump warning:", err);
+  }
+
+  try {
+    revalidateTagWhenAvailable("cms-footer");
+    revalidatePathWhenAvailable("/", "layout");
+    revalidatePathWhenAvailable("/host", "layout");
+  } catch (err) {
+    console.warn("[cms-cache] Footer Next.js cache revalidation warning:", err);
   }
 }

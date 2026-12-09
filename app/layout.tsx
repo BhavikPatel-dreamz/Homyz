@@ -5,6 +5,7 @@ import { Providers } from "./providers";
 import { getAuthSession } from "@/lib/auth/session";
 import { getPublicBranding } from "@/lib/branding/branding";
 import { seoService } from "@/services/seo.service";
+import { cmsFooterService } from "@/services/cms-footer.service";
 
 const poppins = Poppins({
   variable: "--font-poppins",
@@ -34,7 +35,11 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   // Resolve the cookie-backed session before the first client render. Passing
   // this snapshot into SessionProvider prevents an authenticated browser from
   // ever hydrating through a false logged-out state.
-  const [session, branding] = await Promise.all([getAuthSession(), getPublicBranding()]);
+  const [session, branding, footerConfig] = await Promise.all([
+    getAuthSession(),
+    getPublicBranding(),
+    cmsFooterService.getPublishedFooter("en"),
+  ]);
 
   return (
     <html
@@ -46,7 +51,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         className={`${poppins.className} min-h-full flex flex-col text-muted-foreground bg-white`}
         suppressHydrationWarning
       >
-        <Providers session={session} branding={branding}>{children}</Providers>
+        <Providers session={session} branding={branding} footerConfig={footerConfig}>
+          {children}
+        </Providers>
       </body>
     </html>
   );

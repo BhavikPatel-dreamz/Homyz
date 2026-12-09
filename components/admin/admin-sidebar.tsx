@@ -566,20 +566,20 @@ export function AdminSidebar({
             </svg>
           ),
         },
-        // {
-        //   key: "cms-footer",
-        //   label: "Footer Management",
-        //   href: "/admin/cms/footer",
-        //   requiredPermission: PERMISSIONS.CMS_VIEW,
-        //   icon: (
-        //     <svg className="size-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24">
-        //       <line x1="2" y1="3" x2="22" y2="3" />
-        //       <line x1="2" y1="9" x2="22" y2="9" />
-        //       <line x1="2" y1="15" x2="22" y2="15" />
-        //       <line x1="2" y1="21" x2="22" y2="21" />
-        //     </svg>
-        //   ),
-        // },
+        {
+          key: "cms-footer",
+          label: "Footer Management",
+          href: "/admin/cms/footer",
+          requiredPermission: PERMISSIONS.CMS_VIEW,
+          icon: (
+            <svg className="size-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24">
+              <line x1="2" y1="3" x2="22" y2="3" />
+              <line x1="2" y1="9" x2="22" y2="9" />
+              <line x1="2" y1="15" x2="22" y2="15" />
+              <line x1="2" y1="21" x2="22" y2="21" />
+            </svg>
+          ),
+        },
         {
           key: "cms-audit",
           label: "Audit History",
