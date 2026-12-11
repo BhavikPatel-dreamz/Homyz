@@ -41,6 +41,7 @@ export interface HomeViewProps {
   campaignPlacements?: CampaignHomepagePlacement[];
   marketingSections?: MarketingHomepagePlacement[];
   canFavorite?: boolean;
+  viewerId?: string | null;
   mode?: "DEFAULT" | "SEARCH";
   searchContext?: SearchContext | null;
   /** @deprecated Homepage data is now grouped into server-provided sections. */
@@ -66,6 +67,7 @@ export function HomeView({
   campaignPlacements = [],
   marketingSections = [],
   canFavorite = false,
+  viewerId = null,
   mode = "DEFAULT",
   searchContext = null,
 }: HomeViewProps) {
@@ -227,6 +229,7 @@ export function HomeView({
 
   // Load client-persisted search contexts & recently viewed properties on mount without blocking initial paint
   useEffect(() => {
+    const controller = new AbortController();
     const timer = setTimeout(() => {
       setRecentlyViewed(getRecentlyViewedProperties());
       if (typeof window !== "undefined") {
@@ -265,6 +268,8 @@ export function HomeView({
             void fetch("/api/v1/homepage/recent-searches", {
               method: "POST",
               headers: { "Content-Type": "application/json" },
+              credentials: "same-origin",
+              signal: controller.signal,
               body: JSON.stringify({
                 searches: candidateSearches,
                 currentCity: mode === "SEARCH" ? (searchContext?.city || undefined) : undefined,
@@ -277,13 +282,18 @@ export function HomeView({
                   setClientPastSearchSections(data.data.sections);
                 }
               })
-              .catch(() => undefined);
+              .catch((error: unknown) => {
+                if (error instanceof DOMException && error.name === "AbortError") return;
+              });
           }
         }
       }
     }, 0);
 
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
   }, [searchContext, recentSearchSections.length, mode]);
 
   useEffect(() => {
@@ -757,6 +767,7 @@ export function HomeView({
                       initialCards={section.cards}
                       activeContext={activeContext}
                       canFavorite={canFavorite}
+                      viewerId={viewerId}
                     />
                   ))}
 
@@ -769,6 +780,7 @@ export function HomeView({
                       initialCards={section.cards}
                       activeContext={activeContext}
                       canFavorite={canFavorite}
+                      viewerId={viewerId}
                     />
                   ))}
 
@@ -781,6 +793,7 @@ export function HomeView({
                       initialCards={section.cards}
                       activeContext={activeContext}
                       canFavorite={canFavorite}
+                      viewerId={viewerId}
                     />
                   ))}
                 </>
@@ -795,6 +808,7 @@ export function HomeView({
                       initialCards={section.cards}
                       activeContext={activeContext}
                       canFavorite={canFavorite}
+                      viewerId={viewerId}
                     />
                   ))}
 
@@ -819,6 +833,7 @@ export function HomeView({
                         initialCards={item.section.cards}
                         activeContext={activeContext}
                         canFavorite={canFavorite}
+                        viewerId={viewerId}
                       />
                     );
                   })}

@@ -781,7 +781,7 @@ test("7. Security & UI contracts: no allowDangerousEmailAccountLinking, no hardc
   assert.match(optionsSrc, /resolveOAuthSignIn/);
 
   const authServiceSrc = read("services/auth.service.ts");
-  assert.match(authServiceSrc, /process\.env\.NODE_ENV !== "production" && input\.code === "123456"/);
+  assert.match(authServiceSrc, /OTP_TESTING_MODE\.enabled && input\.code === OTP_TESTING_MODE\.masterCode/);
 
   const finishPageSrc = read("app/(auth)/finish-signing-up/page.tsx");
   assert.match(finishPageSrc, /if \(state\.profileComplete\)/);

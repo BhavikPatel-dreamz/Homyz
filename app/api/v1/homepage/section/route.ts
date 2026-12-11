@@ -45,5 +45,7 @@ export const GET = apiHandler(async (req: NextRequest) => {
     userId: user?.id,
   });
 
-  return ok(data);
+  const response = ok(data);
+  response.headers.set("Cache-Control", "private, no-store, max-age=0");
+  return response;
 });

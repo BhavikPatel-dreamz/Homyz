@@ -42,6 +42,7 @@ import {
 import { referralService } from "./referral.service";
 import { hostReferralService } from "./host-referral.service";
 import { notificationService } from "./notification.service";
+import { OTP_TESTING_MODE } from "@/lib/config/otp-testing";
 
 // ── Internal helpers ────────────────────────────────────────────────────────
 
@@ -860,7 +861,7 @@ async function sendOtp(
   return {
     success: true,
     cooldownSeconds,
-    ...(process.env.NODE_ENV !== "production" ? { devCode: code } : {}),
+    ...(OTP_TESTING_MODE.shouldReturnDevCode ? { devCode: code } : {}),
   };
 }
 
@@ -891,7 +892,7 @@ async function verifyOtp(
     throw AppError.rateLimited("Too many attempts. Please wait and try again later.");
   }
 
-  const isDevMasterCode = process.env.NODE_ENV !== "production" && input.code === "123456";
+  const isDevMasterCode = OTP_TESTING_MODE.enabled && input.code === OTP_TESTING_MODE.masterCode;
   const valid = isDevMasterCode || (await verifyPassword(input.code, otp.codeHash));
   if (!valid) {
     await prisma.otpCode.update({

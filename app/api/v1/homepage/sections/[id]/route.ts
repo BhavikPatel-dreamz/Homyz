@@ -46,5 +46,9 @@ export const GET = apiHandler(async (req: NextRequest, { params }: { params: Pro
     userId: user?.id,
   });
 
-  return ok(data);
+  const response = ok(data);
+  // The payload includes availability and favorite state; never let a CDN
+  // share it between viewers.
+  response.headers.set("Cache-Control", "private, no-store, max-age=0");
+  return response;
 });

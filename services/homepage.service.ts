@@ -2456,10 +2456,17 @@ async function assembleHomepageData(params: {
   let campaignPlacements: CampaignHomepagePlacement[] = [];
   let marketingSections: MarketingHomepagePlacement[] = [];
 
+  // These three published sources are independent. Resolve them together so a
+  // slow CMS row query cannot hold up campaign or marketing content.
+  const [cmsResult, campaignResult, marketingResult] = await Promise.allSettled([
+    resolvePublishedCmsHomepageRows(visitorCountryCode),
+    resolvePublishedCampaignHomepagePlacements(visitorCountryCode),
+    resolvePublishedMarketingHomepageSections(),
+  ]);
+
   // Load published CMS configuration - render each row exactly once in displayOrder
-  try {
-    const cmsRows = await resolvePublishedCmsHomepageRows(visitorCountryCode);
-    
+  if (cmsResult.status === "fulfilled") {
+    const cmsRows = cmsResult.value;
     // Sort by displayOrder, then by sectionKey for stable ordering
     const sortedRows = [...cmsRows].sort((a, b) => 
       (a.priority ?? 0) - (b.priority ?? 0) || a.id.localeCompare(b.id)
@@ -2482,21 +2489,21 @@ async function assembleHomepageData(params: {
         });
       }
     }
-  } catch (error) {
-    console.warn("[homepage] Unable to resolve CMS property rows:", error);
+  } else {
+    console.warn("[homepage] Unable to resolve CMS property rows:", cmsResult.reason);
   }
 
   let earliestBoundary: Date | null = null;
-  try {
-    const campaignResolution = await resolvePublishedCampaignHomepagePlacements(visitorCountryCode);
+  if (campaignResult.status === "fulfilled") {
+    const campaignResolution = campaignResult.value;
     campaignPlacements = campaignResolution.placements;
     earliestBoundary = campaignResolution.nextLifecycleBoundary;
-  } catch (error) {
-    console.warn("[homepage] Unable to resolve campaign placements:", error);
+  } else {
+    console.warn("[homepage] Unable to resolve campaign placements:", campaignResult.reason);
   }
 
-  try {
-    const marketingResolution = await resolvePublishedMarketingHomepageSections();
+  if (marketingResult.status === "fulfilled") {
+    const marketingResolution = marketingResult.value;
     marketingSections = marketingResolution.sections;
     if (
       marketingResolution.nextLifecycleBoundary &&
@@ -2504,8 +2511,8 @@ async function assembleHomepageData(params: {
     ) {
       earliestBoundary = marketingResolution.nextLifecycleBoundary;
     }
-  } catch (error) {
-    console.warn("[homepage] Unable to resolve marketing sections:", error);
+  } else {
+    console.warn("[homepage] Unable to resolve marketing sections:", marketingResult.reason);
   }
   const nextCampaignLifecycleAt = earliestBoundary?.toISOString();
 

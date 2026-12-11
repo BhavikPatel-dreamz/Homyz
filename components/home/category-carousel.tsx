@@ -17,6 +17,8 @@ interface HomePropertySectionProps {
   onLoadMore?: () => void | Promise<void>;
   hasMore?: boolean;
   isLoadingMore?: boolean;
+  loadMoreError?: string | null;
+  onRetryLoadMore?: () => void | Promise<void>;
   titleStyle?: CSSProperties;
 }
 
@@ -127,6 +129,8 @@ function HomePropertySectionComponent({
   onLoadMore,
   hasMore = false,
   isLoadingMore = false,
+  loadMoreError = null,
+  onRetryLoadMore,
   titleStyle,
 }: HomePropertySectionProps) {
   const { t } = useLanguage();
@@ -401,6 +405,21 @@ function HomePropertySectionComponent({
           </div>
         )}
       </div>
+
+      {loadMoreError && (
+        <div className="mt-3 flex items-center justify-center gap-3 text-xs text-zinc-600" role="status">
+          <span>{loadMoreError}</span>
+          {onRetryLoadMore && (
+            <button
+              type="button"
+              onClick={() => void onRetryLoadMore()}
+              className="rounded-full border border-zinc-300 px-3 py-1 font-medium text-zinc-900 transition-colors hover:bg-zinc-100"
+            >
+              {t("listing_detail_try_again", "Try again")}
+            </button>
+          )}
+        </div>
+      )}
 
       {/* Carousel Pagination Indicator */}
       {pageCount > 1 && (

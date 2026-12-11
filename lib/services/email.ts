@@ -1,5 +1,6 @@
 import { appendFile } from "node:fs/promises";
 import nodemailer, { type Transporter } from "nodemailer";
+import { OTP_TESTING_MODE } from "@/lib/config/otp-testing";
 
 // Email delivery uses SMTP via Nodemailer. When SMTP (SMTP_HOST / SMTP_URL /
 // EMAIL_SERVER_HOST) is configured, all application emails (co-host
@@ -181,7 +182,7 @@ async function sendViaSmtp(msg: EmailMessage): Promise<{ providerMessageId: stri
     throw new Error(`SMTP delivery rejected: ${info.rejected.join(", ")}`);
   }
 
-  if (process.env.NODE_ENV !== "production") {
+  if (OTP_TESTING_MODE.shouldLogEmails) {
     console.log(`[email:smtp] Live email dispatched: id=${info.messageId} to=${msg.to}`);
   }
   return { providerMessageId: info.messageId ?? null };
@@ -211,7 +212,7 @@ async function deliver(msg: EmailMessage, options: DeliveryOptions = {}): Promis
 
   // Development console fallback when SMTP is not configured.
   const from = formatFromAddress(process.env.SMTP_FROM || process.env.EMAIL_FROM);
-  if (process.env.NODE_ENV !== "production") {
+  if (OTP_TESTING_MODE.shouldLogEmails) {
     console.log(
       `\n[email:dev (no SMTP configured)] to=${msg.to}\n  from=${from}\n  subject: ${msg.subject}\n  ${msg.text}\n`,
     );

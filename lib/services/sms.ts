@@ -1,7 +1,9 @@
 // SMS provider abstraction. Real delivery uses Twilio's REST API when the
 // TWILIO_* env vars are set (no SDK dependency); otherwise dev logs to the
 // console and production no-ops with a warning. OTP codes are only ever printed
-// in non-production.
+// when OTP testing mode is enabled.
+
+import { OTP_TESTING_MODE } from "@/lib/config/otp-testing";
 
 async function sendSms(to: string, body: string): Promise<void> {
   const sid = process.env.TWILIO_ACCOUNT_SID;
@@ -9,7 +11,7 @@ async function sendSms(to: string, body: string): Promise<void> {
   const from = process.env.TWILIO_FROM;
 
   if (!sid || !authToken || !from) {
-    if (process.env.NODE_ENV !== "production") {
+    if (OTP_TESTING_MODE.shouldLogSms) {
       console.log(`[sms:dev] to=${to} ${body}`);
       return;
     }

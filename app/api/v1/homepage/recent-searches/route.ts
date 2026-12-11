@@ -17,10 +17,12 @@ export async function POST(req: NextRequest) {
       limit,
     });
 
-    return NextResponse.json({
+    const response = NextResponse.json({
       success: true,
       data: { sections },
     });
+    response.headers.set("Cache-Control", "private, no-store, max-age=0");
+    return response;
   } catch (error) {
     console.error("Failed to fetch recent search sections:", error);
     return NextResponse.json(
@@ -29,4 +31,3 @@ export async function POST(req: NextRequest) {
     );
   }
 }
-

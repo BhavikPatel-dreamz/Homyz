@@ -1938,7 +1938,7 @@ export function ListingsResultsClient({
                 ))}
               </div>
 
-              {/* Infinite scroll sentinel & crawlable pagination links */}
+              {/* Infinite scroll sentinel */}
               {hasMore && (
                 <div ref={sentinelRef} className="mt-8 flex justify-center">
                   {isLoadingMore && (
@@ -1948,62 +1948,6 @@ export function ListingsResultsClient({
                     </div>
                   )}
                 </div>
-              )}
-
-              {totalPages > 1 && (
-                <nav
-                  aria-label={t("listings_pagination_aria", "Property search pagination")}
-                  className="mt-8 flex flex-wrap items-center justify-center gap-2 border-t border-zinc-100 pt-6 text-xs"
-                >
-                  {(() => {
-                    const buildPageHref = (pageNum: number) => {
-                      const next = new URLSearchParams(searchParams?.toString() || "");
-                      if (pageNum <= 1) next.delete("page");
-                      else next.set("page", String(pageNum));
-                      const qs = next.toString();
-                      return qs ? `${pathname}?${qs}` : pathname;
-                    };
-                    const start = Math.max(1, currentPage - 2);
-                    const end = Math.min(totalPages, currentPage + 2);
-                    const pageNumbers: number[] = [];
-                    for (let p = start; p <= end; p += 1) pageNumbers.push(p);
-
-                    return (
-                      <>
-                        {currentPage > 1 && (
-                          <Link
-                            href={buildPageHref(currentPage - 1)}
-                            className="rounded-lg border border-zinc-200 px-3 py-1.5 font-medium text-zinc-700 hover:bg-zinc-50"
-                          >
-                            {t("listings_pagination_previous", "Previous")}
-                          </Link>
-                        )}
-                        {pageNumbers.map((pageNum) => (
-                          <Link
-                            key={pageNum}
-                            href={buildPageHref(pageNum)}
-                            aria-current={pageNum === currentPage ? "page" : undefined}
-                            className={`rounded-lg border px-3 py-1.5 font-medium ${
-                              pageNum === currentPage
-                                ? "border-zinc-900 bg-zinc-900 text-white"
-                                : "border-zinc-200 text-zinc-700 hover:bg-zinc-50"
-                            }`}
-                          >
-                            {pageNum}
-                          </Link>
-                        ))}
-                        {currentPage < totalPages && (
-                          <Link
-                            href={buildPageHref(currentPage + 1)}
-                            className="rounded-lg border border-zinc-200 px-3 py-1.5 font-medium text-zinc-700 hover:bg-zinc-50"
-                          >
-                            {t("host_next", "Next")}
-                          </Link>
-                        )}
-                      </>
-                    );
-                  })()}
-                </nav>
               )}
             </>
           )}

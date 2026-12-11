@@ -1,5 +1,6 @@
 import { SignJWT, jwtVerify } from "jose";
 import { nanoid } from "nanoid";
+import { OTP_TESTING_MODE } from "@/lib/config/otp-testing";
 
 export const PENDING_AUTH_COOKIE_NAME = "homyz_pending_auth";
 
@@ -65,7 +66,7 @@ function getPendingAuthSecret(): Uint8Array {
   const secret =
     process.env.NEXTAUTH_SECRET ||
     process.env.JWT_ACCESS_SECRET ||
-    (process.env.NODE_ENV !== "production" ? "homyz-dev-pending-auth-secret-change-in-prod" : "");
+    OTP_TESTING_MODE.pendingAuthSecret;
   if (!secret) {
     throw new Error("NEXTAUTH_SECRET or JWT_ACCESS_SECRET is required for pending auth tokens");
   }

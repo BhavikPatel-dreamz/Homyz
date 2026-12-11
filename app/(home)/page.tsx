@@ -237,8 +237,8 @@ export default async function HomePage({
         canFavorite={Boolean(user)}
         mode={mode}
         searchContext={resolvedContext}
+        viewerId={user?.id ?? null}
       />
     </>
   );
 }
-
