@@ -602,7 +602,7 @@ model Listing {
   host                         User                              @relation(fields: [hostId], references: [id], onDelete: Cascade)
   analyticsEvents              ListingAnalyticsEvent[]
   coHosts                      ListingCoHost[]
-  primaryHostCoHost            ListingCoHost?                   @relation("ListingPrimaryHost", fields: [primaryHostCoHostId], references: [id], onDelete: SetNull)
+  primaryHostCoHost            ListingCoHost?                    @relation("ListingPrimaryHost", fields: [primaryHostCoHostId], references: [id], onDelete: SetNull)
   favorites                    ListingFavorite[]
   qualityIncidents             ListingQualityIncident[]
   searchRankingObservations    ListingSearchRankingObservation[]
@@ -785,28 +785,28 @@ model ListingFavorite {
 }
 
 model ListingCoHost {
-  id            String              @id @default(cuid())
-  listingId     String
-  inviterHostId String
-  userId        String?
-  email         String?
-  phone         String?
-  status        ListingCoHostStatus @default(PENDING)
+  id              String                @id @default(cuid())
+  listingId       String
+  inviterHostId   String
+  userId          String?
+  email           String?
+  phone           String?
+  status          ListingCoHostStatus   @default(PENDING)
   // Legacy assignments deliberately map to the least-privileged level.
   permissionLevel CoHostPermissionLevel @default(CALENDAR_ONLY)
-  tokenHash     String?             @unique
-  invitedAt     DateTime            @default(now())
-  expiresAt     DateTime?
-  acceptedAt    DateTime?
-  declinedAt    DateTime?
-  revokedAt     DateTime?
-  createdAt     DateTime            @default(now())
-  updatedAt     DateTime            @updatedAt
-  inviterHost   User                @relation("ListingCoHostInviter", fields: [inviterHostId], references: [id], onDelete: Cascade)
-  listing       Listing             @relation(fields: [listingId], references: [id], onDelete: Cascade)
-  user          User?               @relation("ListingCoHostUser", fields: [userId], references: [id])
-  primaryHostFor Listing?            @relation("ListingPrimaryHost")
-  auditEvents   ListingCoHostAudit[]
+  tokenHash       String?               @unique
+  invitedAt       DateTime              @default(now())
+  expiresAt       DateTime?
+  acceptedAt      DateTime?
+  declinedAt      DateTime?
+  revokedAt       DateTime?
+  createdAt       DateTime              @default(now())
+  updatedAt       DateTime              @updatedAt
+  inviterHost     User                  @relation("ListingCoHostInviter", fields: [inviterHostId], references: [id], onDelete: Cascade)
+  listing         Listing               @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  user            User?                 @relation("ListingCoHostUser", fields: [userId], references: [id])
+  primaryHostFor  Listing?              @relation("ListingPrimaryHost")
+  auditEvents     ListingCoHostAudit[]
 
   @@unique([listingId, email])
   @@unique([listingId, phone])
@@ -817,15 +817,15 @@ model ListingCoHost {
 }
 
 model ListingCoHostAudit {
-  id              String   @id @default(cuid())
+  id              String                 @id @default(cuid())
   listingCoHostId String
   actorId         String?
   action          String
   previousLevel   CoHostPermissionLevel?
   nextLevel       CoHostPermissionLevel?
   metadata        Json?
-  createdAt       DateTime @default(now())
-  listingCoHost   ListingCoHost @relation(fields: [listingCoHostId], references: [id], onDelete: Cascade)
+  createdAt       DateTime               @default(now())
+  listingCoHost   ListingCoHost          @relation(fields: [listingCoHostId], references: [id], onDelete: Cascade)
 
   @@index([listingCoHostId, createdAt])
 }
@@ -889,38 +889,38 @@ model Booking {
 }
 
 model CampaignRedemption {
-  id                String                   @id @default(cuid())
-  campaignId        String
-  campaignVersionId String
-  bookingId         String?                  @unique
-  guestId           String
-  couponCode        String?
-  status            CampaignRedemptionStatus @default(RESERVED)
-  reservedAmount    Int
-  confirmedAmount   Int?
-  hostContributionAmount  Int @default(0)
-  homyzContributionAmount Int @default(0)
-  restoredHomyzContributionAmount Int @default(0)
-  currency          String                   @default("SAR")
+  id                                      String                   @id @default(cuid())
+  campaignId                              String
+  campaignVersionId                       String
+  bookingId                               String?                  @unique
+  guestId                                 String
+  couponCode                              String?
+  status                                  CampaignRedemptionStatus @default(RESERVED)
+  reservedAmount                          Int
+  confirmedAmount                         Int?
+  hostContributionAmount                  Int                      @default(0)
+  homyzContributionAmount                 Int                      @default(0)
+  restoredHomyzContributionAmount         Int                      @default(0)
+  currency                                String                   @default("SAR")
   /// Campaign budget ledger. These values are always denominated in the
   /// configured campaign currency, independently from the booking charge.
-  campaignCurrency                      String @default("SAR")
-  campaignReservedAmount                Int    @default(0)
-  campaignHostContributionAmount        Int    @default(0)
-  campaignHomyzContributionAmount       Int    @default(0)
-  restoredCampaignHomyzContributionAmount Int  @default(0)
-  campaignExchangeRate                  Float?
-  campaignExchangeRateSource            String?
-  campaignExchangeRateDateKey           String?
-  campaignExchangeRateTimestamp         DateTime?
-  idempotencyKey    String                   @unique
-  expiresAt         DateTime?
-  confirmedAt       DateTime?
-  releasedAt        DateTime?
-  createdAt         DateTime                 @default(now())
-  updatedAt         DateTime                 @updatedAt
-  booking           Booking?                 @relation(fields: [bookingId], references: [id], onDelete: SetNull)
-  guest             User                     @relation(fields: [guestId], references: [id], onDelete: Cascade)
+  campaignCurrency                        String                   @default("SAR")
+  campaignReservedAmount                  Int                      @default(0)
+  campaignHostContributionAmount          Int                      @default(0)
+  campaignHomyzContributionAmount         Int                      @default(0)
+  restoredCampaignHomyzContributionAmount Int                      @default(0)
+  campaignExchangeRate                    Float?
+  campaignExchangeRateSource              String?
+  campaignExchangeRateDateKey             String?
+  campaignExchangeRateTimestamp           DateTime?
+  idempotencyKey                          String                   @unique
+  expiresAt                               DateTime?
+  confirmedAt                             DateTime?
+  releasedAt                              DateTime?
+  createdAt                               DateTime                 @default(now())
+  updatedAt                               DateTime                 @updatedAt
+  booking                                 Booking?                 @relation(fields: [bookingId], references: [id], onDelete: SetNull)
+  guest                                   User                     @relation(fields: [guestId], references: [id], onDelete: Cascade)
 
   @@index([campaignId, status])
   @@index([campaignId, guestId, status])
@@ -2350,6 +2350,232 @@ model CmsScheduledAction {
   @@index([contentId])
   @@index([scheduledFor])
   @@index([createdById])
+}
+
+/// Database-owned public information architecture. This remains separate from
+/// CmsContent so the existing CMS workflow and data contracts are unchanged.
+model InformationCategory {
+  id              String                           @id @default(cuid())
+  slug            String                           @unique
+  parentId        String?
+  audience        InformationAudience              @default(PUBLIC)
+  status          InformationPublicationStatus     @default(DRAFT)
+  displayOrder    Int                              @default(0)
+  featured        Boolean                          @default(false)
+  icon            String?
+  metadata        Json?
+  publishedAt     DateTime?
+  createdAt       DateTime                         @default(now())
+  updatedAt       DateTime                         @updatedAt
+  parent          InformationCategory?             @relation("InformationCategoryTree", fields: [parentId], references: [id], onDelete: SetNull)
+  children        InformationCategory[]            @relation("InformationCategoryTree")
+  translations    InformationCategoryTranslation[]
+  documents       InformationDocumentCategory[]
+  faqs            InformationFaq[]
+  navigationItems InformationNavigationItem[]      @relation("InformationNavigationCategory")
+
+  @@index([parentId, status, displayOrder])
+  @@index([status, audience])
+}
+
+model InformationCategoryTranslation {
+  id          String              @id @default(cuid())
+  categoryId  String
+  locale      String              @default("en")
+  title       String
+  description String?
+  metadata    Json?
+  category    InformationCategory @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@unique([categoryId, locale])
+  @@index([locale])
+}
+
+model InformationDocument {
+  id                         String                           @id @default(cuid())
+  kind                       InformationDocumentKind
+  slug                       String                           @unique
+  audience                   InformationAudience              @default(PUBLIC)
+  status                     InformationPublicationStatus     @default(DRAFT)
+  displayOrder               Int                              @default(0)
+  featured                   Boolean                          @default(false)
+  heroMediaAssetId           String?
+  sourceDocumentNumber       String?
+  sourceFilename             String?
+  sourceStoragePath          String?
+  sourceChecksum             String?                          @unique
+  sourceDocumentVersion      String?
+  effectiveAt                DateTime?                        @db.Date
+  lastUpdatedAt              DateTime?                        @db.Date
+  approvalStatus             InformationApprovalStatus        @default(PENDING)
+  jurisdiction               String?
+  previousPublishedVersionId String?
+  metadata                   Json?
+  publishedAt                DateTime?
+  createdAt                  DateTime                         @default(now())
+  updatedAt                  DateTime                         @updatedAt
+  previousPublishedVersion   InformationDocument?             @relation("InformationDocumentVersions", fields: [previousPublishedVersionId], references: [id], onDelete: SetNull)
+  successorVersions          InformationDocument[]            @relation("InformationDocumentVersions")
+  translations               InformationDocumentTranslation[]
+  sections                   InformationSection[]
+  categories                 InformationDocumentCategory[]
+  outgoingRelations          InformationDocumentRelation[]    @relation("InformationRelatedSource")
+  incomingRelations          InformationDocumentRelation[]    @relation("InformationRelatedTarget")
+  faqs                       InformationFaq[]
+  attachments                InformationAttachment[]
+  navigationItems            InformationNavigationItem[]      @relation("InformationNavigationDocument")
+
+  @@index([kind, status, audience, displayOrder])
+  @@index([status, publishedAt])
+  @@index([sourceDocumentNumber, sourceDocumentVersion])
+}
+
+model InformationDocumentTranslation {
+  id              String              @id @default(cuid())
+  documentId      String
+  locale          String              @default("en")
+  title           String
+  excerpt         String?
+  heroTitle       String?
+  heroDescription String?
+  metaTitle       String?
+  metaDescription String?
+  metadata        Json?
+  document        InformationDocument @relation(fields: [documentId], references: [id], onDelete: Cascade)
+
+  @@unique([documentId, locale])
+  @@index([locale])
+}
+
+model InformationSection {
+  id                String                          @id @default(cuid())
+  documentId        String
+  key               String
+  kind              InformationSectionKind          @default(RICH_TEXT)
+  displayOrder      Int                             @default(0)
+  imageMediaAssetId String?
+  config            Json?
+  document          InformationDocument             @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  translations      InformationSectionTranslation[]
+
+  @@unique([documentId, key])
+  @@index([documentId, displayOrder])
+}
+
+model InformationSectionTranslation {
+  id        String             @id @default(cuid())
+  sectionId String
+  locale    String             @default("en")
+  heading   String?
+  content   Json?
+  metadata  Json?
+  section   InformationSection @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+
+  @@unique([sectionId, locale])
+  @@index([locale])
+}
+
+model InformationDocumentCategory {
+  documentId   String
+  categoryId   String
+  displayOrder Int                 @default(0)
+  document     InformationDocument @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  category     InformationCategory @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@id([documentId, categoryId])
+  @@index([categoryId, displayOrder])
+}
+
+model InformationDocumentRelation {
+  sourceDocumentId String
+  targetDocumentId String
+  kind             InformationRelationKind @default(RELATED)
+  displayOrder     Int                     @default(0)
+  sourceDocument   InformationDocument     @relation("InformationRelatedSource", fields: [sourceDocumentId], references: [id], onDelete: Cascade)
+  targetDocument   InformationDocument     @relation("InformationRelatedTarget", fields: [targetDocumentId], references: [id], onDelete: Cascade)
+
+  @@id([sourceDocumentId, targetDocumentId, kind])
+  @@index([targetDocumentId])
+}
+
+model InformationFaq {
+  id           String                       @id @default(cuid())
+  categoryId   String?
+  documentId   String?
+  audience     InformationAudience          @default(PUBLIC)
+  status       InformationPublicationStatus @default(DRAFT)
+  displayOrder Int                          @default(0)
+  publishedAt  DateTime?
+  createdAt    DateTime                     @default(now())
+  updatedAt    DateTime                     @updatedAt
+  category     InformationCategory?         @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  document     InformationDocument?         @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  translations InformationFaqTranslation[]
+
+  @@index([categoryId, status, displayOrder])
+  @@index([documentId, status, displayOrder])
+}
+
+model InformationFaqTranslation {
+  id       String         @id @default(cuid())
+  faqId    String
+  locale   String         @default("en")
+  question String
+  answer   Json
+  faq      InformationFaq @relation(fields: [faqId], references: [id], onDelete: Cascade)
+
+  @@unique([faqId, locale])
+  @@index([locale])
+}
+
+model InformationAttachment {
+  id           String                    @id @default(cuid())
+  documentId   String
+  kind         InformationAttachmentKind @default(DOWNLOAD)
+  mediaAssetId String?
+  storagePath  String?
+  filename     String
+  displayName  String?
+  mimeType     String?
+  size         Int?
+  locale       String?
+  displayOrder Int                       @default(0)
+  metadata     Json?
+  createdAt    DateTime                  @default(now())
+  document     InformationDocument       @relation(fields: [documentId], references: [id], onDelete: Cascade)
+
+  @@index([documentId, kind, displayOrder])
+}
+
+model InformationNavigationItem {
+  id           String                                 @id @default(cuid())
+  placement    InformationNavigationPlacement
+  categoryId   String?
+  documentId   String?
+  href         String?
+  audience     InformationAudience                    @default(PUBLIC)
+  status       InformationPublicationStatus           @default(DRAFT)
+  displayOrder Int                                    @default(0)
+  publishedAt  DateTime?
+  metadata     Json?
+  createdAt    DateTime                               @default(now())
+  updatedAt    DateTime                               @updatedAt
+  category     InformationCategory?                   @relation("InformationNavigationCategory", fields: [categoryId], references: [id], onDelete: SetNull)
+  document     InformationDocument?                   @relation("InformationNavigationDocument", fields: [documentId], references: [id], onDelete: SetNull)
+  translations InformationNavigationItemTranslation[]
+
+  @@index([placement, status, audience, displayOrder])
+}
+
+model InformationNavigationItemTranslation {
+  id               String                    @id @default(cuid())
+  navigationItemId String
+  locale           String                    @default("en")
+  label            String
+  navigationItem   InformationNavigationItem @relation(fields: [navigationItemId], references: [id], onDelete: Cascade)
+
+  @@unique([navigationItemId, locale])
+  @@index([locale])
 }
 
 model HostPayoutMethod {
@@ -4323,4 +4549,54 @@ enum TravelTagStatus {
 enum TravelTripVisibility {
   PRIVATE
   PUBLIC
+}
+
+enum InformationAudience {
+  PUBLIC
+  GUEST
+  HOST
+}
+
+enum InformationPublicationStatus {
+  DRAFT
+  IN_REVIEW
+  PUBLISHED
+  ARCHIVED
+}
+
+enum InformationDocumentKind {
+  LANDING
+  ARTICLE
+  POLICY
+}
+
+enum InformationSectionKind {
+  RICH_TEXT
+  FEATURED_ARTICLES
+  FAQ
+  MEDIA
+  CTA
+}
+
+enum InformationRelationKind {
+  RELATED
+  NEXT
+}
+
+enum InformationApprovalStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum InformationAttachmentKind {
+  SOURCE
+  DOWNLOAD
+  EMBEDDED_IMAGE
+}
+
+enum InformationNavigationPlacement {
+  HELP_CENTER
+  HOSTING_RESOURCES
+  POLICY_CENTER
 }

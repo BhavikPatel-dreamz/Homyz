@@ -1,0 +1,9 @@
+import { notFound } from "next/navigation";
+import { SupportLandingPage } from "@/components/information/support-pages";
+import { informationPublicService } from "@/services/information-public.service";
+
+export default async function CancellationPolicyPage() {
+  const document = await informationPublicService.getPublishedLanding("cancellation-and-refunds");
+  if (!document) notFound();
+  return <SupportLandingPage document={document} />;
+}

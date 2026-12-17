@@ -26,6 +26,8 @@
     "seed:search-properties": "tsx -r dotenv/config scripts/seed-search-properties.ts",
     "seed:search-properties:reset": "tsx -r dotenv/config scripts/seed-search-properties.ts --reset",
     "seed:search-properties:delete": "tsx -r dotenv/config scripts/seed-search-properties.ts --delete",
+    "information:import": "tsx scripts/import-information-docx.ts",
+    "information:prepare-review": "tsx scripts/prepare-information-review.ts",
     "postinstall": "prisma generate"
   },
   "dependencies": {

@@ -1,0 +1,9 @@
+import { notFound } from "next/navigation";
+import { InformationCategoryPage } from "@/components/information/information-pages";
+import { informationPublicService } from "@/services/information-public.service";
+
+export default async function PolicyCenterPage() {
+  const policies = await informationPublicService.listPublishedPolicies();
+  if (!policies.length) notFound();
+  return <InformationCategoryPage category={{ slug: "policies", title: "Policy Center", description: null, audience: "PUBLIC", children: [], articles: policies, faqs: [] }} basePath="/policies" articleBasePath="/policies" />;
+}

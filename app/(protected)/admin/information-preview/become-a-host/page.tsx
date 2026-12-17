@@ -1,0 +1,12 @@
+import { notFound } from "next/navigation";
+import { HostLandingPage } from "@/components/information/host-landing-page";
+import { requirePagePermission } from "@/lib/permissions/page-guards";
+import { PERMISSIONS } from "@/lib/permissions/permissions";
+import { informationReviewService } from "@/services/information-public.service";
+
+export default async function BecomeAHostPreviewPage() {
+  await requirePagePermission(PERMISSIONS.CMS_PREVIEW, "/admin/information-preview/become-a-host");
+  const document = await informationReviewService.getDocument("become-a-host");
+  if (!document) notFound();
+  return <HostLandingPage document={document} articleBasePath="/admin/information-preview/help" reviewMode />;
+}
