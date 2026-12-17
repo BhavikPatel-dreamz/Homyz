@@ -7,6 +7,7 @@ import { useSession } from "next-auth/react";
 import { Container } from "@/components/ui/container";
 import { useLanguage } from "@/lib/i18n/language-context";
 import { useFooter } from "@/components/footer/footer-provider";
+import { useInformationNavigation } from "@/components/information/information-navigation";
 import {
   DEFAULT_FOOTER_APPEARANCE,
   DEFAULT_FOOTER_DISPLAY_SETTINGS,
@@ -110,6 +111,7 @@ export function Footer({
   const { footerConfig: contextConfig } = useFooter();
   const pathname = usePathname() || "/";
   const { status: authStatus } = useSession();
+  const informationLinks = useInformationNavigation("FOOTER");
   const [cookieModalOpen, setCookieModalOpen] = useState(false);
 
   const resolvedSurface =
@@ -452,6 +454,30 @@ export function Footer({
                   </div>
                 );
               })}
+
+              {informationLinks.length > 0 && (
+                <div className="flex flex-col">
+                  <h4
+                    className="lg:text-lg text-base font-medium text-[#1F1F1F] lg:mb-6 mb-5"
+                    style={headingStyle}
+                  >
+                    {t("footer_information", "Information")}
+                  </h4>
+                  <ul className="flex flex-col space-y-3">
+                    {informationLinks.map((item) => (
+                      <li key={item.id}>
+                        <Link
+                          href={item.href}
+                          className="lg:text-base text-sm leading-6 text-[#000000] underline hover:text-[var(--footer-hover-color)] transition underline-offset-3 inline-flex items-center gap-1.5"
+                          style={linkStyle}
+                        >
+                          {item.label}
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
 
                       {visibleColumns.length === 0 && (
                 <div className="col-span-full flex items-center justify-between">

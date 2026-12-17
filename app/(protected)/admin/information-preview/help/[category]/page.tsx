@@ -4,10 +4,12 @@ import { requirePagePermission } from "@/lib/permissions/page-guards";
 import { PERMISSIONS } from "@/lib/permissions/permissions";
 import { informationReviewService } from "@/services/information-public.service";
 
-export default async function InformationPreviewCategoryPage({ params }: { params: Promise<{ category: string }> }) {
+export default async function InformationPreviewCategoryPage({ params, searchParams }: { params: Promise<{ category: string }>; searchParams?: Promise<{ locale?: string }> }) {
   await requirePagePermission(PERMISSIONS.CMS_PREVIEW);
   const { category: slug } = await params;
-  const category = await informationReviewService.getCategory(slug);
+  const { locale } = (await searchParams) ?? {};
+  const resolvedLocale = locale === "ar" ? "ar" : "en";
+  const category = await informationReviewService.getCategory(slug, resolvedLocale);
   if (!category) notFound();
-  return <InformationCategoryPage category={category} basePath="/admin/information-preview/help" articleBasePath={`/admin/information-preview/help/${slug}`} reviewMode />;
+  return <InformationCategoryPage category={category} basePath="/admin/information-preview/help" articleBasePath={`/admin/information-preview/help/${slug}`} reviewMode previewLocale={resolvedLocale} />;
 }

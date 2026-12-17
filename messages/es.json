@@ -3111,6 +3111,7 @@
   "host_drawer_nav_aria": "Elementos de navegación del anfitrión",
   "host_drawer_new_to_hosting": "¿Eres nuevo hospedando?",
   "host_drawer_new_to_hosting_desc": "Descubre consejos útiles y buenas prácticas para recibir a tus primeros huéspedes.",
+  "host_drawer_explore_resources": "Explorar recursos",
   "host_drawer_notif_empty_all": "No hay notificaciones nuevas en este momento.",
   "host_drawer_notif_empty_unread": "No hay notificaciones sin leer en este momento.",
   "host_drawer_notif_err_load_more": "Error al cargar más notificaciones.",

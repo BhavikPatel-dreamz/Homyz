@@ -4,6 +4,8 @@ import { HelpClient } from "./help-client";
 import { InformationLandingPage } from "@/components/information/information-pages";
 import { informationPublicService } from "@/services/information-public.service";
 
+export const dynamic = "force-dynamic";
+
 export async function generateMetadata(): Promise<Metadata> {
   return seoService.resolveStaticPublicRouteMetadata("/help");
 }

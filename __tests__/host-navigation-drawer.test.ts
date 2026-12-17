@@ -80,7 +80,7 @@ describe("Host Navigation Drawer — Airbnb Inspired Redesign & Verification", (
     const content = fs.readFileSync(drawerFilePath, "utf8");
     assert.ok(content.includes("<DrawerProfile"), "Host menu must render the profile card");
     assert.ok(content.includes("<HostResourcesCard"), "Host menu must render the host resources card");
-    assert.ok(content.includes("header_switch_traveling"), "Host resources must provide the localized switch-to-traveling action");
+    assert.ok(content.includes("host_drawer_explore_resources"), "Host resources must provide the localized resource-center action");
   });
 
   test("DrawerNavigation includes all required host routes and outline icons", () => {
@@ -108,7 +108,7 @@ describe("Host Navigation Drawer — Airbnb Inspired Redesign & Verification", (
     }
 
     assert.ok(content.includes("onOpenLanguagesCurrency"), "Must include Languages & currency handler");
-    assert.ok(content.includes("header_switch_traveling"), "Must include the localized host-to-traveler mode switch");
+    assert.ok(content.includes("onOpenResources"), "Must include the host resource-center destination");
   });
 
   test("Host navigation rows use readable responsive typography and consistent spacing", () => {

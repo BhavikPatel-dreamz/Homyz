@@ -3,7 +3,7 @@ import { prisma } from "@/lib/db/prisma";
 import { AppError } from "@/lib/api/errors";
 import type { AuthUser } from "@/lib/auth/types";
 import type { Prisma } from "@/generated/prisma/client";
-import { CmsContentStatus, CmsContentTypeEnum } from "@/generated/prisma/enums";
+import { CmsContentStatus, CmsContentTypeEnum, InformationApprovalStatus, InformationDocumentKind, InformationPublicationStatus } from "@/generated/prisma/enums";
 import {
   DEFAULT_FOOTER_CONFIG,
   FooterConfigPayloadSchema,
@@ -92,7 +92,7 @@ export interface FooterAdminState {
   versions: FooterVersionEntry[];
   linkTargets: {
     internalRoutes: InternalRouteOption[];
-    cmsPages: Array<{ slug: string; title: string; href: string }>;
+    cmsPages: Array<{ slug: string; title: string; href: string; source?: "cms" | "information" }>;
   };
 }
 
@@ -286,9 +286,9 @@ export class CmsFooterService {
     return this.getDefaultFooter();
   }
 
-  /** Fetch searchable internal routes and published CMS static pages for the Admin link picker. */
+  /** Fetch searchable internal routes and only approved, published CMS/information pages for the Admin link picker. */
   async getLinkTargets(): Promise<FooterAdminState["linkTargets"]> {
-    let cmsPages: Array<{ slug: string; title: string; href: string }> = [];
+    let cmsPages: Array<{ slug: string; title: string; href: string; source?: "cms" | "information" }> = [];
     try {
       const pages = await prisma.cmsContent.findMany({
         where: {
@@ -304,9 +304,57 @@ export class CmsFooterService {
           slug: p.slug,
           title: p.title,
           href: `/${p.slug}`,
+          source: "cms" as const,
         }));
     } catch (err) {
       console.warn("[CmsFooterService] Could not load published CMS pages:", err);
+    }
+
+    try {
+      const documents = await prisma.informationDocument.findMany({
+        where: {
+          status: InformationPublicationStatus.PUBLISHED,
+          approvalStatus: InformationApprovalStatus.APPROVED,
+          publishedAt: { lte: new Date() },
+        },
+        orderBy: { displayOrder: "asc" },
+        include: {
+          translations: true,
+          categories: { orderBy: { displayOrder: "asc" }, include: { category: { select: { slug: true } } } },
+        },
+      });
+      const landingRoutes: Record<string, string> = {
+        help: "/help",
+        "hosting-resources": "/hosting-resources",
+        "become-a-host": "/hosting",
+        "cancellation-and-refunds": "/cancellation-policy",
+        "payments-and-fees": "/payments-and-fees",
+        "trust-and-safety": "/safety",
+        "contact-support": "/contact-support",
+        about: "/about",
+        "how-it-works": "/how-it-works",
+        stayelite: "/stayelite",
+        referrals: "/referrals",
+      };
+      const informationPages = documents.flatMap((document) => {
+        const title = document.translations.find((translation) => translation.locale.toLowerCase() === "en")?.title ?? document.slug;
+        const category = document.categories[0]?.category.slug;
+        const href = document.kind === InformationDocumentKind.LANDING
+          ? landingRoutes[document.slug]
+          : document.kind === InformationDocumentKind.POLICY
+            ? `/policies/${document.slug}`
+            : category
+              ? document.audience === "HOST"
+                ? `/hosting-resources/${category}/${document.slug}`
+                : `/help/${category}/${document.slug}`
+              : null;
+        return href ? [{ slug: document.slug, title, href, source: "information" as const }] : [];
+      });
+      const informationSlugs = new Set(informationPages.map((page) => page.slug));
+      cmsPages = [...cmsPages.filter((page) => !informationSlugs.has(page.slug)), ...informationPages];
+    } catch (err) {
+      // Information tables are additive. Older environments retain the CMS-only picker.
+      console.warn("[CmsFooterService] Could not load published information pages:", err);
     }
 
     return {

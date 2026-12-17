@@ -2,6 +2,8 @@ import { notFound } from "next/navigation";
 import { InformationCategoryPage } from "@/components/information/information-pages";
 import { informationPublicService } from "@/services/information-public.service";
 
+export const dynamic = "force-dynamic";
+
 export default async function PolicyCenterPage() {
   const policies = await informationPublicService.listPublishedPolicies();
   if (!policies.length) notFound();

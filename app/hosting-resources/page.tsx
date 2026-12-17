@@ -1,18 +1,20 @@
 import { notFound } from "next/navigation";
 import { CmsContentTypeEnum } from "@/generated/prisma/enums";
-import { InformationLandingPage } from "@/components/information/information-pages";
+import { HostingResourceLandingPage } from "@/components/information/hosting-resource-pages";
 import { StaticPageClient } from "@/app/[slug]/static-page-client";
 import type { StaticPagePayload } from "@/lib/cms/content-types";
 import { cmsPublicService } from "@/services/cms-public.service";
 import { informationPublicService } from "@/services/information-public.service";
+
+export const dynamic = "force-dynamic";
 
 // This literal route safely supersedes the root catch-all only when its
 // database landing is published. Existing CMS content keeps its public URL.
 export default async function HostingResourcesPage() {
   const landing = await informationPublicService.getPublishedLanding("hosting-resources");
   if (landing) {
-    const categories = await informationPublicService.listPublishedCategories("en", "HOST");
-    return <InformationLandingPage document={landing} categories={categories} articleBasePath="/hosting-resources" searchPath="/hosting-resources/search" />;
+    const categories = await informationPublicService.listPublishedCategories("en", "HOST", false);
+    return <HostingResourceLandingPage document={landing} categories={categories} />;
   }
   const legacy = await cmsPublicService.getPublishedContent<StaticPagePayload>(CmsContentTypeEnum.STATIC_PAGE, "hosting-resources", "en");
   if (!legacy) notFound();

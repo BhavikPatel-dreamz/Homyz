@@ -44,6 +44,7 @@ function extraOrigins(): string[] {
 const actionOrigins = extraOrigins();
 
 const nextConfig: NextConfig = {
+  distDir: process.env.HOMYZ_ISOLATED_PREVIEW === "1" ? ".next-phase8-preview" : ".next",
   output: "standalone",
   // In production the route imports a fixture-free stub. Do not alias this in
   // development: mapping an alias to itself creates an unresolved Turbopack

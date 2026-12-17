@@ -1,0 +1,746 @@
+{
+  "mode": "dry-run",
+  "documents": [
+    {
+      "slug": "homyz-terms-of-service",
+      "source": "../../../private/client-documents/01_Homyz_Terms_of_Service.docx",
+      "checksum": "1544716d0d4ea6bd00a4590210a778ee582e8588639f4132624c57f1fe4a19b6",
+      "title": "Homyz Terms of Service",
+      "sourceDocumentVersion": "December 2026",
+      "blocks": 31,
+      "embeddedImages": 0,
+      "status": "validated"
+    },
+    {
+      "slug": "homyz-privacy-policy",
+      "source": "../../../private/client-documents/02_Homyz_Privacy_Policy.docx",
+      "checksum": "00574c1b155f34ff076bbbf8d1171f1f9b79a05832df11a5db64999b78a39cf5",
+      "title": "Homyz Privacy Policy",
+      "sourceDocumentVersion": "December 2026",
+      "blocks": 32,
+      "embeddedImages": 0,
+      "status": "validated"
+    },
+    {
+      "slug": "homyz-cookie-policy",
+      "source": "../../../private/client-documents/03_Homyz_Cookie_Policy.docx",
+      "checksum": "7b2f43951b240c422b0b02c266f0df97cc23451115857dc79d1eed95fb55cfd0",
+      "title": "Homyz Cookie Policy",
+      "sourceDocumentVersion": "December 2026",
+      "blocks": 15,
+      "embeddedImages": 0,
+      "status": "validated"
+    },
+    {
+      "slug": "homyz-nondiscrimination-policy",
+      "source": "../../../private/client-documents/04_Homyz_Nondiscrimination_Policy.docx",
+      "checksum": "c12b1f11a23b12b1a9369b5e30f71e9592c5b4b75e1db388c5566f4c9f4294c0",
+      "title": "Homyz Nondiscrimination & Inclusion Policy",
+      "sourceDocumentVersion": "December 2026",
+      "blocks": 17,
+      "embeddedImages": 0,
+      "status": "validated"
+    },
+    {
+      "slug": "guest-cancellation-policies",
+      "source": "../../../private/client-documents/05_Homyz_Guest_Cancellation_Policies.docx",
+      "checksum": "74b2a5560f136095bc4b87c578f4dfdf14cb8bc55075d1ae0339b02c1cee9820",
+      "title": "Homyz Guest Cancellation Policies",
+      "sourceDocumentVersion": "December 2026",
+      "blocks": 21,
+      "embeddedImages": 0,
+      "status": "validated"
+    },
+    {
+      "slug": "extenuating-circumstances-policy",
+      "source": "../../../private/client-documents/06_Homyz_Extenuating_Circumstances_Policy.docx",
+      "checksum": "00b21b8992940122aff0c43fd2725460a07dc3852cecea8dbad989f384804d38",
+      "title": "Homyz Major Disruptive Events & Extenuating Circumstances Policy",
+      "sourceDocumentVersion": "December 2026",
+      "blocks": 20,
+      "embeddedImages": 0,
+      "status": "validated"
+    },
+    {
+      "slug": "payments-terms-of-service",
+      "source": "../../../private/client-documents/07_Homyz_Payments_Terms_of_Service.docx",
+      "checksum": "ab23d64d35b5a713e6dadac7e5e96cb882237ac7d85081ce4bf13ee6eb0b04d8",
+      "title": "Homyz Payments Terms of Service",
+      "sourceDocumentVersion": "December 2026",
+      "blocks": 22,
+      "embeddedImages": 0,
+      "status": "validated"
+    },
+    {
+      "slug": "rebooking-and-refund-policy",
+      "source": "../../../private/client-documents/08_Homyz_Rebooking_and_Refund_Policy.docx",
+      "checksum": "84d9c31de7fab86f9407b31494a3905d27f9a1080a99522ef05817eed22cad3f",
+      "title": "Homyz Guest Rebooking and Refund Policy",
+      "sourceDocumentVersion": "December 2026",
+      "blocks": 19,
+      "embeddedImages": 0,
+      "status": "validated"
+    },
+    {
+      "slug": "hosting-standards-and-ground-rules",
+      "source": "../../../private/client-documents/09_Homyz_Hosting_Standards_and_Ground_Rules.docx",
+      "checksum": "a58fdbfe992e75ab7ae65d99b054da4de6e494e54f52dc9c4ecf69c953263639",
+      "title": "Homyz Hosting Standards & Ground Rules",
+      "sourceDocumentVersion": "December 2026",
+      "blocks": 24,
+      "embeddedImages": 0,
+      "status": "validated"
+    },
+    {
+      "slug": "responsible-hosting-and-licensing",
+      "source": "../../../private/client-documents/10_Homyz_Responsible_Hosting_and_Licensing.docx",
+      "checksum": "89856d2105a9fd69b4a968d6b65f08dc1a7391fd70b88ef073a07aae60d09b8c",
+      "title": "Homyz Responsible Hosting & Licensing Guidelines",
+      "sourceDocumentVersion": "December 2026",
+      "blocks": 18,
+      "embeddedImages": 0,
+      "status": "validated"
+    },
+    {
+      "slug": "reviews-policy",
+      "source": "../../../private/client-documents/11_Homyz_Reviews_Policy.docx",
+      "checksum": "35a8866ae78855e7a2de71bf1471f55f040bf080d4f15041716e05cf1f03b42a",
+      "title": "Homyz Reviews & Ratings Policy",
+      "sourceDocumentVersion": "December 2026",
+      "blocks": 16,
+      "embeddedImages": 0,
+      "status": "validated"
+    },
+    {
+      "slug": "trust-and-safety-guidelines",
+      "source": "../../../private/client-documents/12_Homyz_Trust_and_Safety_Guidelines.docx",
+      "checksum": "ca3e343f165ed785f8aaab425882c6701cedf0a617d92e4a7ebb7f3b3224e763",
+      "title": "Homyz Trust & Safety Guidelines",
+      "sourceDocumentVersion": "December 2026",
+      "blocks": 19,
+      "embeddedImages": 0,
+      "status": "validated"
+    },
+    {
+      "slug": "resolution-center-and-damage-protection",
+      "source": "../../../private/client-documents/13_Homyz_Resolution_Center_and_Damage_Protection.docx",
+      "checksum": "43d5b864b01e4eee49a19595ea632905ef8f560ff39900757b19b59a163a1f4f",
+      "title": "Homyz Resolution Center & Host Damage Protection",
+      "sourceDocumentVersion": "December 2026",
+      "blocks": 17,
+      "embeddedImages": 0,
+      "status": "validated"
+    },
+    {
+      "slug": "guest-faq",
+      "source": "../../../private/client-documents/14_Homyz_Guest_FAQ.docx",
+      "checksum": "9ed2dccbbbc974dd047dc7ca8d2cbed12b9cf5a289ce7cdb912aa8a67454b84f",
+      "title": "Homyz Guest Frequently Asked Questions (FAQ)",
+      "sourceDocumentVersion": "December 2026",
+      "blocks": 15,
+      "embeddedImages": 0,
+      "status": "validated"
+    },
+    {
+      "slug": "host-faq",
+      "source": "../../../private/client-documents/15_Homyz_Host_FAQ.docx",
+      "checksum": "a49a7f489fd1a022d21ba23c80b3ce1ec95170afff942f141423265d6224503a",
+      "title": "Homyz Host Frequently Asked Questions (FAQ)",
+      "sourceDocumentVersion": "December 2026",
+      "blocks": 15,
+      "embeddedImages": 0,
+      "status": "validated"
+    },
+    {
+      "slug": "cohost-and-property-manager-policy",
+      "source": "../../../private/client-documents/16_Homyz_CoHost_and_Property_Manager_Policy.docx",
+      "checksum": "410fd16525736d9e0d37273725ac9edaf98fea9597d4277b0f519b8a69502c13",
+      "title": "Homyz Co-Host & Property Manager Policy",
+      "sourceDocumentVersion": "December 2026",
+      "blocks": 16,
+      "embeddedImages": 0,
+      "status": "validated"
+    },
+    {
+      "slug": "pets-and-service-animals-policy",
+      "source": "../../../private/client-documents/17_Homyz_Pets_and_Service_Animals_Policy.docx",
+      "checksum": "84a6491e3618f0a56778ba6d1a97799db070fc3356f2dd003465a8e65b99edfc",
+      "title": "Homyz Pets & Service Animals Policy",
+      "sourceDocumentVersion": "December 2026",
+      "blocks": 15,
+      "embeddedImages": 0,
+      "status": "validated"
+    },
+    {
+      "slug": "reservation-modifications-credits-and-promotions",
+      "source": "../../../private/client-documents/18_Homyz_Reservation_Modifications_Credits_and_Promotions.docx",
+      "checksum": "b781b8e6f211dfcaf9c5ced0325723c757b65441e472bf501646486e16935538",
+      "title": "Homyz Reservation Modifications, Travel Credits & Promotions Policy",
+      "sourceDocumentVersion": "December 2026",
+      "blocks": 16,
+      "embeddedImages": 0,
+      "status": "validated"
+    },
+    {
+      "slug": "law-enforcement-and-ip-policy",
+      "source": "../../../private/client-documents/19_Homyz_Law_Enforcement_and_IP_Policy.docx",
+      "checksum": "f4e6e990d0df84b75718fae2d6724a415d2015cf883b6e70fb645eb8134c07b2",
+      "title": "Homyz Law Enforcement Guidelines & Intellectual Property Policy",
+      "sourceDocumentVersion": "December 2026",
+      "blocks": 12,
+      "embeddedImages": 0,
+      "status": "validated"
+    },
+    {
+      "slug": "long-term-stays-policy",
+      "source": "../../../private/client-documents/20_Homyz_Long_Term_Stays_Policy.docx",
+      "checksum": "32766c1a52b641a0930335735f4998f459f55cbfd98dcd03425ffc68f5bfef5d",
+      "title": "Homyz Long-Term Stays & Hospitality License Policy",
+      "sourceDocumentVersion": "December 2026",
+      "blocks": 14,
+      "embeddedImages": 0,
+      "status": "validated"
+    },
+    {
+      "slug": "identity-verification-and-risk-screening",
+      "source": "../../../private/client-documents/21_Homyz_Identity_Verification_and_Risk_Screening.docx",
+      "checksum": "0f7b5079ca8e36d04b4276c16705946d5d5270549af3a3495526ff785fb5c9fc",
+      "title": "Homyz Identity Verification & Risk Screening Policy",
+      "sourceDocumentVersion": "December 2026",
+      "blocks": 14,
+      "embeddedImages": 0,
+      "status": "validated"
+    },
+    {
+      "slug": "messaging-and-offplatform-contact-policy",
+      "source": "../../../private/client-documents/22_Homyz_Messaging_and_OffPlatform_Contact_Policy.docx",
+      "checksum": "4463cedaf37e27be888df632827e1c4369b4199545ce92d5a85b54d30fed2eff",
+      "title": "Homyz Messaging & Off-Platform Contact Policy",
+      "sourceDocumentVersion": "December 2026",
+      "blocks": 13,
+      "embeddedImages": 0,
+      "status": "validated"
+    },
+    {
+      "slug": "listing-photography-and-content-standards",
+      "source": "../../../private/client-documents/23_Homyz_Listing_Photography_and_Content_Standards.docx",
+      "checksum": "52cc396b753a056eafc59e5cec3b054020db011b56b7cbdc49ec4e91d7dc5a5f",
+      "title": "Homyz Listing Photography, Accuracy & Content Standards",
+      "sourceDocumentVersion": "December 2026",
+      "blocks": 14,
+      "embeddedImages": 0,
+      "status": "validated"
+    },
+    {
+      "slug": "cleaning-fees-extra-services-and-local-taxes",
+      "source": "../../../private/client-documents/24_Homyz_Cleaning_Fees_Extra_Services_and_Local_Taxes.docx",
+      "checksum": "bedbda763d92daa53a1c480e640bd5db9a9ab6ca5a4579f4f3fe3cfff83fb648",
+      "title": "Homyz Cleaning Fees, Extra Services & Local Taxes Policy",
+      "sourceDocumentVersion": "December 2026",
+      "blocks": 13,
+      "embeddedImages": 0,
+      "status": "validated"
+    },
+    {
+      "slug": "account-integrity-fraud-and-abuse-policy",
+      "source": "../../../private/client-documents/25_Homyz_Account_Integrity_Fraud_and_Abuse_Policy.docx",
+      "checksum": "873eba6e8302c7ea7aa6faaa1de3b471b6ccf202a9524e23244f22aef56f0d71",
+      "title": "Homyz Account Integrity, Fraud & Platform Abuse Policy",
+      "sourceDocumentVersion": "December 2026",
+      "blocks": 13,
+      "embeddedImages": 0,
+      "status": "validated"
+    },
+    {
+      "slug": "accessibility-and-accessible-stays-policy",
+      "source": "../../../private/client-documents/26_Homyz_Accessibility_and_Accessible_Stays_Policy.docx",
+      "checksum": "0b4a53e1312c7c7f98033f0cdf00c436cbb9bc4b4edb121235d9d4b399e76524",
+      "title": "Homyz Accessibility & Accessible Stays Policy",
+      "sourceDocumentVersion": "December 2026",
+      "blocks": 13,
+      "embeddedImages": 0,
+      "status": "validated"
+    },
+    {
+      "slug": "experiences-and-local-tours-policy",
+      "source": "../../../private/client-documents/27_Homyz_Experiences_and_Local_Tours_Policy.docx",
+      "checksum": "7adb534a87e20f7666470b67be6491b19cf11de0e5fd80c09eac13fd39aa80cf",
+      "title": "Homyz Experiences & Local Tours Policy",
+      "sourceDocumentVersion": "December 2026",
+      "blocks": 15,
+      "embeddedImages": 0,
+      "status": "validated"
+    },
+    {
+      "slug": "luxury-and-boutique-stays-standards",
+      "source": "../../../private/client-documents/28_Homyz_Luxury_and_Boutique_Stays_Standards.docx",
+      "checksum": "5b8fb5c58bc3099ca9322a70d7a3894565286866fc3f6229209834ec71a304ba",
+      "title": "Homyz Luxe, Villas & Boutique Stays Standards",
+      "sourceDocumentVersion": "December 2026",
+      "blocks": 12,
+      "embeddedImages": 0,
+      "status": "validated"
+    },
+    {
+      "slug": "business-travel-and-corporate-stays-policy",
+      "source": "../../../private/client-documents/29_Homyz_Business_Travel_and_Corporate_Stays_Policy.docx",
+      "checksum": "406116c440c709156b6adb67dd685c8dee8c0ad38f6f6384260d7641ce88488c",
+      "title": "Homyz for Work: Business Travel & Corporate Stays Policy",
+      "sourceDocumentVersion": "December 2026",
+      "blocks": 13,
+      "embeddedImages": 0,
+      "status": "validated"
+    },
+    {
+      "slug": "checkin-smart-locks-and-access-codes-policy",
+      "source": "../../../private/client-documents/30_Homyz_CheckIn_Smart_Locks_and_Access_Codes_Policy.docx",
+      "checksum": "0bda4393ad3bd3f3794760c5978cfda466dd6467aed86a20a66f4a902f30dfce",
+      "title": "Homyz Check-In, Smart Locks & Access Codes Policy",
+      "sourceDocumentVersion": "December 2026",
+      "blocks": 12,
+      "embeddedImages": 0,
+      "status": "validated"
+    },
+    {
+      "slug": "data-subject-requests-and-account-deletion-guide",
+      "source": "../../../private/client-documents/31_Homyz_Data_Subject_Requests_and_Account_Deletion_Guide.docx",
+      "checksum": "fcd6ecf451e91830cf257246c289ecea98912e94133077cdb2c8c8577ff69136",
+      "title": "Homyz Data Subject Rights & Account Deletion Guide",
+      "sourceDocumentVersion": "December 2026",
+      "blocks": 12,
+      "embeddedImages": 0,
+      "status": "validated"
+    },
+    {
+      "slug": "listing-deactivation-appeals-and-account-suspension",
+      "source": "../../../private/client-documents/32_Homyz_Listing_Deactivation_Appeals_and_Account_Suspension.docx",
+      "checksum": "fac8aface061af162c45305b6cf889375bc2d9e47200b6a48b8428d9885af2b1",
+      "title": "Homyz Listing Deactivation, Appeals & Account Suspension Policy",
+      "sourceDocumentVersion": "December 2026",
+      "blocks": 15,
+      "embeddedImages": 0,
+      "status": "validated"
+    },
+    {
+      "slug": "currency-conversion-and-exchange-rate-policy",
+      "source": "../../../private/client-documents/33_Homyz_Currency_Conversion_and_Exchange_Rate_Policy.docx",
+      "checksum": "d469ac6a25845943d32f74ffb2335a4fc456bf12d4aea505ebbedeeb14a5327d",
+      "title": "Homyz Currency Conversion & Exchange Rate Policy",
+      "sourceDocumentVersion": "December 2026",
+      "blocks": 11,
+      "embeddedImages": 0,
+      "status": "validated"
+    },
+    {
+      "slug": "anti-trafficking-and-community-safety-report",
+      "source": "../../../private/client-documents/34_Homyz_Anti_Trafficking_and_Community_Safety_Report.docx",
+      "checksum": "21e3e1daf27a1d7c0f66bc2467b46815b276b39e0300b1af6d17b70ac241aa9b",
+      "title": "Homyz Anti-Trafficking & Community Safety Commitment",
+      "sourceDocumentVersion": "December 2026",
+      "blocks": 11,
+      "embeddedImages": 0,
+      "status": "validated"
+    },
+    {
+      "slug": "policy-updates-and-notification-policy",
+      "source": "../../../private/client-documents/35_Homyz_Policy_Updates_and_Notification_Policy.docx",
+      "checksum": "4686762abe97959c8d5f1c300b02265a2a1926ed191e3ad398c9da10ebb68e27",
+      "title": "Homyz Policy Updates & User Notification Policy",
+      "sourceDocumentVersion": "December 2026",
+      "blocks": 12,
+      "embeddedImages": 0,
+      "status": "validated"
+    },
+    {
+      "slug": "superhost-program-and-assessment-rules",
+      "source": "../../../private/client-documents/36_Homyz_Superhost_Program_and_Assessment_Rules.docx",
+      "checksum": "60872849f57baf0bb9566ef11fcdb39e2e6f3a4edf98442422ac78aa7feb1071",
+      "title": "Homyz Superhost Program & Quarterly Assessment Rules",
+      "sourceDocumentVersion": "December 2026",
+      "blocks": 16,
+      "embeddedImages": 0,
+      "status": "validated"
+    },
+    {
+      "slug": "guest-loyalty-and-rewards-program",
+      "source": "../../../private/client-documents/37_Homyz_Guest_Loyalty_and_Rewards_Program.docx",
+      "checksum": "0b536ae99cedbfc7010ec57580a5d0697d327c18938e78a5b5450516d4329f41",
+      "title": "Homyz Rewards: Guest Loyalty & Membership Program",
+      "sourceDocumentVersion": "December 2026",
+      "blocks": 10,
+      "embeddedImages": 0,
+      "status": "validated"
+    },
+    {
+      "slug": "host-and-guest-referral-program",
+      "source": "../../../private/client-documents/38_Homyz_Host_and_Guest_Referral_Program.docx",
+      "checksum": "c2280fc1900caeee791ec3e37d6f0b366db987acec09814c697f8904f7c2e042",
+      "title": "Homyz Host & Guest Referral Program Terms",
+      "sourceDocumentVersion": "December 2026",
+      "blocks": 9,
+      "embeddedImages": 0,
+      "status": "validated"
+    },
+    {
+      "slug": "host-damage-protection-and-liability-terms",
+      "source": "../../../private/client-documents/39_Homyz_Host_Damage_Protection_and_Liability_Terms.docx",
+      "checksum": "ecb011496973fced7584db39c461c0180ee6c8e2260eb928152a23eeabe65e29",
+      "title": "Homyz Host Damage Protection & Liability Coverage Terms",
+      "sourceDocumentVersion": "December 2026",
+      "blocks": 14,
+      "embeddedImages": 0,
+      "status": "validated"
+    },
+    {
+      "slug": "security-deposits-and-preauthorization-policy",
+      "source": "../../../private/client-documents/40_Homyz_Security_Deposits_and_PreAuthorization_Policy.docx",
+      "checksum": "ae8b07fa32d0c2cda6864dac0be40b81fe11cc0a6c24559bec1b2ae36114e004",
+      "title": "Homyz Security Deposits & Card Pre-Authorization Policy",
+      "sourceDocumentVersion": "December 2026",
+      "blocks": 10,
+      "embeddedImages": 0,
+      "status": "validated"
+    },
+    {
+      "slug": "lost-and-found-policy",
+      "source": "../../../private/client-documents/41_Homyz_Lost_and_Found_Policy.docx",
+      "checksum": "329ea451571e9e002dc48850468c04cb4025018fa61ca1e7e09d500860bf19ac",
+      "title": "Homyz Lost & Found Policy",
+      "sourceDocumentVersion": "December 2026",
+      "blocks": 9,
+      "embeddedImages": 0,
+      "status": "validated"
+    },
+    {
+      "slug": "individual-emergencies-and-flexible-exceptions",
+      "source": "../../../private/client-documents/42_Homyz_Individual_Emergencies_and_Flexible_Exceptions.docx",
+      "checksum": "6aecc08576e5172e0ac69566ad9bcfef86d65799bc923a98a9e5f6deb49b45e4",
+      "title": "Homyz Individual Emergencies & Flexible Exceptions Policy",
+      "sourceDocumentVersion": "December 2026",
+      "blocks": 9,
+      "embeddedImages": 0,
+      "status": "validated"
+    },
+    {
+      "slug": "host-tax-reporting-and-earnings-summary-guide",
+      "source": "../../../private/client-documents/43_Homyz_Host_Tax_Reporting_and_Earnings_Summary_Guide.docx",
+      "checksum": "a352380d7bedd5da1e844451c146e9d509f9ee4d91ae843f321769d25479dc6d",
+      "title": "Homyz Host Earnings Statements & Tax Reporting Guide",
+      "sourceDocumentVersion": "December 2026",
+      "blocks": 9,
+      "embeddedImages": 0,
+      "status": "validated"
+    },
+    {
+      "slug": "channel-manager-and-api-partner-guidelines",
+      "source": "../../../private/client-documents/44_Homyz_Channel_Manager_and_API_Partner_Guidelines.docx",
+      "checksum": "e9f8901dac91a62045774d5095ad31d53f70b1e122494959bc1581666f78d083",
+      "title": "Homyz Channel Manager & API Partner Guidelines",
+      "sourceDocumentVersion": "December 2026",
+      "blocks": 9,
+      "embeddedImages": 0,
+      "status": "validated"
+    },
+    {
+      "slug": "sponsored-listings-and-promoted-placement-policy",
+      "source": "../../../private/client-documents/45_Homyz_Sponsored_Listings_and_Promoted_Placement_Policy.docx",
+      "checksum": "e459884d71a08f83084362b0da95796deebbdd6ae6a12ec925fdadc3da5b8761",
+      "title": "Homyz Sponsored Listings & Promoted Placement Policy",
+      "sourceDocumentVersion": "December 2026",
+      "blocks": 9,
+      "embeddedImages": 0,
+      "status": "validated"
+    },
+    {
+      "slug": "instant-book-and-booking-request-guidelines",
+      "source": "../../../private/client-documents/46_Homyz_Instant_Book_and_Booking_Request_Guidelines.docx",
+      "checksum": "72248fd3022a5bf397f839e993fb39427d4d81bb7c429c7c58e058e425bd852a",
+      "title": "Homyz Instant Book & Booking Request Guidelines",
+      "sourceDocumentVersion": "December 2026",
+      "blocks": 13,
+      "embeddedImages": 0,
+      "status": "validated"
+    },
+    {
+      "slug": "property-types-and-space-privacy-guide",
+      "source": "../../../private/client-documents/47_Homyz_Property_Types_and_Space_Privacy_Guide.docx",
+      "checksum": "849a5d0f003a427836bcc8eaa2a567d110eb2c949d1fc5b8c7fb44e8c1495bd8",
+      "title": "Homyz Property Types & Space Privacy Classification Guide",
+      "sourceDocumentVersion": "December 2026",
+      "blocks": 10,
+      "embeddedImages": 0,
+      "status": "validated"
+    },
+    {
+      "slug": "guest-help-and-trip-management-guide",
+      "source": "../../../private/client-documents/48_Homyz_Guest_Help_and_Trip_Management_Guide.docx",
+      "checksum": "bdc8193077aed418f1dc46c16370c890dec7241d3c10bbe394df2adaa37b7a85",
+      "title": "Homyz Guest Help & Trip Management Guide",
+      "sourceDocumentVersion": "December 2026",
+      "blocks": 10,
+      "embeddedImages": 0,
+      "status": "validated"
+    },
+    {
+      "slug": "listing-setup-pricing-and-calendar-guide",
+      "source": "../../../private/client-documents/49_Homyz_Listing_Setup_Pricing_and_Calendar_Guide.docx",
+      "checksum": "0fd4a98e13b7e2258358691df519148f0290c3465e4fc8abb4e4e8c33a8f08ce",
+      "title": "Homyz Listing Setup, Pricing & Calendar Management Guide",
+      "sourceDocumentVersion": "December 2026",
+      "blocks": 13,
+      "embeddedImages": 0,
+      "status": "validated"
+    },
+    {
+      "slug": "calendar-accuracy-and-double-booking-prevention",
+      "source": "../../../private/client-documents/50_Homyz_Calendar_Accuracy_and_Double_Booking_Prevention.docx",
+      "checksum": "b3ae092b692df2174b6d12f699ad5e587d93fedc8c1e9d310a541a3290f47819",
+      "title": "Homyz Calendar Accuracy & Double-Booking Prevention Policy",
+      "sourceDocumentVersion": "December 2026",
+      "blocks": 9,
+      "embeddedImages": 0,
+      "status": "validated"
+    },
+    {
+      "slug": "cleanliness-and-turnover-sanitization-standards",
+      "source": "../../../private/client-documents/51_Homyz_Cleanliness_and_Turnover_Sanitization_Standards.docx",
+      "checksum": "c6526646e6c684fb0088ff5a5c49476d1989a2a041533f5ba89ed49f8c033650",
+      "title": "Homyz Cleanliness & Turnover Sanitization Standards",
+      "sourceDocumentVersion": "December 2026",
+      "blocks": 13,
+      "embeddedImages": 0,
+      "status": "validated"
+    },
+    {
+      "slug": "complaint-handling-and-escalation-policy",
+      "source": "../../../private/client-documents/52_Homyz_Complaint_Handling_and_Escalation_Policy.docx",
+      "checksum": "fc00edcd36d2a8c6dfe3d466a4f6e02df0f34c67beb783027a66354aff5448ff",
+      "title": "Homyz Complaint Handling & Dispute Escalation Policy",
+      "sourceDocumentVersion": "December 2026",
+      "blocks": 10,
+      "embeddedImages": 0,
+      "status": "validated"
+    },
+    {
+      "slug": "phishing-account-takeover-and-security-alerts",
+      "source": "../../../private/client-documents/53_Homyz_Phishing_Account_Takeover_and_Security_Alerts.docx",
+      "checksum": "5296909c7580c38e8863d3fb361649b70fc2b2512af813db0db0a090335fa30f",
+      "title": "Homyz Phishing, Account Takeover & Security Alerts Policy",
+      "sourceDocumentVersion": "December 2026",
+      "blocks": 10,
+      "embeddedImages": 0,
+      "status": "validated"
+    },
+    {
+      "slug": "digital-accessibility-statement",
+      "source": "../../../private/client-documents/54_Homyz_Digital_Accessibility_Statement.docx",
+      "checksum": "db0826d1d8d6b94b8af9d37b1b7821a22469476f97e9ad0e173793c8c9a32278",
+      "title": "Homyz Digital Accessibility Statement",
+      "sourceDocumentVersion": "December 2026",
+      "blocks": 11,
+      "embeddedImages": 0,
+      "status": "validated"
+    },
+    {
+      "slug": "group-bookings-and-multiroom-guidelines",
+      "source": "../../../private/client-documents/55_Homyz_Group_Bookings_and_MultiRoom_Guidelines.docx",
+      "checksum": "43424cf1c41b9e19264eb1b685b31a4bdf4b3e21385cea1d5f0aee1e54f352dc",
+      "title": "Homyz Group Bookings, Families & Multi-Room Guidelines",
+      "sourceDocumentVersion": "December 2026",
+      "blocks": 9,
+      "embeddedImages": 0,
+      "status": "validated"
+    },
+    {
+      "slug": "family-child-and-infant-safety-guidelines",
+      "source": "../../../private/client-documents/56_Homyz_Family_Child_and_Infant_Safety_Guidelines.docx",
+      "checksum": "7562259a7c6ba6b206e1648f98832f5d1f9d4cec4ad8694f04e9b31a07639928",
+      "title": "Homyz Family, Child & Infant Safety Guidelines",
+      "sourceDocumentVersion": "December 2026",
+      "blocks": 10,
+      "embeddedImages": 0,
+      "status": "validated"
+    },
+    {
+      "slug": "shared-amenities-pools-and-facilities-policy",
+      "source": "../../../private/client-documents/57_Homyz_Shared_Amenities_Pools_and_Facilities_Policy.docx",
+      "checksum": "47529334c1626d9b1575234b3e151afc9b1c58b030a127d33218f2f437ff6d7c",
+      "title": "Homyz Shared Amenities, Pools & Compound Facilities Policy",
+      "sourceDocumentVersion": "December 2026",
+      "blocks": 9,
+      "embeddedImages": 0,
+      "status": "validated"
+    },
+    {
+      "slug": "gift-cards-and-travel-vouchers-policy",
+      "source": "../../../private/client-documents/58_Homyz_Gift_Cards_and_Travel_Vouchers_Policy.docx",
+      "checksum": "7605a2ff02e4fab7a044eddc94b9c033a92ee1445a47c15b3a5d51d3776f34e2",
+      "title": "Homyz Gift Cards & Travel Vouchers Policy",
+      "sourceDocumentVersion": "December 2026",
+      "blocks": 9,
+      "embeddedImages": 0,
+      "status": "validated"
+    },
+    {
+      "slug": "technical-troubleshooting-and-platform-status-guide",
+      "source": "../../../private/client-documents/59_Homyz_Technical_Troubleshooting_and_Platform_Status_Guide.docx",
+      "checksum": "c55ee267419395d8e9462e954ee639bfdb9696796365adb6c8ece0731e461cf3",
+      "title": "Homyz Technical Troubleshooting & Platform Status Guide",
+      "sourceDocumentVersion": "December 2026",
+      "blocks": 9,
+      "embeddedImages": 0,
+      "status": "validated"
+    },
+    {
+      "slug": "ai-assistance-and-automated-translation-policy",
+      "source": "../../../private/client-documents/60_Homyz_AI_Assistance_and_Automated_Translation_Policy.docx",
+      "checksum": "2e9541fede405c0f1bcc9ecc48cd3ddc76e1773b0462b1d765629acddc83e8eb",
+      "title": "Homyz AI Assistance & Automated Translation Policy",
+      "sourceDocumentVersion": "December 2026",
+      "blocks": 9,
+      "embeddedImages": 0,
+      "status": "validated"
+    },
+    {
+      "slug": "hotels-and-serviced-apartments-guidelines",
+      "source": "../../../private/client-documents/61_Homyz_Hotels_and_Serviced_Apartments_Guidelines.docx",
+      "checksum": "1a00a3abd965593c641082014be6149f80e0fc5833c3da71aae0c4e2d4bb95b2",
+      "title": "Homyz Hotels, Serviced Apartments & Aparthotels Guidelines",
+      "sourceDocumentVersion": "December 2026",
+      "blocks": 9,
+      "embeddedImages": 0,
+      "status": "validated"
+    },
+    {
+      "slug": "peak-seasons-and-major-events-guidelines",
+      "source": "../../../private/client-documents/62_Homyz_Peak_Seasons_and_Major_Events_Guidelines.docx",
+      "checksum": "f03cf7ebb13228865fc3d1c01dba4517df76f2f5b9dc05b770c02f155066e01b",
+      "title": "Homyz Peak Seasons, Major Events & High-Demand Guidelines",
+      "sourceDocumentVersion": "December 2026",
+      "blocks": 9,
+      "embeddedImages": 0,
+      "status": "validated"
+    },
+    {
+      "slug": "staff-and-domestic-workers-policy",
+      "source": "../../../private/client-documents/63_Homyz_Staff_and_Domestic_Workers_Policy.docx",
+      "checksum": "fe55e43e1551ae720a9a43901fda4df612fe156c621301f4df64614915d695b0",
+      "title": "Homyz Staff, Domestic Workers & On-Site Helpers Policy",
+      "sourceDocumentVersion": "December 2026",
+      "blocks": 9,
+      "embeddedImages": 0,
+      "status": "validated"
+    },
+    {
+      "slug": "about-us-and-brand-mission",
+      "source": "../../../private/client-documents/64_Homyz_About_Us_and_Brand_Mission.docx",
+      "checksum": "6b28e22f79efdc16c0b4b839995db2bb658aed6126d58a850c54a7f2350a5553",
+      "title": "About Homyz: Vision, Mission & Hospitality Standards",
+      "sourceDocumentVersion": "December 2026",
+      "blocks": 10,
+      "embeddedImages": 0,
+      "status": "validated"
+    },
+    {
+      "slug": "vulnerability-disclosure-and-security-reporting",
+      "source": "../../../private/client-documents/65_Homyz_Vulnerability_Disclosure_and_Security_Reporting.docx",
+      "checksum": "1321558eec3aae053f5b09c42ccf5a03c1ff1a87c3b3a1114b34196e156f6447",
+      "title": "Homyz Vulnerability Disclosure & Responsible Security Reporting Policy",
+      "sourceDocumentVersion": "December 2026",
+      "blocks": 9,
+      "embeddedImages": 0,
+      "status": "validated"
+    },
+    {
+      "slug": "master-sitemap-and-policy-index",
+      "source": "../../../private/client-documents/66_Homyz_Master_Sitemap_and_Policy_Index.docx",
+      "checksum": "068b7b7f8bd5de4f97b1800ee44e5b10d7823b5f4efd2e2ffd2c42274679e4a9",
+      "title": "Homyz Master Sitemap & Complete Policy Index",
+      "sourceDocumentVersion": "December 2026",
+      "blocks": 7,
+      "embeddedImages": 0,
+      "status": "validated"
+    },
+    {
+      "slug": "heritage-homes-farms-and-seasonal-cabins-policy",
+      "source": "../../../private/client-documents/67_Homyz_Heritage_Homes_Farms_and_Seasonal_Cabins_Policy.docx",
+      "checksum": "e7c63f2464a2ab4016184e4f8cf64d69609f7721a9954cf389125ea2d4ed1c94",
+      "title": "Homyz Heritage Homes, Farms & Seasonal Cabins Policy",
+      "sourceDocumentVersion": "December 2026",
+      "blocks": 9,
+      "embeddedImages": 0,
+      "status": "validated"
+    },
+    {
+      "slug": "permitted-gatherings-and-special-event-rules",
+      "source": "../../../private/client-documents/68_Homyz_Permitted_Gatherings_and_Special_Event_Rules.docx",
+      "checksum": "e4d480d809bdf3f136b3b72f62d93926b8fd078211d3af4e48e54433d3c0e2e2",
+      "title": "Homyz Permitted Gatherings & Special Event Rules",
+      "sourceDocumentVersion": "December 2026",
+      "blocks": 9,
+      "embeddedImages": 0,
+      "status": "validated"
+    },
+    {
+      "slug": "service-outage-and-payment-gateway-fallback-policy",
+      "source": "../../../private/client-documents/69_Homyz_Service_Outage_and_Payment_Gateway_Fallback_Policy.docx",
+      "checksum": "720c7765cb58020a3364befda38f40ddf8835cb65a60f87264555eac29b2f88d",
+      "title": "Homyz Service Outage & Payment Gateway Fallback Policy",
+      "sourceDocumentVersion": "December 2026",
+      "blocks": 9,
+      "embeddedImages": 0,
+      "status": "validated"
+    },
+    {
+      "slug": "property-inspection-checklist-template",
+      "source": "../../../private/client-documents/70_Homyz_Property_Inspection_Checklist_Template.docx",
+      "checksum": "43cde75cbdd1a7f84f39c57539b94789eab8eaa1d8d0461ef4aab2b313e1be8d",
+      "title": "Homyz Check-In & Check-Out Property Inspection Checklist",
+      "sourceDocumentVersion": "December 2026",
+      "blocks": 8,
+      "embeddedImages": 0,
+      "status": "validated"
+    },
+    {
+      "slug": "timeshare-and-shared-ownership-stays-policy",
+      "source": "../../../private/client-documents/71_Homyz_Timeshare_and_Shared_Ownership_Stays_Policy.docx",
+      "checksum": "387bd41b87fbae5a976150e22c2f9d7ec2854ddc4e268474ac2d610a2fc6d381",
+      "title": "Homyz Timeshare, Fractional & Shared-Ownership Stays Policy",
+      "sourceDocumentVersion": "December 2026",
+      "blocks": 9,
+      "embeddedImages": 0,
+      "status": "validated"
+    },
+    {
+      "slug": "cultural-prayer-and-modesty-etiquette-guide",
+      "source": "../../../private/client-documents/72_Homyz_Cultural_Prayer_and_Modesty_Etiquette_Guide.docx",
+      "checksum": "7a47388925424dc5edce528016273060f00640b554b84d4394e7d7d105334662",
+      "title": "Homyz Cultural, Prayer & Local Hospitality Etiquette Guide",
+      "sourceDocumentVersion": "December 2026",
+      "blocks": 9,
+      "embeddedImages": 0,
+      "status": "validated"
+    },
+    {
+      "slug": "billing-disputes-and-invoice-corrections-policy",
+      "source": "../../../private/client-documents/73_Homyz_Billing_Disputes_and_Invoice_Corrections_Policy.docx",
+      "checksum": "4dc4d34d0a7b458f8bf9df679f79460ace84723fc75b08cd200dffbe90b15410",
+      "title": "Homyz Billing Disputes, Invoice Corrections & Fee Inquiries Policy",
+      "sourceDocumentVersion": "December 2026",
+      "blocks": 9,
+      "embeddedImages": 0,
+      "status": "validated"
+    },
+    {
+      "slug": "parking-vehicle-safety-and-ev-charging-rules",
+      "source": "../../../private/client-documents/74_Homyz_Parking_Vehicle_Safety_and_EV_Charging_Rules.docx",
+      "checksum": "c039e3346e0890bb3ddb64be0de46ebe20bfb9d91f69218c42a16fe453308370",
+      "title": "Homyz Parking, Vehicle Safety & EV Charging Rules",
+      "sourceDocumentVersion": "December 2026",
+      "blocks": 9,
+      "embeddedImages": 0,
+      "status": "validated"
+    }
+  ],
+  "errors": []
+}

@@ -1,13 +1,15 @@
 import { notFound } from "next/navigation";
-import { InformationLandingPage } from "@/components/information/information-pages";
+import { HostingResourceLandingPage } from "@/components/information/hosting-resource-pages";
 import { requirePagePermission } from "@/lib/permissions/page-guards";
 import { PERMISSIONS } from "@/lib/permissions/permissions";
 import { informationReviewService } from "@/services/information-public.service";
 
-export default async function InformationPreviewHostingResourcesPage() {
+export default async function InformationPreviewHostingResourcesPage({ searchParams }: { searchParams?: Promise<{ locale?: string }> }) {
   await requirePagePermission(PERMISSIONS.CMS_PREVIEW);
-  const landing = await informationReviewService.getDocument("hosting-resources", "en");
+  const { locale } = (await searchParams) ?? {};
+  const resolvedLocale = locale === "ar" ? "ar" : "en";
+  const landing = await informationReviewService.getDocument("hosting-resources", resolvedLocale);
   if (!landing) notFound();
-  const categories = await informationReviewService.listCategories("en", "HOST");
-  return <InformationLandingPage document={landing} categories={categories} articleBasePath="/admin/information-preview/help" searchPath="/admin/information-preview/help/search" reviewMode />;
+  const categories = await informationReviewService.listCategories(resolvedLocale, "HOST", false);
+  return <HostingResourceLandingPage document={landing} categories={categories} rootPath="/admin/information-preview/hosting-resources" searchPath="/admin/information-preview/hosting-resources/search" reviewMode previewLocale={resolvedLocale} />;
 }

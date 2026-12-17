@@ -30,7 +30,7 @@ export interface FooterVersionItem {
 
 export interface FooterLinkTargets {
   internalRoutes: InternalRouteOption[];
-  cmsPages: Array<{ slug: string; title: string; href: string }>;
+  cmsPages: Array<{ slug: string; title: string; href: string; source?: "cms" | "information" }>;
 }
 
 export interface FooterAdminResponse {
@@ -82,4 +82,3 @@ export const ACTION_KEY_OPTIONS: Array<{ value: FooterActionKey; label: string }
   { value: "open_cookie_preferences", label: "Open Cookie Preferences Modal" },
   { value: "scroll_top", label: "Scroll Back to Top" },
 ];
-

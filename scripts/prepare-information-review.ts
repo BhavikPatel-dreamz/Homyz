@@ -34,12 +34,29 @@ const childDefinitions = [
   ["guest-during-your-stay", "During your stay", "guest-bookings-and-trips", "GUEST", 30],
   ["guest-account-security", "Account and security", "guest-account-and-programs", "GUEST", 10],
   ["host-getting-started", "Getting started", "host-listings-and-standards", "HOST", 10],
-  ["host-listing-operations", "Listing operations", "host-listings-and-standards", "HOST", 20],
-  ["host-calendar-and-reservations", "Calendar and reservations", "host-reservations-and-earnings", "HOST", 10],
-  ["host-earnings-and-taxes", "Earnings and taxes", "host-reservations-and-earnings", "HOST", 20],
+  ["host-listing-operations", "Creating a great listing", "host-listings-and-standards", "HOST", 20],
+  ["host-calendar-and-reservations", "Pricing and availability", "host-reservations-and-earnings", "HOST", 10],
+  ["host-reservation-management", "Reservations and booking management", "host-reservations-and-earnings", "HOST", 15],
+  ["host-guest-experience", "Guest experience", "host-listings-and-standards", "HOST", 25],
+  ["host-earnings-and-taxes", "Earnings and reporting", "host-reservations-and-earnings", "HOST", 20],
+  ["host-quality-and-superhost", "Hosting quality and Superhost", "host-listings-and-standards", "HOST", 30],
+  ["host-business-management", "Managing your hosting business", "host-programs-and-partners", "HOST", 10],
+  ["host-responsible-hosting", "Responsible hosting", "host-listings-and-standards", "HOST", 40],
   ["trust-and-safety", "Trust and safety", "trust-safety-and-community", "PUBLIC", 10],
   ["technical-help-and-support", "Technical help and support", "platform-services-and-support", "PUBLIC", 10],
 ] as const;
+
+const hostTopicDescriptions: Record<string, string> = {
+  "host-getting-started": "Start a host application, verify your information and prepare an eligible home listing.",
+  "host-listing-operations": "Keep property details, photography, amenities and guest-facing listing information accurate.",
+  "host-calendar-and-reservations": "Manage available dates, booking preferences, price inputs and calendar accuracy.",
+  "host-reservation-management": "Understand the existing booking, reservation and arrival-management workflows.",
+  "host-guest-experience": "Prepare the home, arrival details and guest expectations for each stay.",
+  "host-earnings-and-taxes": "Review the host workspace records and source materials for earnings and reporting topics.",
+  "host-quality-and-superhost": "Use source-backed standards, reviews and inspection guidance to maintain listing quality.",
+  "host-business-management": "Manage eligible listings, co-host access and account tools without creating a marketplace claim.",
+  "host-responsible-hosting": "Review the applicable standards, local responsibility and safety source materials before operating a listing.",
+};
 
 const childForDocument: Record<string, string> = {
   "01": "legal-privacy", "02": "legal-privacy", "03": "legal-privacy", "19": "legal-privacy", "31": "legal-privacy", "35": "legal-privacy", "54": "legal-privacy", "64": "legal-privacy", "65": "legal-privacy",
@@ -50,6 +67,37 @@ const childForDocument: Record<string, string> = {
   "09": "host-listing-operations", "10": "host-getting-started", "15": "host-getting-started", "16": "host-listing-operations", "23": "host-getting-started", "28": "host-getting-started", "32": "host-listing-operations", "36": "host-listing-operations", "45": "host-listing-operations", "49": "host-getting-started", "50": "host-calendar-and-reservations", "51": "host-listing-operations", "61": "host-getting-started", "67": "host-getting-started", "70": "host-listing-operations",
   "07": "host-earnings-and-taxes", "13": "guest-reservation-changes", "24": "host-earnings-and-taxes", "33": "host-earnings-and-taxes", "39": "host-earnings-and-taxes", "40": "guest-reservation-changes", "43": "host-earnings-and-taxes", "69": "technical-help-and-support", "73": "host-earnings-and-taxes",
   "04": "trust-and-safety", "11": "trust-and-safety", "12": "trust-and-safety", "22": "trust-and-safety", "27": "trust-and-safety", "34": "trust-and-safety", "44": "technical-help-and-support", "52": "trust-and-safety", "58": "technical-help-and-support",
+};
+
+// A source document keeps its primary Help Center category above. The resource
+// center can also show the same canonical record in focused host topics; no
+// source text or document record is cloned.
+const additionalHostCategories: Record<string, string[]> = {
+  "09": ["host-quality-and-superhost", "host-responsible-hosting"],
+  "10": ["host-responsible-hosting"],
+  "11": ["host-quality-and-superhost"],
+  "15": ["host-getting-started"],
+  "16": ["host-business-management"],
+  "17": ["host-guest-experience"],
+  "21": ["host-getting-started"],
+  "23": ["host-listing-operations", "host-quality-and-superhost"],
+  "24": ["host-earnings-and-taxes"],
+  "26": ["host-guest-experience", "host-responsible-hosting"],
+  "30": ["host-guest-experience", "host-reservation-management"],
+  "36": ["host-quality-and-superhost"],
+  "39": ["host-earnings-and-taxes"],
+  "43": ["host-earnings-and-taxes"],
+  "46": ["host-reservation-management"],
+  "47": ["host-getting-started", "host-listing-operations"],
+  "49": ["host-calendar-and-reservations"],
+  "50": ["host-calendar-and-reservations", "host-reservation-management"],
+  "51": ["host-guest-experience", "host-quality-and-superhost"],
+  "56": ["host-guest-experience"],
+  "57": ["host-guest-experience"],
+  "63": ["host-guest-experience"],
+  "68": ["host-responsible-hosting"],
+  "70": ["host-quality-and-superhost", "host-guest-experience"],
+  "74": ["host-responsible-hosting"],
 };
 
 const unsupportedDocumentNumbers = new Set(["27", "44", "45", "58", "60", "69"]);
@@ -71,11 +119,67 @@ const reviewLandings = [
   {
     slug: "hosting-resources",
     audience: InformationAudience.HOST,
-    title: "Homyz hosting resources",
-    excerpt: "Review host guidance imported from the approved client-document set.",
-    heroTitle: "Resources for hosting on Homyz",
-    heroDescription: "Explore draft guidance for creating and managing listings.",
-    sections: [block("This internal review page is built from database content and remains unpublished."), linkedBlock("For a reservation or account issue, open a support request from your Homyz profile.", "/profile/tab/support")],
+    title: "Homyz Resource Center",
+    excerpt: "Practical, source-backed guidance for preparing and managing a Homyz home listing.",
+    heroTitle: "Resources for every stage of hosting",
+    heroDescription: "Explore the verified tools, source documents and practical guides available for Homyz hosts.",
+    sections: [block("This internal review page is built from database content and remains unpublished."), linkedBlock("For an account-specific question, open a support request from your Homyz profile.", "/host/support")],
+    related: [
+      "hosting-standards-and-ground-rules", "responsible-hosting-and-licensing", "reviews-policy", "host-faq", "cohost-and-property-manager-policy", "pets-and-service-animals-policy", "identity-verification-and-risk-screening", "listing-photography-and-content-standards", "cleaning-fees-extra-services-and-local-taxes", "accessibility-and-accessible-stays-policy", "checkin-smart-locks-and-access-codes-policy", "superhost-program-and-assessment-rules", "host-damage-protection-and-liability-terms", "host-tax-reporting-and-earnings-summary-guide", "instant-book-and-booking-request-guidelines", "property-types-and-space-privacy-guide", "listing-setup-pricing-and-calendar-guide", "calendar-accuracy-and-double-booking-prevention", "cleanliness-and-turnover-sanitization-standards", "family-child-and-infant-safety-guidelines", "shared-amenities-pools-and-facilities-policy", "hotels-and-serviced-apartments-guidelines", "staff-and-domestic-workers-policy", "permitted-gatherings-and-special-event-rules", "property-inspection-checklist-template", "parking-vehicle-safety-and-ev-charging-rules", "create-your-first-listing", "manage-calendar-and-pricing", "prepare-for-guests", "use-your-host-workspace", "work-with-cohosts"],
+    faqs: [
+      ["How do I begin a host application?", "Use Get started to sign in or create an account, then continue in the existing Homyz host application workspace."],
+      ["Where can I update my listing details?", "Eligible hosts can use the existing Listings area to manage property details, photos, amenities, pricing, availability and booking preferences."],
+      ["Can this page confirm earnings or payout timing?", "No. The Resource Center does not make a live-payment or settlement promise. Use the authenticated Host workspace for account-specific records."],
+      ["How do I get help with a listing or reservation?", "Use the authenticated Host Support area for account-specific questions and requests."],
+    ],
+    metadata: { hostingResourceCenter: {
+      navLabel: "Resource Center",
+      searchLabel: "Search hosting resources",
+      searchPlaceholder: "Search articles, policies and practical guides",
+      searchButtonLabel: "Search",
+      topicsLabel: "Explore hosting topics",
+      allTopicsLabel: "View topic",
+      articleActionLabel: "Read article",
+      featuredLabel: "Featured guide",
+      relatedLabel: "Related resources",
+      faqLabel: "Frequently asked questions",
+      noResultsLabel: "No resources matched this search.",
+      readTimeLabel: "min read",
+      updatedLabel: "Updated",
+      breadcrumbHomeLabel: "Resource Center",
+      heroImage: { src: "/images/information/host-landing-hero.png", alt: "A host preparing a welcoming room in a sunlit home", attribution: "Original Homyz editorial image generated for internal review." },
+      featured: { slug: "create-your-first-listing", image: { src: "/images/listing/listing-img-02.png", alt: "A bright Homyz home interior" } },
+      topics: [
+        { slug: "host-getting-started", image: { src: "/images/listing/listing-img-01.png", alt: "A prepared home entry" } },
+        { slug: "host-listing-operations", image: { src: "/images/listing/listing-img-02.png", alt: "A welcoming home interior" } },
+        { slug: "host-calendar-and-reservations", image: { src: "/images/listing/listing-img-03.png", alt: "A comfortable Homyz room" } },
+        { slug: "host-reservation-management", image: { src: "/images/listing/listing-img-01.png", alt: "A home prepared for a stay" } },
+        { slug: "host-guest-experience", image: { src: "/images/listing/listing-img-02.png", alt: "A welcoming guest space" } },
+        { slug: "host-earnings-and-taxes", image: { src: "/images/listing/listing-img-03.png", alt: "A furnished home workspace" } },
+        { slug: "host-quality-and-superhost", image: { src: "/images/listing/listing-img-01.png", alt: "A neat home interior" } },
+        { slug: "host-business-management", image: { src: "/images/listing/listing-img-02.png", alt: "A home ready for management" } },
+        { slug: "host-responsible-hosting", image: { src: "/images/listing/listing-img-03.png", alt: "A calm home exterior" } },
+      ],
+      sections: [
+        { id: "getting-started", heading: "Start with confidence", description: "Use the existing host application and listing workflow, then review the source-backed guidance that applies to your home.", articleSlugs: ["create-your-first-listing", "host-faq", "property-types-and-space-privacy-guide"] },
+        { id: "popular-guides", heading: "Popular hosting guides", description: "Practical resources linked to the host tools already available in Homyz.", articleSlugs: ["manage-calendar-and-pricing", "prepare-for-guests", "use-your-host-workspace"] },
+        { id: "property-management", heading: "Manage your property", description: "Keep listing details, photography, amenities and co-host responsibilities accurate.", articleSlugs: ["listing-photography-and-content-standards", "cohost-and-property-manager-policy", "work-with-cohosts"] },
+        { id: "pricing-availability", heading: "Pricing and availability", description: "Use the listing and calendar controls available in Homyz; pricing recommendations and settlement claims are deliberately excluded.", articleSlugs: ["listing-setup-pricing-and-calendar-guide", "calendar-accuracy-and-double-booking-prevention", "instant-book-and-booking-request-guidelines"] },
+        { id: "guest-experience", heading: "Create a thoughtful guest experience", description: "Prepare accurate arrival details, a clean space and clear expectations before every stay.", articleSlugs: ["prepare-for-guests", "cleanliness-and-turnover-sanitization-standards", "checkin-smart-locks-and-access-codes-policy"] },
+        { id: "quality-safety", heading: "Quality, standards and responsible hosting", description: "Review the original standards, local-responsibility and safety material before publishing or operating a listing.", articleSlugs: ["hosting-standards-and-ground-rules", "responsible-hosting-and-licensing", "property-inspection-checklist-template"] },
+      ],
+      articleImages: [
+        { slug: "create-your-first-listing", src: "/images/listing/listing-img-02.png", alt: "A bright Homyz home interior" },
+        { slug: "manage-calendar-and-pricing", src: "/images/listing/listing-img-03.png", alt: "A furnished Homyz room" },
+        { slug: "prepare-for-guests", src: "/images/listing/listing-img-01.png", alt: "A home ready for guests" },
+        { slug: "use-your-host-workspace", src: "/images/listing/listing-img-02.png", alt: "A comfortable home workspace" },
+        { slug: "work-with-cohosts", src: "/images/listing/listing-img-03.png", alt: "A prepared guest room" },
+        { slug: "listing-photography-and-content-standards", src: "/images/listing/listing-img-01.png", alt: "A photographed home interior" },
+        { slug: "listing-setup-pricing-and-calendar-guide", src: "/images/listing/listing-img-02.png", alt: "A welcoming Homyz listing" },
+        { slug: "cleanliness-and-turnover-sanitization-standards", src: "/images/listing/listing-img-03.png", alt: "A tidy guest space" },
+      ],
+      supportCta: { heading: "Need help with your own listing?", description: "Use the authenticated Host Support area for questions that need account or reservation context.", action: { label: "Open Host Support", href: "/host/support", style: "primary" } },
+    } },
   },
 ] as const;
 
@@ -262,6 +366,79 @@ const verifiedGuides = [
     ],
     paths: ["/profile/tab/support", "components/profile/support-resolution-center.tsx", "app/api/v1/support/cases/route.ts"],
   },
+  {
+    slug: "create-your-first-listing",
+    title: "Create your first Homyz listing",
+    excerpt: "Follow the existing listing workflow to describe your home accurately before submitting it for review.",
+    audience: InformationAudience.HOST,
+    category: "host-getting-started",
+    sections: [
+      { heading: "Start in the host workspace", content: [linkedBlock("Open the existing listing flow to add an eligible home listing.", "/host/listings/new?type=HOME")] },
+      { heading: "Add accurate details", content: [block("The listing workflow collects property information, location, photos, amenities, descriptions, prices, availability, booking settings, safety information and applicable registration details.")] },
+      { heading: "Submit when the listing is ready", content: [block("A listing is reviewed before it can be published. If the review requests changes, update the listing in the existing host tools and submit it again.")] },
+      { heading: "Use the original standards", content: [block("Review the draft Hosting Standards and Ground Rules in the related resources for the source-backed material that applies to listings.")] },
+    ],
+    related: ["hosting-standards-and-ground-rules", "responsible-hosting-and-licensing", "listing-photography-and-content-standards", "property-types-and-space-privacy-guide"],
+    paths: ["/host/listings/new?type=HOME", "app/(protected)/host/listings/new/page.tsx", "services/listing.service.ts"],
+  },
+  {
+    slug: "manage-calendar-and-pricing",
+    title: "Manage your calendar and listing prices",
+    excerpt: "Use the existing host calendar and listing controls to manage available dates, booking preferences and price inputs.",
+    audience: InformationAudience.HOST,
+    category: "host-calendar-and-reservations",
+    sections: [
+      { heading: "Open your calendar", content: [linkedBlock("Use the host calendar to review and manage availability for listings you can access.", "/host/calendar")] },
+      { heading: "Keep availability accurate", content: [block("Use the available date controls and booking settings to keep the listing calendar current. Accurate availability helps prevent conflicts and double bookings.")] },
+      { heading: "Update listing price inputs", content: [block("The existing listing workflow includes base and weekend price fields and supported discount and booking preference controls. This guide does not estimate earnings or promise pricing recommendations.")] },
+      { heading: "Check the source-backed calendar guidance", content: [block("Review the draft Calendar Accuracy and Double Booking Prevention material in the related resources for the canonical policy reference.")] },
+    ],
+    related: ["listing-setup-pricing-and-calendar-guide", "calendar-accuracy-and-double-booking-prevention", "instant-book-and-booking-request-guidelines"],
+    paths: ["/host/calendar", "app/(protected)/host/calendar/page.tsx", "services/listing.service.ts"],
+  },
+  {
+    slug: "prepare-for-guests",
+    title: "Prepare your home for guests",
+    excerpt: "Use the listing editor to give guests clear arrival information and keep the home details accurate.",
+    audience: InformationAudience.HOST,
+    category: "host-guest-experience",
+    sections: [
+      { heading: "Review the guest-facing details", content: [block("Use the existing listing editor to keep property information, amenities, house rules, arrival details and photos accurate for guests.")] },
+      { heading: "Plan each turnover", content: [block("Review the space before arrival and use the available listing information to ensure the home, amenities and guest instructions remain current.")] },
+      { heading: "Set clear expectations", content: [block("Describe the home accurately, including relevant accessibility, shared-space and arrival information. Do not promise services or features that are not available at the property.")] },
+      { heading: "Use the canonical standards", content: [block("Review the draft Cleanliness and Turnover Sanitization Standards in the related resources for the full source material.")] },
+    ],
+    related: ["cleanliness-and-turnover-sanitization-standards", "checkin-smart-locks-and-access-codes-policy", "accessibility-and-accessible-stays-policy"],
+    paths: ["/host/listings", "app/(protected)/host/listings/[id]/components/HouseRulesAndArrivalViews.tsx", "app/(protected)/host/listings/[id]/components/PhotoTourManager.tsx"],
+  },
+  {
+    slug: "use-your-host-workspace",
+    title: "Use your Homyz host workspace",
+    excerpt: "Find the existing host areas for listings, calendar, reservations, support, insights and account settings.",
+    audience: InformationAudience.HOST,
+    category: "host-business-management",
+    sections: [
+      { heading: "Start from the host dashboard", content: [linkedBlock("Open the host dashboard to access the host workspace available to your account.", "/host/dashboard")] },
+      { heading: "Use the right area for the task", content: [block("The host workspace includes dedicated areas for listings, calendar, bookings, messages, support, insights, earnings records, reviews, co-hosts and account settings. Availability depends on your account state and permissions.")] },
+      { heading: "Keep account-specific work in the workspace", content: [block("The Resource Center provides general guidance. Use the authenticated host areas for account, reservation and listing records instead of relying on public information pages.")] },
+    ],
+    related: ["host-faq", "host-tax-reporting-and-earnings-summary-guide"],
+    paths: ["/host/dashboard", "app/(protected)/host/dashboard/page.tsx", "app/(protected)/host/layout.tsx"],
+  },
+  {
+    slug: "work-with-cohosts",
+    title: "Work with co-hosts on an eligible listing",
+    excerpt: "Use the existing co-host area and listing permissions for eligible properties; this is not a co-host marketplace.",
+    audience: InformationAudience.HOST,
+    category: "host-business-management",
+    sections: [
+      { heading: "Open the co-host area", content: [linkedBlock("Use the existing co-host workspace to manage co-host access for eligible listings.", "/host/co-host")] },
+      { heading: "Use listing permissions carefully", content: [block("Listing access is limited to the owner and accepted co-hosts with the capability required for the action. The available controls are for managing existing listing relationships, not for finding or hiring a co-host.")] },
+      { heading: "Review the canonical policy", content: [block("Read the draft Co-Host and Property Manager Policy in the related resources for the source-backed policy material.")] },
+    ],
+    related: ["cohost-and-property-manager-policy"],
+    paths: ["/host/co-host", "app/(protected)/host/co-host/page.tsx", "lib/permissions/listing-cohost.ts"],
+  },
 ] as const;
 
 async function createFaqsFromImportedDocument(documentSlug: string, categorySlug: string) {
@@ -317,8 +494,12 @@ async function upsertCategory(slug: string, title: string, description: string, 
 
 async function upsertLanding(landing: typeof reviewLandings[number] | typeof supportLandings[number] | typeof hostLandings[number]) {
   const metadata = "metadata" in landing ? landing.metadata : { source: "information-review-preparation", publicPublication: "NOT_APPROVED" };
-  const related = "related" in landing ? landing.related : [];
+  const related = "related" in landing ? [...landing.related] : [];
   const faqs = "faqs" in landing ? landing.faqs : [];
+  const landingSections = landing.sections.map((section) => {
+    if ("heading" in section && "content" in section) return { heading: section.heading, content: section.content };
+    return { content: [section] };
+  });
   const document = await prisma.informationDocument.upsert({
     where: { slug: landing.slug },
     update: {
@@ -335,9 +516,9 @@ async function upsertLanding(landing: typeof reviewLandings[number] | typeof sup
     create: { documentId: document.id, locale: "en", title: landing.title, excerpt: landing.excerpt, heroTitle: landing.heroTitle, heroDescription: landing.heroDescription },
   });
   await prisma.informationSection.deleteMany({ where: { documentId: document.id } });
-  await prisma.informationSection.createMany({ data: landing.sections.map((section, displayOrder) => ({ documentId: document.id, key: `review-${displayOrder + 1}`, displayOrder })) });
+  await prisma.informationSection.createMany({ data: landingSections.map((_, displayOrder) => ({ documentId: document.id, key: `review-${displayOrder + 1}`, displayOrder })) });
   const sections = await prisma.informationSection.findMany({ where: { documentId: document.id }, orderBy: { displayOrder: "asc" }, select: { id: true, displayOrder: true } });
-  await prisma.informationSectionTranslation.createMany({ data: sections.map((section) => ({ sectionId: section.id, locale: "en", heading: "heading" in landing.sections[section.displayOrder] ? landing.sections[section.displayOrder].heading : undefined, content: landing.sections[section.displayOrder].content })) });
+  await prisma.informationSectionTranslation.createMany({ data: sections.map((section) => ({ sectionId: section.id, locale: "en", heading: landingSections[section.displayOrder].heading, content: landingSections[section.displayOrder].content })) });
   await prisma.informationFaq.deleteMany({ where: { documentId: document.id } });
   if (faqs.length) await prisma.informationFaq.createMany({ data: faqs.map((_, displayOrder) => ({ documentId: document.id, audience: "PUBLIC", status: draft, displayOrder })) });
   if (faqs.length) {
@@ -350,6 +531,43 @@ async function upsertLanding(landing: typeof reviewLandings[number] | typeof sup
   if (linked.length) await prisma.informationDocumentRelation.createMany({ data: related.map((slug, displayOrder) => ({ sourceDocumentId: document.id, targetDocumentId: linked.find((item) => item.slug === slug)!.id, kind: "RELATED", displayOrder })) });
 }
 
+async function upsertVerifiedGuide(guide: typeof verifiedGuides[number]) {
+  const category = await prisma.informationCategory.findUniqueOrThrow({ where: { slug: guide.category }, select: { id: true } });
+  const document = await prisma.informationDocument.upsert({
+    where: { slug: guide.slug },
+    update: {
+      status: draft,
+      publishedAt: null,
+      approvalStatus: "PENDING",
+      metadata: { source: "verified-application-code", verifiedPaths: guide.paths, publicPublication: "NOT_APPROVED" },
+    },
+    create: {
+      kind: InformationDocumentKind.ARTICLE,
+      slug: guide.slug,
+      audience: guide.audience,
+      status: draft,
+      approvalStatus: "PENDING",
+      metadata: { source: "verified-application-code", verifiedPaths: guide.paths, publicPublication: "NOT_APPROVED" },
+    },
+  });
+  await prisma.informationDocumentTranslation.upsert({
+    where: { documentId_locale: { documentId: document.id, locale: "en" } },
+    update: { title: guide.title, excerpt: guide.excerpt },
+    create: { documentId: document.id, locale: "en", title: guide.title, excerpt: guide.excerpt },
+  });
+  await prisma.informationSection.deleteMany({ where: { documentId: document.id } });
+  await prisma.informationSection.createMany({ data: guide.sections.map((section, displayOrder) => ({ documentId: document.id, key: `guide-${displayOrder + 1}`, displayOrder })) });
+  const sections = await prisma.informationSection.findMany({ where: { documentId: document.id }, orderBy: { displayOrder: "asc" }, select: { id: true, displayOrder: true } });
+  await prisma.informationSectionTranslation.createMany({ data: sections.map((section) => ({ sectionId: section.id, locale: "en", heading: guide.sections[section.displayOrder].heading, content: guide.sections[section.displayOrder].content })) });
+  await prisma.informationDocumentCategory.deleteMany({ where: { documentId: document.id } });
+  await prisma.informationDocumentCategory.create({ data: { documentId: document.id, categoryId: category.id, displayOrder: 0 } });
+  const related = "related" in guide ? [...guide.related] : [];
+  const linked = related.length ? await prisma.informationDocument.findMany({ where: { slug: { in: related } }, select: { id: true, slug: true } }) : [];
+  if (linked.length !== related.length) throw new Error(`Guide ${guide.slug} has a missing canonical resource.`);
+  await prisma.informationDocumentRelation.deleteMany({ where: { sourceDocumentId: document.id } });
+  if (linked.length) await prisma.informationDocumentRelation.createMany({ data: related.map((slug, displayOrder) => ({ sourceDocumentId: document.id, targetDocumentId: linked.find((item) => item.slug === slug)!.id, kind: "RELATED", displayOrder })) });
+}
+
 async function main() {
   const sourceCount = await prisma.informationDocument.count({ where: { sourceDocumentNumber: { not: null } } });
   if (sourceCount !== 74) throw new Error(`Expected exactly 74 imported source documents; found ${sourceCount}. Import the authoritative manifest before preparing review content.`);
@@ -357,16 +575,18 @@ async function main() {
   for (const [slug, title, description, audience, order] of categoryDefinitions) await upsertCategory(slug, title, description, audience as InformationAudience, order);
   for (const [slug, title, parentSlug, audience, order] of childDefinitions) {
     const parent = await prisma.informationCategory.findUniqueOrThrow({ where: { slug: parentSlug }, select: { id: true } });
-    await upsertCategory(slug, title, `Draft review topic for ${title.toLowerCase()}.`, audience as InformationAudience, order, parent.id);
+    await upsertCategory(slug, title, hostTopicDescriptions[slug] ?? `Draft review topic for ${title.toLowerCase()}.`, audience as InformationAudience, order, parent.id);
   }
 
-  const children = await prisma.informationCategory.findMany({ where: { slug: { in: Object.values(childForDocument) } }, select: { id: true, slug: true } });
+  const categorySlugs = [...new Set([...Object.values(childForDocument), ...Object.values(additionalHostCategories).flat()])];
+  const children = await prisma.informationCategory.findMany({ where: { slug: { in: categorySlugs } }, select: { id: true, slug: true } });
   const childIds = new Map(children.map((category) => [category.slug, category.id]));
   const sources = await prisma.informationDocument.findMany({ where: { sourceDocumentNumber: { not: null } }, select: { id: true, sourceDocumentNumber: true } });
   for (const source of sources) {
     const number = source.sourceDocumentNumber!;
-    const categoryId = childIds.get(childForDocument[number] ?? "legal-privacy");
-    if (!categoryId) throw new Error(`Missing review category for document ${number}.`);
+    const sourceCategories = [...new Set([childForDocument[number] ?? "legal-privacy", ...(additionalHostCategories[number] ?? [])])];
+    const categoryIds = sourceCategories.map((slug) => childIds.get(slug));
+    if (categoryIds.some((id) => !id)) throw new Error(`Missing review category for document ${number}.`);
     await prisma.informationDocument.update({
       where: { id: source.id },
       data: {
@@ -374,7 +594,7 @@ async function main() {
         publishedAt: null,
         approvalStatus: "PENDING",
         metadata: { source: "client-document", applicability: unsupportedDocumentNumbers.has(number) ? "UNSUPPORTED" : reviewRequiredDocumentNumbers.has(number) ? "REVIEW_REQUIRED" : "APPLICABLE", publicPublication: "NOT_APPROVED" },
-        categories: { deleteMany: {}, create: { categoryId, displayOrder: Number(number) } },
+        categories: { deleteMany: {}, create: categoryIds.map((categoryId, index) => ({ categoryId: categoryId!, displayOrder: Number(number) * 10 + index })) },
       },
     });
   }
@@ -400,25 +620,17 @@ async function main() {
     }
   }
 
+  for (const guide of verifiedGuides) await upsertVerifiedGuide(guide);
   for (const landing of reviewLandings) await upsertLanding(landing);
   for (const landing of supportLandings) await upsertLanding(landing);
   for (const landing of hostLandings) await upsertLanding(landing);
-
-  for (const guide of verifiedGuides) {
-    const category = await prisma.informationCategory.findUniqueOrThrow({ where: { slug: guide.category }, select: { id: true } });
-    await prisma.informationDocument.upsert({
-      where: { slug: guide.slug },
-      update: { status: draft, publishedAt: null, approvalStatus: "PENDING", metadata: { source: "verified-application-code", verifiedPaths: guide.paths, publicPublication: "NOT_APPROVED" } },
-      create: { kind: InformationDocumentKind.ARTICLE, slug: guide.slug, audience: guide.audience, status: draft, approvalStatus: "PENDING", metadata: { source: "verified-application-code", verifiedPaths: guide.paths, publicPublication: "NOT_APPROVED" }, translations: { create: { locale: "en", title: guide.title, excerpt: guide.excerpt } }, sections: { create: guide.sections.map((section, displayOrder) => ({ key: `guide-${displayOrder + 1}`, displayOrder, translations: { create: { locale: "en", heading: section.heading, content: section.content } } })) }, categories: { create: { categoryId: category.id } } },
-    });
-  }
 
   const faqCount = (await Promise.all([
     createFaqsFromImportedDocument("guest-faq", "guest-planning-and-booking"),
     createFaqsFromImportedDocument("host-faq", "host-getting-started"),
   ])).reduce((sum, count) => sum + count, 0);
 
-  console.log(JSON.stringify({ sourceDocuments: sourceCount, publicationStatus: "all draft", unsupported: [...unsupportedDocumentNumbers], reviewRequired: [...reviewRequiredDocumentNumbers], addedReviewLandings: reviewLandings.length, addedSupportLandings: supportLandings.length, addedHostLandings: hostLandings.length, addedVerifiedGuides: verifiedGuides.length, importedFaqs: faqCount }, null, 2));
+  console.log(JSON.stringify({ sourceDocuments: sourceCount, publicationStatus: "all draft", unsupported: [...unsupportedDocumentNumbers], reviewRequired: [...reviewRequiredDocumentNumbers], addedReviewLandings: reviewLandings.length, addedSupportLandings: supportLandings.length, addedHostLandings: hostLandings.length, addedVerifiedGuides: verifiedGuides.length, hostingResourceTopics: childDefinitions.filter(([slug]) => slug.startsWith("host-")).length, importedFaqs: faqCount }, null, 2));
 }
 
 main().finally(() => prisma.$disconnect());

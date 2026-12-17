@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { after, describe, it } from "node:test";
 import { prisma } from "../lib/db/prisma";
 import {
+  InformationApprovalStatus,
   InformationAudience,
   InformationDocumentKind,
   InformationPublicationStatus,
@@ -34,26 +35,26 @@ async function seed() {
   });
   await prisma.informationDocument.create({
     data: {
-      kind: InformationDocumentKind.LANDING, slug: fixtureHelpSlug, status: InformationPublicationStatus.PUBLISHED, publishedAt,
+      kind: InformationDocumentKind.LANDING, slug: fixtureHelpSlug, status: InformationPublicationStatus.PUBLISHED, approvalStatus: InformationApprovalStatus.APPROVED, publishedAt,
       translations: { create: { locale: "en", title: "Fixture Help", heroTitle: "How can we help?", heroDescription: "Isolated test landing." } },
     },
   });
   await prisma.informationDocument.create({
     data: {
-      kind: InformationDocumentKind.LANDING, slug: fixtureHostingResourcesSlug, audience: InformationAudience.HOST, status: InformationPublicationStatus.PUBLISHED, publishedAt,
+      kind: InformationDocumentKind.LANDING, slug: fixtureHostingResourcesSlug, audience: InformationAudience.HOST, status: InformationPublicationStatus.PUBLISHED, approvalStatus: InformationApprovalStatus.APPROVED, publishedAt,
       translations: { create: { locale: "en", title: "Fixture Hosting Resources" } },
     },
   });
   const related = await prisma.informationDocument.create({
     data: {
-      kind: InformationDocumentKind.ARTICLE, slug: `${prefix}related`, audience: InformationAudience.GUEST, status: InformationPublicationStatus.PUBLISHED, publishedAt,
+      kind: InformationDocumentKind.ARTICLE, slug: `${prefix}related`, audience: InformationAudience.GUEST, status: InformationPublicationStatus.PUBLISHED, approvalStatus: InformationApprovalStatus.APPROVED, publishedAt,
       translations: { create: { locale: "en", title: "Related fixture article", excerpt: "Related result." } },
       categories: { create: { categoryId: guest.id } },
     },
   });
   await prisma.informationDocument.create({
     data: {
-      kind: InformationDocumentKind.ARTICLE, slug: `${prefix}article`, audience: InformationAudience.GUEST, status: InformationPublicationStatus.PUBLISHED, publishedAt,
+      kind: InformationDocumentKind.ARTICLE, slug: `${prefix}article`, audience: InformationAudience.GUEST, status: InformationPublicationStatus.PUBLISHED, approvalStatus: InformationApprovalStatus.APPROVED, publishedAt,
       translations: { create: { locale: "en", title: "Reservation fixture article", excerpt: "Searchable published content." } },
       categories: { create: { categoryId: guest.id } },
       sections: { create: { key: "body", kind: "RICH_TEXT", translations: { create: { locale: "en", content: [
@@ -72,13 +73,13 @@ async function seed() {
   });
   await prisma.informationDocument.create({
     data: {
-      kind: InformationDocumentKind.ARTICLE, slug: `${prefix}host-article`, audience: InformationAudience.HOST, status: InformationPublicationStatus.PUBLISHED, publishedAt,
+      kind: InformationDocumentKind.ARTICLE, slug: `${prefix}host-article`, audience: InformationAudience.HOST, status: InformationPublicationStatus.PUBLISHED, approvalStatus: InformationApprovalStatus.APPROVED, publishedAt,
       translations: { create: { locale: "en", title: "Host fixture article" } }, categories: { create: { categoryId: host.id } },
     },
   });
   await prisma.informationDocument.create({
     data: {
-      kind: InformationDocumentKind.POLICY, slug: `${prefix}policy`, status: InformationPublicationStatus.PUBLISHED, publishedAt,
+      kind: InformationDocumentKind.POLICY, slug: `${prefix}policy`, status: InformationPublicationStatus.PUBLISHED, approvalStatus: InformationApprovalStatus.APPROVED, publishedAt,
       // Deliberately metadata-only: this is not legal or policy copy.
       translations: { create: { locale: "en", title: "Non-legal fixture policy record" } },
     },

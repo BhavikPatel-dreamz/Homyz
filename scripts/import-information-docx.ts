@@ -85,7 +85,7 @@ function numberingFromXml(xml: string): Numbering {
 }
 
 function headingSlug(text: string, index: number): string {
-  const value = text.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  const value = text.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 120).replace(/-+$/, "");
   return value ? `${value}-${index + 1}` : `section-${index + 1}`;
 }
 

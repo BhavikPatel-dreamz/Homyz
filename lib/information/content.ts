@@ -8,7 +8,7 @@ const inlineSchema = z.object({
 const blockSchema: z.ZodType<InformationBlock> = z.lazy(() =>
   z.discriminatedUnion("type", [
     z.object({ type: z.literal("paragraph"), content: z.array(inlineSchema).min(1) }),
-    z.object({ type: z.literal("heading"), level: z.union([z.literal(2), z.literal(3), z.literal(4)]), content: z.array(inlineSchema).min(1), id: z.string().max(160).optional() }),
+    z.object({ type: z.literal("heading"), level: z.union([z.literal(2), z.literal(3), z.literal(4)]), content: z.array(inlineSchema).min(1), id: z.string().max(240).optional() }),
     z.object({ type: z.literal("list"), ordered: z.boolean(), items: z.array(z.object({ content: z.array(inlineSchema).min(1), children: z.array(blockSchema).optional() })).min(1) }),
     z.object({ type: z.literal("table"), headers: z.array(z.string().max(2_000)), rows: z.array(z.array(z.string().max(2_000))) }),
     z.object({ type: z.literal("image"), mediaAssetId: z.string().optional(), alt: z.string().max(500).optional(), caption: z.string().max(2_000).optional() }),

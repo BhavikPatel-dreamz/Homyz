@@ -14,6 +14,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { signOut } from "next-auth/react";
 import { lockBodyScroll } from "@/lib/ui/body-scroll-lock";
 import { useLanguage } from "@/lib/i18n/language-context";
+import { useInformationNavigation } from "@/components/information/information-navigation";
 import { HostDrawerNotifications } from "./host-drawer-notifications";
 
 export type HostDrawerView = "MENU" | "NOTIFICATIONS";
@@ -297,13 +298,15 @@ export function DrawerProfile({ user, onClick }: DrawerProfileProps) {
 // ─────────────────────────────────────────────────────────────────────────────
 export interface HostResourcesCardProps {
   onGetStarted: () => void;
+  onOpenResources?: () => void;
   onSwitchTraveling?: () => void;
 }
 
-export function HostResourcesCard({ onGetStarted, onSwitchTraveling }: HostResourcesCardProps) {
+export function HostResourcesCard({ onGetStarted, onOpenResources, onSwitchTraveling }: HostResourcesCardProps) {
   const { t } = useLanguage();
-  // Get started link to /host/onboarding for new hosts
-  const handleSwitchTraveling = onSwitchTraveling ?? onGetStarted;
+  // Resource discovery belongs in the host workspace. Keep the previous prop
+  // as a compatibility fallback for any older embedding of this card.
+  const handleOpenResources = onOpenResources ?? onSwitchTraveling ?? onGetStarted;
 
   return (
     <div className="rounded-[22px] border border-[#E7E2DA] bg-[#F5F3EF] p-4 shadow-[0_10px_24px_rgba(0,0,0,0.04)]">
@@ -354,7 +357,7 @@ export function HostResourcesCard({ onGetStarted, onSwitchTraveling }: HostResou
       <div className="mt-4 flex justify-center">
         <button
           type="button"
-          onClick={handleSwitchTraveling}
+          onClick={handleOpenResources}
           className="inline-flex h-[48px] items-center justify-center gap-2 rounded-full bg-[#1F1F1F] px-6 text-[14px] font-medium text-white shadow-[0_8px_18px_rgba(0,0,0,0.12)] transition hover:bg-[#2a2a2a] focus:outline-none focus:ring-2 focus:ring-zinc-300 cursor-pointer"
         >
           <svg
@@ -367,7 +370,7 @@ export function HostResourcesCard({ onGetStarted, onSwitchTraveling }: HostResou
           >
             <path strokeLinecap="round" strokeLinejoin="round" d="M16 3l4 4-4 4M20 7H9a5 5 0 0 0-5 5v1m-4 8 4-4-4-4m4 4h11a5 5 0 0 0 5-5v-1" />
           </svg>
-          <span>{t("header_switch_traveling", "Switch to traveling")}</span>
+          <span>{t("host_drawer_explore_resources", "Explore resources")}</span>
         </button>
       </div>
     </div>
@@ -393,6 +396,7 @@ export function DrawerNavigation({
   isAdmin = false,
 }: DrawerNavigationProps) {
   const { t } = useLanguage();
+  const informationLinks = useInformationNavigation("HOST_NAVIGATION", "HOST");
   const isDashboardActive = currentPath === "/host/dashboard";
   const isEarningsActive = currentPath.startsWith("/host/earnings");
   const isInsightsActive = currentPath.startsWith("/host/insights");
@@ -524,6 +528,32 @@ export function DrawerNavigation({
           <span className="min-w-0">{t("host_drawer_help_resolution", "Help & Resolution Center")}</span>
         </div>
       </button>
+
+      {informationLinks.length > 0 && (
+        <>
+          <div className="my-2 border-t border-zinc-100 dark:border-zinc-800/80" />
+          <p className="px-3.5 pb-1 pt-2 text-[11px] font-medium uppercase tracking-[0.12em] text-zinc-500 dark:text-zinc-400">
+            {t("host_drawer_resources", "Resources")}
+          </p>
+          {informationLinks.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => onNavigate(item.href)}
+              className={drawerNavigationItemClass(currentPath === item.href || currentPath.startsWith(`${item.href}/`))}
+            >
+              <div className={drawerNavigationContentClass}>
+                <svg className={drawerNavigationIconClass} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8} aria-hidden="true">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M5 4.75A2.75 2.75 0 0 1 7.75 2h8.5A2.75 2.75 0 0 1 19 4.75v14.5A2.75 2.75 0 0 1 16.25 22h-8.5A2.75 2.75 0 0 1 5 19.25V4.75Z" />
+                  <path strokeLinecap="round" d="M8.5 7.5h7M8.5 11h7M8.5 14.5h4" />
+                </svg>
+                <span className="min-w-0 truncate">{item.label}</span>
+              </div>
+              <svg className="size-4 text-zinc-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8} aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" d="m9 18 6-6-6-6" /></svg>
+            </button>
+          ))}
+        </>
+      )}
 
       {/* 5. Profile */}
       {/* <button
@@ -926,7 +956,7 @@ export function HostNavigationDrawer({
           {/* Optional Host Resources Card (Airbnb Inspired) */}
           <HostResourcesCard
             onGetStarted={() => handleNavigate("/host/onboarding")}
-            onSwitchTraveling={() => handleNavigate("/")}
+            onOpenResources={() => handleNavigate("/hosting-resources")}
           />
 
           {/* Host Navigation Rows */}
@@ -962,4 +992,3 @@ export function HostNavigationDrawer({
     document.body
   );
 }
-

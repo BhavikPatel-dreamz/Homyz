@@ -34,7 +34,7 @@ export function SearchablePageSelector({
           label: p.title,
           href: p.href,
           slug: p.slug,
-          category: "Published CMS Page",
+          category: p.source === "information" ? "Approved information page" : "Published CMS Page",
         }))
         .filter(
           (item) =>
@@ -71,7 +71,7 @@ export function SearchablePageSelector({
         className="w-full px-2.5 py-1.5 text-xs font-medium border border-zinc-200 rounded-lg bg-white text-left text-zinc-700 hover:bg-zinc-50 flex items-center justify-between gap-2 disabled:opacity-50"
       >
         <span className="truncate">
-          {currentHref || (linkType === "CMS_PAGE" ? "Select CMS page..." : "Select Homyz page...")}
+          {currentHref || (linkType === "CMS_PAGE" ? "Select published page..." : "Select Homyz page...")}
         </span>
         <span className="text-[10px] text-zinc-400 shrink-0">{open ? "▲" : "▼"}</span>
       </button>
@@ -83,7 +83,7 @@ export function SearchablePageSelector({
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder={
-              linkType === "CMS_PAGE" ? "Search published CMS pages..." : "Search Homyz routes..."
+              linkType === "CMS_PAGE" ? "Search published pages..." : "Search Homyz routes..."
             }
             className="w-full px-2.5 py-1.5 text-xs border border-zinc-200 rounded-lg bg-zinc-50 focus:outline-none focus:bg-white"
             autoFocus
@@ -186,4 +186,3 @@ export function ConfirmDialog({
     </div>
   );
 }
-

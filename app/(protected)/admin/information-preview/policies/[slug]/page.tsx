@@ -5,10 +5,12 @@ import { requirePagePermission } from "@/lib/permissions/page-guards";
 import { PERMISSIONS } from "@/lib/permissions/permissions";
 import { informationReviewService } from "@/services/information-public.service";
 
-export default async function InformationPreviewPolicyPage({ params }: { params: Promise<{ slug: string }> }) {
+export default async function InformationPreviewPolicyPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams?: Promise<{ locale?: string }> }) {
   await requirePagePermission(PERMISSIONS.CMS_PREVIEW);
   const { slug } = await params;
-  const document = await informationReviewService.getDocument(slug, "en", InformationDocumentKind.POLICY);
+  const { locale } = (await searchParams) ?? {};
+  const resolvedLocale = locale === "ar" ? "ar" : "en";
+  const document = await informationReviewService.getDocument(slug, resolvedLocale, InformationDocumentKind.POLICY);
   if (!document) notFound();
-  return <InformationDocumentPage document={document} rootPath="/admin/information-preview/policies" reviewMode />;
+  return <InformationDocumentPage document={document} rootPath="/admin/information-preview/policies" reviewMode previewLocale={resolvedLocale} />;
 }

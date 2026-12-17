@@ -15,6 +15,7 @@
 
 # next.js
 /.next/
+/.next-phase8-preview/
 /out/
 
 # production

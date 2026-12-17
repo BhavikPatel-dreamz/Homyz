@@ -4,9 +4,11 @@ import { requirePagePermission } from "@/lib/permissions/page-guards";
 import { PERMISSIONS } from "@/lib/permissions/permissions";
 import { informationReviewService } from "@/services/information-public.service";
 
-export default async function PaymentsAndFeesPreviewPage() {
+export default async function PaymentsAndFeesPreviewPage({ searchParams }: { searchParams?: Promise<{ locale?: string }> }) {
   await requirePagePermission(PERMISSIONS.CMS_PREVIEW);
-  const document = await informationReviewService.getDocument("payments-and-fees");
+  const { locale } = (await searchParams) ?? {};
+  const resolvedLocale = locale === "ar" ? "ar" : "en";
+  const document = await informationReviewService.getDocument("payments-and-fees", resolvedLocale);
   if (!document) notFound();
-  return <SupportLandingPage document={document} articleBasePath="/admin/information-preview/help" reviewMode />;
+  return <SupportLandingPage document={document} articleBasePath="/admin/information-preview/help" reviewMode previewLocale={resolvedLocale} />;
 }

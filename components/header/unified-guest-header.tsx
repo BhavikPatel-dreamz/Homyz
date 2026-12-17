@@ -24,6 +24,7 @@ import { SearchBackdrop } from "./search-backdrop";
 import { MobileSearchDialog } from "./mobile-search-dialog";
 import { BrandLogo } from "@/components/branding/brand-logo";
 import { useBranding } from "@/components/branding/branding-provider";
+import { useInformationNavigation } from "@/components/information/information-navigation";
 
 const BecomeHostModal = dynamic(
   () => import("@/components/host/become-host-modal").then((mod) => mod.BecomeHostModal),
@@ -47,6 +48,7 @@ export function UnifiedGuestHeader({ showBottomBorder }: UnifiedGuestHeaderProps
   const { t, selectedLangLabel, setLanguage } = useLanguage();
   const { currency: selectedCurrency, setCurrency: setSelectedCurrency } = useCurrency();
   const unreadCount = useUnreadNotificationCount();
+  const informationLinks = useInformationNavigation("GUEST_NAVIGATION", "GUEST");
 
   const {
     isExpanded,
@@ -630,6 +632,17 @@ export function UnifiedGuestHeader({ showBottomBorder }: UnifiedGuestHeaderProps
                         <Image src="/images/icons/help.svg" alt="" width={16} height={16} className="size-4 object-contain" />
                         <span>{t("header_help_centre", "Help Centre")}</span>
                       </Link>
+                      {informationLinks.map((item) => (
+                        <Link
+                          key={item.id}
+                          href={item.href}
+                          onClick={() => setMenuOpen(false)}
+                          className="flex items-center gap-3 px-3 py-2 text-sm font-medium hover:bg-zinc-50 rounded-xl transition-colors"
+                        >
+                          <svg className="size-4 shrink-0 text-zinc-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8} aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" d="M5 4.75A2.75 2.75 0 0 1 7.75 2h8.5A2.75 2.75 0 0 1 19 4.75v14.5A2.75 2.75 0 0 1 16.25 22h-8.5A2.75 2.75 0 0 1 5 19.25V4.75Z" /><path strokeLinecap="round" d="M8.5 8h7M8.5 12h7" /></svg>
+                          <span className="truncate">{item.label}</span>
+                        </Link>
+                      ))}
                     </div>
 
                     {/* Host action or conversion */}

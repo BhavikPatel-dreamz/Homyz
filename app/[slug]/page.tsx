@@ -8,6 +8,8 @@ import { CmsContentTypeEnum } from "@/generated/prisma/enums";
 import type { StaticPagePayload } from "@/lib/cms/content-types";
 import { StaticPageClient } from "./static-page-client";
 import { prisma } from "@/lib/db/prisma";
+import { requirePagePermission } from "@/lib/permissions/page-guards";
+import { PERMISSIONS } from "@/lib/permissions/permissions";
 
 interface PageProps {
   params: Promise<{ slug: string }>;
@@ -61,6 +63,7 @@ export default async function StaticPageRoute({ params, searchParams }: PageProp
 
   // 2. If not published and preview is requested, check for draft version
   if (isPreview) {
+    await requirePagePermission(PERMISSIONS.CMS_PREVIEW, `/${slug}`);
     const draftContent = await prisma.cmsContent.findFirst({
       where: {
         type: CmsContentTypeEnum.STATIC_PAGE,
