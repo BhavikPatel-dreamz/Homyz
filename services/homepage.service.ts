@@ -2984,6 +2984,7 @@ export interface GetSectionPropertiesOptions {
   destination?: string;
   searchContext?: SearchContext | null;
   requestContext?: HomepageRequestContext;
+  requestHeaders?: Headers;
   userId?: string;
 }
 
@@ -3010,6 +3011,7 @@ async function getSectionProperties(
     userId: input.userId,
     searchContext: input.searchContext,
     requestContext: input.requestContext,
+    requestHeaders: input.requestHeaders,
     deferOffscreenProperties: false,
   });
 

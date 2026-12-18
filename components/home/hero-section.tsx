@@ -4,6 +4,7 @@ import { ModalOverlay } from "@/components/ui/modal-overlay";
 import { CustomScrollContainer } from "@/components/ui/custom-scroll-container";
 import React, { useEffect, useLayoutEffect, useRef, useState, useCallback, useMemo } from "react";
 import Image from "next/image";
+import { isNextImageOptimizable } from "@/lib/media/next-image-safety";
 import { useSearchParams } from "next/navigation";
 import { formatFlexibleDateSummary, MobileDatePicker, initialDatePreferences, type DatePreferences } from "./mobile-date-picker";
 import { useLanguage } from "@/lib/i18n/language-context";
@@ -1178,10 +1179,12 @@ export function HeroSection({ onSearch, isSearching: externalIsSearching = false
             alt={t("home_hero_image_alt", "Traveler with backpack planning journey")}
             fill
             priority
+            fetchPriority="high"
+            quality={75}
+            unoptimized={!isNextImageOptimizable(mobileHeroSrc)}
             className="object-cover"
             style={{ objectPosition: branding.homepageHeroMobilePosition }}
-            sizes="(max-width: 768px) 100vw, 400px"
-            unoptimized
+            sizes="(max-width: 1023px) 100vw, 400px"
             onError={() => setMobileHeroSrc(BRANDING_FALLBACKS.homepageHeroMobile)}
           />
           <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/20 to-black/5" />
@@ -1207,9 +1210,11 @@ export function HeroSection({ onSearch, isSearching: externalIsSearching = false
             style={{ objectPosition: branding.homepageHeroDesktopPosition }}
             src={desktopHeroSrc}
             fill
-            sizes="(min-width: 1024px) 1520px, 100vw"
+            sizes="(min-width: 1024px) 1440px, 100vw"
+            quality={75}
+            unoptimized={!isNextImageOptimizable(desktopHeroSrc)}
             priority
-            unoptimized
+            fetchPriority="high"
             onError={() => setDesktopHeroSrc(BRANDING_FALLBACKS.homepageHeroDesktop)}
           />
         </div>

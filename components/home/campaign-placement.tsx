@@ -55,7 +55,7 @@ function CampaignHero({ placement }: { placement: CampaignHomepagePlacement }) {
   return (
     <section ref={ref} className="overflow-hidden rounded-3xl bg-zinc-950 text-white shadow-sm">
       <div className="relative min-h-[260px] overflow-hidden px-6 py-8 sm:min-h-[330px] sm:px-10 sm:py-12">
-        <img src={placement.coverImageUrl} alt={placement.coverImageAlt} className="absolute inset-0 h-full w-full object-cover" />
+        <img src={placement.coverImageUrl} alt={placement.coverImageAlt} loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover" />
         <div className="absolute inset-0" style={{ backgroundColor: placement.appearance.overlayColor, opacity: placement.appearance.overlayOpacity / 100 }} />
         <div className="relative z-10 flex min-h-[196px] max-w-xl flex-col justify-end">
           {placement.promotionalLabel && <span className="mb-3 w-fit rounded-full px-3 py-1 text-xs font-semibold tracking-wide backdrop-blur" style={{ backgroundColor: placement.appearance.badgeBackgroundColor, color: placement.appearance.badgeTextColor }}>{placement.promotionalLabel}</span>}
@@ -82,7 +82,7 @@ function DestinationSpotlight({ placement }: { placement: CampaignHomepagePlacem
     <section className="overflow-hidden rounded-3xl border border-zinc-200 bg-zinc-50">
       <div className="grid grid-cols-1 md:grid-cols-[minmax(0,1.08fr)_minmax(0,0.92fr)]">
         <div className="relative h-56 overflow-hidden sm:h-64 md:h-[330px]">
-          <img src={placement.coverImageUrl} alt={placement.coverImageAlt} className="absolute inset-0 h-full w-full object-cover object-center" />
+          <img src={placement.coverImageUrl} alt={placement.coverImageAlt} loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover object-center" />
           <div className="absolute inset-0" style={{ backgroundColor: placement.appearance.overlayColor, opacity: placement.appearance.overlayOpacity / 100 }} />
         </div>
         <div className="flex min-h-56 flex-col justify-center p-6 sm:p-8 md:min-h-0 md:p-9">

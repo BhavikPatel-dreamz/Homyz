@@ -7,7 +7,6 @@ import {
   type FooterConfigPayload,
 } from "@/lib/cms/footer-config";
 import type { FooterVersionItem } from "./types";
-import { useInformationNavigation } from "@/components/information/information-navigation";
 
 export function PersistentFooterPreviewPanel({
   draftPayload,
@@ -41,7 +40,6 @@ export function PersistentFooterPreviewPanel({
   onClearPreviewRevision: () => void;
 }) {
   const [minimized, setMinimized] = useState(false);
-  const draftInformationLinks = useInformationNavigation("FOOTER", undefined, undefined, true);
 
   const activeConfig = previewRevision
     ? previewRevision.payload
@@ -210,7 +208,6 @@ export function PersistentFooterPreviewPanel({
               previewDevice={viewport}
               previewAuthState={authState}
               disableVisibilityFilter={!isVisibleForContext}
-              informationLinksOverride={draftInformationLinks}
             />
           </div>
         </div>

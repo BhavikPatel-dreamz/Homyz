@@ -267,8 +267,7 @@ const supportLandings = [
   },
 ] as const;
 
-// This is an internal-review marketing landing, not a replacement for the
-// authenticated /become-a-host entry point. Every claim maps to an existing
+// This is an internal-review marketing landing. Every claim maps to an existing
 // host workflow or to one of the related imported source documents.
 const hostLandings = [
   {
@@ -294,7 +293,7 @@ const hostLandings = [
       eyebrow: "Hosting on Homyz",
       navLabel: "Homyz",
       image: { src: "/images/information/host-landing-hero.png", alt: "A host preparing a welcoming room in a sunlit home", attribution: "Original Homyz editorial image generated for this internal review." },
-      heroActions: [{ label: "Get started", href: "/become-a-host", style: "primary" }, { label: "Explore hosting resources", href: "/hosting-resources", style: "secondary" }],
+      heroActions: [{ label: "Start hosting", href: "/host/start", style: "primary" }, { label: "Explore hosting resources", href: "/hosting-resources", style: "secondary" }],
       benefits: { heading: "Host with tools you can use", description: "Homyz already provides the core workflow for preparing and operating a home listing. This page describes those verified product capabilities only.", items: [
         { eyebrow: "Create", title: "Build your listing", description: "Add property details, photos, amenities, descriptions and booking preferences in the current host workflow." },
         { eyebrow: "Control", title: "Set your availability", description: "Use listing and calendar controls to manage booking settings, dates and pricing inputs for a home." },
@@ -336,7 +335,7 @@ const hostLandings = [
         { eyebrow: "Support", title: "Contact Support", description: "Use the existing authenticated support path for questions about an account or listing.", href: "/host/support", actionLabel: "Open Host Support" },
       ] },
       faqLabel: "Questions about hosting",
-      finalCta: { heading: "Ready to prepare your place?", description: "Start in the existing Homyz host application. You can return to an in-progress application and respond to review requests there.", action: { label: "Get started", href: "/become-a-host", style: "primary" } },
+      finalCta: { heading: "Ready to prepare your place?", description: "Start in the existing Homyz host application. You can return to an in-progress application and respond to review requests there.", action: { label: "Start hosting", href: "/host/start", style: "primary" } },
       readMoreLabel: "Learn more",
     } },
   },

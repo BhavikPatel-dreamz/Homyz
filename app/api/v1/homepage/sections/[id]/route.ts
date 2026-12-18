@@ -25,6 +25,11 @@ export const GET = apiHandler(async (req: NextRequest, { params }: { params: Pro
   const checkIn = searchParams.get("checkIn") || undefined;
   const checkOut = searchParams.get("checkOut") || undefined;
   const guests = parseInt(searchParams.get("guests") || "1", 10) || 1;
+  const country =
+    searchParams.get("country") ||
+    req.headers.get("x-vercel-ip-country") ||
+    req.headers.get("cf-ipcountry") ||
+    null;
 
   const user = await getSessionUser();
 
@@ -43,6 +48,12 @@ export const GET = apiHandler(async (req: NextRequest, { params }: { params: Pro
       checkOut: checkOut || null,
       guests,
     } : null,
+    requestContext: {
+      city: city || destination || null,
+      destination: destination || city || null,
+      country,
+    },
+    requestHeaders: req.headers,
     userId: user?.id,
   });
 

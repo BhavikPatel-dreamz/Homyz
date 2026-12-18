@@ -10,6 +10,10 @@ import { StaticPageClient } from "./static-page-client";
 import { prisma } from "@/lib/db/prisma";
 import { requirePagePermission } from "@/lib/permissions/page-guards";
 import { PERMISSIONS } from "@/lib/permissions/permissions";
+import { EditorialLandingPage } from "@/components/information/editorial-landing-page";
+import { informationPublicService } from "@/services/information-public.service";
+
+const editorialSlugs = new Set(["host-experiences", "host-services", "find-a-co-host", "neighborhood-support", "accessibility-support", "newsroom", "careers"]);
 
 interface PageProps {
   params: Promise<{ slug: string }>;
@@ -18,6 +22,10 @@ interface PageProps {
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { slug } = await params;
+  if (editorialSlugs.has(slug)) {
+    const document = await informationPublicService.getPublishedLanding(slug);
+    return { title: document?.title ?? "Information | Homyz", description: document?.description ?? undefined };
+  }
   const item = await cmsPublicService.getPublishedContent<StaticPagePayload>(
     CmsContentTypeEnum.STATIC_PAGE,
     slug.toLowerCase(),
@@ -29,6 +37,11 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
 export default async function StaticPageRoute({ params, searchParams }: PageProps) {
   const { slug } = await params;
+  if (editorialSlugs.has(slug)) {
+    const document = await informationPublicService.getPublishedLanding(slug);
+    if (!document) notFound();
+    return <EditorialLandingPage document={document} />;
+  }
   const search = searchParams ? await searchParams : {};
   const isPreview = search?.preview === "true";
 

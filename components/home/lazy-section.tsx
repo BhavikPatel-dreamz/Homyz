@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { HomeSectionSkeleton } from "./home-section-skeleton";
 import { HomePropertySection } from "./category-carousel";
 import { PropertyCardData } from "./property-card";
@@ -8,24 +8,26 @@ import type { HomepageProperty, HomepageSection } from "@/services/homepage.serv
 import type { SearchContext } from "@/lib/location/search-context";
 import { buildListingDetailUrl, type PersistedSearchContext } from "@/lib/storage/client-history";
 import { useLanguage } from "@/lib/i18n/language-context";
+import { useCurrency } from "@/lib/currency-context";
+
+type CachedSectionEntry = {
+  cards: PropertyCardData[];
+  page: number;
+  hasMore: boolean;
+  totalCount: number;
+  isEmpty: boolean;
+  cachedAt: number;
+};
 
 // Module-level in-memory cache to prevent refetching when scrolling back and forth
-const sectionDataCache = new Map<
-  string,
-  {
-    cards: PropertyCardData[];
-    page: number;
-    hasMore: boolean;
-    totalCount: number;
-    cachedAt: number;
-  }
->();
+const sectionDataCache = new Map<string, CachedSectionEntry>();
 const SECTION_CACHE_TTL_MS = 5 * 60 * 1000;
 const MAX_SECTION_CACHE_ENTRIES = 80;
-const SECTION_REQUEST_TIMEOUT_MS = 8_000;
+const SECTION_REQUEST_TIMEOUT_MS = 15_000;
 const SECTION_REQUEST_RETRIES = 1;
+const MAX_CONCURRENT_FETCHES = 2;
 
-function getCachedSection(key: string) {
+function getCachedSection(key: string): CachedSectionEntry | undefined {
   const cached = sectionDataCache.get(key);
   if (!cached) return undefined;
   if (Date.now() - cached.cachedAt > SECTION_CACHE_TTL_MS) {
@@ -37,7 +39,7 @@ function getCachedSection(key: string) {
 
 function setCachedSection(
   key: string,
-  value: Omit<NonNullable<ReturnType<typeof getCachedSection>>, "cachedAt">,
+  value: Omit<CachedSectionEntry, "cachedAt">,
 ) {
   sectionDataCache.set(key, { ...value, cachedAt: Date.now() });
   while (sectionDataCache.size > MAX_SECTION_CACHE_ENTRIES) {
@@ -47,19 +49,63 @@ function setCachedSection(
   }
 }
 
-// In-flight request de-duplication
-const inFlightRequests = new Set<string>();
+type SectionApiResponse = {
+  properties: HomepageProperty[];
+  hasMore: boolean;
+  totalCount?: number;
+};
 
-// Concurrency queue to throttle simultaneous background fetches (max 2 active requests)
+type InFlightEntry = {
+  promise: Promise<SectionApiResponse>;
+  controller: AbortController;
+  subscribers: number;
+};
+
+// Request deduplication map shared cleanly across mounts (including React StrictMode)
+const inFlightRequests = new Map<string, InFlightEntry>();
+
+// Viewport-prioritized concurrency queue (max 2 active background requests)
 let activeFetches = 0;
-const MAX_CONCURRENT_FETCHES = 2;
-type QueuedFetch = { run: () => Promise<void>; cancelled: boolean };
+type QueuedFetch = {
+  run: () => Promise<void>;
+  element: Element | null;
+  cancelled: boolean;
+};
 const fetchQueue: QueuedFetch[] = [];
+
+function getViewportPriorityScore(element: Element | null): number {
+  if (!element || typeof window === "undefined") return Number.MAX_SAFE_INTEGER;
+  const rect = element.getBoundingClientRect();
+  const vh = window.innerHeight || 900;
+  // Visible sections always win highest priority (0)
+  if (rect.top < vh && rect.bottom > 0) return 0;
+  const center = rect.top + rect.height / 2;
+  return Math.abs(center - vh / 2);
+}
 
 function pumpFetchQueue() {
   while (activeFetches < MAX_CONCURRENT_FETCHES && fetchQueue.length > 0) {
-    const nextFetch = fetchQueue.shift();
+    // Discard cancelled tasks first
+    let bestIndex = -1;
+    let bestScore = Infinity;
+    for (let i = 0; i < fetchQueue.length; i++) {
+      if (fetchQueue[i].cancelled) continue;
+      const score = getViewportPriorityScore(fetchQueue[i].element);
+      if (score < bestScore) {
+        bestScore = score;
+        bestIndex = i;
+        if (score === 0) break;
+      }
+    }
+
+    if (bestIndex === -1) {
+      fetchQueue.length = 0;
+      return;
+    }
+
+    const [nextFetch] = fetchQueue.splice(bestIndex, 1);
     if (!nextFetch || nextFetch.cancelled) continue;
+
     activeFetches++;
     void nextFetch.run().finally(() => {
       activeFetches--;
@@ -68,8 +114,8 @@ function pumpFetchQueue() {
   }
 }
 
-function queueFetch(fn: () => Promise<void>) {
-  const task: QueuedFetch = { run: fn, cancelled: false };
+function queueFetch(fn: () => Promise<void>, element: Element | null = null) {
+  const task: QueuedFetch = { run: fn, element, cancelled: false };
   fetchQueue.push(task);
   pumpFetchQueue();
   return () => {
@@ -78,15 +124,15 @@ function queueFetch(fn: () => Promise<void>) {
 }
 
 function getPrefetchRootMargin() {
-  if (typeof navigator === "undefined") return "500px 0px";
+  if (typeof navigator === "undefined") return "420px 0px";
   const connection = (navigator as Navigator & {
     connection?: { effectiveType?: string; saveData?: boolean };
   }).connection;
   if (connection?.saveData || connection?.effectiveType === "slow-2g" || connection?.effectiveType === "2g") {
-    return "200px 0px";
+    return "180px 0px";
   }
-  if (connection?.effectiveType === "3g") return "350px 0px";
-  return "700px 0px";
+  if (connection?.effectiveType === "3g") return "300px 0px";
+  return "420px 0px";
 }
 
 type ObserverManager = {
@@ -173,14 +219,32 @@ async function fetchSectionWithRetry(
   throw lastError instanceof Error ? lastError : new Error("Failed to load section");
 }
 
+function getVisitorCountryHint(): string | null {
+  if (typeof document === "undefined") return null;
+  const match = document.cookie.match(/(?:^|; )homyz_visitor_country=([^;]*)/);
+  if (!match) return null;
+  try {
+    const parsed = JSON.parse(decodeURIComponent(match[1])) as { countryCode?: string };
+    return parsed?.countryCode ?? null;
+  } catch {
+    return null;
+  }
+}
+
 function buildSectionCacheKey(
   sectionId: string,
   activeContext: SearchContext | PersistedSearchContext | null | undefined,
   viewerId: string | null | undefined,
+  locale?: string,
+  currency?: string,
+  visitorCountry?: string | null,
 ) {
   return JSON.stringify({
     sectionId,
     viewerId: viewerId ?? null,
+    locale: locale ?? "en",
+    currency: currency ?? "SAR",
+    visitorCountry: visitorCountry ?? null,
     city: activeContext?.city ?? null,
     destination: activeContext?.displayName ?? null,
     checkIn: activeContext?.checkIn ?? null,
@@ -192,6 +256,90 @@ function buildSectionCacheKey(
     pets: activeContext?.pets ?? null,
     latitude: activeContext?.latitude ?? null,
     longitude: activeContext?.longitude ?? null,
+  });
+}
+
+async function fetchDeduplicatedSection(
+  requestKey: string,
+  url: string,
+  signal?: AbortSignal,
+): Promise<SectionApiResponse> {
+  let entry = inFlightRequests.get(requestKey);
+  if (!entry) {
+    const controller = new AbortController();
+    const promise = (async () => {
+      try {
+        const res = await fetchSectionWithRetry(url, controller.signal);
+        if (!res.ok) {
+          throw new Error(`Failed to load section: ${res.status}`);
+        }
+        const json = await res.json();
+        return {
+          properties: Array.isArray(json?.data?.properties) ? json.data.properties : [],
+          hasMore: Boolean(json?.data?.hasMore),
+          totalCount: typeof json?.data?.totalCount === "number" ? json.data.totalCount : undefined,
+        };
+      } finally {
+        if (inFlightRequests.get(requestKey)?.controller === controller) {
+          inFlightRequests.delete(requestKey);
+        }
+      }
+    })();
+
+    entry = { promise, controller, subscribers: 0 };
+    inFlightRequests.set(requestKey, entry);
+  }
+
+  entry.subscribers += 1;
+
+  if (!signal) {
+    try {
+      return await entry.promise;
+    } finally {
+      entry.subscribers = Math.max(0, entry.subscribers - 1);
+    }
+  }
+
+  return await new Promise<SectionApiResponse>((resolve, reject) => {
+    let settled = false;
+    const onAbort = () => {
+      if (settled) return;
+      settled = true;
+      entry!.subscribers = Math.max(0, entry!.subscribers - 1);
+      // Defer aborting the shared fetch by one microtask so React StrictMode's
+      // synchronous remount re-subscribes cleanly to the existing request.
+      queueMicrotask(() => {
+        const current = inFlightRequests.get(requestKey);
+        if (current === entry && entry.subscribers <= 0) {
+          inFlightRequests.delete(requestKey);
+          entry.controller.abort();
+        }
+      });
+      reject(new DOMException("Request aborted", "AbortError"));
+    };
+
+    if (signal.aborted) {
+      onAbort();
+      return;
+    }
+
+    signal.addEventListener("abort", onAbort, { once: true });
+    entry!.promise.then(
+      (data) => {
+        signal.removeEventListener("abort", onAbort);
+        if (settled) return;
+        settled = true;
+        entry!.subscribers = Math.max(0, entry!.subscribers - 1);
+        resolve(data);
+      },
+      (err) => {
+        signal.removeEventListener("abort", onAbort);
+        if (settled) return;
+        settled = true;
+        entry!.subscribers = Math.max(0, entry!.subscribers - 1);
+        reject(err);
+      },
+    );
   });
 }
 
@@ -242,10 +390,11 @@ export interface LazySectionProps {
 }
 
 /**
- * Intelligent viewport-based lazy loader and horizontal progressive paginator.
- * Priority sections render immediately from SSR data.
- * Offscreen sections defer fetching until within 500px of viewport.
- * Horizontal carousel pagination loads next pages on scroll/next-click.
+ * Viewport-based progressive section loader and horizontal carousel paginator.
+ * - Priority/SSR sections render immediately with zero skeleton flash.
+ * - Offscreen sections render a lightweight single-element placeholder until
+ *   approaching the viewport (300–500px), then show a local skeleton while fetching.
+ * - Cached collections restore immediately on scroll-back with zero duplicate requests.
  */
 export function LazySection({
   children,
@@ -256,7 +405,6 @@ export function LazySection({
   canFavorite = false,
   viewerId = null,
 }: LazySectionProps) {
-  // If no section prop provided, act as standard viewport lazy-renderer for arbitrary children
   if (!section) {
     return (
       <StandardLazySection priority={priority}>
@@ -265,8 +413,11 @@ export function LazySection({
     );
   }
 
+  const keyProps = `${section.id}:${viewerId ?? "anon"}:${activeContext?.city ?? ""}:${activeContext?.displayName ?? ""}`;
+
   return (
     <ProgressivePropertySection
+      key={keyProps}
       section={section}
       priority={priority}
       initialCards={initialCards}
@@ -301,11 +452,8 @@ function StandardLazySection({
     return <>{children}</>;
   }
 
-  return (
-    <div ref={containerRef} className="min-h-[340px]">
-      <HomeSectionSkeleton count={5} />
-    </div>
-  );
+  // Lightweight dormant sentinel below the fold: avoids flooding offscreen DOM with skeleton cards.
+  return <div ref={containerRef} className="min-h-[300px] sm:min-h-[330px]" aria-hidden="true" />;
 }
 
 function ProgressivePropertySection({
@@ -323,27 +471,56 @@ function ProgressivePropertySection({
   canFavorite?: boolean;
   viewerId?: string | null;
 }) {
-  const { t } = useLanguage();
-  const cacheKey = buildSectionCacheKey(section.id, activeContext, viewerId);
+  const { t, language } = useLanguage();
+  const { currency } = useCurrency();
+  const [visitorCountry, setVisitorCountry] = useState<string | null>(() => getVisitorCountryHint());
+  const tRef = useRef(t);
+  const activeContextRef = useRef(activeContext);
+  const visitorCountryRef = useRef(visitorCountry);
+
+  useEffect(() => {
+    tRef.current = t;
+    activeContextRef.current = activeContext;
+    visitorCountryRef.current = visitorCountry;
+  }, [t, activeContext, visitorCountry]);
+
+  useEffect(() => {
+    const syncCountry = () => setVisitorCountry(getVisitorCountryHint());
+    window.addEventListener("homyz:visitor-country-change", syncCountry);
+    return () => window.removeEventListener("homyz:visitor-country-change", syncCountry);
+  }, []);
+
+  const cacheKey = useMemo(
+    () => buildSectionCacheKey(section.id, activeContext, viewerId, language, currency, visitorCountry),
+    [section.id, activeContext, viewerId, language, currency, visitorCountry],
+  );
   const cached = getCachedSection(cacheKey);
-  const hasInitialCards = Boolean((initialCards && initialCards.length > 0) || (cached && cached.cards.length > 0));
+  const hasSsrCards = Boolean(initialCards && initialCards.length > 0);
+  const hasCachedCards = Boolean(cached && cached.cards.length > 0);
 
   const [cards, setCards] = useState<PropertyCardData[]>(() => {
-    if (cached) return cached.cards;
-    if (initialCards && initialCards.length > 0) return initialCards;
+    if (hasCachedCards && cached) return cached.cards;
+    if (hasSsrCards && initialCards) return initialCards;
     return [];
   });
 
   const [page, setPage] = useState<number>(() => cached?.page ?? 1);
   const [hasMore, setHasMore] = useState<boolean>(() => {
     if (cached) return cached.hasMore;
-    if (initialCards && initialCards.length > 0) {
+    if (hasSsrCards && initialCards) {
       return section.hasMore ?? (section.totalCount > initialCards.length);
     }
     return section.totalCount > 0;
   });
 
-  const [isLoading, setIsLoading] = useState<boolean>(!hasInitialCards && !priority);
+  const [hasEnteredViewport, setHasEnteredViewport] = useState<boolean>(
+    () => priority || hasSsrCards || hasCachedCards,
+  );
+  const hasEnteredViewportRef = useRef(hasEnteredViewport);
+  const [isLoading, setIsLoading] = useState<boolean>(
+    () => priority && !hasSsrCards && !hasCachedCards && section.totalCount > 0,
+  );
+  const [isEmptyResult, setIsEmptyResult] = useState<boolean>(() => Boolean(cached?.isEmpty));
   const [isLoadingMore, setIsLoadingMore] = useState<boolean>(false);
   const [loadMoreError, setLoadMoreError] = useState<string | null>(null);
   const [isError, setIsError] = useState<boolean>(false);
@@ -362,42 +539,54 @@ function ProgressivePropertySection({
     };
   }, []);
 
-  // Search context and viewer identity can change without remounting the row
-  // (for example when client history hydrates). Never keep cards from the
-  // previous context in that case.
+  // Re-sync cleanly if locale, currency, or visitor country changes in place
   useEffect(() => {
     if (previousCacheKeyRef.current === cacheKey) return;
     previousCacheKeyRef.current = cacheKey;
     const nextCached = getCachedSection(cacheKey);
-    setCards(nextCached?.cards ?? initialCards ?? []);
-    setPage(nextCached?.page ?? 1);
-    setHasMore(nextCached?.hasMore ?? (initialCards ? section.totalCount > initialCards.length : section.totalCount > 0));
-    setIsError(false);
-    setLoadMoreError(null);
-    setIsLoading(!nextCached && !(initialCards && initialCards.length > 0) && !priority);
-  }, [cacheKey, initialCards, priority, section.totalCount]);
+    const frame = requestAnimationFrame(() => {
+      if (!isMountedRef.current) return;
+      if (nextCached) {
+        setCards(nextCached.cards);
+        setPage(nextCached.page);
+        setHasMore(nextCached.hasMore);
+        setIsEmptyResult(nextCached.isEmpty);
+        setIsLoading(false);
+      } else if (hasSsrCards && initialCards) {
+        setCards(initialCards);
+        setPage(1);
+        setHasMore(section.hasMore ?? (section.totalCount > initialCards.length));
+        setIsEmptyResult(false);
+        setIsLoading(false);
+      } else {
+        setCards([]);
+        setPage(1);
+        setHasMore(section.totalCount > 0);
+        setIsEmptyResult(false);
+        setIsLoading(hasEnteredViewport && section.totalCount > 0);
+      }
+      setIsError(false);
+      setLoadMoreError(null);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [cacheKey, hasEnteredViewport, hasSsrCards, initialCards, section.hasMore, section.totalCount]);
 
-  // Update cards if initialCards changes (e.g. from SSR)
+  // Seed module cache with SSR cards without double-rendering skeletons
   useEffect(() => {
-    if (initialCards && initialCards.length > 0) {
-      // Props may arrive after the first render from the server payload.
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setCards(initialCards);
-      setIsLoading(false);
+    if (hasSsrCards && initialCards && !getCachedSection(cacheKey)) {
       setCachedSection(cacheKey, {
         cards: initialCards,
         page: 1,
         hasMore: section.hasMore ?? (section.totalCount > initialCards.length),
         totalCount: section.totalCount,
+        isEmpty: false,
       });
     }
-  }, [cacheKey, initialCards, section.hasMore, section.totalCount]);
+  }, [cacheKey, hasSsrCards, initialCards, section.hasMore, section.totalCount]);
 
   const fetchSectionPage = useCallback(
-    async (pageToFetch: number, isSubsequent: boolean, signal?: AbortSignal) => {
-      const requestKey = `${cacheKey}:${pageToFetch}`;
-      if (inFlightRequests.has(requestKey)) return;
-      inFlightRequests.add(requestKey);
+    async (pageToFetch: number, limitToFetch: number, isSubsequent: boolean, signal?: AbortSignal) => {
+      const requestKey = `${cacheKey}:${pageToFetch}:${limitToFetch}`;
 
       if (isSubsequent) {
         setIsLoadingMore(true);
@@ -408,117 +597,164 @@ function ProgressivePropertySection({
       }
 
       try {
+        const currentContext = activeContextRef.current;
+        const currentCountry = visitorCountryRef.current;
         const queryParams = new URLSearchParams();
         queryParams.set("page", String(pageToFetch));
-        queryParams.set("limit", "8");
-        if (activeContext?.city) queryParams.set("city", activeContext.city);
-        if (activeContext?.displayName) queryParams.set("destination", activeContext.displayName);
-        if (activeContext?.checkIn) queryParams.set("checkIn", activeContext.checkIn);
-        if (activeContext?.checkOut) queryParams.set("checkOut", activeContext.checkOut);
-        if (activeContext?.guests) queryParams.set("guests", String(activeContext.guests));
+        queryParams.set("limit", String(limitToFetch));
+        if (currentContext?.city) queryParams.set("city", currentContext.city);
+        if (currentContext?.displayName) queryParams.set("destination", currentContext.displayName);
+        if (currentContext?.checkIn) queryParams.set("checkIn", currentContext.checkIn);
+        if (currentContext?.checkOut) queryParams.set("checkOut", currentContext.checkOut);
+        if (currentContext?.guests) queryParams.set("guests", String(currentContext.guests));
+        if (currentCountry) queryParams.set("country", currentCountry);
 
-        const res = await fetchSectionWithRetry(
+        const data = await fetchDeduplicatedSection(
+          requestKey,
           `/api/v1/homepage/sections/${encodeURIComponent(section.id)}?${queryParams.toString()}`,
           signal,
         );
-        if (!res.ok) {
-          throw new Error(`Failed to load section: ${res.status}`);
-        }
 
-        const json = await res.json();
-        const incomingProperties: HomepageProperty[] = json?.data?.properties || [];
-        const nextHasMore = Boolean(json?.data?.hasMore);
-        const incomingCards = incomingProperties.map((p) =>
-          mapPropertyToCard(p, activeContext, canFavorite, false),
+        const incomingCards = data.properties.map((p, index) =>
+          mapPropertyToCard(p, currentContext, canFavorite, priority && !isSubsequent && index < 2),
         );
 
         if (!isMountedRef.current) return;
+
+        if (!isSubsequent && incomingCards.length === 0) {
+          setCachedSection(cacheKey, {
+            cards: [],
+            page: pageToFetch,
+            hasMore: false,
+            totalCount: 0,
+            isEmpty: true,
+          });
+          setCards([]);
+          setHasMore(false);
+          setIsEmptyResult(true);
+          return;
+        }
 
         setCards((prev) => {
           const existingIds = new Set(prev.map((c) => c.id));
           const fresh = incomingCards.filter((c) => !existingIds.has(c.id));
           const combined = isSubsequent ? [...prev, ...fresh] : incomingCards;
+          const total = data.totalCount ?? section.totalCount;
           setCachedSection(cacheKey, {
             cards: combined,
             page: pageToFetch,
-            hasMore: nextHasMore,
-            totalCount: json?.data?.totalCount ?? section.totalCount,
+            hasMore: data.hasMore && combined.length < total,
+            totalCount: total,
+            isEmpty: combined.length === 0,
           });
           return combined;
         });
 
+        setIsEmptyResult(false);
         setPage(pageToFetch);
-        setHasMore(nextHasMore);
+        setHasMore(data.hasMore);
       } catch (err) {
         if (signal?.aborted || (err instanceof DOMException && err.name === "AbortError")) return;
         console.error(`[LazySection] Error loading section ${section.id}:`, err);
         if (isMountedRef.current) {
-          if (isSubsequent) setLoadMoreError(t("home_section_load_more_error", "Unable to load more stays."));
-          setIsError(true);
+          if (isSubsequent) {
+            setLoadMoreError(tRef.current("home_section_load_more_error", "Unable to load more stays."));
+          } else {
+            setIsError(true);
+          }
         }
       } finally {
-        inFlightRequests.delete(requestKey);
         if (isMountedRef.current) {
           setIsLoading(false);
           setIsLoadingMore(false);
         }
       }
     },
-    [cacheKey, section.id, section.totalCount, activeContext, canFavorite, t],
+    [cacheKey, section.id, section.totalCount, canFavorite, priority],
   );
 
-  // Viewport intersection observer for vertical lazy loading
+  // Viewport intersection observer for progressive section loading
   useEffect(() => {
-    // If cards are already present or priority, no need to observe for initial load
-    if (cards.length > 0 || priority) {
+    if (cards.length > 0 || isEmptyResult || section.totalCount <= 0) {
       return;
     }
 
-    const element = containerRef.current;
-    if (!element || typeof IntersectionObserver === "undefined") {
-      const controller = new AbortController();
-      activeRequestRef.current = controller;
-      void fetchSectionPage(1, false, controller.signal);
-      return () => controller.abort();
+    const cachedNow = getCachedSection(cacheKey);
+    if (cachedNow) {
+      const frame = requestAnimationFrame(() => {
+        if (!isMountedRef.current) return;
+        if (cachedNow.cards.length > 0) {
+          setCards(cachedNow.cards);
+          setPage(cachedNow.page);
+          setHasMore(cachedNow.hasMore);
+          setIsLoading(false);
+        } else if (cachedNow.isEmpty) {
+          setIsEmptyResult(true);
+          setIsLoading(false);
+        }
+      });
+      return () => cancelAnimationFrame(frame);
     }
 
+    const element = containerRef.current;
     const controller = new AbortController();
     let cancelQueued: () => void = () => {};
-    const stopObserving = observeNearViewport(element, () => {
+
+    const triggerFetch = () => {
+      if (!isMountedRef.current) return;
+      hasEnteredViewportRef.current = true;
       activeRequestRef.current = controller;
-      cancelQueued = queueFetch(() => fetchSectionPage(1, false, controller.signal));
-    });
+      cancelQueued = queueFetch(() => {
+        if (!isMountedRef.current) return Promise.resolve();
+        setHasEnteredViewport(true);
+        setIsLoading(true);
+        return fetchSectionPage(1, 8, false, controller.signal);
+      }, element);
+    };
+
+    if (hasEnteredViewportRef.current || priority || !element || typeof IntersectionObserver === "undefined") {
+      const frame = requestAnimationFrame(triggerFetch);
+      return () => {
+        cancelAnimationFrame(frame);
+        cancelQueued();
+        controller.abort();
+      };
+    }
+
+    const stopObserving = observeNearViewport(element, triggerFetch);
     return () => {
       stopObserving();
       cancelQueued();
       controller.abort();
     };
-  }, [cards.length, priority, fetchSectionPage]);
+  }, [cacheKey, cards.length, isEmptyResult, priority, section.totalCount, fetchSectionPage]);
 
-  // Horizontal pagination callback
+  // Horizontal pagination callback (uses page size 12 when SSR already loaded 12 cards)
   const handleLoadMore = useCallback(async () => {
     if (!hasMore || isLoadingMore || isLoading) return;
+    const pageLimit = cards.length >= 12 ? 12 : 8;
+    const nextPage = Math.max(page + 1, Math.floor(cards.length / pageLimit) + 1);
     const controller = new AbortController();
     activeRequestRef.current = controller;
     try {
-      await fetchSectionPage(page + 1, true, controller.signal);
+      await fetchSectionPage(nextPage, pageLimit, true, controller.signal);
     } finally {
       if (activeRequestRef.current === controller) activeRequestRef.current = null;
     }
-  }, [hasMore, isLoadingMore, isLoading, page, fetchSectionPage]);
+  }, [hasMore, isLoadingMore, isLoading, cards.length, page, fetchSectionPage]);
 
-  // Error state with retry action
+  // Isolated error state with controlled manual retry
   if (isError && cards.length === 0) {
     return (
-      <div ref={containerRef} className="rounded-2xl border border-zinc-200 bg-zinc-50/70 p-6 sm:p-8 text-center my-4">
+      <div ref={containerRef} className="my-4 rounded-2xl border border-zinc-200 bg-zinc-50/70 p-6 text-center sm:p-8">
         <h3 className="text-base font-medium text-[#1f1f1f]">{section.title}</h3>
         <p className="mt-1 text-xs text-[#727272]">
           {t("home_section_load_error", "Unable to load properties for this collection.")}
         </p>
         <button
           type="button"
-          onClick={() => fetchSectionPage(1, false)}
-          className="mt-3 inline-flex items-center rounded-full bg-zinc-900 px-5 py-2 text-xs font-medium text-white hover:bg-zinc-800 transition-colors cursor-pointer"
+          onClick={() => void fetchSectionPage(1, 8, false)}
+          className="mt-3 inline-flex cursor-pointer items-center rounded-full bg-zinc-900 px-5 py-2 text-xs font-medium text-white transition-colors hover:bg-zinc-800"
         >
           {t("listing_detail_try_again", "Try again")}
         </button>
@@ -526,18 +762,30 @@ function ProgressivePropertySection({
     );
   }
 
-  // Loading skeleton state
-  if (cards.length === 0 && isLoading) {
+  // Empty section: collapse cleanly with zero permanent gaps or skeletons
+  if (isEmptyResult || (cards.length === 0 && !isLoading && hasEnteredViewport)) {
+    return null;
+  }
+
+  // Section has not yet approached the viewport: render a lightweight sentinel with 0 skeleton cards
+  if (cards.length === 0 && !hasEnteredViewport) {
     return (
-      <div ref={containerRef} className="min-h-[340px]">
-        <HomeSectionSkeleton title={section.title} count={5} />
-      </div>
+      <div
+        ref={containerRef}
+        data-section-sentinel={section.id}
+        className="min-h-[300px] sm:min-h-[330px]"
+        aria-hidden="true"
+      />
     );
   }
 
-  // Empty section: don't leave permanent blank gaps
-  if (cards.length === 0) {
-    return null;
+  // Actively fetching section near or inside viewport: show local matching skeleton
+  if (cards.length === 0 && isLoading) {
+    return (
+      <div ref={containerRef} className="min-h-[300px] sm:min-h-[330px]">
+        <HomeSectionSkeleton title={section.title} count={7} />
+      </div>
+    );
   }
 
   return (

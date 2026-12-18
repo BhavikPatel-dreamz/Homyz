@@ -8,7 +8,7 @@ export default async function BecomeAHostPage({
 }: {
   searchParams: Promise<{ hostRef?: string }>;
 }) {
-  const user = await requirePageUser("/become-a-host");
+  const user = await requirePageUser("/host/start");
   const { hostRef } = await searchParams;
 
   if (hostRef) {

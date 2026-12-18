@@ -13,13 +13,10 @@ import {
   type InternalRouteOption,
 } from "@/lib/cms/footer-config";
 import { invalidateFooterCache } from "@/lib/cms/cache";
-import { CACHE_KEYS } from "@/lib/redis/keys";
-import { getCounter, getOrSetCache } from "@/lib/redis/cache";
 import { auditService } from "@/services/audit.service";
 
 export const MAIN_FOOTER_SLUG = "footer-main";
 
-const FOOTER_CACHE_TTL_SECONDS = 3600;
 const lastValidFooterByLocale = new Map<string, FooterConfigPayload>();
 
 function clonePayload<T>(val: T): T {
@@ -199,7 +196,8 @@ export class CmsFooterService {
   }
 
   /**
-   * Resolve the published footer payload from cache (L1/Redis) or PostgreSQL.
+   * Resolve the published footer payload from PostgreSQL so external CMS
+   * publication scripts and admin edits are visible on the next request.
    * Respects intentionally disabled visibility/sections; on transient failures returns
    * the last valid published configuration or original defaults.
    */
@@ -207,14 +205,7 @@ export class CmsFooterService {
     const normalizedLocale = normalizeLocale(locale);
 
     try {
-      const ver = await getCounter(CACHE_KEYS.FOOTER_CONFIG_VER());
-      const cacheKey = CACHE_KEYS.FOOTER_PUBLIC_BUNDLE(ver, normalizedLocale);
-
-      const resolved = await getOrSetCache<FooterConfigPayload>(
-        cacheKey,
-        () => this.fetchPublishedFooterFromDb(normalizedLocale),
-        { ttl: FOOTER_CACHE_TTL_SECONDS }
-      );
+      const resolved = await this.fetchPublishedFooterFromDb(normalizedLocale);
 
       lastValidFooterByLocale.set(normalizedLocale, clonePayload(resolved));
       return clonePayload(resolved);

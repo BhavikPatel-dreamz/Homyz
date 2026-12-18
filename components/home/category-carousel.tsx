@@ -386,11 +386,13 @@ function HomePropertySectionComponent({
           </div>
         ))}
         {isLoadingMore && (
-          <div className="min-w-0 snap-start overflow-hidden rounded-[20px] sm:rounded-[22px] border border-zinc-200 bg-white animate-pulse" aria-hidden="true">
-            <div className="aspect-[233/246] w-full bg-zinc-200" />
-            <div className="p-3 sm:p-3.5 space-y-2">
-              <div className="h-4 w-3/4 rounded bg-zinc-200" />
-              <div className="h-3 w-1/2 rounded bg-zinc-200" />
+          <div className="min-w-0 snap-start overflow-hidden" aria-hidden="true">
+            <div className="skeleton-shimmer aspect-square w-full rounded-[16px] sm:rounded-[20px]" />
+            <div className="space-y-1.5 px-0.5 pt-2 sm:px-1 sm:pt-2.5">
+              <div className="skeleton-shimmer h-4 w-3/4 rounded sm:h-4.5" />
+              <div className="skeleton-shimmer h-3.5 w-1/2 rounded sm:h-4" />
+              <div className="skeleton-shimmer h-3.5 w-2/5 rounded sm:h-4" />
+              <div className="skeleton-shimmer h-3.5 w-1/4 rounded sm:h-4" />
             </div>
           </div>
         )}

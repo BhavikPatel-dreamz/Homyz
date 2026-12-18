@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useState, memo } from "react";
+import React, { useEffect, useRef, useState, memo } from "react";
+import Image from "next/image";
 import { WishlistButton } from "@/components/wishlist/WishlistButton";
 import Link from "next/link";
 import { useCurrency } from "@/lib/currency-context";
@@ -12,6 +13,7 @@ import {
 import { SuperhostBadge } from "@/components/badges/superhost-badge";
 import { GuestFavoriteBadge } from "@/components/badges/guest-favorite-badge";
 import { getPropertyTypeLabel } from "@/lib/constants/listing-enums";
+import { isNextImageOptimizable } from "@/lib/media/next-image-safety";
 
 export interface PropertyCardData {
   id: string;
@@ -46,7 +48,11 @@ export interface PropertyCardData {
   pricing?: PropertyCardPricingViewModel;
   href?: string;
   priority?: boolean;
+  eager?: boolean;
 }
+
+const CARD_IMAGE_SIZES =
+  "(max-width: 639px) 46vw, (max-width: 767px) 32vw, (max-width: 1023px) 24vw, (max-width: 1279px) 19vw, (max-width: 1535px) 16vw, 14vw";
 
 function PropertyCardComponent({
   id,
@@ -77,10 +83,12 @@ function PropertyCardComponent({
   pricing: propPricing,
   href,
   priority,
+  eager,
 }: PropertyCardData) {
   const { t } = useLanguage();
   const { formatPrice } = useCurrency();
   const [imageError, setImageError] = useState(false);
+  const imgRef = useRef<HTMLImageElement | null>(null);
 
   const rawPrice = pricePerNight ?? price;
   const formattedPrice =
@@ -109,7 +117,14 @@ function PropertyCardComponent({
   const rawImage = image || imageUrl;
   const displayImage = rawImage && !imageError ? rawImage : null;
 
-  // Rating resolution
+  // Catch SSR images that failed before React hydration attached onError
+  useEffect(() => {
+    const img = imgRef.current;
+    if (!img || !img.complete || img.naturalWidth !== 0) return;
+    const frame = requestAnimationFrame(() => setImageError(true));
+    return () => cancelAnimationFrame(frame);
+  }, [displayImage]);
+
   const resolvedRating = averageRating ?? rating;
   const numericRating =
     resolvedRating != null && !isNaN(Number(resolvedRating)) && Number(resolvedRating) > 0
@@ -117,9 +132,6 @@ function PropertyCardComponent({
       : null;
   const resolvedReviews = reviewCount ?? reviewsCount ?? null;
 
-  // Guest Favorite belongs to the listing while Superhost belongs to its
-  // authoritative host. They are independent recognitions, so render both
-  // when both persisted flags are present.
   const showGuestFavorite = isGuestFavorite === true;
   const showSuperhost = isSuperhost === true;
   const showFeatured = !showGuestFavorite && !showSuperhost && badge === "featured";
@@ -132,27 +144,33 @@ function PropertyCardComponent({
     >
       <div className="relative aspect-square w-full overflow-hidden rounded-[16px] bg-zinc-100 sm:rounded-[20px]">
         {displayImage ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
+          <Image
+            ref={imgRef}
             alt={name || t("home_property_photo_alt", "Property photo")}
-            className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
+            fill
+            sizes={CARD_IMAGE_SIZES}
+            quality={75}
+            unoptimized={!isNextImageOptimizable(displayImage)}
+            className="object-cover transition-transform duration-300 group-hover:scale-105"
             src={displayImage}
             onError={() => setImageError(true)}
-            loading={priority ? "eager" : "lazy"}
+            onLoad={(e) => {
+              if (e.currentTarget.naturalWidth === 0) setImageError(true);
+            }}
+            loading={priority || eager ? "eager" : "lazy"}
             decoding="async"
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            {...(priority ? ({ fetchPriority: "high" } as any) : {})}
+            priority={Boolean(priority)}
+            fetchPriority={priority ? "high" : undefined}
           />
         ) : (
-          <div className="w-full h-full flex flex-col items-center justify-center text-[#727272] bg-zinc-50">
-            <span className="text-3xl mb-1">🏡</span>
+          <div className="flex h-full w-full flex-col items-center justify-center bg-zinc-50 text-[#727272]">
+            <span className="mb-1 text-3xl">🏡</span>
             <span className="text-xs font-medium text-[#727272]">{t("home_photo_preview", "Photo preview")}</span>
           </div>
         )}
 
-        {/* Badges: Only rendered when qualified by backend formula */}
         {(showGuestFavorite || showSuperhost || showFeatured || campaignOffer) && (
-          <div className="pointer-events-none absolute left-2 top-2 z-20 flex flex-wrap items-center gap-1.5 max-w-[calc(100%-4.25rem)] sm:left-3 sm:top-3">
+          <div className="pointer-events-none absolute left-2 top-2 z-20 flex max-w-[calc(100%-4.25rem)] flex-wrap items-center gap-1.5 sm:left-3 sm:top-3">
             {showGuestFavorite && (
               <GuestFavoriteBadge
                 active={showGuestFavorite}
@@ -172,7 +190,7 @@ function PropertyCardComponent({
             )}
 
             {showFeatured && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-white/60 backdrop-blur-md px-2 py-0.5 sm:px-2.5 sm:py-1 text-[10px] sm:text-xs font-medium text-[#1F1F1F] shadow-xs border border-white/60 h-[26px]">
+              <span className="inline-flex h-[26px] items-center gap-1 rounded-full border border-white/60 bg-white/60 px-2 py-0.5 text-[10px] font-medium text-[#1F1F1F] shadow-xs backdrop-blur-md sm:px-2.5 sm:py-1 sm:text-xs">
                 {t("home_featured")}
               </span>
             )}
@@ -185,13 +203,10 @@ function PropertyCardComponent({
           </div>
         )}
 
-
-        {/* Heart Favorite Button (reusable) */}
         <WishlistButton listingId={id} className="right-1.5 top-1.5 h-9 w-9 sm:right-2 sm:top-2" />
       </div>
 
       <div className="px-0.5 pt-2 text-[#1f1f1f] sm:px-1 sm:pt-2.5">
-        {/* Clickable Property Name */}
         <h3 className="truncate text-[13px] font-medium leading-[1.25] text-[#1f1f1f] transition-colors group-hover:text-amber-950 sm:text-sm">
           {name || t("home_untitled_stay", "Untitled stay")}
         </h3>
@@ -205,38 +220,35 @@ function PropertyCardComponent({
           </p>
         )}
         <div className="mt-1 min-w-0 text-[11px] font-normal leading-normal text-[#1f1f1f] sm:text-xs">
-          {/* Price per night */}
           {cardPricing.hasDiscount && cardPricing.discountedDisplayPrice != null ? (
             <span className="flex min-w-0 items-baseline gap-1 truncate font-normal text-[#1F1F1F]">
-              <span className="line-through text-[#727272] font-normal text-[10px] sm:text-xs leading-4">
+              <span className="text-[10px] font-normal leading-4 text-[#727272] line-through sm:text-xs">
                 {formatPrice(cardPricing.baseDisplayPrice, currency)}
               </span>
               <span className="font-medium">{formatPrice(cardPricing.discountedDisplayPrice, currency)}</span>
-              <span className="font-normal text-[#1f1f1f] text-[10px] sm:text-xs leading-4"> / {t("book_night", "night")}</span>
+              <span className="text-[10px] font-normal leading-4 text-[#1f1f1f] sm:text-xs"> / {t("book_night", "night")}</span>
             </span>
           ) : (
             <span className="block truncate font-normal text-[#1F1F1F]">
               <span className="font-medium">{formattedPrice}</span>
-              <span className="font-normal text-[#1f1f1f] text-[10px] sm:text-xs leading-4"> / {t("book_night", "night")}</span>
+              <span className="text-[10px] font-normal leading-4 text-[#1f1f1f] sm:text-xs"> / {t("book_night", "night")}</span>
             </span>
           )}
 
-
-          {/* Rating: Star icon + average rating + review count (zero fake ratings) */}
           {numericRating !== null ? (
             <span className="mt-1 inline-flex items-center gap-1 text-[11px] font-normal text-[#1f1f1f] sm:text-xs">
               <svg
                 aria-hidden="true"
                 viewBox="0 0 24 24"
                 fill="currentColor"
-                className="h-2.5 w-2.5 sm:h-3 sm:w-3 shrink-0 text-amber-500"
+                className="h-2.5 w-2.5 shrink-0 text-amber-500 sm:h-3 sm:w-3"
               >
                 <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" />
               </svg>
               <span>
                 {numericRating.toFixed(1)}
                 {resolvedReviews != null && resolvedReviews > 0 ? (
-                  <span className="text-[#1f1f1f] font-normal"> ({resolvedReviews})</span>
+                  <span className="font-normal text-[#1f1f1f]"> ({resolvedReviews})</span>
                 ) : null}
               </span>
             </span>

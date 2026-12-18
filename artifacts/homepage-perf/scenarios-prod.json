@@ -1,0 +1,78 @@
+{
+  "warmDesktopAndPaginationAndFastScroll": {
+    "warmInitialPerf": {
+      "lcp": 1988,
+      "cls": 0.001504219168554833,
+      "inp": 0,
+      "lcpElement": "IMG:Traveler with backpack plann"
+    },
+    "warmDom": {
+      "skeletonCards": 0,
+      "dormantSentinels": 14,
+      "sectionsRendered": 2,
+      "brokenImages": 0
+    },
+    "carouselPagination": {
+      "countBeforeNext": 12,
+      "countAfterNext": 24,
+      "paginationApis": [
+        "/api/v1/homepage/sections/cms-homepage-section-d1ee29d6-b461-454a-b77d-4caff6f1e627?page=2&limit=12&country=IN"
+      ]
+    },
+    "fastScrollApiCount": 5,
+    "scrollBackDeltaApiCount": 2,
+    "warmPostPerf": {
+      "lcp": 1988,
+      "cls": 0.011159026860862524,
+      "inp": 48,
+      "lcpElement": "IMG:Traveler with backpack plann"
+    }
+  },
+  "responsive": {
+    "tabletCheck": {
+      "scrollWidth": 758,
+      "clientWidth": 758,
+      "brokenImages": 0
+    },
+    "mobileCheck": {
+      "scrollWidth": 390,
+      "clientWidth": 390,
+      "brokenImages": 0
+    }
+  },
+  "slow3G": {
+    "slowInitial": {
+      "skeletonCards": 0,
+      "dormantSentinels": 14,
+      "sectionsRendered": 2
+    },
+    "slowAfterScroll": {
+      "sectionsRendered": 6,
+      "apiCount": 4
+    }
+  },
+  "faultAndEmptyIsolation": {
+    "firstFailedId": "cms-homepage-section-59f91b32-4455-4889-9017-643073aca86e",
+    "faultCheck": {
+      "errorButtons": 1,
+      "hasErrorCopy": true,
+      "skeletonCardsLeft": 0
+    },
+    "recoveryCheck": {
+      "remainingErrorButtons": 0,
+      "sectionsRendered": 3
+    }
+  },
+  "rtlAndCurrencyAndBackNav": {
+    "rtlCurrencyCheck": {
+      "dir": "ltr",
+      "lang": "ar",
+      "bodySampleHasUsdOrPrice": true,
+      "sectionsRendered": 2
+    },
+    "backNavCheck": {
+      "pathname": "/",
+      "sectionsRendered": 0
+    }
+  }
+}

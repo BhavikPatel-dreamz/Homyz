@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { AppHeader } from "@/components/dashboard/app-header";
@@ -31,7 +32,45 @@ import { MobileBottomNav } from "./mobile-bottom-nav";
 import { getBrowserPublicCountry, persistVisitorCountry } from "@/lib/location/visitor-country-client";
 import { CampaignPlacement } from "./campaign-placement";
 import { MarketingSectionRenderer } from "@/components/cms/marketing-section-renderer";
+import { isNextImageOptimizable } from "@/lib/media/next-image-safety";
 import type { CampaignHomepagePlacement, MarketingHomepagePlacement } from "@/services/homepage.service";
+
+function DestinationCardImage({ src, alt }: { src: string; alt: string }) {
+  const [imgSrc, setImgSrc] = useState(src || "/images/home/hero-banner.png");
+  const imgRef = useRef<HTMLImageElement | null>(null);
+  useEffect(() => {
+    const img = imgRef.current;
+    if (!img || !img.complete || img.naturalWidth !== 0) return;
+    if (imgSrc !== "/images/home/hero-banner.png") {
+      const frame = requestAnimationFrame(() => setImgSrc("/images/home/hero-banner.png"));
+      return () => cancelAnimationFrame(frame);
+    }
+  }, [imgSrc]);
+  return (
+    <Image
+      ref={imgRef}
+      src={imgSrc}
+      alt={alt}
+      fill
+      sizes="(max-width: 639px) 46vw, (max-width: 767px) 32vw, (max-width: 1023px) 24vw, 15vw"
+      quality={75}
+      unoptimized={!isNextImageOptimizable(imgSrc)}
+      className="object-cover transition-transform duration-300 group-hover:scale-105"
+      loading="lazy"
+      decoding="async"
+      onLoad={(e) => {
+        if (e.currentTarget.naturalWidth === 0 && imgSrc !== "/images/home/hero-banner.png") {
+          setImgSrc("/images/home/hero-banner.png");
+        }
+      }}
+      onError={() => {
+        if (imgSrc !== "/images/home/hero-banner.png") {
+          setImgSrc("/images/home/hero-banner.png");
+        }
+      }}
+    />
+  );
+}
 
 export interface HomeViewProps {
   sections?: HomepageSection[];
@@ -525,7 +564,8 @@ export function HomeView({
         isFavorite: property.isFavorite ?? property.favoriteStatus,
         initialFavorite: property.favoriteStatus,
         canFavorite,
-        priority: sectionIdx === 0 && cardIdx === 0,
+        priority: sectionIdx === 0 && cardIdx < 2,
+        eager: sectionIdx === 0 && cardIdx < 6,
       })),
     }));
   }, [sections, canFavorite, activeContext]);
@@ -814,7 +854,10 @@ export function HomeView({
 
                   {/* 2. CMS discovery rows and campaign placements share one persisted display order. */}
                   {defaultHomepageContent.map((item, idx) => {
-                    const isPriority = uniquePastSections.length === 0 ? idx < 2 : idx === 0 && uniquePastSections.length === 1;
+                    const hasSsrCards = item.kind === "COLLECTION" && item.section.cards.length > 0;
+                    const isPriority =
+                      hasSsrCards ||
+                      (uniquePastSections.length === 0 ? idx < 2 : idx === 0 && uniquePastSections.length === 1);
                     if (item.kind === "CAMPAIGN") {
                       return <CampaignPlacement key={item.id} placement={item.placement} />;
                     }
@@ -891,15 +934,8 @@ export function HomeView({
                       href={location.href}
                       className="group relative block min-w-0 snap-start overflow-hidden rounded-[20px] border border-zinc-200 bg-white transition-transform"
                     >
-                      <div className="relative aspect-[3/4] w-full overflow-hidden">
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img
-                          src={location.imageUrl}
-                          alt={location.name}
-                          className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
-                          loading="lazy"
-                          decoding="async"
-                        />
+                      <div className="relative aspect-[3/4] w-full overflow-hidden bg-zinc-200">
+                        <DestinationCardImage src={location.imageUrl} alt={location.name} />
                         <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/20 to-black/5" />
                         <div className="absolute inset-x-0 bottom-0 p-3 text-white drop-shadow-[0_2px_8px_rgba(0,0,0,0.7)]">
                           <div className="text-base font-medium leading-tight text-white">{location.name}</div>

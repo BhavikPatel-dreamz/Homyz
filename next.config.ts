@@ -66,6 +66,10 @@ const nextConfig: NextConfig = {
   },
   allowedDevOrigins: actionOrigins,
   images: {
+    formats: ["image/avif", "image/webp"],
+    minimumCacheTTL: 300,
+    deviceSizes: [384, 640, 750, 828, 1080, 1200, 1520],
+    imageSizes: [128, 256, 384],
     dangerouslyAllowSVG: true,
     dangerouslyAllowLocalIP: true,
     contentDispositionType: "attachment",

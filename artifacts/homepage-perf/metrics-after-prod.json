@@ -1,0 +1,135 @@
+{
+  "tag": "after-prod",
+  "targetUrl": "http://127.0.0.1:3108/",
+  "loadWallMs": 10333,
+  "initial": {
+    "skeletonPulseNodes": 0,
+    "skeletonCardPlaceholders": 0,
+    "dormantSentinels": 14,
+    "loadedPropertyCards": 24,
+    "totalImagesInDom": 32,
+    "brokenImages": 0,
+    "heroImgSrc": "http://127.0.0.1:3108/images/brand/homyz-logo-dark-v1.svg",
+    "domNodes": 766,
+    "scrollHeight": 7655,
+    "perf": {
+      "lcp": 4872,
+      "cls": 0,
+      "inp": 0,
+      "lcpElement": "IMG:Traveler with backpack plannin",
+      "longTasks": [
+        82,
+        196,
+        206
+      ]
+    },
+    "ttfbMs": 646,
+    "domContentLoadedMs": 2111,
+    "totalRequests": 68,
+    "homepageApiCount": 0,
+    "homepageApiUrls": [],
+    "duplicateInitialApiCount": 0,
+    "totalTransferredKB": 4788,
+    "imageTransferredKB": 3462,
+    "jsTransferredKB": 1449
+  },
+  "afterScroll": {
+    "clickedForInp": "INPUT",
+    "perf": {
+      "lcp": 4872,
+      "cls": 0.05550438760928271,
+      "inp": 56,
+      "lcpElement": "IMG:Traveler with backpack plannin",
+      "longTasks": [
+        82,
+        196,
+        206
+      ]
+    },
+    "scrollLog": [
+      {
+        "y": 900,
+        "skeletonCards": 14,
+        "dormantSentinels": 12,
+        "loadedCards": 24,
+        "sectionsRendered": 2,
+        "brokenImages": 0,
+        "brokenSrcs": [],
+        "completedApiSoFar": 0,
+        "startedApiSoFar": 2
+      },
+      {
+        "y": 1800,
+        "skeletonCards": 14,
+        "dormantSentinels": 12,
+        "loadedCards": 24,
+        "sectionsRendered": 2,
+        "brokenImages": 0,
+        "brokenSrcs": [],
+        "completedApiSoFar": 0,
+        "startedApiSoFar": 2
+      },
+      {
+        "y": 3200,
+        "skeletonCards": 14,
+        "dormantSentinels": 12,
+        "loadedCards": 24,
+        "sectionsRendered": 2,
+        "brokenImages": 0,
+        "brokenSrcs": [],
+        "completedApiSoFar": 0,
+        "startedApiSoFar": 2
+      },
+      {
+        "y": 4800,
+        "skeletonCards": 14,
+        "dormantSentinels": 12,
+        "loadedCards": 24,
+        "sectionsRendered": 2,
+        "brokenImages": 0,
+        "brokenSrcs": [],
+        "completedApiSoFar": 0,
+        "startedApiSoFar": 2
+      },
+      {
+        "y": 6530,
+        "skeletonCards": 14,
+        "dormantSentinels": 10,
+        "loadedCards": 28,
+        "sectionsRendered": 4,
+        "brokenImages": 0,
+        "brokenSrcs": [],
+        "completedApiSoFar": 2,
+        "startedApiSoFar": 4
+      },
+      {
+        "y": 6919,
+        "skeletonCards": 14,
+        "dormantSentinels": 10,
+        "loadedCards": 28,
+        "sectionsRendered": 4,
+        "brokenImages": 0,
+        "brokenSrcs": [],
+        "completedApiSoFar": 2,
+        "startedApiSoFar": 4
+      },
+      {
+        "y": 0,
+        "skeletonCards": 14,
+        "dormantSentinels": 10,
+        "loadedCards": 28,
+        "sectionsRendered": 4,
+        "brokenImages": 0,
+        "brokenSrcs": [],
+        "completedApiSoFar": 2,
+        "startedApiSoFar": 4
+      }
+    ],
+    "scrollBackDeltaApiCount": 0,
+    "totalHomepageApiCount": 4,
+    "completedHomepageApiCount": 2,
+    "failedHomepageApi": [],
+    "duplicateHomepageApiRequests": [],
+    "totalTransferredKB": 5225
+  }
+}
