@@ -7,7 +7,18 @@ export { BRANDING_FALLBACKS, type PublicBrandingConfig } from "./config";
 
 function configured(value: string | null | undefined): string | null {
   const trimmed = value?.trim();
-  return trimmed || null;
+  if (!trimmed) return null;
+  // Development databases can retain media-server URLs from another checkout
+  // or an expired local upload session. Treat those loopback upload URLs as
+  // unset so every branding surface resolves to the bundled asset immediately
+  // instead of rendering a broken image before client-side fallback hydration.
+  try {
+    const url = new URL(trimmed);
+    if ((url.hostname === "127.0.0.1" || url.hostname === "localhost") && url.port === "4001" && url.pathname.startsWith("/uploads/")) return null;
+  } catch {
+    // Relative paths and bundled assets are valid branding values.
+  }
+  return trimmed;
 }
 
 /**

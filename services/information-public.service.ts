@@ -8,15 +8,18 @@ import {
 import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { isSafeInformationHref, parseInformationBlocks, type InformationBlock } from "@/lib/information/content";
+import { resolvePublicMediaUrl } from "@/lib/storage/media";
 
 export type InformationLocale = string;
 
-type Translation = { locale: string; title: string; description?: string | null; excerpt?: string | null; heroTitle?: string | null; heroDescription?: string | null; metaTitle?: string | null; metaDescription?: string | null };
+type Translation = { locale: string; title: string; description?: string | null; excerpt?: string | null; heroTitle?: string | null; heroDescription?: string | null; metaTitle?: string | null; metaDescription?: string | null; metadata?: unknown };
 
 export type InformationCard = {
   slug: string;
   title: string;
   description: string | null;
+  /** Locale of the stored translation actually rendered, including English fallback. */
+  locale?: string;
   audience: InformationAudience;
   kind?: InformationDocumentKind;
   updatedAt?: string;
@@ -34,10 +37,10 @@ export type InformationDocumentView = InformationCard & {
   sourceDocumentNumber: string | null;
   sourceDocumentVersion: string | null;
   metadata: unknown;
-  sections: Array<{ key: string; kind: string; heading: string | null; content: InformationBlock[]; imageUrl: string | null; config: unknown }>;
+  sections: Array<{ key: string; kind: string; locale: string; heading: string | null; content: InformationBlock[]; imageUrl: string | null; config: unknown }>;
   categories: InformationCard[];
   related: InformationCard[];
-  faqs: Array<{ question: string; answer: InformationBlock[] }>;
+  faqs: Array<{ question: string; answer: InformationBlock[]; locale: string }>;
   attachments: Array<{ id: string; label: string; filename: string; url: string | null }>;
 };
 
@@ -82,22 +85,27 @@ async function publishedRead<T>(read: () => Promise<T>, fallback: T): Promise<T>
   }
 }
 
-function translationFor<T extends { locale: string }>(items: T[], locale: InformationLocale): T | undefined {
+function translationFor<T extends { locale: string }>(items: T[], locale: InformationLocale, allowUnpublished = false): T | undefined {
   const normal = locale.toLowerCase();
-  return items.find((item) => item.locale.toLowerCase() === normal) ?? items.find((item) => item.locale.toLowerCase() === "en") ?? items[0];
+  const exact = items.find((item) => item.locale.toLowerCase() === normal);
+  const metadata = exact && "metadata" in exact && exact.metadata && typeof exact.metadata === "object" && !Array.isArray(exact.metadata)
+    ? exact.metadata as { translationStatus?: unknown }
+    : null;
+  const exactIsPublic = allowUnpublished || normal === "en" || metadata?.translationStatus === "APPROVED" || metadata?.translationStatus === "PUBLISHED";
+  return (exact && exactIsPublic ? exact : undefined) ?? items.find((item) => item.locale.toLowerCase() === "en");
 }
 
-function cardFromCategory(category: { slug: string; audience: InformationAudience; translations: Translation[] }, locale = "en"): InformationCard {
-  const translation = translationFor(category.translations, locale);
-  return { slug: category.slug, title: translation?.title ?? category.slug, description: translation?.description ?? null, audience: category.audience };
+function cardFromCategory(category: { slug: string; audience: InformationAudience; translations: Translation[] }, locale = "en", allowUnpublished = false): InformationCard {
+  const translation = translationFor(category.translations, locale, allowUnpublished);
+  return { slug: category.slug, title: translation?.title ?? category.slug, description: translation?.description ?? null, locale: translation?.locale ?? "en", audience: category.audience };
 }
 
-function cardFromDocument(document: { slug: string; audience: InformationAudience; kind: InformationDocumentKind; updatedAt: Date; translations: Translation[] }, locale: string, categorySlug?: string): InformationCard {
-  const translation = translationFor(document.translations, locale);
-  return { slug: document.slug, title: translation?.title ?? document.slug, description: translation?.excerpt ?? null, audience: document.audience, kind: document.kind, updatedAt: document.updatedAt.toISOString(), categorySlug };
+function cardFromDocument(document: { slug: string; audience: InformationAudience; kind: InformationDocumentKind; updatedAt: Date; translations: Translation[] }, locale: string, categorySlug?: string, allowUnpublished = false): InformationCard {
+  const translation = translationFor(document.translations, locale, allowUnpublished);
+  return { slug: document.slug, title: translation?.title ?? document.slug, description: translation?.excerpt ?? null, locale: translation?.locale ?? "en", audience: document.audience, kind: document.kind, updatedAt: document.updatedAt.toISOString(), categorySlug };
 }
 
-function informationDocumentHref(document: { slug: string; kind: InformationDocumentKind; audience: InformationAudience; categories?: Array<{ category: { slug: string } }> }) {
+export function informationDocumentHref(document: { slug: string; kind: InformationDocumentKind; audience: InformationAudience; categories?: Array<{ category: { slug: string } }> }) {
   if (document.kind === InformationDocumentKind.LANDING) {
     const knownLandingRoutes: Record<string, string> = {
       help: "/help",
@@ -122,7 +130,7 @@ function informationDocumentHref(document: { slug: string; kind: InformationDocu
     : `/help/${category}/${document.slug}`;
 }
 
-function informationCategoryHref(category: { slug: string; audience: InformationAudience }) {
+export function informationCategoryHref(category: { slug: string; audience: InformationAudience }) {
   if (category.slug === "policies") return "/policies";
   return category.audience === "HOST" ? `/hosting-resources/${category.slug}` : `/help/${category.slug}`;
 }
@@ -131,23 +139,48 @@ async function mediaUrls(ids: Array<string | null | undefined>): Promise<Map<str
   const uniqueIds = [...new Set(ids.filter((id): id is string => Boolean(id)))];
   if (!uniqueIds.length) return new Map();
   const assets = await prisma.cmsMediaAsset.findMany({ where: { id: { in: uniqueIds }, status: "READY" }, select: { id: true, url: true } });
-  return new Map(assets.map((asset) => [asset.id, asset.url]));
+  return new Map(assets.flatMap((asset) => {
+    const url = resolvePublicMediaUrl(asset.url);
+    return url ? [[asset.id, url] as const] : [];
+  }));
+}
+
+function blockMediaIds(blocks: InformationBlock[]): string[] {
+  return blocks.flatMap((block): string[] => {
+    if (block.type === "image") return block.mediaAssetId ? [block.mediaAssetId] : [];
+    if (block.type === "list") return block.items.flatMap((item) => blockMediaIds(item.children ?? []));
+    if (block.type === "accordion") return block.items.flatMap((item) => blockMediaIds(item.content));
+    return [];
+  });
+}
+
+function resolveBlockMedia(blocks: InformationBlock[], media: Map<string, string>): InformationBlock[] {
+  return blocks.map((block) => {
+    if (block.type === "image") return { ...block, url: block.mediaAssetId ? media.get(block.mediaAssetId) ?? null : null };
+    if (block.type === "list") return { ...block, items: block.items.map((item) => ({ ...item, children: item.children ? resolveBlockMedia(item.children, media) : undefined })) };
+    if (block.type === "accordion") return { ...block, items: block.items.map((item) => ({ ...item, content: resolveBlockMedia(item.content, media) })) };
+    return block;
+  });
 }
 
 type InformationDocumentWithDetails = Prisma.InformationDocumentGetPayload<{ include: ReturnType<typeof documentInclude> }>;
 
-async function documentView(document: InformationDocumentWithDetails | null, locale: string): Promise<InformationDocumentView | null> {
+async function documentView(document: InformationDocumentWithDetails | null, locale: string, allowUnpublishedTranslations = false): Promise<InformationDocumentView | null> {
   if (!document) return null;
-  const translation = translationFor(document.translations, locale);
+  const translation = translationFor(document.translations, locale, allowUnpublishedTranslations);
+  const sectionBlocks = document.sections.map((section) => parseInformationBlocks(translationFor(section.translations, locale, allowUnpublishedTranslations)?.content));
+  const faqBlocks = document.faqs.map((faq) => parseInformationBlocks(translationFor(faq.translations, locale, allowUnpublishedTranslations)?.answer));
   const media = await mediaUrls([
     document.heroMediaAssetId,
     ...document.sections.map((section) => section.imageMediaAssetId),
     ...document.attachments.map((attachment) => attachment.mediaAssetId),
+    ...sectionBlocks.flatMap(blockMediaIds),
+    ...faqBlocks.flatMap(blockMediaIds),
   ]);
-  const categories = document.categories.map((entry) => cardFromCategory(entry.category, locale));
-  const related = document.outgoingRelations.map((entry) => cardFromDocument(entry.targetDocument, locale, entry.targetDocument.categories[0]?.category.slug));
+  const categories = document.categories.map((entry) => cardFromCategory(entry.category, locale, allowUnpublishedTranslations));
+  const related = document.outgoingRelations.map((entry) => cardFromDocument(entry.targetDocument, locale, entry.targetDocument.categories[0]?.category.slug, allowUnpublishedTranslations));
   return {
-    ...cardFromDocument(document, locale),
+    ...cardFromDocument(document, locale, undefined, allowUnpublishedTranslations),
     id: document.id,
     heroTitle: translation?.heroTitle ?? null,
     heroDescription: translation?.heroDescription ?? null,
@@ -160,13 +193,13 @@ async function documentView(document: InformationDocumentWithDetails | null, loc
     metadata: document.metadata,
     categories,
     related,
-    sections: document.sections.map((section) => {
-      const sectionTranslation = translationFor(section.translations, locale);
-      return { key: section.key, kind: section.kind, heading: sectionTranslation?.heading ?? null, content: parseInformationBlocks(sectionTranslation?.content), imageUrl: section.imageMediaAssetId ? media.get(section.imageMediaAssetId) ?? null : null, config: section.config };
+    sections: document.sections.map((section, index) => {
+      const sectionTranslation = translationFor(section.translations, locale, allowUnpublishedTranslations);
+      return { key: section.key, kind: section.kind, locale: sectionTranslation?.locale ?? "en", heading: sectionTranslation?.heading ?? null, content: resolveBlockMedia(sectionBlocks[index], media), imageUrl: section.imageMediaAssetId ? media.get(section.imageMediaAssetId) ?? null : null, config: section.config };
     }),
-    faqs: document.faqs.map((faq) => {
-      const faqTranslation = translationFor(faq.translations, locale);
-      return { question: faqTranslation?.question ?? "", answer: parseInformationBlocks(faqTranslation?.answer) };
+    faqs: document.faqs.map((faq, index) => {
+      const faqTranslation = translationFor(faq.translations, locale, allowUnpublishedTranslations);
+      return { question: faqTranslation?.question ?? "", answer: resolveBlockMedia(faqBlocks[index], media), locale: faqTranslation?.locale ?? "en" };
     }).filter((faq) => Boolean(faq.question)),
     attachments: document.attachments.map((attachment) => ({ id: attachment.id, label: attachment.displayName ?? attachment.filename, filename: attachment.filename, url: attachment.mediaAssetId ? media.get(attachment.mediaAssetId) ?? null : null })),
   };
@@ -229,7 +262,7 @@ export const informationPublicService = {
       articles: category.documents.map((entry) => cardFromDocument(entry.document, locale)),
       faqs: category.faqs.map((faq) => {
         const item = translationFor(faq.translations, locale);
-        return { question: item?.question ?? "", answer: parseInformationBlocks(item?.answer) };
+        return { question: item?.question ?? "", answer: parseInformationBlocks(item?.answer), locale: item?.locale ?? "en" };
       }).filter((faq) => Boolean(faq.question)),
     };
     }, null);
@@ -253,10 +286,31 @@ export const informationPublicService = {
     }, []);
   },
 
+  listPublishedArticles: async (locale = "en", audience?: InformationAudience) => {
+    return publishedRead(async () => {
+      const documents = await prisma.informationDocument.findMany({
+        where: { kind: InformationDocumentKind.ARTICLE, ...documentPublicationFilter(), ...(audience ? { audience: { in: ["PUBLIC", audience] } } : {}) },
+        orderBy: [{ featured: "desc" }, { displayOrder: "asc" }, { lastUpdatedAt: "desc" }],
+        take: 8,
+        include: { translations: true, categories: { orderBy: { displayOrder: "asc" }, include: { category: { select: { slug: true } } } } },
+      });
+      return documents.map((document) => cardFromDocument(document, locale, document.categories[0]?.category.slug));
+    }, []);
+  },
+
   searchPublished: async (query: string, locale = "en", audience?: InformationAudience) => {
     const normalized = query.trim().slice(0, 100);
     if (normalized.length < 2) return [];
     return publishedRead(async () => {
+    // Only approved translations may contribute public search hits. An
+    // unpublished translation must not be discoverable through its text.
+    const publicTranslation = locale.toLowerCase() === "en"
+      ? { locale: "en" }
+      : { OR: [
+          { locale: "en" },
+          { locale, metadata: { path: ["translationStatus"], equals: "APPROVED" } },
+          { locale, metadata: { path: ["translationStatus"], equals: "PUBLISHED" } },
+        ] };
     // PostgreSQL cannot apply case-insensitive Prisma JSON filtering directly
     // (`lower(jsonb)` is invalid). Find matching section bodies explicitly,
     // with all user text bound as a query parameter, then combine those ids
@@ -273,7 +327,7 @@ export const informationPublicService = {
       WHERE d."status" = 'PUBLISHED'::"InformationPublicationStatus"
         AND d."approvalStatus" = 'APPROVED'::"InformationApprovalStatus"
         AND d."publishedAt" <= CURRENT_TIMESTAMP
-        AND st."locale" IN (${locale}, 'en')
+        AND (st."locale" = 'en' OR (st."locale" = ${locale} AND st."metadata"->>'translationStatus' IN ('APPROVED', 'PUBLISHED')))
         AND st."content"::text ILIKE ${likePattern} ESCAPE '\\'
         ${audienceClause}
       LIMIT 20
@@ -281,9 +335,12 @@ export const informationPublicService = {
     const documents = await prisma.informationDocument.findMany({
       where: {
         ...documentPublicationFilter(),
+        kind: { in: [InformationDocumentKind.ARTICLE, InformationDocumentKind.POLICY] },
         ...(audience ? { audience: { in: ["PUBLIC", audience] } } : {}),
         OR: [
-          { translations: { some: { locale: { in: [locale, "en"] }, OR: [{ title: { contains: normalized, mode: "insensitive" } }, { excerpt: { contains: normalized, mode: "insensitive" } }] } } },
+          { translations: { some: { AND: [publicTranslation, { OR: [{ title: { contains: normalized, mode: "insensitive" } }, { excerpt: { contains: normalized, mode: "insensitive" } }] }] } } },
+          { faqs: { some: { ...publicationFilter(), translations: { some: { locale: "en", question: { contains: normalized, mode: "insensitive" } } } } } },
+          { categories: { some: { category: { ...publicationFilter(), translations: { some: { AND: [publicTranslation, { OR: [{ title: { contains: normalized, mode: "insensitive" } }, { description: { contains: normalized, mode: "insensitive" } }] }] } } } } } },
           ...(contentMatches.length ? [{ id: { in: contentMatches.map((item) => item.id) } }] : []),
         ],
       },
@@ -330,7 +387,7 @@ export const informationPublicService = {
           : category
             ? translationFor(category.translations, locale)?.title ?? category.slug
             : href;
-        return [{ id: row.id, label: translation?.label ?? fallback, href, audience: row.audience }];
+        return [{ id: row.id, label: translation?.label ?? fallback, href, audience: row.audience, locale: translation?.locale ?? "en" }];
       });
     }, []);
   },
@@ -341,7 +398,7 @@ type ReviewDocumentWithDetails = Prisma.InformationDocumentGetPayload<{ include:
 async function reviewDocumentView(document: ReviewDocumentWithDetails | null, locale: string) {
   // Both query shapes contain the complete relation set read by documentView;
   // review deliberately removes only the public-status relation filters.
-  return documentView(document as unknown as InformationDocumentWithDetails | null, locale);
+  return documentView(document as unknown as InformationDocumentWithDetails | null, locale, true);
 }
 
 export const informationReviewService = {
@@ -366,18 +423,18 @@ export const informationReviewService = {
       },
     });
     if (!category) return null;
-    const translation = translationFor(category.translations, locale);
+    const translation = translationFor(category.translations, locale, true);
     return {
-      ...cardFromCategory(category, locale),
+      ...cardFromCategory(category, locale, true),
       title: translation?.title ?? category.slug,
       description: translation?.description ?? null,
       children: category.children.map((child) => {
-        const item = translationFor(child.translations, locale);
-        return { ...cardFromCategory(child, locale), title: item?.title ?? child.slug, description: item?.description ?? null };
+        const item = translationFor(child.translations, locale, true);
+        return { ...cardFromCategory(child, locale, true), title: item?.title ?? child.slug, description: item?.description ?? null };
       }),
-      articles: category.documents.map((entry) => cardFromDocument(entry.document, locale)),
+      articles: category.documents.map((entry) => cardFromDocument(entry.document, locale, undefined, true)),
       faqs: category.faqs.map((faq) => {
-        const item = translationFor(faq.translations, locale);
+        const item = translationFor(faq.translations, locale, true);
         return { question: item?.question ?? "", answer: parseInformationBlocks(item?.answer) };
       }).filter((faq) => Boolean(faq.question)),
     };
@@ -391,8 +448,8 @@ export const informationReviewService = {
       include: { translations: true },
     });
     return categories.map((category) => {
-      const translation = translationFor(category.translations, locale);
-      return { ...cardFromCategory(category, locale), title: translation?.title ?? category.slug, description: translation?.description ?? null };
+      const translation = translationFor(category.translations, locale, true);
+      return { ...cardFromCategory(category, locale, true), title: translation?.title ?? category.slug, description: translation?.description ?? null };
     });
   },
 
@@ -403,7 +460,18 @@ export const informationReviewService = {
       orderBy: [{ displayOrder: "asc" }, { sourceDocumentNumber: "asc" }],
       include: { translations: true },
     });
-    return documents.map((document) => cardFromDocument(document, locale));
+    return documents.map((document) => cardFromDocument(document, locale, undefined, true));
+  },
+
+  listArticles: async (locale = "en", audience?: InformationAudience) => {
+    if (!informationTablesAvailable()) return [];
+    const documents = await prisma.informationDocument.findMany({
+      where: { kind: InformationDocumentKind.ARTICLE, ...(audience ? { audience: { in: ["PUBLIC", audience] } } : {}) },
+      orderBy: [{ featured: "desc" }, { displayOrder: "asc" }, { lastUpdatedAt: "desc" }],
+      take: 8,
+      include: { translations: true, categories: { orderBy: { displayOrder: "asc" }, include: { category: { select: { slug: true } } } } },
+    });
+    return documents.map((document) => cardFromDocument(document, locale, document.categories[0]?.category.slug, true));
   },
 
   search: async (query: string, locale = "en", audience?: InformationAudience) => {
@@ -425,9 +493,12 @@ export const informationReviewService = {
     `);
     const documents = await prisma.informationDocument.findMany({
       where: {
+        kind: { in: [InformationDocumentKind.ARTICLE, InformationDocumentKind.POLICY] },
         ...(audience ? { audience: { in: ["PUBLIC", audience] } } : {}),
         OR: [
           { translations: { some: { locale: { in: [locale, "en"] }, OR: [{ title: { contains: normalized, mode: "insensitive" } }, { excerpt: { contains: normalized, mode: "insensitive" } }] } } },
+          { faqs: { some: { translations: { some: { locale: { in: [locale, "en"] }, question: { contains: normalized, mode: "insensitive" } } } } } },
+          { categories: { some: { category: { translations: { some: { locale: { in: [locale, "en"] }, OR: [{ title: { contains: normalized, mode: "insensitive" } }, { description: { contains: normalized, mode: "insensitive" } }] } } } } } },
           ...(contentMatches.length ? [{ id: { in: contentMatches.map((item) => item.id) } }] : []),
         ],
       },
@@ -435,6 +506,6 @@ export const informationReviewService = {
       take: 20,
       include: { translations: true, categories: { orderBy: { displayOrder: "asc" }, include: { category: { select: { slug: true } } } } },
     });
-    return documents.map((document) => cardFromDocument(document, locale, document.categories[0]?.category.slug));
+    return documents.map((document) => cardFromDocument(document, locale, document.categories[0]?.category.slug, true));
   },
 };

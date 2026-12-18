@@ -17,6 +17,8 @@ export type InformationNavigationLink = {
   label: string;
   href: string;
   audience: "PUBLIC" | "GUEST" | "HOST";
+  /** Locale of the stored label; useful when an Arabic request falls back to English. */
+  locale?: string;
 };
 
 /**
@@ -28,6 +30,7 @@ export function useInformationNavigation(
   placement: InformationNavigationPlacementKey,
   audience?: "GUEST" | "HOST",
   localeOverride?: string,
+  preview = false,
 ) {
   const { language } = useLanguage();
   const activeLocale = localeOverride || language;
@@ -37,7 +40,8 @@ export function useInformationNavigation(
     const controller = new AbortController();
     const params = new URLSearchParams({ placement, locale: activeLocale });
     if (audience) params.set("audience", audience);
-    void fetch(`/api/v1/information/navigation?${params.toString()}`, { signal: controller.signal })
+    const endpoint = preview ? `/api/v1/admin/information/navigation-preview?${params.toString()}` : `/api/v1/information/navigation?${params.toString()}`;
+    void fetch(endpoint, { signal: controller.signal })
       .then(async (response) => {
         if (!response.ok) return [];
         const json = await response.json();
@@ -48,7 +52,7 @@ export function useInformationNavigation(
         if (!(error instanceof DOMException && error.name === "AbortError")) setItems([]);
       });
     return () => controller.abort();
-  }, [audience, activeLocale, placement]);
+  }, [audience, activeLocale, placement, preview]);
 
   return items;
 }

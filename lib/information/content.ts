@@ -22,7 +22,7 @@ export type InformationBlock =
   | { type: "heading"; level: 2 | 3 | 4; content: InformationInline[]; id?: string }
   | { type: "list"; ordered: boolean; items: Array<{ content: InformationInline[]; children?: InformationBlock[] }> }
   | { type: "table"; headers: string[]; rows: string[][] }
-  | { type: "image"; mediaAssetId?: string; alt?: string; caption?: string }
+  | { type: "image"; mediaAssetId?: string; alt?: string; caption?: string; url?: string | null }
   | { type: "accordion"; items: Array<{ label: string; content: InformationBlock[] }> };
 
 export const informationBlocksSchema = z.array(blockSchema).max(2_000);
@@ -34,7 +34,8 @@ export function parseInformationBlocks(value: unknown): InformationBlock[] {
 
 export function isSafeInformationHref(href: string | undefined): boolean {
   if (!href) return false;
-  return href.startsWith("/") || href.startsWith("mailto:") || /^https?:\/\//i.test(href);
+  if (href.startsWith("/")) return !href.startsWith("//") && !href.includes("\\");
+  return href.startsWith("mailto:") || /^https?:\/\//i.test(href);
 }
 
 export const informationImportManifestSchema = z.object({

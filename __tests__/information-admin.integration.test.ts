@@ -137,8 +137,16 @@ describe("information administration lifecycle", { skip: !enabled }, () => {
 
     const publishedEn = await informationPublicService.getPublishedDocument(`${prefix}-article`, "en");
     assert.equal(publishedEn?.title, "Phase 7 reviewed article");
+    const untranslatedAr = await informationPublicService.getPublishedDocument(`${prefix}-article`, "ar");
+    assert.equal(untranslatedAr?.title, "Phase 7 reviewed article");
+    assert.equal((await informationPublicService.searchPublished("مقال تجريبي للمرحلة السابعة", "ar")).length, 0);
+
+    await informationAdminService.transitionTranslation(actor, "document", document.id, "ar", "request_changes");
+    await informationAdminService.transitionTranslation(actor, "document", document.id, "ar", "submit_review");
+    await informationAdminService.transitionTranslation(actor, "document", document.id, "ar", "approve");
     const publishedAr = await informationPublicService.getPublishedDocument(`${prefix}-article`, "ar");
     assert.equal(publishedAr?.title, "مقال تجريبي للمرحلة السابعة");
+    assert.ok((await informationPublicService.searchPublished("مقال تجريبي للمرحلة السابعة", "ar")).some((item) => item.slug === `${prefix}-article`));
 
     // Footer link targets include approved & published document, exclude draft duplicate
     const footerTargets = await cmsFooterService.getLinkTargets();
@@ -253,7 +261,7 @@ describe("information administration lifecycle", { skip: !enabled }, () => {
 
     const audit = await informationAdminService.reviewAudit();
     assert.ok(Array.isArray(audit.unsupportedSources));
-    assert.ok(Array.isArray(audit.missingArabic));
+    assert.equal("missingArabic" in audit, false);
     assert.ok(Array.isArray(audit.incompleteContent));
     assert.ok(Array.isArray(audit.brokenLinks));
     assert.ok(Array.isArray(audit.provenanceIssues));

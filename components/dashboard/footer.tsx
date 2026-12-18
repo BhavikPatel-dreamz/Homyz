@@ -8,6 +8,7 @@ import { Container } from "@/components/ui/container";
 import { useLanguage } from "@/lib/i18n/language-context";
 import { useFooter } from "@/components/footer/footer-provider";
 import { useInformationNavigation } from "@/components/information/information-navigation";
+import type { InformationNavigationLink } from "@/components/information/information-navigation";
 import {
   DEFAULT_FOOTER_APPEARANCE,
   DEFAULT_FOOTER_DISPLAY_SETTINGS,
@@ -98,6 +99,7 @@ export interface FooterProps {
   previewDevice?: "desktop" | "tablet" | "mobile";
   previewAuthState?: "GUEST" | "AUTHENTICATED";
   disableVisibilityFilter?: boolean;
+  informationLinksOverride?: InformationNavigationLink[];
 }
 
 export function Footer({
@@ -106,12 +108,14 @@ export function Footer({
   previewDevice,
   previewAuthState,
   disableVisibilityFilter = false,
+  informationLinksOverride,
 }: FooterProps = {}) {
   const { t, language } = useLanguage();
   const { footerConfig: contextConfig } = useFooter();
   const pathname = usePathname() || "/";
   const { status: authStatus } = useSession();
-  const informationLinks = useInformationNavigation("FOOTER");
+  const publicInformationLinks = useInformationNavigation("FOOTER");
+  const informationLinks = informationLinksOverride ?? publicInformationLinks;
   const [cookieModalOpen, setCookieModalOpen] = useState(false);
 
   const resolvedSurface =
@@ -347,6 +351,7 @@ export function Footer({
   return (
     <>
       <footer
+        dir={language === "ar" ? "rtl" : "ltr"}
         className="footer mt-auto w-full transition-colors"
         style={
           {

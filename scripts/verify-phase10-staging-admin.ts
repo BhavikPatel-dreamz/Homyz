@@ -1,8 +1,9 @@
 import { prisma } from "../lib/db/prisma";
+import { informationReviewService } from "../services/information-public.service";
 
 const base = "http://127.0.0.1:3000";
-const email = process.env.ADMIN_EMAIL;
-const password = process.env.ADMIN_PASSWORD;
+const email = process.env.ADMIN_EMAIL ?? "";
+const password = process.env.ADMIN_PASSWORD ?? "";
 if (!email || !password) throw new Error("Staging admin credentials are required.");
 
 const cookies = new Map<string, string>();
@@ -52,12 +53,13 @@ try {
   }
   const category = await prisma.informationCategory.findFirst({ where: { slug: "guest-planning-and-booking" }, select: { id: true } });
   if (!category) throw new Error("Expected staging guest category is missing.");
+  const media = await prisma.cmsMediaAsset.findFirst({ where: { status: "READY" }, select: { id: true, url: true } });
   const data = (locale: "en" | "ar", title: string, body: string) => ({
     slug, kind: "ARTICLE", audience: "GUEST", displayOrder: 9999, featured: false,
     heroMediaAssetId: null, categoryIds: [category.id], relatedDocumentIds: [],
     translation: { locale, title, excerpt: title },
-    sections: [{ key: "body", kind: "RICH_TEXT", displayOrder: 0, imageMediaAssetId: null, heading: title,
-      content: [{ type: "paragraph", content: [{ text: body }] }] }],
+    sections: [{ key: "body", kind: "RICH_TEXT", displayOrder: 0, imageMediaAssetId: media?.id ?? null, heading: title,
+      content: [{ type: "paragraph", content: [{ text: body }] }, ...(media ? [{ type: "image", mediaAssetId: media.id, alt: "Temporary fixture image" }] : [])] }],
   });
   const created = await json("/api/v1/admin/information", "POST", { entity: "document", data: data("en", "Temporary draft", "Initial draft body") });
   documentId = created.id;
@@ -67,6 +69,10 @@ try {
   const detail = await json(`/api/v1/admin/information/${documentId}?entity=document`);
   if (!detail.translations.some((translation: { locale: string; title: string }) => translation.locale === "en" && translation.title === "Edited temporary draft")) throw new Error("English edit was not saved.");
   if (!detail.translations.some((translation: { locale: string; title: string }) => translation.locale === "ar" && translation.title === "مسودة تجريبية")) throw new Error("Arabic edit was not saved.");
+  const reviewView = await informationReviewService.getDocument(slug);
+  if (media && (!reviewView?.sections[0]?.imageUrl || !reviewView.sections[0].content.some((block) => block.type === "image" && block.url === media.url))) {
+    throw new Error("Saved section or inline media did not resolve in the protected view.");
+  }
   const faq = await json("/api/v1/admin/information", "POST", { entity: "faq", data: {
     documentId, categoryId: null, audience: "GUEST", displayOrder: 9999,
     translation: { locale: "en", question: "Temporary fixture question?", answer: [{ type: "paragraph", content: [{ text: "Temporary fixture answer." }] }] },
@@ -86,7 +92,7 @@ try {
   const publicPage = await request(`/help/guest-planning-and-booking/${slug}`);
   if (publicPage.status !== 404) throw new Error(`Unapproved draft became public: ${publicPage.status}`);
   console.log(JSON.stringify({ adminLogin: true, draftCreate: true, englishEdit: true, arabicEdit: true,
-    faqCreate: true, footerDraftAssignment: true, englishPreview: preview.status,
+    faqCreate: true, footerDraftAssignment: true, sectionAndInlineMedia: Boolean(media), englishPreview: preview.status,
     arabicPreview: arabicPreview.status, publicDraft: publicPage.status }));
 } finally {
   if (navigationId) await prisma.informationNavigationItem.deleteMany({ where: { id: navigationId } });

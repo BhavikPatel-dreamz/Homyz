@@ -1,6 +1,8 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { localeDirection } from "@/lib/i18n/config";
 import {
   useInformationNavigation,
   type InformationNavigationPlacementKey,
@@ -17,7 +19,9 @@ export function InformationNavigationBar({
   localeOverride?: string;
   dark?: boolean;
 }) {
-  const links = useInformationNavigation(placement, audience, localeOverride);
+  const pathname = usePathname();
+  const preview = pathname?.startsWith("/admin/information-preview") ?? false;
+  const links = useInformationNavigation(placement, audience, localeOverride, preview);
   if (!links.length) return null;
 
   return (
@@ -29,6 +33,8 @@ export function InformationNavigationBar({
         <Link
           key={item.id}
           href={item.href}
+          dir={localeDirection(item.locale)}
+          lang={item.locale}
           className={`rounded-full px-3.5 py-1.5 text-xs font-medium transition ${
             dark
               ? "border border-white/25 bg-white/10 text-white hover:bg-white/20"

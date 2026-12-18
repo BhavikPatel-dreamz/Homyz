@@ -116,15 +116,16 @@ async function capture(name, path, view, expectedPreview = true) {
   console.log(`${name}-${view.name}: ${state.title}`);
 }
 const categoriesOnly = process.env.PHASE10_CATEGORIES_ONLY === "true";
+const sourceOnly = process.env.PHASE10_SOURCE_ONLY === "true";
 const adminOnly = process.env.PHASE10_ADMIN_ONLY === "true";
-const pages = categoriesOnly ? categoryPages : adminOnly ? [] : [...mainPages, ...children];
+const pages = sourceOnly ? [] : categoriesOnly ? categoryPages : adminOnly ? [] : [...mainPages, ...children];
 for (const [name, path] of pages) {
   for (const view of categoriesOnly ? [views[0]] : views) {
     try { await capture(name, path, view); }
     catch (error) { failures.push(`${name}-${view.name}: ${error.message}`); console.error(failures.at(-1)); }
   }
 }
-if (!categoriesOnly) {
+if (!categoriesOnly && !sourceOnly) {
 for (const [name, tab] of [["admin-content", "Content"], ["admin-categories", "Categories"], ["admin-faqs", "FAQs"], ["admin-navigation", "Navigation"], ["admin-review", "Review & Audit"]]) {
   try {
     await capture(name, "/admin/information", views[0], false);
@@ -151,24 +152,32 @@ if (footerState.result.value?.url === "/admin/cms/footer") {
   await writeFile(`${out}/admin-footer-desktop.png`, Buffer.from(shot.data, "base64"));
 } else failures.push(`admin-footer: ${footerState.result.value?.url}`);
 }
-if (categoriesOnly) {
+if (categoriesOnly || sourceOnly) {
   try {
-    await capture("policy-security-deposit", "/admin/information-preview/policies/security-deposits-and-preauthorization-policy", views[0]);
+    if (!sourceOnly) await capture("policy-security-deposit", "/admin/information-preview/policies/security-deposits-and-preauthorization-policy", views[0]);
     await call("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
     await call("Page.navigate", { url: `${base}/admin/information` });
     await new Promise((resolve) => setTimeout(resolve, 2500));
     const filtered = await call("Runtime.evaluate", { expression: "(()=>{const x=document.querySelector('select[aria-label=\"Filter by source provenance\"]');if(!x)return false;x.value='source';x.dispatchEvent(new Event('change',{bubbles:true}));return true})()", returnByValue: true });
     if (!filtered.result.value) throw new Error("Source filter missing.");
-    await new Promise((resolve) => setTimeout(resolve, 1000));
+    for (let attempt = 0; attempt < 60; attempt++) {
+      const row = await call("Runtime.evaluate", { expression: "!!document.querySelector('tbody tr td:first-child button')", returnByValue: true });
+      if (row.result.value) break;
+      await new Promise((resolve) => setTimeout(resolve, 500));
+    }
     const opened = await call("Runtime.evaluate", { expression: "(()=>{const x=document.querySelector('tbody tr td:first-child button');x?.click();return !!x})()", returnByValue: true });
     if (!opened.result.value) throw new Error("Source document row missing.");
-    await new Promise((resolve) => setTimeout(resolve, 1500));
-    const state = await call("Runtime.evaluate", { expression: "document.body?.innerText?.slice(-1500)", returnByValue: true });
-    if (!state.result.value?.includes("Source")) throw new Error("Source document editor did not show provenance.");
+    let editorReady = false;
+    for (let attempt = 0; attempt < 60; attempt++) {
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      const state = await call("Runtime.evaluate", { expression: "document.body?.innerText?.includes('Edit information document')", returnByValue: true });
+      if (state.result.value) { editorReady = true; break; }
+    }
+    if (!editorReady) throw new Error("Source document editor did not open.");
     const shot = await call("Page.captureScreenshot", { format: "png", captureBeyondViewport: false });
     await writeFile(`${out}/admin-source-document-editor-desktop.png`, Buffer.from(shot.data, "base64"));
   } catch (error) { failures.push(`admin-source-document-editor: ${error.message}`); console.error(failures.at(-1)); }
 }
 socket.close();
-console.log(JSON.stringify({ captured: pages.length * (categoriesOnly ? 1 : views.length) + (categoriesOnly ? 2 : 6) - failures.length, failures }));
+console.log(JSON.stringify({ captured: pages.length * (categoriesOnly ? 1 : views.length) + (categoriesOnly || sourceOnly ? (sourceOnly ? 1 : 2) : 6) - failures.length, failures }));
 if (failures.length) process.exitCode = 1;

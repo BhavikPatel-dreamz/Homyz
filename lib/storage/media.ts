@@ -142,6 +142,26 @@ function mediaPublicBaseUrl(): string {
 }
 
 /**
+ * Convert legacy media-server loopback URLs to the configured browser-facing
+ * origin without changing the stored database value. Older staging records
+ * were created with the media service's Docker/localhost URL.
+ */
+export function resolvePublicMediaUrl(url: string | null | undefined): string | null {
+  if (!url || typeof url !== "string") return null;
+  const base = mediaPublicBaseUrl();
+  if (!base) return url;
+  try {
+    const parsed = new URL(url, "http://localhost");
+    const isLoopback = parsed.hostname === "127.0.0.1" || parsed.hostname === "localhost";
+    if (isLoopback && parsed.pathname.startsWith("/uploads/")) return `${base}${parsed.pathname}`;
+    if (url.startsWith("/uploads/")) return `${base}${url}`;
+  } catch {
+    return url;
+  }
+  return url;
+}
+
+/**
  * Maps logical media kinds to remote storage kinds when a legacy or remote
  * media service has not yet rolled out newly added kinds.
  */

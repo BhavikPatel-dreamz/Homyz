@@ -1,12 +1,15 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useSession } from "next-auth/react";
 import { CmsMediaPickerModal } from "@/components/admin/cms/cms-media-picker-modal";
 import { ModalOverlay } from "@/components/ui/modal-overlay";
 import { PERMISSIONS, hasPermission } from "@/lib/permissions/permissions";
+import { localeDirection, localeLabel, SUPPORTED_LOCALES, type SupportedLocale } from "@/lib/i18n/config";
 
-type Tab = "content" | "categories" | "faqs" | "navigation" | "review";
+type Tab = "overview" | "content" | "categories" | "faqs" | "navigation" | "translations" | "review";
 type Entity = "document" | "category" | "faq" | "navigation";
 type WorkflowAction =
   | "submit_review"
@@ -60,7 +63,6 @@ type DocumentRow = {
   sourceDocumentNumber: string | null;
   sourceFilename: string | null;
   sourceDocumentVersion: string | null;
-  hasArabic: boolean;
   reviewClassification?: string;
   reviewReason?: string;
   categories: Array<{ id: string; slug: string; title: string }>;
@@ -112,7 +114,7 @@ type DocumentFormState = {
   featured: boolean;
   heroMediaAssetId: string | null;
   translation: {
-    locale: "en" | "ar";
+    locale: SupportedLocale;
     title: string;
     excerpt: string;
     heroTitle: string;
@@ -181,15 +183,20 @@ type Summary = {
   sourceDocuments: number;
   originalDocuments: number;
   categories: number;
+  sections: number;
   faqs: number;
   navigation: number;
-  missingArabic: number;
   pendingApproval: number;
+  inReview?: number;
+  localeCoverage?: Array<{ locale: string; documents: number; sections: number; faqs: number; navigation: number }>;
   statuses: {
     documents: Record<string, number>;
+    approvals?: Record<string, number>;
     categories: Record<string, number>;
     faqs: Record<string, number>;
   };
+  kindCounts?: Record<string, number>;
+  unsupportedDocuments?: number;
 };
 
 type ReviewAuditData = {
@@ -218,19 +225,7 @@ type ReviewAuditData = {
     reason: string;
     status: string;
   }>;
-  missingArabic: Array<{
-    id: string;
-    slug: string;
-    title: string;
-    sourceDocumentNumber: string | null;
-  }>;
-  translationGaps: {
-    documents: number;
-    categories: number;
-    sections: number;
-    faqs: number;
-    navigation: number;
-  };
+  localeCoverage?: Array<{ locale: string; documents: number; sections: number; faqs: number; navigation: number }>;
   incompleteContent: Array<{
     id: string;
     slug: string;
@@ -260,6 +255,27 @@ type ReviewAuditData = {
   }>;
 };
 
+type TranslationDashboard = {
+  supportedLocales: Array<{ code: SupportedLocale; label: string; nativeLabel: string; direction: "ltr" | "rtl" }>;
+  totals: { documents: number; sections: number; categories: number; faqs: number; navigation: number };
+  coverage: Array<{
+    locale: SupportedLocale;
+    total: number;
+    translated: number;
+    missing: number;
+    completion: number;
+    draft: number;
+    inReview: number;
+    approved: number;
+    published: number;
+    documents: { total: number; translated: number; missing: number };
+    sections: { total: number; translated: number; missing: number };
+    categories: { total: number; translated: number; missing: number };
+    faqs: { total: number; translated: number; missing: number };
+    navigation: { total: number; translated: number; missing: number };
+  }>;
+};
+
 type CategoryFormData = {
   slug: string;
   parentId: string | null;
@@ -267,7 +283,7 @@ type CategoryFormData = {
   displayOrder: number;
   featured: boolean;
   icon: string;
-  translation: { locale: "en" | "ar"; title: string; description: string };
+  translation: { locale: SupportedLocale; title: string; description: string };
 };
 
 type FaqFormData = {
@@ -275,7 +291,7 @@ type FaqFormData = {
   documentId: string | null;
   audience: string;
   displayOrder: number;
-  translation: { locale: "en" | "ar"; question: string; answer: ContentBlock[] };
+  translation: { locale: SupportedLocale; question: string; answer: ContentBlock[] };
 };
 
 type NavigationFormData = {
@@ -285,7 +301,7 @@ type NavigationFormData = {
   href: string;
   audience: string;
   displayOrder: number;
-  translation: { locale: "en" | "ar"; label: string };
+  translation: { locale: SupportedLocale; label: string };
 };
 
 const LANDING_PREVIEW_SLUGS = new Set([
@@ -330,6 +346,13 @@ const inputClass =
   "w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-sm text-zinc-900 outline-none transition focus:border-zinc-400 focus:ring-2 focus:ring-zinc-100";
 const labelClass = "mb-1 block text-xs font-medium text-zinc-700";
 
+function humanize(value: string) {
+  return value
+    .toLowerCase()
+    .replaceAll("_", " ")
+    .replace(/\b\w/g, (letter) => letter.toUpperCase());
+}
+
 function Label({ value }: { value: string }) {
   return (
     <span
@@ -337,8 +360,25 @@ function Label({ value }: { value: string }) {
         statusTone[value] ?? "bg-zinc-100 text-zinc-700"
       }`}
     >
-      {value.replaceAll("_", " ")}
+      {humanize(value)}
     </span>
+  );
+}
+
+function LocaleSelector({ value, onChange }: { value: SupportedLocale; onChange: (locale: SupportedLocale) => void }) {
+  return (
+    <label className="flex items-center gap-2 text-xs font-medium text-zinc-600">
+      <span className="sr-only">Content language</span>
+      <select
+        aria-label="Content language"
+        className="rounded-lg border border-zinc-200 bg-white px-2 py-1.5 text-xs font-medium text-zinc-800"
+        value={value}
+        onChange={(event) => onChange(event.target.value as SupportedLocale)}
+      >
+        {SUPPORTED_LOCALES.map((entry) => <option key={entry.code} value={entry.code}>{entry.label}</option>)}
+      </select>
+      <span className="text-[10px] uppercase tracking-wide text-zinc-400">{localeDirection(value)}</span>
+    </label>
   );
 }
 
@@ -438,6 +478,10 @@ function blockFirstHref(block: ContentBlock): string {
   return linked?.href ?? "";
 }
 
+function mediaSelectionLabel(mediaAssetId: string | null | undefined, emptyLabel: string) {
+  return mediaAssetId ? "Existing image selected from the media library" : emptyLabel;
+}
+
 function replaceBlockText(block: ContentBlock, value: string, href?: string): ContentBlock {
   if (block.type === "table") {
     const rows = value.split("\n").map((row) => row.split("\t").map((cell) => cell.trim()));
@@ -484,6 +528,7 @@ function ContentBlocksEditor({
   blocks: ContentBlock[];
   onChange: (blocks: ContentBlock[]) => void;
 }) {
+  const [imageBlockIndex, setImageBlockIndex] = useState<number | null>(null);
   const update = (index: number, block: ContentBlock) =>
     onChange(blocks.map((entry, entryIndex) => (entryIndex === index ? block : entry)));
 
@@ -521,6 +566,10 @@ function ContentBlocksEditor({
           </div>
           {block.type === "image" ? (
             <div className="grid gap-2 sm:grid-cols-2">
+              <div className="flex items-center gap-2 sm:col-span-2">
+                <span className="min-w-0 flex-1 truncate text-xs text-zinc-600">{mediaSelectionLabel(typeof block.mediaAssetId === "string" ? block.mediaAssetId : null, "No image selected")}</span>
+                <button type="button" onClick={() => setImageBlockIndex(index)} className="rounded-lg border border-zinc-300 px-3 py-1.5 text-xs font-medium">Choose image</button>
+              </div>
               <input
                 className={inputClass}
                 value={String(block.alt ?? "")}
@@ -585,7 +634,12 @@ function ContentBlocksEditor({
         >
           + Table
         </button>
+        <button type="button" className="rounded-lg border border-zinc-300 px-2.5 py-1.5 text-xs font-medium hover:bg-zinc-50" onClick={() => onChange([...blocks, { type: "image", alt: "" }])}>+ Image</button>
       </div>
+      <CmsMediaPickerModal isOpen={imageBlockIndex !== null} onClose={() => setImageBlockIndex(null)} currentUrl={undefined} title="Select content image" onSelect={(asset) => {
+        if (imageBlockIndex !== null && blocks[imageBlockIndex]?.type === "image") update(imageBlockIndex, { ...blocks[imageBlockIndex], mediaAssetId: asset.id });
+        setImageBlockIndex(null);
+      }} />
     </div>
   );
 }
@@ -631,7 +685,7 @@ function ConfirmDialog({
   );
 }
 
-function buildDocumentFormState(source: Detail | null, locale: "en" | "ar"): DocumentFormState {
+function buildDocumentFormState(source: Detail | null, locale: SupportedLocale): DocumentFormState {
   if (!source) {
     return {
       slug: "",
@@ -727,22 +781,39 @@ function DocumentEditor({
   onClose: () => void;
   onSaved: () => Promise<void>;
 }) {
-  const [locale, setLocale] = useState<"en" | "ar">("en");
+  const [locale, setLocale] = useState<SupportedLocale>("en");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
-  const [mediaOpen, setMediaOpen] = useState(false);
+  const [mediaTarget, setMediaTarget] = useState<"hero" | number | null>(null);
   const [device, setDevice] = useState<"desktop" | "tablet" | "mobile">("desktop");
+  const [mobilePanel, setMobilePanel] = useState<"edit" | "preview">("edit");
   const [form, setForm] = useState<DocumentFormState>(() =>
     buildDocumentFormState(detail, "en")
   );
+  const [savedSnapshot, setSavedSnapshot] = useState(() =>
+    JSON.stringify(buildDocumentFormState(detail, "en"))
+  );
+  const hasUnsavedChanges = JSON.stringify(form) !== savedSnapshot;
 
-  const switchLocale = (nextLocale: "en" | "ar") => {
+  useEffect(() => {
+    const onBeforeUnload = (event: BeforeUnloadEvent) => {
+      if (!hasUnsavedChanges) return;
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", onBeforeUnload);
+    return () => window.removeEventListener("beforeunload", onBeforeUnload);
+  }, [hasUnsavedChanges]);
+
+  const switchLocale = (nextLocale: SupportedLocale) => {
     setLocale(nextLocale);
     setError(null);
     setSuccess(null);
     if (detail) {
-      setForm(buildDocumentFormState(detail, nextLocale));
+      const nextForm = buildDocumentFormState(detail, nextLocale);
+      setForm(nextForm);
+      setSavedSnapshot(JSON.stringify(nextForm));
     } else {
       setForm((current) => ({
         ...current,
@@ -775,9 +846,7 @@ function DocumentEditor({
     }
     if (!form.translation.title.trim()) {
       setError(
-        locale === "ar"
-          ? "Enter an Arabic title before saving the Arabic translation."
-          : "Enter a page title before saving."
+        `Enter a ${localeLabel(locale)} title before saving this translation.`
       );
       return;
     }
@@ -794,9 +863,10 @@ function DocumentEditor({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ entity: "document", data: form }),
       });
+      setSavedSnapshot(JSON.stringify(form));
       await onSaved();
       if (detail) {
-        setSuccess(`Saved ${locale === "ar" ? "Arabic" : "English"} draft to the database.`);
+      setSuccess(`Saved ${localeLabel(locale)} draft to the database.`);
       } else {
         onClose();
       }
@@ -809,6 +879,10 @@ function DocumentEditor({
 
   const frameUrl = detail ? `${previewHref(detail)}?locale=${locale}` : "";
   const isUnsupported = detail?.reviewClassification === "UNSUPPORTED";
+  const closeEditor = () => {
+    if (hasUnsavedChanges && !window.confirm("You have unsaved local changes. Close without saving?")) return;
+    onClose();
+  };
 
   return (
     <ModalOverlay className="fixed inset-0 z-[100] overflow-y-auto bg-black/40 p-3 sm:p-6">
@@ -820,12 +894,14 @@ function DocumentEditor({
             </h2>
             <p className="text-xs text-zinc-500">
               Changes stay in the database as a draft until separately approved and published.
+              {hasUnsavedChanges ? " Save Draft to update the protected preview." : ""}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
+            {canPreview && detail && <a href={frameUrl} target="_blank" rel="noreferrer" className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-sm font-medium text-amber-900">Preview</a>}
             <button
               type="button"
-              onClick={onClose}
+              onClick={closeEditor}
               className="rounded-xl border border-zinc-300 px-3 py-2 text-sm font-medium"
             >
               Close
@@ -836,36 +912,24 @@ function DocumentEditor({
               disabled={saving || !(detail ? canEdit : canCreate)}
               className="rounded-xl bg-zinc-950 px-3 py-2 text-sm font-medium text-white disabled:opacity-50"
             >
-              {saving ? "Saving…" : `Save ${locale === "ar" ? "Arabic " : ""}draft`}
+              {saving ? "Saving…" : `Save ${localeLabel(locale)} draft`}
             </button>
           </div>
         </div>
 
+        <div className="border-b border-zinc-200 px-5 pt-3 lg:hidden">
+          <div className="flex rounded-xl bg-zinc-100 p-1" role="tablist" aria-label="Editor and preview">
+            <button type="button" role="tab" aria-selected={mobilePanel === "edit"} onClick={() => setMobilePanel("edit")} className={`flex-1 rounded-lg px-3 py-2 text-sm font-medium ${mobilePanel === "edit" ? "bg-white text-zinc-950 shadow-sm" : "text-zinc-600"}`}>Edit</button>
+            <button type="button" role="tab" aria-selected={mobilePanel === "preview"} onClick={() => setMobilePanel("preview")} className={`flex-1 rounded-lg px-3 py-2 text-sm font-medium ${mobilePanel === "preview" ? "bg-white text-zinc-950 shadow-sm" : "text-zinc-600"}`}>Preview</button>
+          </div>
+        </div>
+
         <div className="grid gap-7 p-5 lg:grid-cols-[minmax(0,1fr)_minmax(360px,0.85fr)]">
-          <div className="space-y-6">
+          <div className={`${mobilePanel === "preview" ? "hidden lg:block" : "block"} space-y-6`}>
             <div className="rounded-2xl border border-zinc-200 p-4">
               <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
                 <h3 className="font-medium text-zinc-900">Basics & translation</h3>
-                <div className="flex rounded-lg bg-zinc-100 p-1">
-                  <button
-                    type="button"
-                    onClick={() => switchLocale("en")}
-                    className={`rounded-md px-3 py-1 text-xs font-medium ${
-                      locale === "en" ? "bg-white text-zinc-950 shadow-sm" : "text-zinc-500"
-                    }`}
-                  >
-                    English
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => switchLocale("ar")}
-                    className={`rounded-md px-3 py-1 text-xs font-medium ${
-                      locale === "ar" ? "bg-white text-zinc-950 shadow-sm" : "text-zinc-500"
-                    }`}
-                  >
-                    العربية (RTL)
-                  </button>
-                </div>
+                <LocaleSelector value={locale} onChange={switchLocale} />
               </div>
 
               {detail?.sourceProtected && (
@@ -880,65 +944,17 @@ function DocumentEditor({
                 </div>
               )}
 
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div>
-                  <label className={labelClass}>URL slug</label>
-                  <input
-                    className={inputClass}
-                    value={form.slug}
-                    placeholder="for-example-booking-help"
-                    onChange={(event) =>
-                      patch({ slug: event.target.value.toLowerCase().replace(/\s+/g, "-") })
-                    }
-                  />
-                </div>
-                <div>
-                  <label className={labelClass}>Audience</label>
-                  <select
-                    className={inputClass}
-                    value={form.audience}
-                    onChange={(event) => patch({ audience: event.target.value })}
-                  >
-                    <option value="PUBLIC">Public</option>
-                    <option value="GUEST">Guest</option>
-                    <option value="HOST">Host</option>
-                  </select>
-                </div>
-                <div>
-                  <label className={labelClass}>Content type</label>
-                  <select
-                    className={inputClass}
-                    value={form.kind}
-                    onChange={(event) => patch({ kind: event.target.value })}
-                  >
-                    <option value="ARTICLE">Article</option>
-                    <option value="LANDING">Landing page</option>
-                    <option value="POLICY">Policy</option>
-                  </select>
-                </div>
-                <div>
-                  <label className={labelClass}>Display order</label>
-                  <input
-                    className={inputClass}
-                    type="number"
-                    value={form.displayOrder}
-                    onChange={(event) => patch({ displayOrder: Number(event.target.value) })}
-                  />
-                </div>
-              </div>
+              {detail && locale !== "en" && (
+                <aside className="mb-4 rounded-xl border border-sky-200 bg-sky-50/60 p-3 text-sm text-sky-950" aria-label="English source reference">
+                  <p className="text-[10px] font-semibold uppercase tracking-wide text-sky-700">English source reference</p>
+                  <p className="mt-1 font-medium">{exactTranslation(detail.translations, "en")?.title ?? detail.slug}</p>
+                  {exactTranslation(detail.translations, "en")?.excerpt ? <p className="mt-1 text-xs leading-5 text-sky-800">{exactTranslation(detail.translations, "en")?.excerpt}</p> : null}
+                </aside>
+              )}
 
-              <label className="mt-3 flex items-center gap-2 text-sm font-medium">
-                <input
-                  type="checkbox"
-                  checked={form.featured}
-                  onChange={(event) => patch({ featured: event.target.checked })}
-                />
-                Feature this content
-              </label>
-
-              <div className="mt-4" dir={locale === "ar" ? "rtl" : "ltr"}>
+              <div className="mt-4" dir={localeDirection(locale)}>
                 <label className={labelClass}>
-                  Title ({locale === "ar" ? "Arabic" : "English"})
+                  Title ({localeLabel(locale)})
                 </label>
                 <input
                   className={inputClass}
@@ -960,14 +976,7 @@ function DocumentEditor({
                       onChange={(event) => setTranslation({ heroTitle: event.target.value })}
                     />
                   </div>
-                  <div>
-                    <label className={labelClass}>SEO meta title (optional)</label>
-                    <input
-                      className={inputClass}
-                      value={form.translation.metaTitle}
-                      onChange={(event) => setTranslation({ metaTitle: event.target.value })}
-                    />
-                  </div>
+                  <div />
                 </div>
                 <label className={`${labelClass} mt-3`}>Hero description (optional)</label>
                 <textarea
@@ -975,13 +984,20 @@ function DocumentEditor({
                   value={form.translation.heroDescription}
                   onChange={(event) => setTranslation({ heroDescription: event.target.value })}
                 />
-                <label className={`${labelClass} mt-3`}>SEO meta description (optional)</label>
-                <textarea
-                  className={`${inputClass} min-h-16`}
-                  value={form.translation.metaDescription}
-                  onChange={(event) => setTranslation({ metaDescription: event.target.value })}
-                />
               </div>
+
+              <details className="mt-4 rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2">
+                <summary className="cursor-pointer text-sm font-medium text-zinc-800">Advanced settings</summary>
+                <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                  <div><label className={labelClass}>URL slug</label><input className={inputClass} value={form.slug} placeholder="for-example-booking-help" onChange={(event) => patch({ slug: event.target.value.toLowerCase().replace(/\s+/g, "-") })} /></div>
+                  <div><label className={labelClass}>Audience</label><select className={inputClass} value={form.audience} onChange={(event) => patch({ audience: event.target.value })}><option value="PUBLIC">Public</option><option value="GUEST">Guest</option><option value="HOST">Host</option></select></div>
+                  <div><label className={labelClass}>Content type</label><select className={inputClass} value={form.kind} onChange={(event) => patch({ kind: event.target.value })}><option value="ARTICLE">Article</option><option value="LANDING">Landing page</option><option value="POLICY">Policy</option></select></div>
+                  <div><label className={labelClass}>Display order</label><input className={inputClass} type="number" value={form.displayOrder} onChange={(event) => patch({ displayOrder: Number(event.target.value) })} /></div>
+                  <label className="flex items-center gap-2 text-sm font-medium sm:col-span-2"><input type="checkbox" checked={form.featured} onChange={(event) => patch({ featured: event.target.checked })} />Feature this content</label>
+                  <div><label className={labelClass}>SEO meta title (optional)</label><input className={inputClass} value={form.translation.metaTitle} onChange={(event) => setTranslation({ metaTitle: event.target.value })} /></div>
+                  <div><label className={labelClass}>SEO meta description (optional)</label><textarea className={`${inputClass} min-h-16`} value={form.translation.metaDescription} onChange={(event) => setTranslation({ metaDescription: event.target.value })} /></div>
+                </div>
+              </details>
 
               <div className="mt-4">
                 <label className={labelClass}>Hero image</label>
@@ -989,15 +1005,16 @@ function DocumentEditor({
                   <input
                     readOnly
                     className={`${inputClass} bg-zinc-50`}
-                    value={form.heroMediaAssetId ?? "No media selected"}
+                    value={mediaSelectionLabel(form.heroMediaAssetId, "No image selected")}
                   />
                   <button
                     type="button"
-                    onClick={() => setMediaOpen(true)}
+                    onClick={() => setMediaTarget("hero")}
                     className="shrink-0 rounded-xl border border-zinc-300 px-3 text-sm font-medium"
                   >
                     Choose image
                   </button>
+                  {form.heroMediaAssetId && <button type="button" onClick={() => patch({ heroMediaAssetId: null })} className="shrink-0 text-xs text-rose-700 hover:underline">Remove</button>}
                 </div>
               </div>
             </div>
@@ -1056,7 +1073,7 @@ function DocumentEditor({
               <p className="mt-1 text-xs text-zinc-500">
                 Reorder sections or edit paragraphs, headings, lists, tables, and safe internal links without modifying source files.
               </p>
-              <div className="mt-4 space-y-5" dir={locale === "ar" ? "rtl" : "ltr"}>
+              <div className="mt-4 space-y-5" dir={localeDirection(locale)}>
                 {form.sections.map((section, sectionIndex) => (
                   <div
                     key={section.id ?? `${section.key}-${sectionIndex}`}
@@ -1141,6 +1158,15 @@ function DocumentEditor({
                         })
                       }
                     />
+                    <div className="mt-3 flex flex-wrap items-center gap-2">
+                      <span className="text-xs text-zinc-600">
+                        {mediaSelectionLabel(section.imageMediaAssetId, "No section image selected")}
+                      </span>
+                      <button type="button" onClick={() => setMediaTarget(sectionIndex)} className="rounded-lg border border-zinc-300 px-3 py-1.5 text-xs font-medium text-zinc-800">
+                        Choose section image
+                      </button>
+                      {section.imageMediaAssetId && <button type="button" onClick={() => patch({ sections: form.sections.map((entry, index) => index === sectionIndex ? { ...entry, imageMediaAssetId: null } : entry) })} className="text-xs text-rose-700 hover:underline">Remove image</button>}
+                    </div>
                     <div className="mt-3">
                       <ContentBlocksEditor
                         blocks={section.content}
@@ -1185,7 +1211,7 @@ function DocumentEditor({
             )}
           </div>
 
-          <aside className="space-y-4">
+          <aside className={`${mobilePanel === "edit" ? "hidden lg:block" : "block"} space-y-4`}>
             <div className="rounded-2xl border border-zinc-200 bg-zinc-50 p-4">
               <h3 className="font-medium text-zinc-900">Approval, publication & preview</h3>
               {detail ? (
@@ -1225,7 +1251,7 @@ function DocumentEditor({
                         <option value="mobile">Mobile (390px)</option>
                       </select>
                       <span className="text-xs text-zinc-500">
-                        Previewing {locale === "ar" ? "Arabic RTL" : "English LTR"}
+                        Previewing {localeLabel(locale)} {localeDirection(locale).toUpperCase()}
                       </span>
                       <a
                         className="rounded-lg bg-zinc-950 px-2.5 py-1.5 text-xs font-medium text-white"
@@ -1236,6 +1262,11 @@ function DocumentEditor({
                         Open preview
                       </a>
                     </div>
+                  )}
+                  {hasUnsavedChanges && (
+                    <p role="status" className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-2 text-xs leading-5 text-amber-900">
+                      This preview shows the last saved draft. Save Draft to review your current edits.
+                    </p>
                   )}
                   <div className="mt-3 overflow-hidden rounded-xl border border-zinc-300 bg-white">
                     <div
@@ -1258,7 +1289,7 @@ function DocumentEditor({
                 </>
               ) : (
                 <p className="mt-2 text-sm text-zinc-600">
-                  Save the draft first to enable workflow controls and protected desktop, tablet, mobile, and Arabic RTL previews.
+                  Save the draft first to enable workflow controls and protected desktop, tablet, mobile, and language previews.
                 </p>
               )}
             </div>
@@ -1287,17 +1318,21 @@ function DocumentEditor({
       </div>
 
       <CmsMediaPickerModal
-        isOpen={mediaOpen}
-        onClose={() => setMediaOpen(false)}
+        isOpen={mediaTarget !== null}
+        onClose={() => setMediaTarget(null)}
         currentUrl={undefined}
-        title="Select information hero image"
-        onSelect={(asset) => patch({ heroMediaAssetId: asset.id })}
+        title={mediaTarget === "hero" ? "Select information hero image" : "Select information section image"}
+        onSelect={(asset) => {
+          if (mediaTarget === "hero") patch({ heroMediaAssetId: asset.id });
+          else if (typeof mediaTarget === "number") patch({ sections: form.sections.map((entry, index) => index === mediaTarget ? { ...entry, imageMediaAssetId: asset.id } : entry) });
+          setMediaTarget(null);
+        }}
       />
     </ModalOverlay>
   );
 }
 
-function buildCategoryForm(existing: Category | null, locale: "en" | "ar"): CategoryFormData {
+function buildCategoryForm(existing: Category | null, locale: SupportedLocale): CategoryFormData {
   const tr = existing ? exactTranslation(existing.translations, locale) : undefined;
   return {
     slug: existing?.slug ?? "",
@@ -1314,7 +1349,7 @@ function buildCategoryForm(existing: Category | null, locale: "en" | "ar"): Cate
   };
 }
 
-function buildFaqForm(existing: Faq | null, locale: "en" | "ar"): FaqFormData {
+function buildFaqForm(existing: Faq | null, locale: SupportedLocale): FaqFormData {
   const tr = existing ? exactTranslation(existing.translations, locale) : undefined;
   return {
     categoryId: existing?.categoryId ?? null,
@@ -1329,7 +1364,7 @@ function buildFaqForm(existing: Faq | null, locale: "en" | "ar"): FaqFormData {
   };
 }
 
-function buildNavForm(existing: Navigation | null, locale: "en" | "ar"): NavigationFormData {
+function buildNavForm(existing: Navigation | null, locale: SupportedLocale): NavigationFormData {
   const tr = existing ? exactTranslation(existing.translations, locale) : undefined;
   return {
     placement: existing?.placement ?? "HELP_CENTER",
@@ -1373,7 +1408,7 @@ type EntityModalProps =
 
 function EntityModal(props: EntityModalProps) {
   const { entity, categories, documents, onClose, onSaved } = props;
-  const [locale, setLocale] = useState<"en" | "ar">("en");
+  const [locale, setLocale] = useState<SupportedLocale>("en");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -1387,7 +1422,7 @@ function EntityModal(props: EntityModalProps) {
     entity === "navigation" ? buildNavForm(props.item, "en") : buildNavForm(null, "en")
   );
 
-  const switchLocale = (nextLocale: "en" | "ar") => {
+  const switchLocale = (nextLocale: SupportedLocale) => {
     setLocale(nextLocale);
     setError(null);
     if (entity === "category") {
@@ -1497,26 +1532,7 @@ function EntityModal(props: EntityModalProps) {
             </p>
           </div>
           <div className="flex items-center gap-2">
-            <div className="flex rounded-lg bg-zinc-100 p-1">
-              <button
-                type="button"
-                onClick={() => switchLocale("en")}
-                className={`rounded-md px-2.5 py-1 text-xs font-medium ${
-                  locale === "en" ? "bg-white text-zinc-950 shadow-sm" : "text-zinc-500"
-                }`}
-              >
-                English
-              </button>
-              <button
-                type="button"
-                onClick={() => switchLocale("ar")}
-                className={`rounded-md px-2.5 py-1 text-xs font-medium ${
-                  locale === "ar" ? "bg-white text-zinc-950 shadow-sm" : "text-zinc-500"
-                }`}
-              >
-                العربية
-              </button>
-            </div>
+            <LocaleSelector value={locale} onChange={switchLocale} />
             <button type="button" onClick={onClose} className="rounded-lg px-2 py-1 text-sm">
               Close
             </button>
@@ -1589,9 +1605,9 @@ function EntityModal(props: EntityModalProps) {
                 />
                 Feature category on landing page
               </label>
-              <div dir={locale === "ar" ? "rtl" : "ltr"}>
+              <div dir={localeDirection(locale)}>
                 <label className={labelClass}>
-                  Title ({locale === "ar" ? "Arabic" : "English"})
+                  Title ({localeLabel(locale)})
                 </label>
                 <input
                   className={inputClass}
@@ -1668,9 +1684,9 @@ function EntityModal(props: EntityModalProps) {
                   </select>
                 </div>
               </div>
-              <div dir={locale === "ar" ? "rtl" : "ltr"}>
+              <div dir={localeDirection(locale)}>
                 <label className={labelClass}>
-                  Question ({locale === "ar" ? "Arabic" : "English"})
+                  Question ({localeLabel(locale)})
                 </label>
                 <input
                   className={inputClass}
@@ -1705,7 +1721,7 @@ function EntityModal(props: EntityModalProps) {
                   >
                     {PLACEMENT_OPTIONS.map((placement) => (
                       <option key={placement} value={placement}>
-                        {placement.replaceAll("_", " ")}
+                        {humanize(placement)}
                       </option>
                     ))}
                   </select>
@@ -1766,9 +1782,9 @@ function EntityModal(props: EntityModalProps) {
                 onChange={(event) => setNavData({ ...navData, href: event.target.value })}
                 placeholder="/help or https://…"
               />
-              <div dir={locale === "ar" ? "rtl" : "ltr"}>
+              <div dir={localeDirection(locale)}>
                 <label className={labelClass}>
-                  Label ({locale === "ar" ? "Arabic" : "English"})
+                  Label ({localeLabel(locale)})
                 </label>
                 <input
                   className={inputClass}
@@ -1800,7 +1816,7 @@ function EntityModal(props: EntityModalProps) {
             disabled={saving}
             className="rounded-xl bg-zinc-950 px-4 py-2 text-sm font-medium text-white disabled:opacity-60"
           >
-            {saving ? "Saving…" : `Save ${locale === "ar" ? "Arabic " : ""}draft`}
+            {saving ? "Saving…" : `Save ${localeLabel(locale)} draft`}
           </button>
         </div>
       </div>
@@ -1817,13 +1833,14 @@ export function InformationManagementClient() {
   const canArchive = hasPermission(user, PERMISSIONS.CMS_UNPUBLISH);
   const canPreview = hasPermission(user, PERMISSIONS.CMS_PREVIEW);
 
-  const [tab, setTab] = useState<Tab>("content");
+  const [tab, setTab] = useState<Tab>("overview");
   const [summary, setSummary] = useState<Summary | null>(null);
   const [documents, setDocuments] = useState<DocumentRow[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [faqs, setFaqs] = useState<Faq[]>([]);
   const [navigation, setNavigation] = useState<Navigation[]>([]);
   const [review, setReview] = useState<ReviewAuditData | null>(null);
+  const [translationDashboard, setTranslationDashboard] = useState<TranslationDashboard | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -1869,7 +1886,7 @@ export function InformationManagementClient() {
       if (translationFilter) params.set("translation", translationFilter);
       if (source) params.set("source", source);
 
-      const [nextSummary, nextDocuments, nextCategories, nextFaqs, nextNavigation, nextReview] =
+      const [nextSummary, nextDocuments, nextCategories, nextFaqs, nextNavigation, nextReview, nextTranslationDashboard] =
         await Promise.all([
           request<Summary>("/api/v1/admin/information?view=summary"),
           request<DocumentRow[]>(`/api/v1/admin/information?${params.toString()}`),
@@ -1877,6 +1894,7 @@ export function InformationManagementClient() {
           request<Faq[]>("/api/v1/admin/information?view=faqs"),
           request<Navigation[]>("/api/v1/admin/information?view=navigation"),
           request<ReviewAuditData>("/api/v1/admin/information?view=review"),
+          tab === "translations" ? request<TranslationDashboard>("/api/v1/admin/information/translations") : Promise.resolve(null),
         ]);
       setSummary(nextSummary);
       setDocuments(nextDocuments);
@@ -1884,12 +1902,13 @@ export function InformationManagementClient() {
       setFaqs(nextFaqs);
       setNavigation(nextNavigation);
       setReview(nextReview);
+      setTranslationDashboard(nextTranslationDashboard);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not load information management");
     } finally {
       setLoading(false);
     }
-  }, [approvalStatus, audience, kind, query, source, status, translationFilter]);
+  }, [approvalStatus, audience, kind, query, source, status, tab, translationFilter]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => void load(), 180);
@@ -2035,14 +2054,6 @@ export function InformationManagementClient() {
     await reorderEntities(entity, nextIds);
   };
 
-  const tabLabel: Array<{ id: Tab; label: string; count?: number }> = [
-    { id: "content", label: "Content", count: summary?.documents },
-    { id: "categories", label: "Categories", count: summary?.categories },
-    { id: "faqs", label: "FAQs", count: summary?.faqs },
-    { id: "navigation", label: "Navigation", count: summary?.navigation },
-    { id: "review", label: "Review & Audit", count: summary?.pendingApproval },
-  ];
-
   const filteredNavigation = useMemo(
     () =>
       placementFilter
@@ -2050,6 +2061,24 @@ export function InformationManagementClient() {
         : navigation,
     [navigation, placementFilter]
   );
+
+  const navigateWorkspace = (destination: { tab: Tab; kind?: string; audience?: string; placement?: string }) => {
+    setTab(destination.tab);
+    if (destination.tab === "content") {
+      setKind(destination.kind ?? "");
+      setAudience(destination.audience ?? "");
+      setQuery("");
+      setStatus("");
+      setApprovalStatus("");
+      setTranslationFilter("");
+      setSource("");
+    }
+    if (destination.tab === "navigation") setPlacementFilter(destination.placement ?? "");
+  };
+
+  const handleContentFilter = (filter: { kind?: string; audience?: string }) => {
+    navigateWorkspace({ tab: "content", ...filter });
+  };
 
   return (
     <div className="mx-auto max-w-[1500px] space-y-6">
@@ -2062,7 +2091,7 @@ export function InformationManagementClient() {
             Information Management
           </h1>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-zinc-600">
-            Manage Help Center, Hosting Resources, Become a Host, Support & Policies, FAQs, Arabic translations, and navigation assignments. All content remains protected until explicitly approved and published.
+            Manage Help Center, Hosting Resources, Become a Host, Support & Policies, FAQs, translations, and navigation assignments. All content remains protected until explicitly approved and published.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -2084,6 +2113,14 @@ export function InformationManagementClient() {
               >
                 Preview Hosting Resources
               </a>
+              <a
+                href="/admin/information-preview/navigation"
+                target="_blank"
+                rel="noreferrer"
+                className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-sm font-medium text-amber-900 hover:bg-amber-100"
+              >
+                Preview Footer & Menus
+              </a>
             </>
           )}
           {canCreate && (
@@ -2099,52 +2136,31 @@ export function InformationManagementClient() {
       </div>
 
       {summary && (
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <Metric
-            label="Authoritative sources"
-            value={`${summary.sourceDocuments} / ${summary.documents}`}
-            detail="Preserved source documents"
-          />
-          <Metric
-            label="Awaiting approval"
-            value={summary.pendingApproval}
-            detail="No automatic publication"
-          />
-          <Metric
-            label="Arabic coverage"
-            value={`${summary.documents - summary.missingArabic} / ${summary.documents}`}
-            detail={`${summary.missingArabic} documents missing Arabic`}
-          />
-          <Metric
-            label="Navigation assignments"
-            value={summary.navigation}
-            detail="Approved & published only when live"
-          />
+        <div className="rounded-2xl border border-zinc-200 bg-zinc-50 px-4 py-3 text-sm text-zinc-700">
+          <span className="font-medium text-zinc-950">Source and release guardrails:</span>{" "}
+          {summary.sourceDocuments} authoritative source documents are preserved. Drafts and review items stay private until an authorized reviewer approves and publishes them.
         </div>
       )}
 
-      <div className="rounded-2xl border border-zinc-200 bg-white">
-        <div className="flex overflow-x-auto border-b border-zinc-200 px-3">
-          {tabLabel.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => setTab(item.id)}
-              className={`shrink-0 border-b-2 px-3 py-3 text-sm font-medium ${
-                tab === item.id
-                  ? "border-zinc-950 text-zinc-950"
-                  : "border-transparent text-zinc-500 hover:text-zinc-900"
-              }`}
-            >
-              {item.label}
-              {item.count !== undefined && (
-                <span className="ml-1.5 text-xs text-zinc-400">{item.count}</span>
-              )}
-            </button>
-          ))}
-        </div>
+      <WorkspaceNav
+        activeTab={tab}
+        onTab={setTab}
+        onContentFilter={handleContentFilter}
+        onNavigationFilter={(placement) => navigateWorkspace({ tab: "navigation", placement })}
+      />
 
+      <div className="rounded-2xl border border-zinc-200 bg-white">
         {error && <div className="m-4 rounded-xl bg-rose-50 p-3 text-sm text-rose-700">{error}</div>}
+
+        {tab === "overview" && summary && (
+          <OverviewPanel
+            summary={summary}
+            review={review}
+            canPreview={canPreview}
+            onNavigate={navigateWorkspace}
+          />
+        )}
+        {tab === "overview" && !summary && loading && <p className="p-8 text-center text-sm text-zinc-500">Loading your information workspace…</p>}
 
         {tab === "content" && (
           <ContentTable
@@ -2232,8 +2248,20 @@ export function InformationManagementClient() {
         {tab === "review" && (
           <ReviewPanel
             review={review}
+            translationDashboard={translationDashboard}
             loading={loading}
             onEdit={(id) => void openDocument(id)}
+            mode="review"
+          />
+        )}
+
+        {tab === "translations" && (
+          <ReviewPanel
+            review={review}
+            translationDashboard={translationDashboard}
+            loading={loading}
+            onEdit={(id) => void openDocument(id)}
+            mode="translations"
           />
         )}
       </div>
@@ -2311,6 +2339,157 @@ function Metric({ label, value, detail }: { label: string; value: string | numbe
       <p className="mt-1 text-2xl font-medium text-zinc-950">{value}</p>
       <p className="mt-1 text-xs text-zinc-500">{detail}</p>
     </div>
+  );
+}
+
+function WorkspaceNav({
+  activeTab,
+  onTab,
+  onContentFilter,
+  onNavigationFilter,
+}: {
+  activeTab: Tab;
+  onTab: (tab: Tab) => void;
+  onContentFilter: (filter: { kind?: string; audience?: string }) => void;
+  onNavigationFilter: (placement: string) => void;
+}) {
+  const pathname = usePathname();
+  const items: Array<{ label: string; tab: Tab; hint?: string }> = [
+    { label: "Overview", tab: "overview" },
+    { label: "Content", tab: "content" },
+    { label: "Categories", tab: "categories" },
+    { label: "FAQs", tab: "faqs" },
+    { label: "Navigation", tab: "navigation" },
+    { label: "Translations", tab: "translations" },
+    { label: "Review", tab: "review" },
+  ];
+
+  return (
+    <nav aria-label="Information workspace" className="rounded-2xl border border-zinc-200 bg-white p-2 shadow-sm">
+      <div className="flex flex-wrap gap-1">
+        {items.map((item) => (
+          <button
+            key={item.label}
+            type="button"
+            onClick={() => onTab(item.tab)}
+            className={`rounded-xl px-3 py-2 text-sm font-medium transition ${
+              activeTab === item.tab
+                ? "bg-zinc-950 text-white shadow-sm"
+                : "text-zinc-600 hover:bg-zinc-100 hover:text-zinc-950"
+            }`}
+          >
+            {item.label}
+          </button>
+        ))}
+        <Link
+          href="/admin/cms/media"
+          aria-current={pathname?.startsWith("/admin/cms/media") ? "page" : undefined}
+          className={`rounded-xl px-3 py-2 text-sm font-medium ${pathname?.startsWith("/admin/cms/media") ? "bg-zinc-950 text-white" : "text-zinc-600 hover:bg-zinc-100 hover:text-zinc-950"}`}
+        >
+          Media
+        </Link>
+      </div>
+      {activeTab === "content" && <div className="mt-2 flex flex-wrap gap-2 border-t border-zinc-100 pt-2 text-xs">
+        <span className="px-2 py-1 font-medium text-zinc-500">Content view</span>
+        {[
+          ["Pages", { kind: "LANDING" }],
+          ["Articles", { kind: "ARTICLE" }],
+          ["Policies", { kind: "POLICY" }],
+          ["Hosting resources", { audience: "HOST" }],
+        ].map(([label, filter]) => (
+          <button
+            key={label as string}
+            type="button"
+            onClick={() => onContentFilter(filter as { kind?: string; audience?: string })}
+            className="rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 py-1.5 font-medium text-zinc-700 hover:border-zinc-400 hover:bg-white"
+          >
+            {label as string}
+          </button>
+        ))}
+      </div>}
+      {activeTab === "navigation" && <div className="mt-2 flex flex-wrap items-center gap-2 border-t border-zinc-100 pt-2 text-xs">
+        <span className="px-2 py-1 font-medium text-zinc-500">Menu placement</span>
+        {[
+          ["Footer", "FOOTER"],
+          ["Guest menu", "GUEST_NAVIGATION"],
+          ["Host menu", "HOST_NAVIGATION"],
+        ].map(([label, placement]) => (
+          <button
+            key={label}
+            type="button"
+            onClick={() => onNavigationFilter(placement)}
+            className="rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 py-1.5 font-medium text-zinc-700 hover:border-zinc-400 hover:bg-white"
+          >
+            {label}
+          </button>
+        ))}
+        <Link href="/admin/cms/footer" className="rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5 font-medium text-amber-900 hover:bg-amber-100">Open footer settings</Link>
+      </div>}
+    </nav>
+  );
+}
+
+function OverviewPanel({
+  summary,
+  review,
+  canPreview,
+  onNavigate,
+}: {
+  summary: Summary;
+  review: ReviewAuditData | null;
+  canPreview: boolean;
+  onNavigate: (destination: { tab: Tab; kind?: string; audience?: string; placement?: string }) => void;
+}) {
+  const documentStatuses = summary.statuses.documents;
+  const approvalStatuses = summary.statuses.approvals ?? {};
+  const kindCounts = summary.kindCounts ?? {};
+  const inReview = summary.inReview ?? 0;
+  const published = documentStatuses.PUBLISHED ?? 0;
+  const approved = approvalStatuses.APPROVED ?? 0;
+  const blocked = summary.unsupportedDocuments ?? review?.unsupportedSources.length ?? 0;
+
+  return (
+    <section aria-labelledby="information-overview-heading" className="space-y-5 p-4 sm:p-6">
+      <div>
+        <h2 id="information-overview-heading" className="text-lg font-semibold text-zinc-950">Your information workspace</h2>
+        <p className="mt-1 max-w-3xl text-sm leading-6 text-zinc-600">
+          Start with a simple view below. Every number comes from the information database; drafts stay private until an authorized reviewer approves and publishes them.
+        </p>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <Metric label="All content" value={summary.documents} detail={`${kindCounts.LANDING ?? 0} pages · ${kindCounts.ARTICLE ?? 0} articles · ${kindCounts.POLICY ?? 0} policies`} />
+        <Metric label="Drafts" value={documentStatuses.DRAFT ?? 0} detail="Saved but not sent for review" />
+        <Metric label="Awaiting review" value={inReview} detail="Submitted for review; drafts excluded" />
+        <Metric label="Published" value={published} detail="Eligible for public display" />
+        <Metric label="Approved" value={approved} detail="Still unpublished until released" />
+        <Metric label="Categories" value={summary.categories} detail="Topics and subtopics" />
+        <Metric label="FAQs" value={summary.faqs} detail="Frequently asked questions" />
+        <Metric label="Navigation assignments" value={summary.navigation} detail="Footer, guest, host and support placements" />
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-3">
+        <section className="rounded-2xl border border-zinc-200 bg-zinc-50 p-4">
+          <h3 className="font-semibold text-zinc-950">Common tasks</h3>
+          <p className="mt-1 text-xs leading-5 text-zinc-600">Choose a safe starting point instead of searching internal records.</p>
+          <div className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-1">
+            <button type="button" onClick={() => onNavigate({ tab: "content" })} className="rounded-xl bg-zinc-950 px-3 py-2 text-left text-sm font-medium text-white hover:bg-zinc-800">Find a page or article</button>
+            <button type="button" onClick={() => onNavigate({ tab: "review" })} className="rounded-xl border border-zinc-300 bg-white px-3 py-2 text-left text-sm font-medium text-zinc-800 hover:bg-zinc-100">Review content before approval</button>
+            <button type="button" onClick={() => onNavigate({ tab: "navigation", placement: "FOOTER" })} className="rounded-xl border border-zinc-300 bg-white px-3 py-2 text-left text-sm font-medium text-zinc-800 hover:bg-zinc-100">Manage footer and menus</button>
+            {canPreview && <a href="/admin/information-preview/navigation" target="_blank" rel="noreferrer" className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-left text-sm font-medium text-amber-900 hover:bg-amber-100">Preview navigation safely</a>}
+          </div>
+        </section>
+        <section className="rounded-2xl border border-zinc-200 p-4">
+          <h3 className="font-semibold text-zinc-950">Safety checks</h3>
+          <p className="mt-1 text-xs leading-5 text-zinc-600">Use these signals before sending content to review.</p>
+          <ul className="mt-4 space-y-2 text-sm text-zinc-700">
+            <li className="flex justify-between gap-3"><span>Unsupported content</span><strong className={blocked ? "text-rose-700" : "text-emerald-700"}>{blocked}</strong></li>
+            <li className="flex justify-between gap-3"><span>Broken or unsafe links</span><strong className={review && review.brokenLinks.length + review.invalidNavigation.length ? "text-rose-700" : "text-emerald-700"}>{review ? review.brokenLinks.length + review.invalidNavigation.length : "—"}</strong></li>
+            <li className="flex justify-between gap-3"><span>Provenance issues</span><strong className={review?.provenanceIssues.length ? "text-rose-700" : "text-emerald-700"}>{review ? review.provenanceIssues.length : "—"}</strong></li>
+            <li className="flex justify-between gap-3"><span>Incomplete records</span><strong className={review?.incompleteContent.length ? "text-amber-700" : "text-emerald-700"}>{review ? review.incompleteContent.length : "—"}</strong></li>
+          </ul>
+        </section>
+      </div>
+    </section>
   );
 }
 
@@ -2471,94 +2650,72 @@ function ContentTable({
   onDuplicate: (id: string) => void;
   onTransition: TransitionHandler;
 }) {
+  const [advancedOpen, setAdvancedOpen] = useState(false);
+
   return (
     <div>
-      <div className="grid gap-3 border-b border-zinc-100 p-4 sm:grid-cols-2 lg:grid-cols-4">
-        <input
-          className={`${inputClass} sm:col-span-2`}
-          value={query}
-          onChange={(event) => onQuery(event.target.value)}
-          placeholder="Search title, URL slug, source number or filename"
-        />
-        <select
-          className={inputClass}
-          aria-label="Filter by status"
-          value={status}
-          onChange={(event) => onStatus(event.target.value)}
-        >
-          <option value="">All publication states</option>
-          {["DRAFT", "IN_REVIEW", "PUBLISHED", "ARCHIVED"].map((value) => (
-            <option key={value} value={value}>
-              {value.replaceAll("_", " ")}
-            </option>
+      <div className="space-y-3 border-b border-zinc-100 p-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2" aria-label="Quick content filters">
+          <span className="text-xs font-semibold uppercase tracking-wide text-zinc-500">Show</span>
+          {[
+            ["Everything", ""],
+            ["Pages", "LANDING"],
+            ["Articles", "ARTICLE"],
+            ["Policies", "POLICY"],
+          ].map(([label, value]) => (
+            <button
+              key={label}
+              type="button"
+              onClick={() => onKind(value)}
+              className={`rounded-full border px-3 py-1.5 text-xs font-medium ${kind === value ? "border-zinc-950 bg-zinc-950 text-white" : "border-zinc-200 bg-white text-zinc-700 hover:border-zinc-400"}`}
+            >
+              {label}
+            </button>
           ))}
-        </select>
-        <select
-          className={inputClass}
-          aria-label="Filter by approval status"
-          value={approvalStatus}
-          onChange={(event) => onApprovalStatus(event.target.value)}
-        >
-          <option value="">All approval states</option>
-          {["PENDING", "APPROVED", "REJECTED"].map((value) => (
-            <option key={value} value={value}>
-              {value}
-            </option>
-          ))}
-        </select>
-        <select
-          className={inputClass}
-          aria-label="Filter by content type"
-          value={kind}
-          onChange={(event) => onKind(event.target.value)}
-        >
-          <option value="">All types</option>
-          <option value="ARTICLE">Article</option>
-          <option value="LANDING">Landing page</option>
-          <option value="POLICY">Policy</option>
-        </select>
-        <select
-          className={inputClass}
-          aria-label="Filter by audience"
-          value={audience}
-          onChange={(event) => onAudience(event.target.value)}
-        >
-          <option value="">All audiences</option>
-          <option value="PUBLIC">Public</option>
-          <option value="GUEST">Guest</option>
-          <option value="HOST">Host</option>
-        </select>
-        <select
-          className={inputClass}
-          aria-label="Filter by source provenance"
-          value={source}
-          onChange={(event) => onSource(event.target.value)}
-        >
-          <option value="">All sources</option>
-          <option value="source">Authoritative source (74)</option>
-          <option value="original">Original Homyz page</option>
-        </select>
-        <div className="flex gap-2">
+          <button type="button" onClick={() => onSource("source")} className={`rounded-full border px-3 py-1.5 text-xs font-medium ${source === "source" ? "border-amber-700 bg-amber-50 text-amber-900" : "border-zinc-200 bg-white text-zinc-700 hover:border-zinc-400"}`}>Authoritative sources</button>
+          </div>
+          {canCreate && <button type="button" onClick={onCreate} className="shrink-0 rounded-xl bg-zinc-950 px-3 py-2 text-sm font-medium text-white">+ New content</button>}
+        </div>
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <input
+            className={`${inputClass} min-w-0 flex-1`}
+            value={query}
+            onChange={(event) => onQuery(event.target.value)}
+            placeholder="Search title, URL slug, source number or filename"
+          />
+          <button type="button" onClick={() => setAdvancedOpen((value) => !value)} aria-expanded={advancedOpen} className="rounded-xl border border-zinc-300 px-3 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-50">{advancedOpen ? "Hide advanced filters" : "Advanced filters"}</button>
+        </div>
+        {advancedOpen && <div className="grid gap-3 rounded-xl border border-zinc-200 bg-zinc-50/60 p-3 sm:grid-cols-2 lg:grid-cols-4">
           <select
             className={inputClass}
-            aria-label="Filter by Arabic translation"
-            value={translationFilter}
-            onChange={(event) => onTranslationFilter(event.target.value)}
+            aria-label="Filter by status"
+            value={status}
+            onChange={(event) => onStatus(event.target.value)}
           >
-            <option value="">All translations</option>
-            <option value="missing_ar">Missing Arabic</option>
-            <option value="has_ar">Has Arabic</option>
+            <option value="">All publication states</option>
+            {["DRAFT", "IN_REVIEW", "PUBLISHED", "ARCHIVED"].map((value) => (
+              <option key={value} value={value}>{humanize(value)}</option>
+            ))}
           </select>
-          {canCreate && (
-            <button
-              type="button"
-              onClick={onCreate}
-              className="shrink-0 rounded-xl bg-zinc-950 px-3 py-2 text-sm font-medium text-white"
-            >
-              + New
-            </button>
-          )}
-        </div>
+          <select className={inputClass} aria-label="Filter by approval status" value={approvalStatus} onChange={(event) => onApprovalStatus(event.target.value)}>
+            <option value="">All approval states</option>
+            {["PENDING", "APPROVED", "REJECTED"].map((value) => <option key={value} value={value}>{value}</option>)}
+          </select>
+          <select className={inputClass} aria-label="Filter by content type" value={kind} onChange={(event) => onKind(event.target.value)}>
+            <option value="">All types</option><option value="ARTICLE">Article</option><option value="LANDING">Landing page</option><option value="POLICY">Policy</option>
+          </select>
+          <select className={inputClass} aria-label="Filter by audience" value={audience} onChange={(event) => onAudience(event.target.value)}>
+            <option value="">All audiences</option><option value="PUBLIC">Public</option><option value="GUEST">Guest</option><option value="HOST">Host</option>
+          </select>
+          <select className={inputClass} aria-label="Filter by source provenance" value={source} onChange={(event) => onSource(event.target.value)}>
+            <option value="">All sources</option><option value="source">Authoritative source (74)</option><option value="original">Original Homyz page</option>
+          </select>
+          <select className={inputClass} aria-label="Filter by translation language" value={translationFilter} onChange={(event) => onTranslationFilter(event.target.value)}>
+            <option value="">All translations</option>
+            {SUPPORTED_LOCALES.map((entry) => <React.Fragment key={entry.code}><option value={`missing:${entry.code}`}>Missing {entry.label}</option><option value={`has:${entry.code}`}>Has {entry.label}</option></React.Fragment>)}
+          </select>
+        </div>}
       </div>
 
       <div className="overflow-x-auto">
@@ -2604,7 +2761,7 @@ function ContentTable({
                     </td>
                     <td className="px-4 py-3">
                       <p className="text-xs font-medium text-zinc-700">
-                        {document.kind} · {document.audience}
+                        {humanize(document.kind)} · {humanize(document.audience)}
                       </p>
                       <div className="mt-2 flex flex-wrap gap-1">
                         <Label value={document.status} />
@@ -2614,9 +2771,6 @@ function ContentTable({
                             <Label value={document.reviewClassification} />
                           )}
                       </div>
-                      {!document.hasArabic && (
-                        <p className="mt-2 text-xs text-amber-700">Arabic draft needed</p>
-                      )}
                     </td>
                     <td className="px-4 py-3">
                       <p className="text-xs text-zinc-700">
@@ -2646,6 +2800,15 @@ function ContentTable({
                             className="text-xs font-medium text-zinc-800 hover:underline"
                           >
                             Edit
+                          </button>
+                        )}
+                        {canEdit && (
+                          <button
+                            type="button"
+                            onClick={() => onEdit(document.id)}
+                            className="text-xs font-medium text-zinc-800 hover:underline"
+                          >
+                            Translations
                           </button>
                         )}
                         {canPreview && (
@@ -2975,7 +3138,7 @@ function NavigationTable({
             <option value="">All locations</option>
             {PLACEMENT_OPTIONS.map((placement) => (
               <option key={placement} value={placement}>
-                {placement.replaceAll("_", " ")}
+                {humanize(placement)}
               </option>
             ))}
           </select>
@@ -3010,7 +3173,7 @@ function NavigationTable({
                   {item.label}
                 </p>
                 <p className="mt-1 text-xs text-zinc-500">
-                  {item.placement.replaceAll("_", " ")} · {item.audience} ·{" "}
+                  {humanize(item.placement)} · {humanize(item.audience)} ·{" "}
                   {item.targetTitle ?? item.href ?? "No target"}
                 </p>
               </div>
@@ -3065,26 +3228,44 @@ function NavigationTable({
 
 function ReviewPanel({
   review,
+  translationDashboard,
   loading,
   onEdit,
+  mode,
 }: {
   review: ReviewAuditData | null;
+  translationDashboard: TranslationDashboard | null;
   loading: boolean;
   onEdit: (id: string) => void;
+  mode: "review" | "translations";
 }) {
+  const [transferMessage, setTransferMessage] = useState<string | null>(null);
+  const importFile = async (file: File) => {
+    try {
+      const payload = JSON.parse(await file.text());
+      const result = await request<{ imported: number }>("/api/v1/admin/information/translations", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "import", payload }),
+      });
+      setTransferMessage(`Imported ${result.imported} draft translation records. Review and approve them before publication.`);
+    } catch (cause) {
+      setTransferMessage(cause instanceof Error ? cause.message : "Translation import failed");
+    }
+  };
   if (loading || !review) {
     return <p className="p-8 text-center text-zinc-500">Loading review & audit queue…</p>;
   }
 
   return (
     <div className="space-y-6 p-4">
-      <div role="status" className="rounded-2xl border border-amber-300 bg-amber-50 p-4 text-amber-950">
+      {mode === "review" && <div role="status" className="rounded-2xl border border-amber-300 bg-amber-50 p-4 text-amber-950">
         <p className="text-sm font-semibold">Publication readiness: review required</p>
         <p className="mt-1 text-sm leading-6">
-          {review.pending.length} documents await approval; {review.unsupportedSources.length} sources describe unsupported features. Arabic is missing for {review.translationGaps.documents} documents, {review.translationGaps.sections} sections, {review.translationGaps.faqs} FAQs, and {review.translationGaps.navigation} navigation labels. Review the issues below before approving any public content.
+          {review.pending.length} documents await approval; {review.unsupportedSources.length} sources describe unsupported features. Review the issues below before approving any public content.
         </p>
-      </div>
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+      </div>}
+      {mode === "review" && <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
         <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-3">
           <p className="text-xs text-zinc-500">Pending approval</p>
           <p className="mt-1 text-xl font-medium text-zinc-950">{review.pending.length}</p>
@@ -3094,10 +3275,6 @@ function ReviewPanel({
           <p className="mt-1 text-xl font-medium text-rose-950">
             {review.unsupportedSources.length}
           </p>
-        </div>
-        <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-3">
-          <p className="text-xs text-amber-800">Missing Arabic</p>
-          <p className="mt-1 text-xl font-medium text-amber-950">{review.missingArabic.length}</p>
         </div>
         <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-3">
           <p className="text-xs text-amber-800">Incomplete metadata</p>
@@ -3111,9 +3288,28 @@ function ReviewPanel({
             {review.brokenLinks.length + review.invalidNavigation.length}
           </p>
         </div>
-      </div>
+      </div>}
+      {mode === "translations" && <div role="status" className="rounded-2xl border border-sky-200 bg-sky-50 p-4 text-sky-950"><p className="text-sm font-semibold">Translation workspace</p><p className="mt-1 text-sm leading-6">Review stored language coverage and open a document to author a missing translation. No machine translation is generated or published.</p></div>}
 
       <div className="grid gap-6 lg:grid-cols-2">
+        {mode === "translations" && translationDashboard && <section className="rounded-2xl border border-zinc-200 p-4 lg:col-span-2">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2 className="font-medium text-zinc-950">Translation dashboard</h2>
+              <p className="mt-1 text-xs text-zinc-500">Coverage is calculated from stored database translations. Missing content is never filled with invented or machine-published text.</p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <button type="button" className="rounded-lg border border-zinc-300 px-3 py-1.5 text-xs font-medium hover:bg-zinc-50" onClick={() => window.open("/api/v1/admin/information/translations?action=export", "_blank", "noopener,noreferrer")}>Export translations</button>
+              <label className="cursor-pointer rounded-lg bg-zinc-950 px-3 py-1.5 text-xs font-medium text-white">
+                Import validated JSON
+                <input className="sr-only" type="file" accept="application/json,.json" onChange={(event) => { const file = event.target.files?.[0]; if (file) void importFile(file); event.currentTarget.value = ""; }} />
+              </label>
+            </div>
+          </div>
+          {transferMessage && <p role="status" className="mt-3 rounded-lg bg-zinc-50 p-2 text-xs text-zinc-700">{transferMessage}</p>}
+          <div className="mt-4 overflow-x-auto"><table className="w-full min-w-[760px] text-left text-sm"><thead className="border-b border-zinc-200 text-xs uppercase tracking-wide text-zinc-500"><tr><th className="px-2 py-2">Language</th><th className="px-2 py-2">Completion</th><th className="px-2 py-2">Documents</th><th className="px-2 py-2">Sections</th><th className="px-2 py-2">FAQs</th><th className="px-2 py-2">Categories</th><th className="px-2 py-2">Nav</th><th className="px-2 py-2">Workflow</th></tr></thead><tbody>{translationDashboard.coverage.map((item) => <tr key={item.locale} className="border-b border-zinc-100"><td className="px-2 py-2 font-medium">{localeLabel(item.locale)}</td><td className="px-2 py-2">{item.completion}%</td><td className="px-2 py-2">{item.documents.translated}/{item.documents.total}</td><td className="px-2 py-2">{item.sections.translated}/{item.sections.total}</td><td className="px-2 py-2">{item.faqs.translated}/{item.faqs.total}</td><td className="px-2 py-2">{item.categories.translated}/{item.categories.total}</td><td className="px-2 py-2">{item.navigation.translated}/{item.navigation.total}</td><td className="px-2 py-2 text-xs text-zinc-600">{item.draft} draft · {item.inReview} review · {item.approved + item.published} approved</td></tr>)}</tbody></table></div>
+        </section>}
+        {mode === "review" && <>
         <section className="rounded-2xl border border-zinc-200 p-4">
           <h2 className="font-medium text-zinc-950">Approval queue</h2>
           <p className="mt-1 text-xs text-zinc-500">
@@ -3167,32 +3363,7 @@ function ReviewPanel({
             )}
           </div>
         </section>
-
-        <section className="rounded-2xl border border-zinc-200 p-4">
-          <h2 className="font-medium text-zinc-950">
-            Arabic translation gaps ({review.missingArabic.length})
-          </h2>
-          <p className="mt-1 text-xs text-zinc-500">
-            Missing Arabic drafts are surfaced for manual legal/editorial translation; no machine translation is auto-published.
-          </p>
-          <div className="mt-3 max-h-60 divide-y overflow-y-auto">
-            {review.missingArabic.slice(0, 40).map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => onEdit(item.id)}
-                className="flex w-full items-center justify-between gap-2 px-1 py-2 text-left text-sm hover:bg-zinc-50"
-              >
-                <span className="truncate">{item.title}</span>
-                {item.sourceDocumentNumber && (
-                  <span className="shrink-0 text-xs text-zinc-500">
-                    #{item.sourceDocumentNumber}
-                  </span>
-                )}
-              </button>
-            ))}
-          </div>
-        </section>
+        </>}
 
         <section className="rounded-2xl border border-zinc-200 p-4">
           <h2 className="font-medium text-zinc-950">

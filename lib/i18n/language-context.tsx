@@ -9,8 +9,9 @@ import frMessages from "@/messages/fr.json";
 import deMessages from "@/messages/de.json";
 import hiMessages from "@/messages/hi.json";
 import arMessages from "@/messages/ar.json";
+import { DEFAULT_LOCALE, localeDirection, SUPPORTED_LOCALES, type SupportedLocale } from "@/lib/i18n/config";
 
-export type SupportedLanguage = "en" | "es" | "fr" | "de" | "hi" | "ar";
+export type SupportedLanguage = SupportedLocale;
 export type TranslationKey = (keyof typeof enMessages) | (string & {});
 
 export const MESSAGES: Record<SupportedLanguage, Record<string, string>> = {
@@ -33,35 +34,16 @@ interface LanguageContextType {
 const LanguageContext = createContext<LanguageContextType | undefined>(undefined);
 
 export function LanguageProvider({ children }: { children: ReactNode }) {
-  const [language, setLanguageState] = useState<SupportedLanguage>("en");
+  const [language, setLanguageState] = useState<SupportedLanguage>(DEFAULT_LOCALE);
   const [selectedLangLabel, setSelectedLangLabel] = useState<string>("English (US)");
 
   const applyLanguage = useCallback((langInput: SupportedLanguage | string) => {
-    let code: SupportedLanguage = "en";
-    let label = "English (US)";
-
-    if (langInput === "English (UK)") {
-      code = "en";
-      label = "English (UK)";
-    } else if (langInput === "Español" || langInput === "es") {
-      code = "es";
-      label = "Español";
-    } else if (langInput === "Français" || langInput === "fr") {
-      code = "fr";
-      label = "Français";
-    } else if (langInput === "Deutsch" || langInput === "de") {
-      code = "de";
-      label = "Deutsch";
-    } else if (langInput === "Hindi" || langInput === "hi") {
-      code = "hi";
-      label = "Hindi";
-    } else if (langInput === "العربية" || langInput === "ar" || langInput.toLowerCase().includes("arabic")) {
-      code = "ar";
-      label = "العربية";
-    } else {
-      code = "en";
-      label = "English (US)";
-    }
+    const normalized = langInput.trim().toLowerCase();
+    const match = SUPPORTED_LOCALES.find((entry) =>
+      entry.code === normalized || entry.label.toLowerCase() === normalized || entry.nativeLabel.toLowerCase() === normalized,
+    );
+    const code: SupportedLanguage = match?.code ?? DEFAULT_LOCALE;
+    const label = langInput === "English (UK)" ? "English (UK)" : match?.label ?? "English (US)";
 
     setLanguageState(code);
     setSelectedLangLabel(label);
@@ -104,7 +86,7 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
     return text;
   };
 
-  const dir = "ltr";
+  const dir = localeDirection(language);
 
   return (
     <NextIntlClientProvider locale={language} messages={messages}>
@@ -119,7 +101,7 @@ export function useLanguage() {
   const context = useContext(LanguageContext);
   if (!context) {
     return {
-      language: "en" as SupportedLanguage,
+      language: DEFAULT_LOCALE,
       selectedLangLabel: "English (US)",
       setLanguage: () => {},
       t: (

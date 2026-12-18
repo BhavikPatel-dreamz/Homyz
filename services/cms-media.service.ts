@@ -6,6 +6,7 @@ import {
   savePublicMedia,
   deletePublicMedia,
   parseManagedMediaUrl,
+  resolvePublicMediaUrl,
   type PublicMediaKind,
 } from "@/lib/storage/media";
 import { sanitizePublicSvg, validatePublicImageUpload } from "@/lib/media/public-image-validation";
@@ -247,7 +248,11 @@ class CmsMediaService {
     ]);
 
     return {
-      items,
+      items: items.map((item) => ({
+        ...item,
+        url: resolvePublicMediaUrl(item.url) ?? item.url,
+        variants: item.variants.map((variant) => ({ ...variant, url: resolvePublicMediaUrl(variant.url) ?? variant.url })),
+      })),
       total,
       page,
       limit,
@@ -409,7 +414,7 @@ class CmsMediaService {
     return {
       assetId: asset.id,
       originalFilename: asset.originalFilename,
-      url: asset.url,
+      url: resolvePublicMediaUrl(asset.url) ?? asset.url,
       totalReferences,
       livePublishedCount,
       currentDraftCount,
@@ -445,6 +450,8 @@ class CmsMediaService {
 
     return {
       ...asset,
+      url: resolvePublicMediaUrl(asset.url) ?? asset.url,
+      variants: asset.variants.map((variant) => ({ ...variant, url: resolvePublicMediaUrl(variant.url) ?? variant.url })),
       usage,
     };
   }

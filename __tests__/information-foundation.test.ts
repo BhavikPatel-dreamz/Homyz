@@ -13,6 +13,7 @@ describe("information-content foundation", () => {
     assert.equal(isSafeInformationHref("/help"), true);
     assert.equal(isSafeInformationHref("https://example.com"), true);
     assert.equal(isSafeInformationHref("javascript:alert(1)"), false);
+    assert.equal(isSafeInformationHref("//example.com/redirect"), false);
   });
 
   it("allows an empty manifest template and keeps document imports explicit", () => {
