@@ -14,7 +14,6 @@ import { usePathname, useRouter } from "next/navigation";
 import { signOut } from "next-auth/react";
 import { lockBodyScroll } from "@/lib/ui/body-scroll-lock";
 import { useLanguage } from "@/lib/i18n/language-context";
-import { useInformationNavigation } from "@/components/information/information-navigation";
 import { HostDrawerNotifications } from "./host-drawer-notifications";
 
 export type HostDrawerView = "MENU" | "NOTIFICATIONS";
@@ -396,7 +395,6 @@ export function DrawerNavigation({
   isAdmin = false,
 }: DrawerNavigationProps) {
   const { t } = useLanguage();
-  const informationLinks = useInformationNavigation("HOST_NAVIGATION", "HOST");
   const isDashboardActive = currentPath === "/host/dashboard";
   const isEarningsActive = currentPath.startsWith("/host/earnings");
   const isInsightsActive = currentPath.startsWith("/host/insights");
@@ -404,6 +402,9 @@ export function DrawerNavigation({
   const isSupportActive =
     currentPath.startsWith("/host/support") ||
     currentPath.startsWith("/host/resolution-center");
+  const isHostingResourcesActive =
+    currentPath === "/hosting-resources" ||
+    currentPath.startsWith("/hosting-resources/");
   const isProfileActive = currentPath === "/profile";
   const isNotificationsActive = currentPath.startsWith("/profile/tab/notifications");
   const isSettingsActive = currentPath.startsWith("/host/account-settings");
@@ -529,31 +530,21 @@ export function DrawerNavigation({
         </div>
       </button>
 
-      {informationLinks.length > 0 && (
-        <>
-          <div className="my-2 border-t border-zinc-100 dark:border-zinc-800/80" />
-          <p className="px-3.5 pb-1 pt-2 text-[11px] font-medium uppercase tracking-[0.12em] text-zinc-500 dark:text-zinc-400">
-            {t("host_drawer_resources", "Resources")}
-          </p>
-          {informationLinks.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => onNavigate(item.href)}
-              className={drawerNavigationItemClass(currentPath === item.href || currentPath.startsWith(`${item.href}/`))}
-            >
-              <div className={drawerNavigationContentClass}>
-                <svg className={drawerNavigationIconClass} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8} aria-hidden="true">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M5 4.75A2.75 2.75 0 0 1 7.75 2h8.5A2.75 2.75 0 0 1 19 4.75v14.5A2.75 2.75 0 0 1 16.25 22h-8.5A2.75 2.75 0 0 1 5 19.25V4.75Z" />
-                  <path strokeLinecap="round" d="M8.5 7.5h7M8.5 11h7M8.5 14.5h4" />
-                </svg>
-                <span className="min-w-0 truncate">{item.label}</span>
-              </div>
-              <svg className="size-4 text-zinc-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8} aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" d="m9 18 6-6-6-6" /></svg>
-            </button>
-          ))}
-        </>
-      )}
+      {/* Hosting Resources — single entry point to the dedicated resource center */}
+      <button
+        type="button"
+        onClick={() => onNavigate("/hosting-resources")}
+        className={drawerNavigationItemClass(isHostingResourcesActive)}
+      >
+        <div className={drawerNavigationContentClass}>
+          <svg className={drawerNavigationIconClass} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8} aria-hidden="true">
+            <path strokeLinecap="round" strokeLinejoin="round" d="M5 4.75A2.75 2.75 0 0 1 7.75 2h8.5A2.75 2.75 0 0 1 19 4.75v14.5A2.75 2.75 0 0 1 16.25 22h-8.5A2.75 2.75 0 0 1 5 19.25V4.75Z" />
+            <path strokeLinecap="round" d="M8.5 7.5h7M8.5 11h7M8.5 14.5h4" />
+          </svg>
+          <span className="min-w-0">{t("host_drawer_hosting_resources", "Hosting Resources")}</span>
+        </div>
+        <svg className="size-4 text-zinc-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8} aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" d="m9 18 6-6-6-6" /></svg>
+      </button>
 
       {/* 5. Profile */}
       {/* <button
@@ -953,9 +944,11 @@ export function HostNavigationDrawer({
             onClick={() => handleNavigate("/profile")}
           />
 
-          {/* Optional Host Resources Card (Airbnb Inspired) */}
+          {/* Host Resources Card (Airbnb Inspired). Its primary CTA is the
+              "get started" entry point and, like the Hosting Resources menu
+              row below, opens the dedicated Hosting Resources landing page. */}
           <HostResourcesCard
-            onGetStarted={() => handleNavigate("/host/onboarding")}
+            onGetStarted={() => handleNavigate("/hosting-resources")}
             onOpenResources={() => handleNavigate("/hosting-resources")}
           />
 

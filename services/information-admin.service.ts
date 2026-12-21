@@ -16,6 +16,7 @@ import { auditService } from "@/services/audit.service";
 import { DEFAULT_LOCALE, SUPPORTED_LOCALES, normalizeSupportedLocale } from "@/lib/i18n/config";
 import { informationCategoryHref, informationDocumentHref } from "@/services/information-public.service";
 import { z } from "zod";
+import { revalidatePath } from "next/cache";
 
 export const UNSUPPORTED_SOURCE_DOCUMENTS: Record<string, string> = {
   "27": "Experiences and local tours are not supported on Homyz.",
@@ -157,6 +158,8 @@ export const informationCategoryMutationSchema = z.object({
     locale: localeSchema.default("en"),
     title: z.string().trim().min(1).max(200),
     description: z.string().trim().max(1_000).nullable().optional(),
+    metaTitle: z.string().trim().max(300).optional(),
+    metaDescription: z.string().trim().max(500).optional(),
   }),
 });
 
@@ -356,7 +359,7 @@ export class InformationAdminService {
     };
   }
 
-  async listDocuments(input: { query?: string; status?: string; kind?: string; audience?: string; source?: string; approvalStatus?: string; translation?: string; locale?: string; limit?: number } = {}) {
+  async listDocuments(input: { query?: string; status?: string; kind?: string; audience?: string; source?: string; approvalStatus?: string; translation?: string; categoryId?: string; sort?: "createdAt" | "updatedAt"; locale?: string; limit?: number; page?: number } = {}) {
     await ensureInformationTablesReady();
     const query = input.query?.trim();
     const locale = input.locale?.toLowerCase() || "en";
@@ -373,6 +376,7 @@ export class InformationAdminService {
       ...(kind ? { kind } : {}),
       ...(audience ? { audience } : {}),
       ...(approvalStatus ? { approvalStatus } : {}),
+      ...(input.categoryId ? { categories: { some: { categoryId: input.categoryId } } } : {}),
       ...(input.source === "source" ? { sourceDocumentNumber: { not: null } } : input.source === "original" ? { sourceDocumentNumber: null } : {}),
       ...(input.translation?.startsWith("missing:") ? { translations: { none: { locale: input.translation.slice("missing:".length) } } } : input.translation?.startsWith("has:") ? { translations: { some: { locale: input.translation.slice("has:".length) } } } : {}),
       ...(query ? { OR: [
@@ -382,17 +386,24 @@ export class InformationAdminService {
         { translations: { some: { OR: [{ title: { contains: query, mode: "insensitive" } }, { excerpt: { contains: query, mode: "insensitive" } }] } } },
       ] } : {}),
     };
-    const rows = await prisma.informationDocument.findMany({
+    const limit = Math.min(100, Math.max(1, input.limit ?? 25));
+    const page = Math.max(1, input.page ?? 1);
+    const [total, rows] = await Promise.all([prisma.informationDocument.count({ where }), prisma.informationDocument.findMany({
       where,
-      orderBy: [{ status: "asc" }, { sourceDocumentNumber: "asc" }, { updatedAt: "desc" }],
-      take: Math.min(500, Math.max(1, input.limit ?? 250)),
+      orderBy: input.sort === "createdAt"
+          ? { createdAt: "desc" }
+          : input.sort === "updatedAt"
+            ? { updatedAt: "desc" }
+            : [{ status: "asc" }, { sourceDocumentNumber: "asc" }, { updatedAt: "desc" }],
+      take: limit,
+      skip: (page - 1) * limit,
       include: {
         translations: true,
         categories: { orderBy: { displayOrder: "asc" }, include: { category: { include: { translations: true } } } },
         _count: { select: { sections: true, faqs: true, outgoingRelations: true } },
       },
-    });
-    return rows.map((row) => {
+    })]);
+    const items = rows.map((row) => {
       const translation = textForLocale(row.translations, locale);
       const review = classifyDocumentForReview(row);
       return {
@@ -417,6 +428,7 @@ export class InformationAdminService {
         publishedAt: row.publishedAt,
       };
     });
+    return { items, total, page, limit, totalPages: Math.max(1, Math.ceil(total / limit)) };
   }
 
   async getDocument(id: string) {
@@ -424,6 +436,107 @@ export class InformationAdminService {
     const document = await prisma.informationDocument.findUnique({ where: { id }, include: documentInclude });
     if (!document) throw AppError.notFound("Information document not found");
     return { ...document, sourceProtected: sourceProtection(document) };
+  }
+
+  async getOrCreateWorkingDraft(actor: AuthUser, id: string) {
+    await ensureInformationTablesReady();
+    const draft = await prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${id}))`;
+      const canonical = await tx.informationDocument.findUnique({ where: { id }, include: documentInclude });
+      if (!canonical) throw AppError.notFound("Information document not found");
+      if (canonical.status !== InformationPublicationStatus.PUBLISHED) return canonical;
+      const existing = await tx.informationDocument.findFirst({ where: { previousPublishedVersionId: id, status: { in: [InformationPublicationStatus.DRAFT, InformationPublicationStatus.IN_REVIEW] } }, include: documentInclude });
+      if (existing) return existing;
+      const slug = `${canonical.slug}-working-${crypto.randomUUID().slice(0, 8)}`;
+      return tx.informationDocument.create({ data: {
+        slug, kind: canonical.kind, audience: canonical.audience, status: InformationPublicationStatus.DRAFT,
+        approvalStatus: InformationApprovalStatus.PENDING, displayOrder: canonical.displayOrder, featured: canonical.featured,
+        heroMediaAssetId: canonical.heroMediaAssetId, previousPublishedVersionId: id,
+        metadata: { ...metadataRecord(canonical.metadata), workingRevision: true, baseUpdatedAt: canonical.updatedAt.toISOString() },
+        translations: { create: canonical.translations.map((item) => ({ locale: item.locale, title: item.title, excerpt: item.excerpt, heroTitle: item.heroTitle, heroDescription: item.heroDescription, metaTitle: item.metaTitle, metaDescription: item.metaDescription, metadata: item.metadata ?? undefined })) },
+        sections: { create: canonical.sections.map((section) => ({ key: section.key, kind: section.kind, displayOrder: section.displayOrder, imageMediaAssetId: section.imageMediaAssetId, config: section.config ?? undefined, translations: { create: section.translations.map((item) => ({ locale: item.locale, heading: item.heading, content: item.content ?? Prisma.JsonNull, metadata: item.metadata ?? undefined })) } })) },
+        categories: { create: canonical.categories.map((item) => ({ categoryId: item.categoryId, displayOrder: item.displayOrder })) },
+        outgoingRelations: { create: canonical.outgoingRelations.map((item) => ({ targetDocumentId: item.targetDocumentId, kind: item.kind, displayOrder: item.displayOrder })) },
+        faqs: { create: canonical.faqs.map((faq) => ({ categoryId: faq.categoryId, audience: faq.audience, status: faq.status, publishedAt: faq.publishedAt, displayOrder: faq.displayOrder, translations: { create: faq.translations.map((item) => ({ locale: item.locale, question: item.question, answer: item.answer })) } })) },
+      }, include: documentInclude });
+    });
+    await audit(actor, "INFORMATION_WORKING_DRAFT_OPENED", "InformationDocument", draft.id, `Opened working draft for ${id}`, { canonicalId: id });
+    return { ...draft, sourceProtected: sourceProtection(draft) };
+  }
+
+  async publishWorkingDraft(actor: AuthUser, draftId: string) {
+    await ensureInformationTablesReady();
+    const canonicalId = await prisma.informationDocument.findUnique({ where: { id: draftId }, select: { previousPublishedVersionId: true } }).then((row) => row?.previousPublishedVersionId);
+    if (!canonicalId) throw AppError.conflict("This is not a working revision");
+    const canonicalSlug = await prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${canonicalId}))`;
+      const [draft, canonical] = await Promise.all([
+        tx.informationDocument.findUnique({ where: { id: draftId }, include: documentInclude }),
+        tx.informationDocument.findUnique({ where: { id: canonicalId }, include: documentInclude }),
+      ]);
+      if (!draft || !canonical || draft.previousPublishedVersionId !== canonicalId) throw AppError.conflict("The working revision is no longer valid");
+      if (draft.status === InformationPublicationStatus.ARCHIVED && metadataRecord(draft.metadata).revisionPublishedAt) return canonical.slug;
+      if (draft.status !== InformationPublicationStatus.IN_REVIEW || draft.approvalStatus !== InformationApprovalStatus.APPROVED) throw AppError.conflict("Submit and approve this revision before publishing");
+      if (canonical.status !== InformationPublicationStatus.PUBLISHED || metadataRecord(draft.metadata).baseUpdatedAt !== canonical.updatedAt.toISOString()) throw AppError.conflict("The public document changed since this draft was created. Review the latest version before publishing");
+      if (canonical.sourceDocumentNumber && UNSUPPORTED_SOURCE_DOCUMENTS[canonical.sourceDocumentNumber]) throw AppError.conflict("Unsupported source content cannot be published");
+      const now = new Date();
+      const revisionNumber = await tx.informationDocument.count({ where: { previousPublishedVersionId: canonicalId } });
+      await tx.informationDocument.create({ data: {
+        slug: `${canonical.slug}-history-${crypto.randomUUID().slice(0, 8)}`, kind: canonical.kind, audience: canonical.audience,
+        status: InformationPublicationStatus.ARCHIVED, approvalStatus: canonical.approvalStatus, displayOrder: canonical.displayOrder,
+        featured: canonical.featured, heroMediaAssetId: canonical.heroMediaAssetId, previousPublishedVersionId: canonicalId,
+        metadata: { ...metadataRecord(canonical.metadata), revisionSnapshot: true, revisionNumber, revisionPublishedAt: canonical.publishedAt?.toISOString() ?? null, revisionEditorId: actor.id },
+        translations: { create: canonical.translations.map((item) => ({ locale: item.locale, title: item.title, excerpt: item.excerpt, heroTitle: item.heroTitle, heroDescription: item.heroDescription, metaTitle: item.metaTitle, metaDescription: item.metaDescription, metadata: item.metadata ?? undefined })) },
+        sections: { create: canonical.sections.map((section) => ({ key: section.key, kind: section.kind, displayOrder: section.displayOrder, imageMediaAssetId: section.imageMediaAssetId, config: section.config ?? undefined, translations: { create: section.translations.map((item) => ({ locale: item.locale, heading: item.heading, content: item.content ?? Prisma.JsonNull, metadata: item.metadata ?? undefined })) } })) },
+        categories: { create: canonical.categories.map((item) => ({ categoryId: item.categoryId, displayOrder: item.displayOrder })) },
+        outgoingRelations: { create: canonical.outgoingRelations.map((item) => ({ targetDocumentId: item.targetDocumentId, kind: item.kind, displayOrder: item.displayOrder })) },
+        faqs: { create: canonical.faqs.map((faq) => ({ categoryId: faq.categoryId, audience: faq.audience, status: faq.status, publishedAt: faq.publishedAt, displayOrder: faq.displayOrder, translations: { create: faq.translations.map((item) => ({ locale: item.locale, question: item.question, answer: item.answer })) } })) },
+      } });
+      await tx.informationDocument.update({ where: { id: canonicalId }, data: { kind: draft.kind, audience: draft.audience, displayOrder: draft.displayOrder, featured: draft.featured, heroMediaAssetId: draft.heroMediaAssetId, metadata: { ...metadataRecord(draft.metadata), workingRevision: undefined, baseUpdatedAt: undefined }, publishedAt: now } });
+      for (const item of draft.translations) await tx.informationDocumentTranslation.upsert({ where: { documentId_locale: { documentId: canonicalId, locale: item.locale } }, create: { documentId: canonicalId, locale: item.locale, title: item.title, excerpt: item.excerpt, heroTitle: item.heroTitle, heroDescription: item.heroDescription, metaTitle: item.metaTitle, metaDescription: item.metaDescription, metadata: item.metadata ?? undefined }, update: { title: item.title, excerpt: item.excerpt, heroTitle: item.heroTitle, heroDescription: item.heroDescription, metaTitle: item.metaTitle, metaDescription: item.metaDescription, metadata: item.metadata ?? undefined } });
+      await tx.informationSection.deleteMany({ where: { documentId: canonicalId } });
+      for (const section of draft.sections) await tx.informationSection.create({ data: { documentId: canonicalId, key: section.key, kind: section.kind, displayOrder: section.displayOrder, imageMediaAssetId: section.imageMediaAssetId, config: section.config ?? undefined, translations: { create: section.translations.map((item) => ({ locale: item.locale, heading: item.heading, content: item.content ?? Prisma.JsonNull, metadata: item.metadata ?? undefined })) } } });
+      await tx.informationDocumentCategory.deleteMany({ where: { documentId: canonicalId } });
+      if (draft.categories.length) await tx.informationDocumentCategory.createMany({ data: draft.categories.map((item) => ({ documentId: canonicalId, categoryId: item.categoryId, displayOrder: item.displayOrder })) });
+      await tx.informationDocumentRelation.deleteMany({ where: { sourceDocumentId: canonicalId } });
+      if (draft.outgoingRelations.length) await tx.informationDocumentRelation.createMany({ data: draft.outgoingRelations.map((item) => ({ sourceDocumentId: canonicalId, targetDocumentId: item.targetDocumentId, kind: item.kind, displayOrder: item.displayOrder })) });
+      await tx.informationFaq.deleteMany({ where: { documentId: canonicalId } });
+      for (const faq of draft.faqs) await tx.informationFaq.create({ data: { documentId: canonicalId, categoryId: faq.categoryId, audience: faq.audience, status: faq.status, publishedAt: faq.publishedAt, displayOrder: faq.displayOrder, translations: { create: faq.translations.map((item) => ({ locale: item.locale, question: item.question, answer: item.answer })) } } });
+      await tx.informationDocument.update({ where: { id: draftId }, data: { status: InformationPublicationStatus.ARCHIVED, publishedAt: now, metadata: { ...metadataRecord(draft.metadata), workingRevision: false, revisionNumber: revisionNumber + 1, revisionPublishedAt: now.toISOString(), revisionEditorId: actor.id } } });
+      return canonical.slug;
+    }, { timeout: 120000 });
+    await audit(actor, "INFORMATION_WORKING_DRAFT_PUBLISHED", "InformationDocument", canonicalId, `Published working draft ${draftId} to ${canonicalSlug}`, { draftId });
+    const published = await this.getDocument(canonicalId);
+    const href = informationDocumentHref(published);
+    if (href) revalidatePath(href);
+    return published;
+  }
+
+  async listRevisions(id: string) {
+    await ensureInformationTablesReady();
+    const canonical = await prisma.informationDocument.findUnique({ where: { id }, select: { id: true, slug: true, status: true, updatedAt: true, publishedAt: true } });
+    if (!canonical) throw AppError.notFound("Information document not found");
+    const revisions = await prisma.informationDocument.findMany({ where: { previousPublishedVersionId: id }, orderBy: { createdAt: "desc" }, select: { id: true, status: true, updatedAt: true, publishedAt: true, metadata: true } });
+    return { canonical, revisions: revisions.map((item) => ({ id: item.id, status: item.status, updatedAt: item.updatedAt, publishedAt: item.publishedAt, version: metadataRecord(item.metadata).revisionNumber ?? null, editorId: metadataRecord(item.metadata).revisionEditorId ?? null, snapshot: metadataRecord(item.metadata).revisionSnapshot === true })) };
+  }
+
+  async discardWorkingDraft(actor: AuthUser, draftId: string) {
+    await ensureInformationTablesReady();
+    const item = await prisma.informationDocument.findUnique({ where: { id: draftId }, select: { id: true, previousPublishedVersionId: true, status: true } });
+    if (!item?.previousPublishedVersionId || ![InformationPublicationStatus.DRAFT, InformationPublicationStatus.IN_REVIEW].includes(item.status)) throw AppError.conflict("No active working draft to discard");
+    await prisma.informationDocument.update({ where: { id: draftId }, data: { status: InformationPublicationStatus.ARCHIVED } });
+    await audit(actor, "INFORMATION_WORKING_DRAFT_DISCARDED", "InformationDocument", draftId, `Discarded working draft of ${item.previousPublishedVersionId}`);
+    return { canonicalId: item.previousPublishedVersionId };
+  }
+
+  async listDocumentChoices(locale = "en") {
+    await ensureInformationTablesReady();
+    const rows = await prisma.informationDocument.findMany({
+      where: { status: { not: InformationPublicationStatus.ARCHIVED } },
+      select: { id: true, slug: true, translations: { where: { locale: { in: [locale, "en"] } }, select: { locale: true, title: true } } },
+      orderBy: { slug: "asc" },
+    });
+    return rows.map((row) => ({ id: row.id, slug: row.slug, title: textForLocale(row.translations, locale)?.title ?? row.slug }));
   }
 
   async createDocument(actor: AuthUser, raw: DocumentMutation) {
@@ -459,6 +572,7 @@ export class InformationAdminService {
     const value = informationDocumentMutationSchema.parse(raw);
     const current = await prisma.informationDocument.findUnique({ where: { id }, select: { id: true, status: true, updatedAt: true, translations: { select: { id: true, locale: true, metadata: true } } } });
     if (!current) throw AppError.notFound("Information document not found");
+    if (current.status === InformationPublicationStatus.PUBLISHED) throw AppError.conflict("Create a draft copy before editing published content. The live version remains available until a reviewed replacement is published.");
     if (current.status === InformationPublicationStatus.ARCHIVED) throw AppError.conflict("Restore this archived document before editing it");
     const categoryIds = await assertCategoryIds(value.categoryIds, id);
     const relatedDocumentIds = await assertRelatedIds(value.relatedDocumentIds, id);
@@ -471,11 +585,13 @@ export class InformationAdminService {
         create: { documentId: id, ...value.translation, excerpt: toNullable(value.translation.excerpt), heroTitle: toNullable(value.translation.heroTitle), heroDescription: toNullable(value.translation.heroDescription), metaTitle: toNullable(value.translation.metaTitle), metaDescription: toNullable(value.translation.metaDescription) },
         update: { title: value.translation.title, excerpt: toNullable(value.translation.excerpt), heroTitle: toNullable(value.translation.heroTitle), heroDescription: toNullable(value.translation.heroDescription), metaTitle: toNullable(value.translation.metaTitle), metaDescription: toNullable(value.translation.metaDescription), metadata: translationMetadata(current.translations.find((item) => item.locale === value.translation.locale)?.metadata, value.translation.locale) },
       });
+      const retainedSectionIds: string[] = [];
       for (const [index, section] of value.sections.entries()) {
         const match = section.id
           ? await tx.informationSection.findFirst({ where: { id: section.id, documentId: id }, select: { id: true } })
           : await tx.informationSection.findFirst({ where: { documentId: id, key: section.key }, select: { id: true } });
         const sectionId = match?.id ?? (await tx.informationSection.create({ data: { documentId: id, key: section.key, kind: section.kind, displayOrder: section.displayOrder ?? index, imageMediaAssetId: section.imageMediaAssetId ?? null }, select: { id: true } })).id;
+        retainedSectionIds.push(sectionId);
         if (match) await tx.informationSection.update({ where: { id: sectionId }, data: { key: section.key, kind: section.kind, displayOrder: section.displayOrder ?? index, imageMediaAssetId: section.imageMediaAssetId ?? null } });
         await tx.informationSectionTranslation.upsert({
           where: { sectionId_locale: { sectionId, locale: value.translation.locale } },
@@ -483,6 +599,7 @@ export class InformationAdminService {
           update: { heading: toNullable(section.heading), content: section.content as Prisma.InputJsonValue, metadata: translationMetadata(null, value.translation.locale) },
         });
       }
+      await tx.informationSection.deleteMany({ where: { documentId: id, id: { notIn: retainedSectionIds } } });
       await tx.informationDocumentCategory.deleteMany({ where: { documentId: id } });
       if (categoryIds.length) await tx.informationDocumentCategory.createMany({ data: categoryIds.map((categoryId, displayOrder) => ({ documentId: id, categoryId, displayOrder })) });
       await tx.informationDocumentRelation.deleteMany({ where: { sourceDocumentId: id, kind: InformationRelationKind.RELATED } });
@@ -534,15 +651,79 @@ export class InformationAdminService {
     return rows.map((row) => ({ ...row, title: textForLocale(row.translations, locale)?.title ?? row.slug }));
   }
 
+  async listCategoryAssignments(categoryId: string, locale = "en") {
+    await ensureInformationTablesReady();
+    const category = await prisma.informationCategory.findUnique({ where: { id: categoryId }, select: { id: true } });
+    if (!category) throw AppError.notFound("Category not found");
+    const [relations, faqs] = await Promise.all([
+      prisma.informationDocumentCategory.findMany({ where: { categoryId }, orderBy: { displayOrder: "asc" }, include: { document: { include: { translations: true } } } }),
+      prisma.informationFaq.findMany({ where: { categoryId }, orderBy: { displayOrder: "asc" }, include: { translations: true } }),
+    ]);
+    return {
+      articles: relations.map((item) => ({ id: item.document.id, title: textForLocale(item.document.translations, locale)?.title ?? item.document.slug, slug: item.document.slug, kind: item.document.kind, status: item.document.status, displayOrder: item.displayOrder, previousPublishedVersionId: item.document.previousPublishedVersionId })),
+      faqs: faqs.map((item) => ({ id: item.id, question: textForLocale(item.translations, locale)?.question ?? "Untitled FAQ", status: item.status, displayOrder: item.displayOrder })),
+    };
+  }
+
+  async changeCategoryAssignment(actor: AuthUser, categoryId: string, documentId: string, action: "add" | "remove" | "move", destinationCategoryId?: string) {
+    await ensureInformationTablesReady();
+    const categories = await prisma.informationCategory.findMany({ where: { id: { in: [categoryId, ...(destinationCategoryId ? [destinationCategoryId] : [])] } }, select: { id: true } });
+    if (categories.length !== (destinationCategoryId && destinationCategoryId !== categoryId ? 2 : 1)) throw AppError.validation("Selected category no longer exists");
+    if (action === "move" && (!destinationCategoryId || destinationCategoryId === categoryId)) throw AppError.validation("Choose a different destination category");
+    const document = await prisma.informationDocument.findUnique({ where: { id: documentId }, select: { id: true, kind: true, status: true, previousPublishedVersionId: true } });
+    if (!document) throw AppError.notFound("Article not found");
+    const draft = document.status === InformationPublicationStatus.PUBLISHED ? await this.getOrCreateWorkingDraft(actor, documentId) : document;
+    if (draft.status === InformationPublicationStatus.ARCHIVED) throw AppError.conflict("Archived articles cannot be assigned");
+    if (action === "remove" && draft.kind === InformationDocumentKind.ARTICLE) {
+      const assignmentCount = await prisma.informationDocumentCategory.count({ where: { documentId: draft.id } });
+      if (assignmentCount <= 1) throw AppError.validation("Articles must remain assigned to at least one category. Move the article instead.");
+    }
+    await prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${action === "move" ? destinationCategoryId! : categoryId}))`;
+      if (action === "remove" || action === "move") await tx.informationDocumentCategory.deleteMany({ where: { documentId: draft.id, categoryId } });
+      if (action === "add" || action === "move") {
+        const targetId = action === "move" ? destinationCategoryId! : categoryId;
+        const order = await tx.informationDocumentCategory.count({ where: { categoryId: targetId } });
+        await tx.informationDocumentCategory.upsert({ where: { documentId_categoryId: { documentId: draft.id, categoryId: targetId } }, create: { documentId: draft.id, categoryId: targetId, displayOrder: order }, update: {} });
+      }
+    });
+    await audit(actor, "INFORMATION_CATEGORY_ASSIGNMENT_CHANGED", "InformationDocument", draft.id, `${action} category assignment`, { categoryId, destinationCategoryId, canonicalDocumentId: documentId });
+    return { documentId: draft.id, workingDraft: draft.id !== documentId };
+  }
+
+  async reorderCategoryAssignments(actor: AuthUser, categoryId: string, ids: string[]) {
+    await ensureInformationTablesReady();
+    if (!ids.length || ids.length !== new Set(ids).size) throw AppError.validation("Provide each assigned article once");
+    const documents = await prisma.informationDocument.findMany({ where: { id: { in: ids } }, select: { id: true, status: true } });
+    if (documents.length !== ids.length) throw AppError.validation("One or more articles no longer exist");
+    const assigned = await prisma.informationDocumentCategory.count({ where: { categoryId, documentId: { in: ids } } });
+    if (assigned !== ids.length) throw AppError.conflict("Category assignments changed. Refresh and try again");
+    const draftIds = new Map<string, string>();
+    for (const document of documents) if (document.status === InformationPublicationStatus.PUBLISHED) {
+      const draft = await this.getOrCreateWorkingDraft(actor, document.id);
+      draftIds.set(document.id, draft.id);
+    }
+    await prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${categoryId}))`;
+      const existing = await tx.informationDocumentCategory.findMany({ where: { categoryId, documentId: { in: ids } }, select: { documentId: true } });
+      if (existing.length !== ids.length || ids.some((id) => !existing.some((item) => item.documentId === id))) throw AppError.conflict("Category assignments changed. Refresh and try again");
+      for (const [displayOrder, documentId] of ids.entries()) await tx.informationDocumentCategory.update({ where: { documentId_categoryId: { documentId: draftIds.get(documentId) ?? documentId, categoryId } }, data: { displayOrder } });
+    });
+    await audit(actor, "INFORMATION_CATEGORY_ARTICLES_REORDERED", "InformationCategory", categoryId, `Reordered ${ids.length} assigned articles`);
+    return { ids, workingDraftIds: [...draftIds.values()] };
+  }
+
   async createCategory(actor: AuthUser, raw: CategoryMutation) {
     await ensureInformationTablesReady();
     const value = informationCategoryMutationSchema.parse(raw);
+    if (await prisma.informationCategory.findUnique({ where: { slug: value.slug }, select: { id: true } })) throw AppError.conflict("That category URL already exists");
     if (value.parentId === undefined) value.parentId = null;
     if (value.parentId) {
-      const parent = await prisma.informationCategory.findUnique({ where: { id: value.parentId }, select: { id: true } });
+      const parent = await prisma.informationCategory.findUnique({ where: { id: value.parentId }, select: { id: true, audience: true } });
       if (!parent) throw AppError.validation("Selected parent category no longer exists");
+      if (parent.audience !== InformationAudience.PUBLIC && parent.audience !== value.audience) throw AppError.validation("Choose a parent with a compatible audience");
     }
-    const category = await prisma.informationCategory.create({ data: { slug: value.slug, parentId: value.parentId, audience: value.audience, status: InformationPublicationStatus.DRAFT, displayOrder: value.displayOrder, featured: value.featured, icon: toNullable(value.icon), translations: { create: { locale: value.translation.locale, title: value.translation.title, description: toNullable(value.translation.description), metadata: translationMetadata(null, value.translation.locale) } }, }, include: { translations: true } });
+    const category = await prisma.informationCategory.create({ data: { slug: value.slug, parentId: value.parentId, audience: value.audience, status: InformationPublicationStatus.DRAFT, displayOrder: value.displayOrder, featured: value.featured, icon: toNullable(value.icon), translations: { create: { locale: value.translation.locale, title: value.translation.title, description: toNullable(value.translation.description), metadata: { ...metadataRecord(translationMetadata(null, value.translation.locale)), seoTitle: value.translation.metaTitle ?? "", seoDescription: value.translation.metaDescription ?? "" } } }, }, include: { translations: true } });
     await audit(actor, "INFORMATION_CATEGORY_CREATED", "InformationCategory", category.id, `Created draft category ${category.slug}`);
     return category;
   }
@@ -550,24 +731,64 @@ export class InformationAdminService {
   async updateCategory(actor: AuthUser, id: string, raw: CategoryMutation) {
     await ensureInformationTablesReady();
     const value = informationCategoryMutationSchema.parse(raw);
-    const current = await prisma.informationCategory.findUnique({ where: { id }, select: { id: true, status: true } });
+    const current = await prisma.informationCategory.findUnique({ where: { id }, select: { id: true, slug: true, audience: true, status: true, translations: { select: { locale: true, metadata: true } } } });
     if (!current) throw AppError.notFound("Information category not found");
     if (current.status === InformationPublicationStatus.ARCHIVED) throw AppError.conflict("Restore this archived category before editing it");
     if (value.parentId === id) throw AppError.validation("A category cannot be its own parent");
+    if (value.parentId) {
+      const hierarchy = await prisma.informationCategory.findMany({ select: { id: true, parentId: true, audience: true } });
+      const byId = new Map(hierarchy.map((item) => [item.id, item]));
+      const parent = byId.get(value.parentId);
+      if (!parent) throw AppError.validation("Selected parent category no longer exists");
+      if (parent.audience !== InformationAudience.PUBLIC && parent.audience !== value.audience) throw AppError.validation("Choose a parent with a compatible audience");
+      let cursor: string | null = value.parentId;
+      const visited = new Set<string>();
+      while (cursor) {
+        if (cursor === id || visited.has(cursor)) throw AppError.validation("A category cannot be moved beneath one of its descendants");
+        visited.add(cursor);
+        cursor = byId.get(cursor)?.parentId ?? null;
+      }
+    }
     const conflict = await prisma.informationCategory.findFirst({ where: { slug: value.slug, NOT: { id } }, select: { id: true } });
     if (conflict) throw AppError.conflict("That category URL already exists");
     await prisma.$transaction([
       prisma.informationCategory.update({ where: { id }, data: { slug: value.slug, parentId: value.parentId ?? null, audience: value.audience, displayOrder: value.displayOrder, featured: value.featured, icon: toNullable(value.icon) } }),
-      prisma.informationCategoryTranslation.upsert({ where: { categoryId_locale: { categoryId: id, locale: value.translation.locale } }, create: { categoryId: id, locale: value.translation.locale, title: value.translation.title, description: toNullable(value.translation.description), metadata: translationMetadata(null, value.translation.locale) }, update: { title: value.translation.title, description: toNullable(value.translation.description), metadata: translationMetadata(null, value.translation.locale) } }),
+      prisma.informationCategoryTranslation.upsert({ where: { categoryId_locale: { categoryId: id, locale: value.translation.locale } }, create: { categoryId: id, locale: value.translation.locale, title: value.translation.title, description: toNullable(value.translation.description), metadata: { ...metadataRecord(translationMetadata(null, value.translation.locale)), seoTitle: value.translation.metaTitle ?? "", seoDescription: value.translation.metaDescription ?? "" } }, update: { title: value.translation.title, description: toNullable(value.translation.description), metadata: { ...metadataRecord(translationMetadata(current.translations.find((item) => item.locale === value.translation.locale)?.metadata, value.translation.locale)), seoTitle: value.translation.metaTitle ?? "", seoDescription: value.translation.metaDescription ?? "" } } }),
     ]);
     await audit(actor, "INFORMATION_CATEGORY_UPDATED", "InformationCategory", id, `Updated category ${value.slug}`, { locale: value.translation.locale });
+    if (current.status === InformationPublicationStatus.PUBLISHED) {
+      revalidatePath(informationCategoryHref(current));
+      revalidatePath(informationCategoryHref({ slug: value.slug, audience: value.audience }));
+      revalidatePath("/help");
+      revalidatePath("/hosting-resources");
+    }
     return prisma.informationCategory.findUniqueOrThrow({ where: { id }, include: { translations: true } });
   }
 
-  async listFaqs(locale = "en") {
+  async listFaqs(locale = "en", filters?: { page?: number; limit?: number; query?: string; categoryId?: string; documentId?: string; audience?: string; status?: string; language?: string; contentAreaId?: string }) {
     await ensureInformationTablesReady();
-    const rows = await prisma.informationFaq.findMany({ orderBy: [{ status: "asc" }, { displayOrder: "asc" }], include: { translations: true, category: { select: { id: true, slug: true } }, document: { select: { id: true, slug: true } } } });
-    return rows.map((row) => ({ ...row, question: textForLocale(row.translations, locale)?.question ?? "Untitled FAQ" }));
+    const page = Math.max(1, Math.floor(filters?.page ?? 1));
+    const limit = Math.min(100, Math.max(1, Math.floor(filters?.limit ?? 25)));
+    let categoryIds: string[] | undefined;
+    if (filters?.contentAreaId) {
+      const categories = await prisma.informationCategory.findMany({ select: { id: true, parentId: true } });
+      categoryIds = [filters.contentAreaId];
+      const visited = new Set(categoryIds);
+      for (let index = 0; index < categoryIds.length; index++) for (const item of categories.filter((entry) => entry.parentId === categoryIds![index])) if (!visited.has(item.id)) { categoryIds.push(item.id); visited.add(item.id); }
+    }
+    const where: Prisma.InformationFaqWhereInput = {
+      ...(filters?.categoryId ? { categoryId: filters.categoryId } : categoryIds ? { OR: [{ categoryId: { in: categoryIds } }, { document: { categories: { some: { categoryId: { in: categoryIds } } } } }] } : {}),
+      ...(filters?.documentId ? { documentId: filters.documentId } : {}),
+      ...(filters?.audience && ["PUBLIC", "GUEST", "HOST"].includes(filters.audience) ? { audience: filters.audience as InformationAudience } : {}),
+      ...(filters?.status && ["DRAFT", "IN_REVIEW", "PUBLISHED", "ARCHIVED"].includes(filters.status) ? { status: filters.status as InformationPublicationStatus } : {}),
+      ...(filters?.language || filters?.query?.trim() ? { translations: { some: { ...(filters?.language ? { locale: filters.language } : {}), ...(filters?.query?.trim() ? { question: { contains: filters.query.trim(), mode: "insensitive" as const } } : {}) } } } : {}),
+    };
+    const [total, rows] = await Promise.all([
+      prisma.informationFaq.count({ where }),
+      prisma.informationFaq.findMany({ where, skip: (page - 1) * limit, take: limit, orderBy: [{ updatedAt: "desc" }, { id: "asc" }], include: { translations: true, category: { select: { id: true, slug: true } }, document: { select: { id: true, slug: true } } } }),
+    ]);
+    const items = rows.map((row) => ({ ...row, question: textForLocale(row.translations, locale)?.question ?? "Untitled FAQ" }));
+    return filters ? { items, total, page, limit, totalPages: Math.max(1, Math.ceil(total / limit)) } : items;
   }
 
   async createFaq(actor: AuthUser, raw: FaqMutation) {
@@ -589,7 +810,46 @@ export class InformationAdminService {
       prisma.informationFaqTranslation.upsert({ where: { faqId_locale: { faqId: id, locale: value.translation.locale } }, create: { faqId: id, locale: value.translation.locale, question: value.translation.question, answer: value.translation.answer as Prisma.InputJsonValue }, update: { question: value.translation.question, answer: value.translation.answer as Prisma.InputJsonValue } }),
     ]);
     await audit(actor, "INFORMATION_FAQ_UPDATED", "InformationFaq", id, "Updated information FAQ", { locale: value.translation.locale });
+    if (current.status === InformationPublicationStatus.PUBLISHED) {
+      const locations = await prisma.informationFaq.findUnique({ where: { id }, include: { category: { select: { slug: true, audience: true } }, document: { include: { categories: { include: { category: { select: { slug: true } } } } } } } });
+      if (locations?.category) revalidatePath(informationCategoryHref(locations.category));
+      if (locations?.document) { const href = informationDocumentHref(locations.document); if (href) revalidatePath(href); }
+    }
     return prisma.informationFaq.findUniqueOrThrow({ where: { id }, include: { translations: true } });
+  }
+
+  async attachFaqToDraft(actor: AuthUser, documentId: string, sourceFaqId: string) {
+    await ensureInformationTablesReady();
+    const [document, source] = await Promise.all([
+      prisma.informationDocument.findUnique({ where: { id: documentId }, select: { id: true, status: true } }),
+      prisma.informationFaq.findUnique({ where: { id: sourceFaqId }, include: { translations: true } }),
+    ]);
+    if (!document || document.status !== InformationPublicationStatus.DRAFT) throw AppError.conflict("Open a working draft before assigning FAQs");
+    if (!source || source.status === InformationPublicationStatus.ARCHIVED) throw AppError.notFound("FAQ is unavailable");
+    if (source.documentId === documentId) throw AppError.conflict("This FAQ is already assigned to the page");
+    const sourceEnglish = source.translations.find((item) => item.locale === "en")?.question;
+    if (sourceEnglish) {
+      const existing = await prisma.informationFaq.findFirst({ where: { documentId, translations: { some: { locale: "en", question: sourceEnglish } } }, select: { id: true } });
+      if (existing) throw AppError.conflict("This question already appears on the draft page");
+    }
+    const order = await prisma.informationFaq.count({ where: { documentId } });
+    const copy = await prisma.informationFaq.create({ data: {
+      documentId, categoryId: source.categoryId, audience: source.audience,
+      status: source.status === InformationPublicationStatus.PUBLISHED ? InformationPublicationStatus.PUBLISHED : InformationPublicationStatus.DRAFT, displayOrder: order,
+      translations: { create: source.translations.map((item) => ({ locale: item.locale, question: item.question, answer: item.answer })) },
+    } });
+    await audit(actor, "INFORMATION_FAQ_ASSIGNED_TO_DRAFT", "InformationFaq", copy.id, `Assigned FAQ ${sourceFaqId} to working draft ${documentId}`);
+    return copy;
+  }
+
+  async removeFaqFromDraft(actor: AuthUser, documentId: string, faqId: string) {
+    await ensureInformationTablesReady();
+    const document = await prisma.informationDocument.findUnique({ where: { id: documentId }, select: { status: true } });
+    const faq = await prisma.informationFaq.findUnique({ where: { id: faqId }, select: { documentId: true } });
+    if (document?.status !== InformationPublicationStatus.DRAFT || faq?.documentId !== documentId) throw AppError.conflict("Only FAQs assigned to a draft page can be removed here");
+    await prisma.informationFaq.delete({ where: { id: faqId } });
+    await audit(actor, "INFORMATION_FAQ_REMOVED_FROM_DRAFT", "InformationFaq", faqId, `Removed FAQ from working draft ${documentId}`);
+    return { removed: true };
   }
 
   async listNavigation(locale = "en") {
@@ -635,7 +895,10 @@ export class InformationAdminService {
       else if (action === "request_changes" && item.status === InformationPublicationStatus.IN_REVIEW) data = { status: InformationPublicationStatus.DRAFT };
       else if (action === "approve" && item.status === InformationPublicationStatus.IN_REVIEW) data = { approvalStatus: InformationApprovalStatus.APPROVED };
       else if (action === "reject" && item.status === InformationPublicationStatus.IN_REVIEW) data = { status: InformationPublicationStatus.DRAFT, approvalStatus: InformationApprovalStatus.REJECTED };
-      else if (action === "publish" && item.status === InformationPublicationStatus.IN_REVIEW && item.approvalStatus === InformationApprovalStatus.APPROVED) data = { status: InformationPublicationStatus.PUBLISHED, publishedAt: now };
+      else if (action === "publish" && item.status === InformationPublicationStatus.IN_REVIEW && item.approvalStatus === InformationApprovalStatus.APPROVED) {
+        if (item.previousPublishedVersionId) return this.publishWorkingDraft(actor, id);
+        data = { status: InformationPublicationStatus.PUBLISHED, publishedAt: now };
+      }
       else if (action === "archive" && item.status !== InformationPublicationStatus.ARCHIVED) data = { status: InformationPublicationStatus.ARCHIVED, publishedAt: null };
       else if (action === "restore" && item.status === InformationPublicationStatus.ARCHIVED) data = { status: InformationPublicationStatus.DRAFT, approvalStatus: InformationApprovalStatus.PENDING, publishedAt: null };
       else throw AppError.conflict("That workflow action is not available for the current document state");
@@ -662,6 +925,14 @@ export class InformationAdminService {
         ? await prisma.informationFaq.update({ where: { id }, data })
         : await prisma.informationNavigationItem.update({ where: { id }, data });
     await audit(actor, `INFORMATION_${entity.toUpperCase()}_${action.toUpperCase()}`, entity === "navigation" ? "InformationNavigationItem" : `Information${entity[0].toUpperCase()}${entity.slice(1)}`, id, `${action} information ${entity}`);
+    if (entity === "category") {
+      const category = await prisma.informationCategory.findUnique({ where: { id }, select: { slug: true, audience: true } });
+      if (category) { revalidatePath(informationCategoryHref(category)); revalidatePath("/help"); revalidatePath("/hosting-resources"); }
+    } else if (entity === "faq") {
+      const faq = await prisma.informationFaq.findUnique({ where: { id }, include: { category: { select: { slug: true, audience: true } }, document: { include: { categories: { include: { category: { select: { slug: true } } } } } } } });
+      if (faq?.category) revalidatePath(informationCategoryHref(faq.category));
+      if (faq?.document) { const href = informationDocumentHref(faq.document); if (href) revalidatePath(href); }
+    }
     return updated;
   }
 
@@ -677,6 +948,14 @@ export class InformationAdminService {
           ? await prisma.informationFaq.count({ where: { id: { in: uniqueIds } } })
           : await prisma.informationNavigationItem.count({ where: { id: { in: uniqueIds } } });
     if (count !== uniqueIds.length) throw AppError.validation("One or more items no longer exist");
+    if (entity === "category") {
+      const rows = await prisma.informationCategory.findMany({ where: { id: { in: uniqueIds } }, select: { parentId: true } });
+      if (new Set(rows.map((row) => row.parentId ?? "root")).size !== 1) throw AppError.validation("Reorder categories within the same parent");
+    }
+    if (entity === "faq") {
+      const rows = await prisma.informationFaq.findMany({ where: { id: { in: uniqueIds } }, select: { categoryId: true, documentId: true } });
+      if (new Set(rows.map((row) => `${row.categoryId ?? ""}:${row.documentId ?? ""}`)).size !== 1) throw AppError.validation("Reorder FAQs within the same page or category");
+    }
     if (entity === "document") {
       await prisma.$transaction(uniqueIds.map((id, displayOrder) => prisma.informationDocument.update({ where: { id }, data: { displayOrder } })));
     } else if (entity === "category") {

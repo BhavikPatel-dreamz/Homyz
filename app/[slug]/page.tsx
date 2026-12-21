@@ -10,7 +10,7 @@ import { StaticPageClient } from "./static-page-client";
 import { prisma } from "@/lib/db/prisma";
 import { requirePagePermission } from "@/lib/permissions/page-guards";
 import { PERMISSIONS } from "@/lib/permissions/permissions";
-import { EditorialLandingPage } from "@/components/information/editorial-landing-page";
+import { SupportLandingPage } from "@/components/information/support-pages";
 import { informationPublicService } from "@/services/information-public.service";
 
 const editorialSlugs = new Set(["host-experiences", "host-services", "find-a-co-host", "neighborhood-support", "accessibility-support", "newsroom", "careers"]);
@@ -40,7 +40,7 @@ export default async function StaticPageRoute({ params, searchParams }: PageProp
   if (editorialSlugs.has(slug)) {
     const document = await informationPublicService.getPublishedLanding(slug);
     if (!document) notFound();
-    return <EditorialLandingPage document={document} />;
+    return <SupportLandingPage document={document} />;
   }
   const search = searchParams ? await searchParams : {};
   const isPreview = search?.preview === "true";

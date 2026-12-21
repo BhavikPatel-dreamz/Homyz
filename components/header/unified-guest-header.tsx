@@ -49,6 +49,14 @@ export function UnifiedGuestHeader({ showBottomBorder }: UnifiedGuestHeaderProps
   const { currency: selectedCurrency, setCurrency: setSelectedCurrency } = useCurrency();
   const unreadCount = useUnreadNotificationCount();
   const informationLinks = useInformationNavigation("GUEST_NAVIGATION", "GUEST");
+  const isSupportPage = pathname === "/help" || pathname?.startsWith("/help/") || [
+    "/safety",
+    "/accessibility-support",
+    "/cancellation-policy",
+    "/payments-and-fees",
+    "/neighborhood-support",
+    "/contact-support",
+  ].includes(pathname ?? "");
 
   const {
     isExpanded,
@@ -632,7 +640,7 @@ export function UnifiedGuestHeader({ showBottomBorder }: UnifiedGuestHeaderProps
                         <Image src="/images/icons/help.svg" alt="" width={16} height={16} className="size-4 object-contain" />
                         <span>{t("header_help_centre", "Help Centre")}</span>
                       </Link>
-                      {informationLinks.map((item) => (
+                      {!isSupportPage && informationLinks.map((item) => (
                         <Link
                           key={item.id}
                           href={item.href}

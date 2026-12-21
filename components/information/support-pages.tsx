@@ -11,6 +11,7 @@ import { localeDirection } from "@/lib/i18n/config";
 import { InformationNavigationBar } from "@/components/information/information-navigation-bar";
 import { useLocalizedInformationDocument } from "@/components/information/use-localized-information";
 import { isSafeInformationHref, type InformationBlock } from "@/lib/information/content";
+import { NeighborhoodReportForm, type NeighborhoodReportCopy } from "@/components/information/NeighborhoodReportForm";
 import type { InformationCard, InformationDocumentView } from "@/services/information-public.service";
 
 type SupportAction = { label: string; href: string; style?: "primary" | "secondary" };
@@ -23,22 +24,26 @@ type SupportPageConfig = {
   articlesLabel?: string;
   faqLabel?: string;
   audiences?: SupportAudience[];
+  reportForm?: NeighborhoodReportCopy;
 };
 
 function configFrom(metadata: unknown): SupportPageConfig {
   if (!metadata || typeof metadata !== "object" || Array.isArray(metadata)) return {};
-  const value = metadata as { supportPage?: unknown };
-  return value.supportPage && typeof value.supportPage === "object" && !Array.isArray(value.supportPage)
-    ? value.supportPage as SupportPageConfig
-    : {};
+  const value = metadata as { supportPage?: unknown; actions?: unknown };
+  const config = value.supportPage && typeof value.supportPage === "object" && !Array.isArray(value.supportPage) ? value.supportPage as SupportPageConfig : {};
+  const actions = Array.isArray(config.actions) ? config.actions : Array.isArray(value.actions) ? value.actions : [];
+  return { ...config, actions: actions.filter((item): item is SupportAction => Boolean(item && typeof item === "object" && typeof (item as SupportAction).label === "string" && typeof (item as SupportAction).href === "string")) };
 }
 
 function RichText({ blocks, locale }: { blocks: InformationBlock[]; locale?: string }) {
   const direction = locale ? localeDirection(locale) : undefined;
   return <div dir={direction} lang={locale} className="space-y-3 text-[15px] leading-7 text-neutral-700">{blocks.map((block, index) => {
-    const inline = (items: { text: string; href?: string }[]) => items.map((item, itemIndex) => item.href && isSafeInformationHref(item.href)
-      ? <Link className="underline decoration-neutral-400 underline-offset-2 hover:text-neutral-950" href={item.href} key={`${index}-${itemIndex}`}>{item.text}</Link>
-      : <span key={`${index}-${itemIndex}`}>{item.text}</span>);
+    const inline = (items: { text: string; href?: string; bold?: boolean; italic?: boolean; underline?: boolean }[]) => items.map((item, itemIndex) => {
+      const text = <span className={`${item.bold ? "font-semibold" : ""} ${item.italic ? "italic" : ""} ${item.underline ? "underline" : ""}`}>{item.text}</span>;
+      return item.href && isSafeInformationHref(item.href)
+        ? <Link className="underline decoration-neutral-400 underline-offset-2 hover:text-neutral-950" href={item.href} key={`${index}-${itemIndex}`}>{text}</Link>
+        : <span key={`${index}-${itemIndex}`}>{text}</span>;
+    });
     if (block.type === "heading") {
       const Tag = `h${block.level}` as "h2" | "h3" | "h4";
       return <Tag dir={direction} id={block.id} key={index} className="scroll-mt-28 pt-2 text-xl font-semibold tracking-tight text-neutral-950">{inline(block.content)}</Tag>;
@@ -50,6 +55,7 @@ function RichText({ blocks, locale }: { blocks: InformationBlock[]; locale?: str
     }
     if (block.type === "table") return <div className="overflow-x-auto rounded-2xl border border-neutral-200" key={index}><table className="w-full min-w-[520px] text-start text-sm"><thead className="bg-neutral-50 text-neutral-950"><tr>{block.headers.map((header) => <th className="px-4 py-3 font-medium" key={header}>{header}</th>)}</tr></thead><tbody>{block.rows.map((row, rowIndex) => <tr className="border-t border-neutral-200" key={rowIndex}>{row.map((cell, cellIndex) => <td className="px-4 py-3" key={cellIndex}>{cell}</td>)}</tr>)}</tbody></table></div>;
     if (block.type === "image") return block.url ? <figure key={index}><Image src={block.url} alt={block.alt ?? ""} width={1200} height={700} unoptimized loading="lazy" className="h-auto w-full rounded-2xl object-cover" />{block.caption ? <figcaption className="mt-2 text-sm text-neutral-500">{block.caption}</figcaption> : null}</figure> : null;
+    if (block.type === "accordion") return <div key={index} className="divide-y divide-neutral-200 rounded-xl border border-neutral-200">{block.items.map((item, itemIndex) => <details key={itemIndex} className="group px-5 py-4"><summary className="cursor-pointer font-medium text-neutral-950">{item.label}</summary><div className="pt-4"><RichText blocks={item.content} locale={locale} /></div></details>)}</div>;
     return null;
   })}</div>;
 }
@@ -88,8 +94,8 @@ const heroClass: Record<NonNullable<SupportPageConfig["layout"]>, string> = {
 export function SupportLandingPage({ document: initialDocument, articleBasePath = "/help", reviewMode = false, previewLocale }: { document: InformationDocumentView; articleBasePath?: string; reviewMode?: boolean; previewLocale?: string }) {
   const document = useLocalizedInformationDocument(initialDocument, reviewMode, previewLocale);
   const config = configFrom(document.metadata);
-  const layout = config.layout && config.layout !== "contact" ? config.layout : "safety";
-  return <Shell reviewMode={reviewMode} previewLocale={previewLocale}><section className={`${heroClass[layout]} border-b border-neutral-100`}><Container className="py-12 sm:py-20"><nav className="text-sm text-neutral-600"><Link className="hover:underline" href={articleBasePath}>Help Center</Link><span className="px-2">/</span>{document.title}</nav><div className="mt-10 grid items-end gap-8 lg:grid-cols-[minmax(0,1fr)_300px]"><div className="max-w-3xl"><p className="text-xs font-semibold uppercase tracking-[0.18em] text-neutral-600">{config.eyebrow}</p><h1 className="mt-4 text-4xl font-semibold tracking-tight sm:text-5xl">{document.heroTitle || document.title}</h1>{document.heroDescription || document.description ? <p className="mt-5 max-w-2xl text-lg leading-8 text-neutral-600">{document.heroDescription || document.description}</p> : null}<div className="mt-5 flex justify-start"><InformationNavigationBar placement="SUPPORT" localeOverride={previewLocale} /></div></div><div className="flex flex-wrap gap-3 lg:justify-end">{config.actions?.map((action) => <ActionLink action={action} key={`${action.label}-${action.href}`} />)}</div></div></Container></section><Container className="py-12 sm:py-16"><div className="mx-auto max-w-6xl space-y-14">{document.sections.map((section) => <section className="max-w-3xl space-y-4" key={section.key}>{section.heading ? <h2 className="text-2xl font-semibold tracking-tight">{section.heading}</h2> : null}{section.imageUrl ? <Image src={section.imageUrl} alt={section.heading ?? ""} width={1200} height={600} unoptimized className="h-auto max-h-[440px] w-full rounded-2xl object-cover" /> : null}<RichText blocks={section.content} locale={section.locale} /></section>)}<section><div className="mb-6 flex items-end justify-between gap-4"><div><p className="text-sm font-medium text-neutral-500">{config.eyebrow}</p><h2 className="mt-1 text-2xl font-semibold tracking-tight">{config.articlesLabel}</h2></div></div><ArticleGrid cards={document.related} articleBasePath={articleBasePath} /></section><Faqs faqs={document.faqs} title={config.faqLabel} /></div></Container></Shell>;
+  const layout = config.layout && config.layout !== "contact" ? config.layout : document.slug === "cancellation-and-refunds" ? "cancellation" : document.slug === "payments-and-fees" ? "payments" : "safety";
+  return <Shell reviewMode={reviewMode} previewLocale={previewLocale}><section className={`${heroClass[layout]} border-b border-neutral-100`}><Container className="py-12 sm:py-20"><nav className="text-sm text-neutral-600"><Link className="hover:underline" href={articleBasePath}>Help Center</Link><span className="px-2">/</span>{document.title}</nav><div className="mt-10 grid items-end gap-8 lg:grid-cols-[minmax(0,1fr)_300px]"><div className="max-w-3xl"><p className="text-xs font-semibold uppercase tracking-[0.18em] text-neutral-600">{config.eyebrow}</p><h1 className="mt-4 text-4xl font-semibold tracking-tight sm:text-5xl">{document.heroTitle || document.title}</h1>{document.heroDescription || document.description ? <p className="mt-5 max-w-2xl text-lg leading-8 text-neutral-600">{document.heroDescription || document.description}</p> : null}<div className="mt-5 flex justify-start"><InformationNavigationBar placement="SUPPORT" localeOverride={previewLocale} /></div></div><div className="flex flex-wrap gap-3 lg:justify-end">{config.actions?.map((action) => <ActionLink action={action} key={`${action.label}-${action.href}`} />)}</div></div></Container></section><Container className="py-12 sm:py-16"><div className="mx-auto max-w-6xl space-y-14">{document.sections.map((section) => <section className="max-w-3xl space-y-4" key={section.key}>{section.heading ? <h2 className="text-2xl font-semibold tracking-tight">{section.heading}</h2> : null}{section.imageUrl ? <Image src={section.imageUrl} alt={section.heading ?? ""} width={1200} height={600} unoptimized className="h-auto max-h-[440px] w-full rounded-2xl object-cover" /> : null}<RichText blocks={section.content} locale={section.locale} /></section>)}{document.slug === "neighborhood-support" ? <NeighborhoodReportForm copy={config.reportForm} /> : null}<section><div className="mb-6 flex items-end justify-between gap-4"><div><p className="text-sm font-medium text-neutral-500">{config.eyebrow}</p><h2 className="mt-1 text-2xl font-semibold tracking-tight">{config.articlesLabel}</h2></div></div><ArticleGrid cards={document.related} articleBasePath={articleBasePath} /></section><Faqs faqs={document.faqs} title={config.faqLabel} /></div></Container></Shell>;
 }
 
 export function ContactSupportPage({ document: initialDocument, articleBasePath = "/help", reviewMode = false, previewLocale }: { document: InformationDocumentView; articleBasePath?: string; reviewMode?: boolean; previewLocale?: string }) {

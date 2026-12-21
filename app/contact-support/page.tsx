@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { EditorialLandingPage } from "@/components/information/editorial-landing-page";
+import { ContactSupportPage } from "@/components/information/support-pages";
 import { informationPublicService } from "@/services/information-public.service";
 
 export const dynamic = "force-dynamic";
@@ -13,5 +13,5 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function ContactSupportRoute() {
   const document = await informationPublicService.getPublishedLanding("contact-support");
   if (!document) notFound();
-  return <EditorialLandingPage document={document} />;
+  return <ContactSupportPage document={document} />;
 }

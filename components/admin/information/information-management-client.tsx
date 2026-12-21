@@ -1,13 +1,15 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import Image from "next/image";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useSession } from "next-auth/react";
 import { CmsMediaPickerModal } from "@/components/admin/cms/cms-media-picker-modal";
 import { ModalOverlay } from "@/components/ui/modal-overlay";
 import { PERMISSIONS, hasPermission } from "@/lib/permissions/permissions";
 import { localeDirection, localeLabel, SUPPORTED_LOCALES, type SupportedLocale } from "@/lib/i18n/config";
+import { isSafeInformationHref } from "@/lib/information/content";
 
 type Tab = "overview" | "content" | "categories" | "faqs" | "navigation" | "translations" | "review";
 type Entity = "document" | "category" | "faq" | "navigation";
@@ -20,7 +22,7 @@ type WorkflowAction =
   | "archive"
   | "restore";
 
-type InlineSpan = { text?: string; href?: string; bold?: boolean; italic?: boolean };
+type InlineSpan = { text?: string; href?: string; bold?: boolean; italic?: boolean; underline?: boolean };
 type ListItemNode = { content?: InlineSpan[]; children?: ContentBlock[] };
 type AccordionItemNode = { label?: string; content?: ContentBlock[] };
 type ContentBlock = {
@@ -47,7 +49,7 @@ type Category = {
   displayOrder: number;
   featured: boolean;
   icon: string | null;
-  translations: Array<{ locale: string; title: string; description?: string | null }>;
+  translations: Array<{ locale: string; title: string; description?: string | null; metadata?: { seoTitle?: string; seoDescription?: string } | null }>;
   _count: { documents: number; faqs: number; children: number };
 };
 
@@ -68,6 +70,11 @@ type DocumentRow = {
   categories: Array<{ id: string; slug: string; title: string }>;
   counts: { sections: number; faqs: number; outgoingRelations: number };
 };
+type DocumentChoice = Pick<DocumentRow, "id" | "slug" | "title">;
+type CategoryAssignments = {
+  articles: Array<{ id: string; title: string; slug: string; status: string; displayOrder: number; previousPublishedVersionId: string | null }>;
+  faqs: Array<{ id: string; question: string; status: string }>;
+};
 
 type Faq = {
   id: string;
@@ -77,6 +84,7 @@ type Faq = {
   audience: string;
   status: string;
   displayOrder: number;
+  updatedAt?: string;
   translations: Array<{ locale: string; question: string; answer: ContentBlock[] }>;
   category?: { slug: string } | null;
   document?: { slug: string } | null;
@@ -142,6 +150,7 @@ type Detail = {
   sourceStoragePath: string | null;
   sourceDocumentVersion: string | null;
   sourceProtected: boolean;
+  previousPublishedVersionId?: string | null;
   reviewClassification?: string;
   reviewReason?: string;
   translations: Array<{
@@ -283,7 +292,7 @@ type CategoryFormData = {
   displayOrder: number;
   featured: boolean;
   icon: string;
-  translation: { locale: SupportedLocale; title: string; description: string };
+  translation: { locale: SupportedLocale; title: string; description: string; metaTitle: string; metaDescription: string };
 };
 
 type FaqFormData = {
@@ -419,15 +428,6 @@ function resolvePreviewPath(document: {
     : `/admin/information-preview/help/${document.categorySlug}/${document.slug}`;
 }
 
-function previewHref(document: Detail) {
-  return resolvePreviewPath({
-    slug: document.slug,
-    kind: document.kind,
-    audience: document.audience,
-    categorySlug: document.categories[0]?.category.slug ?? null,
-  });
-}
-
 function rowPreviewHref(row: DocumentRow) {
   return resolvePreviewPath({
     slug: row.slug,
@@ -482,6 +482,51 @@ function mediaSelectionLabel(mediaAssetId: string | null | undefined, emptyLabel
   return mediaAssetId ? "Existing image selected from the media library" : emptyLabel;
 }
 
+function CmsImagePreview({ id, alt = "Selected media" }: { id: string | null | undefined; alt?: string }) {
+  const [asset, setAsset] = useState<{ id: string; url: string } | null>(null);
+  useEffect(() => {
+    if (!id) return;
+    const controller = new AbortController();
+    void fetch(`/api/v1/admin/cms/media/${encodeURIComponent(id)}`, { signal: controller.signal }).then((response) => response.ok ? response.json() : null).then((payload) => { const url = payload?.data?.url ?? payload?.url; if (!controller.signal.aborted && typeof url === "string") setAsset({ id, url }); }).catch(() => {});
+    return () => controller.abort();
+  }, [id]);
+  if (!id || asset?.id !== id) return null;
+  return <div className="relative h-44 w-full overflow-hidden rounded-xl bg-zinc-100"><Image src={asset.url} alt={alt} fill unoptimized className="object-cover" /></div>;
+}
+
+function sliceInlineSpans(parts: InlineSpan[], start: number, end: number): InlineSpan[] {
+  let offset = 0;
+  const result: InlineSpan[] = [];
+  for (const part of parts) {
+    const length = (part.text ?? "").length;
+    const from = Math.max(0, start - offset);
+    const to = Math.min(length, end - offset);
+    if (to > from) result.push({ ...part, text: (part.text ?? "").slice(from, to) });
+    offset += length;
+  }
+  return result;
+}
+
+function mergeInlineSpans(parts: InlineSpan[]): InlineSpan[] {
+  const result: InlineSpan[] = [];
+  for (const part of parts.filter((item) => item.text)) {
+    const last = result.at(-1);
+    if (last && last.href === part.href && last.bold === part.bold && last.italic === part.italic && last.underline === part.underline) last.text = (last.text ?? "") + part.text;
+    else result.push({ ...part });
+  }
+  return result.length ? result : [{ text: "" }];
+}
+
+function formatBlockRange(block: ContentBlock, start: number, end: number, mark: "bold" | "italic" | "underline"): ContentBlock {
+  const parts = block.content ?? [{ text: "" }];
+  const length = parts.reduce((sum, part) => sum + (part.text ?? "").length, 0);
+  const from = start === end ? 0 : start;
+  const to = start === end ? length : end;
+  const selected = sliceInlineSpans(parts, from, to);
+  const enabled = !selected.every((part) => part[mark]);
+  return { ...block, content: mergeInlineSpans([...sliceInlineSpans(parts, 0, from), ...selected.map((part) => ({ ...part, [mark]: enabled || undefined })), ...sliceInlineSpans(parts, to, length)]) };
+}
+
 function replaceBlockText(block: ContentBlock, value: string, href?: string): ContentBlock {
   if (block.type === "table") {
     const rows = value.split("\n").map((row) => row.split("\t").map((cell) => cell.trim()));
@@ -493,23 +538,22 @@ function replaceBlockText(block: ContentBlock, value: string, href?: string): Co
       items: value
         .split("\n")
         .filter(Boolean)
-        .map((text) => ({ content: [{ text }] })),
+        .map((text) => ({ content: [{ text }] }))
+        .concat(value.trim() ? [] : [{ content: [{ text: "" }] }]),
     };
   }
-  const cleanHref = href !== undefined ? href.trim() : blockFirstHref(block);
+  const cleanHref = href !== undefined ? href.trim() : undefined;
+  const previous = block.content ?? [{ text: "" }];
+  const oldText = previous.map((part) => part.text ?? "").join("");
+  let prefix = 0;
+  while (prefix < oldText.length && prefix < value.length && oldText[prefix] === value[prefix]) prefix++;
+  let suffix = 0;
+  while (suffix < oldText.length - prefix && suffix < value.length - prefix && oldText[oldText.length - 1 - suffix] === value[value.length - 1 - suffix]) suffix++;
+  const inserted = value.slice(prefix, value.length - suffix);
+  const inherited = sliceInlineSpans(previous, Math.max(0, prefix - 1), prefix)[0] ?? previous[0] ?? {};
   return {
     ...block,
-    content: [{ text: value, ...(cleanHref ? { href: cleanHref } : {}) }],
-  };
-}
-
-function updateBlockHref(block: ContentBlock, href: string): ContentBlock {
-  if (!Array.isArray(block.content)) return block;
-  const text = block.content.map((part) => part?.text ?? "").join("");
-  const cleanHref = href.trim();
-  return {
-    ...block,
-    content: [{ text, ...(cleanHref ? { href: cleanHref } : {}) }],
+    content: mergeInlineSpans([...sliceInlineSpans(previous, 0, prefix), ...(inserted ? [{ ...inherited, text: inserted, ...(cleanHref ? { href: cleanHref } : {}) }] : []), ...sliceInlineSpans(previous, oldText.length - suffix, oldText.length)]),
   };
 }
 
@@ -524,48 +568,65 @@ function moveArrayItem<T>(items: T[], from: number, to: number): T[] {
 function ContentBlocksEditor({
   blocks,
   onChange,
+  onSelect,
 }: {
   blocks: ContentBlock[];
   onChange: (blocks: ContentBlock[]) => void;
+  onSelect?: (index: number) => void;
 }) {
   const [imageBlockIndex, setImageBlockIndex] = useState<number | null>(null);
+  const [blockQuery, setBlockQuery] = useState("");
+  const [insertAfter, setInsertAfter] = useState<number | null>(null);
+  const [dragBlock, setDragBlock] = useState<number | null>(null);
+  const [removedBlock, setRemovedBlock] = useState<{ block: ContentBlock; index: number } | null>(null);
+  const textAreas = useRef<Record<number, HTMLTextAreaElement | null>>({});
   const update = (index: number, block: ContentBlock) =>
     onChange(blocks.map((entry, entryIndex) => (entryIndex === index ? block : entry)));
+  const applyMark = (index: number, mark: "bold" | "italic" | "underline") => {
+    const field = textAreas.current[index];
+    if (!field) return;
+    update(index, formatBlockRange(blocks[index], field.selectionStart, field.selectionEnd, mark));
+    field.focus();
+  };
+  const applyLink = (index: number) => {
+    const field = textAreas.current[index];
+    if (!field || !blocks[index]?.content) return;
+    const href = window.prompt("Link destination (internal URL, HTTPS, or email)", blockFirstHref(blocks[index]));
+    if (href === null) return;
+    if (href.trim() && !isSafeInformationHref(href.trim())) { window.alert("Use an internal URL, HTTPS address, or mailto link."); return; }
+    const parts = blocks[index].content ?? [];
+    const length = parts.reduce((sum, part) => sum + (part.text ?? "").length, 0);
+    const start = field.selectionStart === field.selectionEnd ? 0 : field.selectionStart;
+    const end = field.selectionStart === field.selectionEnd ? length : field.selectionEnd;
+    update(index, { ...blocks[index], content: mergeInlineSpans([...sliceInlineSpans(parts, 0, start), ...sliceInlineSpans(parts, start, end).map((part) => ({ ...part, href: href.trim() || undefined })), ...sliceInlineSpans(parts, end, length)]) });
+  };
+  const insert = (block: ContentBlock) => {
+    const position = insertAfter === null ? blocks.length : insertAfter + 1;
+    onChange([...blocks.slice(0, position), block, ...blocks.slice(position)]);
+    setInsertAfter(null);
+  };
+  const blockOptions: Array<{ label: string; block: ContentBlock }> = [
+    { label: "Paragraph", block: { type: "paragraph", content: [{ text: "" }] } },
+    { label: "Heading", block: { type: "heading", level: 2, content: [{ text: "" }] } },
+    { label: "Bullet list", block: { type: "list", ordered: false, items: [{ content: [{ text: "" }] }] } },
+    { label: "Numbered list", block: { type: "list", ordered: true, items: [{ content: [{ text: "" }] }] } },
+    { label: "Table", block: { type: "table", headers: ["Column 1", "Column 2"], rows: [["", ""]] } },
+    { label: "Image", block: { type: "image", alt: "" } },
+    { label: "Accordion", block: { type: "accordion", items: [{ label: "Question", content: [{ type: "paragraph", content: [{ text: "Answer" }] }] }] } },
+  ];
 
   return (
     <div className="space-y-3">
       {blocks.map((block, index) => (
-        <div key={`${block.type}-${index}`} className="rounded-xl border border-zinc-200 bg-zinc-50 p-3">
-          <div className="mb-2 flex items-center justify-between gap-2">
-            <span className="text-xs font-medium capitalize text-zinc-700">{block.type}</span>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                disabled={index === 0}
-                onClick={() => onChange(moveArrayItem(blocks, index, index - 1))}
-                className="text-xs font-medium text-zinc-600 hover:underline disabled:opacity-40"
-              >
-                Move up
-              </button>
-              <button
-                type="button"
-                disabled={index === blocks.length - 1}
-                onClick={() => onChange(moveArrayItem(blocks, index, index + 1))}
-                className="text-xs font-medium text-zinc-600 hover:underline disabled:opacity-40"
-              >
-                Move down
-              </button>
-              <button
-                type="button"
-                onClick={() => onChange(blocks.filter((_, itemIndex) => itemIndex !== index))}
-                className="text-xs font-medium text-rose-700 hover:underline"
-              >
-                Remove
-              </button>
-            </div>
+        <div key={`${block.type}-${index}`} onClick={() => { setActiveBlock(index); onSelect?.(index); }} draggable onDragStart={() => setDragBlock(index)} onDragOver={(event) => event.preventDefault()} onDrop={() => { if (dragBlock !== null) onChange(moveArrayItem(blocks, dragBlock, index)); setDragBlock(null); }} onDragEnd={() => setDragBlock(null)} className={`group/block relative rounded-lg border px-3 py-3 transition ${activeBlock === index ? "border-zinc-300 bg-white" : "border-transparent bg-white hover:border-zinc-200"}`}>
+          <div className={`absolute -start-2 top-2 z-10 flex items-center gap-0.5 rounded-lg border border-zinc-200 bg-white p-0.5 shadow-sm transition ${activeBlock === index ? "opacity-100" : "opacity-0 group-hover/block:opacity-100 group-focus-within/block:opacity-100"}`}>
+            <span className="grid h-7 w-7 cursor-grab place-items-center text-zinc-400" role="img" aria-label="Drag block" title="Drag to reorder">⠿</span>
+            <button type="button" onClick={(event) => { event.stopPropagation(); setInsertAfter(index); }} className="grid h-7 w-7 place-items-center rounded text-lg text-zinc-600 hover:bg-zinc-100" aria-label="Insert block below" title="Insert block below">+</button>
+            <details className="relative"><summary className="grid h-7 w-7 cursor-pointer list-none place-items-center rounded text-lg text-zinc-600 hover:bg-zinc-100" aria-label="Block actions" title="Block actions">⋯</summary><div className="absolute start-0 top-8 z-20 w-40 rounded-xl border border-zinc-200 bg-white p-1 shadow-xl"><button type="button" disabled={index === 0} onClick={() => onChange(moveArrayItem(blocks, index, index - 1))} className="block w-full rounded-lg px-3 py-2 text-start text-xs hover:bg-zinc-50 disabled:opacity-40">Move up</button><button type="button" disabled={index === blocks.length - 1} onClick={() => onChange(moveArrayItem(blocks, index, index + 1))} className="block w-full rounded-lg px-3 py-2 text-start text-xs hover:bg-zinc-50 disabled:opacity-40">Move down</button><button type="button" onClick={() => onChange([...blocks.slice(0, index + 1), structuredClone(block), ...blocks.slice(index + 1)])} className="block w-full rounded-lg px-3 py-2 text-start text-xs hover:bg-zinc-50">Duplicate</button><button type="button" onClick={() => { setRemovedBlock({ block, index }); onChange(blocks.filter((_, itemIndex) => itemIndex !== index)); setActiveBlock(null); }} className="block w-full rounded-lg px-3 py-2 text-start text-xs text-rose-700 hover:bg-rose-50">Delete</button></div></details>
           </div>
           {block.type === "image" ? (
             <div className="grid gap-2 sm:grid-cols-2">
+              <div className="sm:col-span-2"><CmsImagePreview id={typeof block.mediaAssetId === "string" ? block.mediaAssetId : null} alt={block.alt} /></div>
               <div className="flex items-center gap-2 sm:col-span-2">
                 <span className="min-w-0 flex-1 truncate text-xs text-zinc-600">{mediaSelectionLabel(typeof block.mediaAssetId === "string" ? block.mediaAssetId : null, "No image selected")}</span>
                 <button type="button" onClick={() => setImageBlockIndex(index)} className="rounded-lg border border-zinc-300 px-3 py-1.5 text-xs font-medium">Choose image</button>
@@ -583,59 +644,33 @@ function ContentBlocksEditor({
                 onChange={(event) => update(index, { ...block, caption: event.target.value })}
               />
             </div>
+          ) : block.type === "table" ? (
+            <div className="overflow-x-auto"><table className="w-full border-collapse text-sm"><thead><tr>{(block.headers ?? []).map((header, column) => <th key={column} className="border border-zinc-200 p-1"><input className="w-full min-w-24 bg-transparent p-1 font-semibold outline-none" aria-label={`Column ${column + 1} heading`} value={header} onChange={(event) => update(index, { ...block, headers: (block.headers ?? []).map((value, current) => current === column ? event.target.value : value) })} /></th>)}</tr></thead><tbody>{(block.rows ?? []).map((row, rowIndex) => <tr key={rowIndex}>{row.map((cell, column) => <td key={column} className="border border-zinc-200 p-1"><input className="w-full min-w-24 bg-transparent p-1 outline-none" aria-label={`Row ${rowIndex + 1}, column ${column + 1}`} value={cell} onChange={(event) => update(index, { ...block, rows: (block.rows ?? []).map((item, current) => current === rowIndex ? item.map((value, cellIndex) => cellIndex === column ? event.target.value : value) : item) })} /></td>)}</tr>)}</tbody></table><div className="mt-2 flex gap-3 text-xs"><button type="button" onClick={() => update(index, { ...block, headers: [...(block.headers ?? []), `Column ${(block.headers?.length ?? 0) + 1}`], rows: (block.rows ?? []).map((row) => [...row, ""]) })}>+ Column</button><button type="button" onClick={() => update(index, { ...block, rows: [...(block.rows ?? []), Array(block.headers?.length ?? 0).fill("")] })}>+ Row</button></div></div>
+          ) : block.type === "accordion" ? (
+            <div className="space-y-3">{((block.items ?? []) as AccordionItemNode[]).map((item, itemIndex) => <div key={itemIndex} className="rounded-lg border border-zinc-200 p-3"><input className="w-full bg-transparent font-medium outline-none" aria-label={`Accordion question ${itemIndex + 1}`} value={item.label ?? ""} onChange={(event) => update(index, { ...block, items: ((block.items ?? []) as AccordionItemNode[]).map((entry, current) => current === itemIndex ? { ...entry, label: event.target.value } : entry) })} /><textarea className="mt-2 w-full resize-y bg-transparent text-sm outline-none" aria-label={`Accordion answer ${itemIndex + 1}`} value={(item.content ?? []).map(blockText).join("\n")} onChange={(event) => update(index, { ...block, items: ((block.items ?? []) as AccordionItemNode[]).map((entry, current) => current === itemIndex ? { ...entry, content: [{ type: "paragraph", content: [{ text: event.target.value }] }] } : entry) })} /></div>)}<button type="button" className="text-xs font-medium" onClick={() => update(index, { ...block, items: [...((block.items ?? []) as AccordionItemNode[]), { label: "", content: [{ type: "paragraph", content: [{ text: "" }] }] }] })}>+ Question</button></div>
           ) : (
             <div className="space-y-2">
               <textarea
-                className={`${inputClass} min-h-24`}
+                ref={(element) => { textAreas.current[index] = element; }}
+                className={`w-full resize-y border-0 bg-transparent p-1 leading-7 text-zinc-800 outline-none placeholder:text-zinc-300 ${block.type === "heading" ? "min-h-12 text-xl font-semibold text-zinc-950" : "min-h-16 text-base"}`}
                 value={blockText(block)}
+                placeholder={block.type === "heading" ? "Heading…" : block.type === "list" ? "One item per line…" : "Start writing…"}
                 onChange={(event) => update(index, replaceBlockText(block, event.target.value))}
+                onKeyDown={(event) => { if ((event.ctrlKey || event.metaKey) && ["b", "i", "u"].includes(event.key.toLowerCase())) { event.preventDefault(); applyMark(index, event.key.toLowerCase() === "b" ? "bold" : event.key.toLowerCase() === "i" ? "italic" : "underline"); } }}
                 aria-label={`${block.type} content`}
               />
               {(block.type === "paragraph" || block.type === "heading") && (
-                <input
-                  className={inputClass}
-                  value={blockFirstHref(block)}
-                  placeholder="Optional safe link (/help/... or https://...)"
-                  onChange={(event) => update(index, updateBlockHref(block, event.target.value))}
-                />
+                <><div className="flex flex-wrap gap-1" role="toolbar" aria-label="Text formatting"><button type="button" onMouseDown={(event) => event.preventDefault()} onClick={() => applyMark(index, "bold")} className="rounded border border-zinc-200 px-2 py-1 text-xs font-bold" title="Bold (Ctrl+B)">B</button><button type="button" onMouseDown={(event) => event.preventDefault()} onClick={() => applyMark(index, "italic")} className="rounded border border-zinc-200 px-2 py-1 text-xs italic" title="Italic (Ctrl+I)">I</button><button type="button" onMouseDown={(event) => event.preventDefault()} onClick={() => applyMark(index, "underline")} className="rounded border border-zinc-200 px-2 py-1 text-xs underline" title="Underline (Ctrl+U)">U</button><button type="button" onMouseDown={(event) => event.preventDefault()} onClick={() => applyLink(index)} className="rounded border border-zinc-200 px-2 py-1 text-xs" title="Add link">Link</button></div>{(block.content ?? []).some((part) => part.bold || part.italic || part.underline || part.href) && <p className="rounded-lg bg-zinc-50 px-3 py-2 text-sm leading-6" aria-label="Formatted text preview">{(block.content ?? []).map((part, partIndex) => <span key={partIndex} className={`${part.bold ? "font-semibold" : ""} ${part.italic ? "italic" : ""} ${part.underline || part.href ? "underline" : ""}`}>{part.text}</span>)}</p>}</>
               )}
+              {block.type === "heading" && <select className="rounded-lg border border-zinc-200 px-2 py-1 text-xs" aria-label="Heading size" value={block.level ?? 2} onChange={(event) => update(index, { ...block, level: Number(event.target.value) })}><option value={2}>Large heading</option><option value={3}>Medium heading</option><option value={4}>Small heading</option></select>}
+              {block.type === "list" && <button type="button" className="rounded-lg border border-zinc-200 px-2 py-1 text-xs" onClick={() => update(index, { ...block, ordered: !block.ordered })}>{block.ordered ? "Numbered list" : "Bullet list"} · Switch</button>}
             </div>
           )}
+          <button type="button" onClick={() => setInsertAfter(index)} className="mt-2 text-xs font-medium text-zinc-500 hover:text-zinc-950">+ Insert block below</button>
         </div>
       ))}
-      <div className="flex flex-wrap gap-2">
-        <button
-          type="button"
-          className="rounded-lg border border-zinc-300 px-2.5 py-1.5 text-xs font-medium hover:bg-zinc-50"
-          onClick={() => onChange([...blocks, { type: "paragraph", content: [{ text: "" }] }])}
-        >
-          + Paragraph
-        </button>
-        <button
-          type="button"
-          className="rounded-lg border border-zinc-300 px-2.5 py-1.5 text-xs font-medium hover:bg-zinc-50"
-          onClick={() => onChange([...blocks, { type: "heading", level: 2, content: [{ text: "" }] }])}
-        >
-          + Heading
-        </button>
-        <button
-          type="button"
-          className="rounded-lg border border-zinc-300 px-2.5 py-1.5 text-xs font-medium hover:bg-zinc-50"
-          onClick={() =>
-            onChange([...blocks, { type: "list", ordered: false, items: [{ content: [{ text: "" }] }] }])
-          }
-        >
-          + List
-        </button>
-        <button
-          type="button"
-          className="rounded-lg border border-zinc-300 px-2.5 py-1.5 text-xs font-medium hover:bg-zinc-50"
-          onClick={() => onChange([...blocks, { type: "table", headers: [""], rows: [[""]] }])}
-        >
-          + Table
-        </button>
-        <button type="button" className="rounded-lg border border-zinc-300 px-2.5 py-1.5 text-xs font-medium hover:bg-zinc-50" onClick={() => onChange([...blocks, { type: "image", alt: "" }])}>+ Image</button>
-      </div>
+      {removedBlock && <div role="status" className="flex items-center justify-between rounded-lg bg-zinc-100 px-3 py-2 text-sm">Block removed <button type="button" className="font-semibold underline" onClick={() => { onChange([...blocks.slice(0, removedBlock.index), removedBlock.block, ...blocks.slice(removedBlock.index)]); setRemovedBlock(null); }}>Undo</button></div>}
+      <div className="rounded-xl border border-dashed border-zinc-300 bg-zinc-50 p-3"><input className="w-full bg-transparent text-sm outline-none" value={blockQuery} onChange={(event) => setBlockQuery(event.target.value)} placeholder={insertAfter === null ? "Search blocks to add…" : `Insert below block ${insertAfter + 1}…`} aria-label="Search blocks" /><div className="mt-2 flex flex-wrap gap-2">{blockOptions.filter((option) => option.label.toLowerCase().includes(blockQuery.toLowerCase())).map((option) => <button key={option.label} type="button" className="rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5 text-xs font-medium hover:bg-zinc-100" onClick={() => { insert(structuredClone(option.block)); setBlockQuery(""); }}>+ {option.label}</button>)}</div></div>
       <CmsMediaPickerModal isOpen={imageBlockIndex !== null} onClose={() => setImageBlockIndex(null)} currentUrl={undefined} title="Select content image" onSelect={(asset) => {
         if (imageBlockIndex !== null && blocks[imageBlockIndex]?.type === "image") update(imageBlockIndex, { ...blocks[imageBlockIndex], mediaAssetId: asset.id });
         setImageBlockIndex(null);
@@ -751,6 +786,13 @@ function buildDocumentFormState(source: Detail | null, locale: SupportedLocale):
   };
 }
 
+function DocumentFaqRow({ faq, locale, disabled, onSave, onMove, onWorkflow, onRemove, canPublish = false, canArchive = false, first, last }: { faq: Faq | null; locale: SupportedLocale; disabled: boolean; onSave: (question: string, answer: string) => void; onMove?: (direction: number) => void; onWorkflow?: (action: WorkflowAction) => void; onRemove?: () => void; canPublish?: boolean; canArchive?: boolean; first: boolean; last: boolean }) {
+  const translated = faq ? exactTranslation(faq.translations, locale) : undefined;
+  const [question, setQuestion] = useState(translated?.question ?? "");
+  const [answer, setAnswer] = useState((translated?.answer ?? []).map(blockText).join("\n"));
+  return <div className="rounded-xl border border-zinc-200 p-4" dir={localeDirection(locale)}><div className="flex gap-2"><input className="min-w-0 flex-1 bg-transparent text-sm font-semibold outline-none placeholder:text-zinc-400" value={question} onChange={(event) => setQuestion(event.target.value)} placeholder="Add a question…" aria-label="FAQ question" disabled={disabled} />{faq && onMove && <div className="flex gap-1"><button type="button" disabled={disabled || first} onClick={() => onMove(-1)} className="rounded border border-zinc-200 px-2 text-xs disabled:opacity-30" aria-label="Move FAQ up">↑</button><button type="button" disabled={disabled || last} onClick={() => onMove(1)} className="rounded border border-zinc-200 px-2 text-xs disabled:opacity-30" aria-label="Move FAQ down">↓</button></div>}</div><textarea className="mt-2 min-h-20 w-full resize-y bg-transparent text-sm leading-6 text-zinc-600 outline-none placeholder:text-zinc-400" value={answer} onChange={(event) => setAnswer(event.target.value)} placeholder="Write the answer…" aria-label="FAQ answer" disabled={disabled} /><div className="mt-2 flex flex-wrap items-center gap-3"><button type="button" disabled={disabled || !question.trim()} onClick={() => onSave(question, answer)} className="rounded-lg border border-zinc-300 px-3 py-1.5 text-xs font-medium disabled:opacity-40">{faq ? "Save question" : "+ Add question"}</button>{faq && <span className="text-xs text-zinc-500">{humanize(faq.status)}</span>}{faq?.status === "DRAFT" && onWorkflow && <button type="button" onClick={() => onWorkflow("submit_review")} className="text-xs font-medium underline">Send to review</button>}{faq?.status === "IN_REVIEW" && onWorkflow && canPublish && <button type="button" onClick={() => onWorkflow("publish")} className="text-xs font-medium text-emerald-700 underline">Publish question</button>}{faq && onRemove ? <button type="button" disabled={disabled} onClick={onRemove} className="text-xs font-medium text-rose-700 underline">Remove from draft</button> : faq && faq.status !== "ARCHIVED" && onWorkflow && canArchive && <button type="button" onClick={() => onWorkflow("archive")} className="text-xs font-medium text-rose-700 underline">Archive</button>}</div></div>;
+}
+
 function DocumentEditor({
   detail,
   categories,
@@ -763,10 +805,12 @@ function DocumentEditor({
   onTransition,
   onClose,
   onSaved,
+  onCreated,
+  onDiscard,
 }: {
   detail: Detail | null;
   categories: Category[];
-  documents: DocumentRow[];
+  documents: DocumentChoice[];
   canEdit: boolean;
   canCreate: boolean;
   canPublish: boolean;
@@ -780,6 +824,8 @@ function DocumentEditor({
   ) => void;
   onClose: () => void;
   onSaved: () => Promise<void>;
+  onCreated: (id: string) => void;
+  onDiscard: (id: string) => Promise<void>;
 }) {
   const [locale, setLocale] = useState<SupportedLocale>("en");
   const [saving, setSaving] = useState(false);
@@ -787,14 +833,67 @@ function DocumentEditor({
   const [success, setSuccess] = useState<string | null>(null);
   const [mediaTarget, setMediaTarget] = useState<"hero" | number | null>(null);
   const [device, setDevice] = useState<"desktop" | "tablet" | "mobile">("desktop");
-  const [mobilePanel, setMobilePanel] = useState<"edit" | "preview">("edit");
+  const [mobilePanel, setMobilePanel] = useState<"edit" | "settings">("edit");
+  const [previewFullscreen, setPreviewFullscreen] = useState(false);
+  const [activeSection, setActiveSection] = useState<number | null>(null);
+  const [previewVersion, setPreviewVersion] = useState(0);
+  const [collapsedSections, setCollapsedSections] = useState<string[]>([]);
+  const [outlineOpen, setOutlineOpen] = useState(true);
+  const [settingsOpen, setSettingsOpen] = useState(true);
+  const [editorTab, setEditorTab] = useState<"content" | "settings" | "relations" | "history">("content");
+  const [selectedBlock, setSelectedBlock] = useState<{ section: number; block: number } | null>(null);
+  const [categoryQuery, setCategoryQuery] = useState("");
+  const [relationQuery, setRelationQuery] = useState("");
+  const [faqBusy, setFaqBusy] = useState(false);
+  const [faqSearch, setFaqSearch] = useState("");
+  const [faqChoices, setFaqChoices] = useState<Faq[]>([]);
+  const [dragSection, setDragSection] = useState<number | null>(null);
+  const [saveState, setSaveState] = useState<"idle" | "error">("idle");
+  const saveLock = useRef(false);
+  const saveInFlight = useRef<Promise<boolean> | null>(null);
+  const [revisions, setRevisions] = useState<Array<{ id: string; status: string; updatedAt: string; publishedAt: string | null; version: unknown; editorId: unknown; snapshot: boolean }>>([]);
   const [form, setForm] = useState<DocumentFormState>(() =>
     buildDocumentFormState(detail, "en")
   );
   const [savedSnapshot, setSavedSnapshot] = useState(() =>
     JSON.stringify(buildDocumentFormState(detail, "en"))
   );
+  const undoStack = useRef<string[]>([]);
+  const redoStack = useRef<string[]>([]);
+  const lastFormSnapshot = useRef(JSON.stringify(form));
+  const historyAction = useRef(false);
+  const [historyCounts, setHistoryCounts] = useState({ undo: 0, redo: 0 });
   const hasUnsavedChanges = JSON.stringify(form) !== savedSnapshot;
+
+  useEffect(() => {
+    const next = JSON.stringify(form);
+    if (next === lastFormSnapshot.current) return;
+    if (!historyAction.current) {
+      undoStack.current.push(lastFormSnapshot.current);
+      if (undoStack.current.length > 60) undoStack.current.shift();
+      redoStack.current = [];
+    }
+    historyAction.current = false;
+    lastFormSnapshot.current = next;
+    setHistoryCounts({ undo: undoStack.current.length, redo: redoStack.current.length });
+  }, [form]);
+
+  const undo = () => {
+    const previous = undoStack.current.pop();
+    if (!previous) return;
+    redoStack.current.push(JSON.stringify(form));
+    historyAction.current = true;
+    setForm(JSON.parse(previous) as DocumentFormState);
+    setHistoryCounts({ undo: undoStack.current.length, redo: redoStack.current.length });
+  };
+  const redo = () => {
+    const next = redoStack.current.pop();
+    if (!next) return;
+    undoStack.current.push(JSON.stringify(form));
+    historyAction.current = true;
+    setForm(JSON.parse(next) as DocumentFormState);
+    setHistoryCounts({ undo: undoStack.current.length, redo: redoStack.current.length });
+  };
 
   useEffect(() => {
     const onBeforeUnload = (event: BeforeUnloadEvent) => {
@@ -806,12 +905,57 @@ function DocumentEditor({
     return () => window.removeEventListener("beforeunload", onBeforeUnload);
   }, [hasUnsavedChanges]);
 
+  useEffect(() => {
+    if (editorTab !== "content") return;
+    const nodes = form.sections.map((_, index) => document.getElementById(`editor-section-${index}`)).filter((node): node is HTMLElement => Boolean(node));
+    if (!nodes.length) return;
+    const observer = new IntersectionObserver((entries) => {
+      const active = entries.filter((entry) => entry.isIntersecting).sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
+      if (active) setActiveSection(Number(active.target.id.replace("editor-section-", "")));
+    }, { rootMargin: "-90px 0px -55% 0px", threshold: [0, 0.2, 0.5] });
+    nodes.forEach((node) => observer.observe(node));
+    return () => observer.disconnect();
+  }, [editorTab, form.sections.length]);
+
+  useEffect(() => {
+    if (!previewFullscreen) return;
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKeyDown = (event: KeyboardEvent) => { if (event.key === "Escape") setPreviewFullscreen(false); };
+    window.addEventListener("keydown", onKeyDown);
+    return () => { document.body.style.overflow = previous; window.removeEventListener("keydown", onKeyDown); };
+  }, [previewFullscreen]);
+
+  useEffect(() => {
+    const canonicalId = detail?.previousPublishedVersionId || detail?.id;
+    if (!canonicalId) return;
+    let active = true;
+    void request<{ revisions: typeof revisions }>(`/api/v1/admin/information/${encodeURIComponent(canonicalId)}/revisions`).then((result) => { if (active) setRevisions(result.revisions); }).catch(() => {});
+    return () => { active = false; };
+  }, [detail?.id, detail?.previousPublishedVersionId]);
+
+  useEffect(() => {
+    if (editorTab !== "relations" || !detail || faqSearch.trim().length < 2) return;
+    let active = true;
+    const timer = window.setTimeout(() => {
+      void request<{ items: Faq[] }>(`/api/v1/admin/information?view=faqs&page=1&limit=15&query=${encodeURIComponent(faqSearch.trim())}`).then((result) => { if (active) setFaqChoices(result.items.filter((item) => !detail.faqs.some((assigned) => assigned.id === item.id))); }).catch(() => {});
+    }, 250);
+    return () => { active = false; window.clearTimeout(timer); };
+  }, [editorTab, detail, faqSearch]);
+
   const switchLocale = (nextLocale: SupportedLocale) => {
+    if (nextLocale === locale) return;
+    if (saving || faqBusy) return;
+    if (hasUnsavedChanges && !window.confirm("Switch language and discard unsaved changes?")) return;
     setLocale(nextLocale);
     setError(null);
     setSuccess(null);
     if (detail) {
       const nextForm = buildDocumentFormState(detail, nextLocale);
+      lastFormSnapshot.current = JSON.stringify(nextForm);
+      undoStack.current = [];
+      redoStack.current = [];
+      setHistoryCounts({ undo: 0, redo: 0 });
       setForm(nextForm);
       setSavedSnapshot(JSON.stringify(nextForm));
     } else {
@@ -822,11 +966,15 @@ function DocumentEditor({
     }
   };
 
-  const patch = (data: Partial<DocumentFormState>) =>
+  const patch = (data: Partial<DocumentFormState>) => {
+    setSaveState("idle");
     setForm((current) => ({ ...current, ...data }));
+  };
 
-  const setTranslation = (data: Partial<DocumentFormState["translation"]>) =>
+  const setTranslation = (data: Partial<DocumentFormState["translation"]>) => {
+    setSaveState("idle");
     setForm((current) => ({ ...current, translation: { ...current.translation, ...data } }));
+  };
 
   const moveSection = (from: number, to: number) => {
     patch({
@@ -837,99 +985,193 @@ function DocumentEditor({
     });
   };
 
-  const save = async () => {
+  const saveFaq = async (faq: Faq | null, question: string, answer: string, order: number) => {
+    if (!detail || faqBusy || !question.trim()) return;
+    setFaqBusy(true);
+    setError(null);
+    try {
+      await request(faq ? `/api/v1/admin/information/${faq.id}` : "/api/v1/admin/information", {
+        method: faq ? "PUT" : "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ entity: "faq", data: { documentId: detail.id, categoryId: faq?.categoryId ?? null, audience: detail.audience, displayOrder: order, translation: { locale, question: question.trim(), answer: [{ type: "paragraph", content: [{ text: answer }] }] } } }),
+      });
+      await onSaved();
+      setPreviewVersion((value) => value + 1);
+      setSuccess("FAQ saved to the working draft.");
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not save FAQ"); }
+    finally { setFaqBusy(false); }
+  };
+  const attachFaq = async (faqId: string) => {
+    if (!detail || faqBusy || detail.status !== "DRAFT") return;
+    setFaqBusy(true);
+    try {
+      await request(`/api/v1/admin/information/${detail.id}/faqs`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ sourceFaqId: faqId }) });
+      await onSaved();
+      setFaqSearch("");
+      setFaqChoices([]);
+      setSuccess("Question copied into this private working draft.");
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not add question"); }
+    finally { setFaqBusy(false); }
+  };
+  const detachFaq = async (faqId: string) => {
+    if (!detail || faqBusy || detail.status !== "DRAFT" || !window.confirm("Remove this question from the working draft?")) return;
+    setFaqBusy(true);
+    try {
+      await request(`/api/v1/admin/information/${detail.id}/faqs`, { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ faqId }) });
+      await onSaved();
+      setSuccess("Question removed from this private draft.");
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not remove question"); }
+    finally { setFaqBusy(false); }
+  };
+  const moveFaq = async (faq: Faq, direction: number) => {
+    if (!detail || faqBusy) return;
+    const ordered = detail.faqs.slice().sort((a, b) => a.displayOrder - b.displayOrder);
+    const position = ordered.findIndex((item) => item.id === faq.id);
+    const other = ordered[position + direction];
+    if (!other) return;
+    setFaqBusy(true);
+    setError(null);
+    try {
+      for (const [item, displayOrder] of [[faq, other.displayOrder], [other, faq.displayOrder]] as const) {
+        const translation = exactTranslation(item.translations, locale) ?? exactTranslation(item.translations, "en");
+        await request(`/api/v1/admin/information/${item.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ entity: "faq", data: { documentId: detail.id, categoryId: item.categoryId, audience: item.audience, displayOrder, translation: { locale: translation?.locale ?? locale, question: translation?.question ?? item.question, answer: translation?.answer ?? [{ type: "paragraph", content: [{ text: "" }] }] } } }) });
+      }
+      await onSaved();
+      setPreviewVersion((value) => value + 1);
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not reorder questions"); }
+    finally { setFaqBusy(false); }
+  };
+
+  const saveImpl = async (): Promise<boolean> => {
+    if (saveLock.current) return false;
+    saveLock.current = true;
+    setSaveState("idle");
     setError(null);
     setSuccess(null);
+    if (detail?.status === "PUBLISHED") {
+      setError("This page is live. Create a protected draft copy before editing its content.");
+      saveLock.current = false;
+      return false;
+    }
     if (!form.slug.trim() || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(form.slug.trim())) {
       setError("Enter a valid URL slug using lowercase words separated by hyphens (for example, booking-help).");
-      return;
+      saveLock.current = false;
+      return false;
     }
     if (!form.translation.title.trim()) {
       setError(
         `Enter a ${localeLabel(locale)} title before saving this translation.`
       );
-      return;
+      saveLock.current = false;
+      return false;
     }
     if (form.kind === "ARTICLE" && form.categoryIds.length === 0) {
       setError("Assign at least one Help Center or Hosting Resources category for this article.");
-      return;
+      saveLock.current = false;
+      return false;
     }
     setSaving(true);
+    const snapshot = JSON.stringify(form);
     try {
       const endpoint = detail ? `/api/v1/admin/information/${detail.id}` : "/api/v1/admin/information";
       const method = detail ? "PUT" : "POST";
-      await request(endpoint, {
+      const saved = await request<Detail>(endpoint, {
         method,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ entity: "document", data: form }),
       });
-      setSavedSnapshot(JSON.stringify(form));
+      setSavedSnapshot(snapshot);
       await onSaved();
+      setPreviewVersion((value) => value + 1);
       if (detail) {
       setSuccess(`Saved ${localeLabel(locale)} draft to the database.`);
       } else {
-        onClose();
+        onCreated(saved.id);
       }
+      return true;
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not save the document");
+      setSaveState("error");
+      return false;
     } finally {
+      saveLock.current = false;
       setSaving(false);
     }
   };
 
-  const frameUrl = detail ? `${previewHref(detail)}?locale=${locale}` : "";
+  const save = (): Promise<boolean> => {
+    if (saveInFlight.current) return saveInFlight.current;
+    const task = saveImpl();
+    saveInFlight.current = task;
+    void task.finally(() => { if (saveInFlight.current === task) saveInFlight.current = null; });
+    return task;
+  };
+
+  const showPreview = async () => {
+    if (saveInFlight.current && !(await saveInFlight.current)) return;
+    if (hasUnsavedChanges && !(await save())) return;
+    setPreviewFullscreen(true);
+  };
+
+  useEffect(() => {
+    if (!detail || !canEdit || detail.status !== "DRAFT" || !hasUnsavedChanges || saving || saveState === "error" || !form.translation.title.trim() || !form.slug.trim() || (form.kind === "ARTICLE" && !form.categoryIds.length)) return;
+    const timer = window.setTimeout(() => { void save(); }, 3500);
+    return () => window.clearTimeout(timer);
+    // The timer is reset by form and savedSnapshot changes; save runs on the captured draft.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [form, savedSnapshot, detail?.id, detail?.status, canEdit, saving, saveState]);
+
+  const frameUrl = detail ? `/admin/information-preview/document/${encodeURIComponent(detail.id)}?locale=${locale}` : "";
   const isUnsupported = detail?.reviewClassification === "UNSUPPORTED";
   const closeEditor = () => {
     if (hasUnsavedChanges && !window.confirm("You have unsaved local changes. Close without saving?")) return;
     onClose();
   };
+  const workflowAction: WorkflowAction | null = !detail || isUnsupported ? null : detail.status === "DRAFT" && canEdit ? "submit_review" : detail.status === "IN_REVIEW" && canPublish ? detail.approvalStatus === "APPROVED" ? "publish" : "approve" : null;
+  const workflowLabel = workflowAction === "submit_review" ? "Submit for review" : workflowAction === "approve" ? "Approve" : workflowAction === "publish" ? "Publish changes" : null;
+  const publicationLabel = !detail ? "New draft" : detail.status === "PUBLISHED" ? "Published" : detail.status === "IN_REVIEW" ? detail.approvalStatus === "APPROVED" ? "Approved for publishing" : "Awaiting review" : detail.status === "ARCHIVED" ? "Archived" : "Draft";
+  const showSettings = settingsOpen && (selectedBlock !== null || editorTab !== "content" || mobilePanel === "settings");
+  const runWorkflow = async () => {
+    if (!detail || !workflowAction) return;
+    if (hasUnsavedChanges && !(await save())) return;
+    onTransition("document", detail, workflowAction, onSaved);
+  };
 
   return (
-    <ModalOverlay className="fixed inset-0 z-[100] overflow-y-auto bg-black/40 p-3 sm:p-6">
-      <div className="mx-auto my-4 max-w-7xl rounded-2xl bg-white shadow-2xl">
-        <div className="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-3 border-b border-zinc-200 bg-white px-5 py-4">
-          <div>
-            <h2 className="text-lg font-medium text-zinc-950">
-              {detail ? "Edit information document" : "Create information document"}
-            </h2>
-            <p className="text-xs text-zinc-500">
-              Changes stay in the database as a draft until separately approved and published.
-              {hasUnsavedChanges ? " Save Draft to update the protected preview." : ""}
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            {canPreview && detail && <a href={frameUrl} target="_blank" rel="noreferrer" className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-sm font-medium text-amber-900">Preview</a>}
-            <button
-              type="button"
-              onClick={closeEditor}
-              className="rounded-xl border border-zinc-300 px-3 py-2 text-sm font-medium"
-            >
-              Close
-            </button>
-            <button
-              type="button"
-              onClick={() => void save()}
-              disabled={saving || !(detail ? canEdit : canCreate)}
-              className="rounded-xl bg-zinc-950 px-3 py-2 text-sm font-medium text-white disabled:opacity-50"
-            >
-              {saving ? "Saving…" : `Save ${localeLabel(locale)} draft`}
-            </button>
-          </div>
+    <div className={`fixed inset-0 z-[100] overflow-y-auto bg-zinc-50 ${previewFullscreen ? "overflow-hidden" : ""}`}>
+      <div className="min-h-screen bg-white">
+        <div className="sticky top-0 z-20 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 border-b border-zinc-200 bg-white/95 px-3 py-2 backdrop-blur sm:px-5 xl:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
+          <div className="flex min-w-0 items-center gap-2 sm:gap-3"><button type="button" onClick={closeEditor} aria-label="Back to content library" title="Back to content library" className="grid h-9 w-9 shrink-0 place-items-center rounded-lg text-xl hover:bg-zinc-100">←</button><div className="min-w-0"><h2 className="truncate text-sm font-semibold text-zinc-950">{form.translation.title || "Untitled page"}</h2><p className="flex items-center gap-1.5 text-[11px] text-zinc-500" role="status"><span className="font-medium">{publicationLabel}</span><span aria-hidden>·</span><span>{saving ? "Saving…" : saveState === "error" ? "Save failed" : hasUnsavedChanges ? "Unsaved changes" : "All changes saved"}</span></p></div></div>
+          <div className="order-3 col-span-2 flex items-center justify-center gap-1 xl:order-none xl:col-span-1"><button type="button" onClick={undo} disabled={!historyCounts.undo} aria-label="Undo" title="Undo" className="grid h-9 w-9 place-items-center rounded-lg text-xl hover:bg-zinc-100 disabled:opacity-30">↶</button><button type="button" onClick={redo} disabled={!historyCounts.redo} aria-label="Redo" title="Redo" className="grid h-9 w-9 place-items-center rounded-lg text-xl hover:bg-zinc-100 disabled:opacity-30">↷</button><span className="mx-1 h-5 w-px bg-zinc-200" aria-hidden /><LocaleSelector value={locale} onChange={switchLocale} /></div>
+          <div className="flex items-center justify-end gap-1.5 sm:gap-2">{canPreview && detail && <button type="button" onClick={() => void showPreview()} className="rounded-lg border border-zinc-300 px-2.5 py-2 text-xs font-medium hover:bg-zinc-50 sm:px-3 sm:text-sm">Preview</button>}<button type="button" onClick={() => void save()} disabled={saving || detail?.status === "PUBLISHED" || !(detail ? canEdit : canCreate)} className="rounded-lg border border-zinc-300 px-2.5 py-2 text-xs font-medium hover:bg-zinc-50 disabled:opacity-40 sm:px-3 sm:text-sm">{saving ? "Saving…" : "Save draft"}</button>{workflowAction && <button type="button" onClick={() => void runWorkflow()} disabled={saving || faqBusy} title={hasUnsavedChanges ? "Current edits will be saved first" : undefined} className="hidden rounded-lg bg-zinc-950 px-3 py-2 text-sm font-semibold text-white disabled:opacity-40 sm:block">{workflowLabel}</button>}<details className="group relative"><summary className="grid h-9 w-9 cursor-pointer list-none place-items-center rounded-lg text-xl hover:bg-zinc-100" aria-label="More editor actions" title="More editor actions">⋯</summary><div className="absolute end-0 top-11 z-30 w-60 rounded-xl border border-zinc-200 bg-white p-1.5 shadow-xl">{workflowAction && <button type="button" onClick={() => void runWorkflow()} className="block w-full rounded-lg px-3 py-2 text-start text-sm hover:bg-zinc-50 sm:hidden">{workflowLabel}</button>}<button type="button" onClick={() => setOutlineOpen((value) => !value)} className="block w-full rounded-lg px-3 py-2 text-start text-sm hover:bg-zinc-50">{outlineOpen ? "Hide" : "Show"} page outline</button><button type="button" onClick={() => setSettingsOpen((value) => !value)} className="block w-full rounded-lg px-3 py-2 text-start text-sm hover:bg-zinc-50">{settingsOpen ? "Hide" : "Show"} settings</button><button type="button" onClick={() => setEditorTab("history")} className="block w-full rounded-lg px-3 py-2 text-start text-sm hover:bg-zinc-50">Revision history</button>{detail?.previousPublishedVersionId && <a href={`/admin/information-preview/document/${detail.previousPublishedVersionId}`} target="_blank" rel="noreferrer" className="block rounded-lg px-3 py-2 text-sm hover:bg-zinc-50">View published page</a>}{detail?.status === "PUBLISHED" && canEdit && <button type="button" onClick={() => { void request<Detail>(`/api/v1/admin/information/${encodeURIComponent(detail.id)}/working-draft`, { method: "POST" }).then((draft) => onCreated(draft.id)).catch((cause) => setError(cause instanceof Error ? cause.message : "Could not open working draft")); }} className="block w-full rounded-lg px-3 py-2 text-start text-sm hover:bg-zinc-50">Edit as working draft</button>}{detail?.previousPublishedVersionId && detail.status !== "ARCHIVED" && canEdit && <button type="button" onClick={() => { if (window.confirm("Discard this unpublished working draft?")) void onDiscard(detail.id); }} className="block w-full rounded-lg px-3 py-2 text-start text-sm text-rose-700 hover:bg-rose-50">Discard draft</button>}</div></details></div>
         </div>
 
         <div className="border-b border-zinc-200 px-5 pt-3 lg:hidden">
           <div className="flex rounded-xl bg-zinc-100 p-1" role="tablist" aria-label="Editor and preview">
             <button type="button" role="tab" aria-selected={mobilePanel === "edit"} onClick={() => setMobilePanel("edit")} className={`flex-1 rounded-lg px-3 py-2 text-sm font-medium ${mobilePanel === "edit" ? "bg-white text-zinc-950 shadow-sm" : "text-zinc-600"}`}>Edit</button>
-            <button type="button" role="tab" aria-selected={mobilePanel === "preview"} onClick={() => setMobilePanel("preview")} className={`flex-1 rounded-lg px-3 py-2 text-sm font-medium ${mobilePanel === "preview" ? "bg-white text-zinc-950 shadow-sm" : "text-zinc-600"}`}>Preview</button>
+            <button type="button" role="tab" aria-selected={mobilePanel === "settings"} onClick={() => setMobilePanel("settings")} className={`flex-1 rounded-lg px-3 py-2 text-sm font-medium ${mobilePanel === "settings" ? "bg-white text-zinc-950 shadow-sm" : "text-zinc-600"}`}>Settings</button>
           </div>
         </div>
 
-        <div className="grid gap-7 p-5 lg:grid-cols-[minmax(0,1fr)_minmax(360px,0.85fr)]">
-          <div className={`${mobilePanel === "preview" ? "hidden lg:block" : "block"} space-y-6`}>
-            <div className="rounded-2xl border border-zinc-200 p-4">
+        <div className={`mx-auto grid max-w-[1800px] gap-5 p-4 sm:p-6 ${outlineOpen && showSettings ? "xl:grid-cols-[230px_minmax(0,1fr)_310px]" : outlineOpen ? "xl:grid-cols-[230px_minmax(0,1fr)]" : showSettings ? "xl:grid-cols-[minmax(0,1fr)_310px]" : "xl:grid-cols-1"}`}>
+          {outlineOpen && <nav aria-label="Page outline" className="hidden self-start rounded-2xl border border-zinc-200 bg-white p-3 xl:sticky xl:top-24 xl:block">
+            <p className="px-2 pb-3 text-xs font-semibold uppercase tracking-wider text-zinc-500">Page structure</p>
+            <button type="button" onClick={() => { setEditorTab("content"); document.getElementById("editor-hero")?.scrollIntoView({ behavior: "smooth" }); }} className="w-full rounded-lg px-2 py-2 text-start text-sm font-medium hover:bg-zinc-100">Page header</button>
+            {form.sections.map((section, index) => <button key={section.id ?? section.key} type="button" draggable onDragStart={() => setDragSection(index)} onDragOver={(event) => event.preventDefault()} onDrop={() => { if (dragSection !== null) moveSection(dragSection, index); setDragSection(null); }} onDragEnd={() => setDragSection(null)} onClick={() => { setEditorTab("content"); setSelectedBlock(null); setSelectedSection(index); setCollapsedSections((current) => current.filter((key) => key !== section.key)); window.setTimeout(() => document.getElementById(`editor-section-${index}`)?.scrollIntoView({ behavior: "smooth", block: "center" }), 0); }} className={`flex w-full items-center gap-2 rounded-lg px-2 py-2 text-start text-sm transition ${activeSection === index ? "bg-zinc-100 font-semibold text-zinc-950" : "text-zinc-600 hover:bg-zinc-50"}`}><span className="text-zinc-400" aria-hidden>⠿</span><span className="truncate">{section.heading || `Section ${index + 1}`}</span></button>)}
+            <button type="button" onClick={() => patch({ sections: [...form.sections, { key: `section-${crypto.randomUUID().slice(0, 8)}`, kind: "RICH_TEXT", displayOrder: form.sections.length, imageMediaAssetId: null, heading: "", content: [{ type: "paragraph", content: [{ text: "" }] }] }] })} className="mt-3 w-full rounded-lg border border-dashed border-zinc-300 px-2 py-2 text-start text-sm font-medium hover:bg-zinc-50">+ Add section</button>
+          </nav>}
+          <div className={`${mobilePanel === "settings" ? "hidden lg:block" : "block"} space-y-6`}>
+            <div className="flex flex-wrap gap-1 border-b border-zinc-200 pb-3" role="tablist" aria-label="Editor sections">{(["content", "settings", "relations", "history"] as const).map((tab) => <button key={tab} type="button" role="tab" aria-selected={editorTab === tab} onClick={() => setEditorTab(tab)} className={`rounded-lg px-3 py-2 text-sm font-medium capitalize ${editorTab === tab ? "bg-zinc-950 text-white" : "text-zinc-600 hover:bg-zinc-100"}`}>{tab === "relations" ? "Categories & links" : tab}</button>)}</div>
+            {editorTab === "content" && <div id="editor-hero" dir={localeDirection(locale)} className="bg-white px-5 py-12 sm:px-10 sm:py-16">
+              <p className="mb-4 text-xs font-semibold uppercase tracking-widest text-zinc-500">Page header · {localeLabel(locale)}</p>
+              <input className="w-full border-0 bg-transparent p-0 text-3xl font-bold tracking-tight text-zinc-950 outline-none placeholder:text-zinc-300 sm:text-5xl" aria-label="Page title" placeholder="Page title" value={form.translation.title} onChange={(event) => setTranslation({ title: event.target.value })} />
+              <textarea className="mt-5 min-h-20 w-full resize-none border-0 bg-transparent p-0 text-base leading-7 text-zinc-600 outline-none placeholder:text-zinc-300" aria-label="Page description" placeholder="Add a page description…" value={form.translation.excerpt} onChange={(event) => setTranslation({ excerpt: event.target.value })} />
+              <CmsImagePreview id={form.heroMediaAssetId} alt={form.translation.title} />
+              <div className="mt-4 flex flex-wrap items-center gap-3 text-sm opacity-60 transition hover:opacity-100 focus-within:opacity-100"><button type="button" className="rounded-lg border border-zinc-300 px-3 py-2 font-medium" onClick={() => setMediaTarget("hero")}>{form.heroMediaAssetId ? "Change hero image" : "+ Add hero image"}</button>{form.heroMediaAssetId && <button type="button" className="text-rose-700" onClick={() => patch({ heroMediaAssetId: null })}>Remove image</button>}</div>
+            </div>}
+            {editorTab === "settings" && <div className="rounded-2xl border border-zinc-200 p-4">
               <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-                <h3 className="font-medium text-zinc-900">Basics & translation</h3>
-                <LocaleSelector value={locale} onChange={switchLocale} />
+                <h3 className="font-medium text-zinc-900">Page settings and translation</h3>
               </div>
 
               {detail?.sourceProtected && (
@@ -1017,15 +1259,16 @@ function DocumentEditor({
                   {form.heroMediaAssetId && <button type="button" onClick={() => patch({ heroMediaAssetId: null })} className="shrink-0 text-xs text-rose-700 hover:underline">Remove</button>}
                 </div>
               </div>
-            </div>
+            </div>}
 
-            <div className="rounded-2xl border border-zinc-200 p-4">
+            {editorTab === "relations" && <div className="rounded-2xl border border-zinc-200 p-4">
               <h3 className="font-medium text-zinc-900">Categories & related resources</h3>
               <p className="mt-1 text-xs text-zinc-500">
                 Assignments determine where articles appear in Help Center and Hosting Resources. Only approved, published related items appear publicly.
               </p>
+              <input className={`${inputClass} mt-3`} value={categoryQuery} onChange={(event) => setCategoryQuery(event.target.value)} placeholder="Search categories" aria-label="Search categories" />
               <div className="mt-3 grid max-h-48 gap-2 overflow-y-auto rounded-xl bg-zinc-50 p-3 sm:grid-cols-2">
-                {categories.map((category) => (
+                {categories.filter((category) => category.title.toLowerCase().includes(categoryQuery.toLowerCase()) || form.categoryIds.includes(category.id)).map((category) => (
                   <label key={category.id} className="flex items-center gap-2 text-sm">
                     <input
                       type="checkbox"
@@ -1045,109 +1288,32 @@ function DocumentEditor({
                   </label>
                 ))}
               </div>
-              <label className={`${labelClass} mt-4`}>Related resources (Ctrl/Cmd + Click for multiple)</label>
-              <select
-                multiple
-                className={`${inputClass} min-h-28`}
-                value={form.relatedDocumentIds}
-                onChange={(event) =>
-                  patch({
-                    relatedDocumentIds: Array.from(event.currentTarget.selectedOptions).map(
-                      (option) => option.value
-                    ),
-                  })
-                }
-              >
-                {documents
-                  .filter((item) => item.id !== detail?.id)
-                  .map((item) => (
-                    <option key={item.id} value={item.id}>
-                      {item.title} — /{item.slug}
-                    </option>
-                  ))}
-              </select>
-            </div>
+              <label className={`${labelClass} mt-4`}>Related articles and policies</label>
+              <input className={inputClass} value={relationQuery} onChange={(event) => setRelationQuery(event.target.value)} placeholder="Search by title or URL" aria-label="Search related resources" />
+              <div className="mt-2 max-h-56 space-y-1 overflow-y-auto rounded-xl border border-zinc-200 p-2">{documents.filter((item) => item.id !== detail?.id && (item.title.toLowerCase().includes(relationQuery.toLowerCase()) || item.slug.includes(relationQuery.toLowerCase()) || form.relatedDocumentIds.includes(item.id))).map((item) => <label key={item.id} className="flex gap-2 rounded-lg px-2 py-1.5 text-sm hover:bg-zinc-50"><input type="checkbox" checked={form.relatedDocumentIds.includes(item.id)} onChange={(event) => patch({ relatedDocumentIds: event.target.checked ? [...form.relatedDocumentIds, item.id] : form.relatedDocumentIds.filter((id) => id !== item.id) })} /><span className="min-w-0 truncate">{item.title}</span></label>)}</div>
+            </div>}
 
-            <div className="rounded-2xl border border-zinc-200 p-4">
+            {editorTab === "relations" && detail && <div className="rounded-2xl border border-zinc-200 p-4"><div className="flex items-center justify-between gap-3"><div><h3 className="font-medium text-zinc-900">Frequently asked questions</h3><p className="mt-1 text-xs text-zinc-500">Questions attached to this page appear in its public FAQ area.</p></div></div><div className="mt-4 space-y-3">{detail.faqs.slice().sort((a, b) => a.displayOrder - b.displayOrder).map((faq, index) => <DocumentFaqRow key={`${faq.id}-${locale}`} faq={faq} locale={locale} disabled={!canEdit || faqBusy || detail.status === "PUBLISHED"} onSave={(question, answer) => saveFaq(faq, question, answer, faq.displayOrder)} onMove={(direction) => moveFaq(faq, direction)} onWorkflow={(action) => onTransition("faq", faq, action, onSaved)} onRemove={detail.status === "DRAFT" ? () => { void detachFaq(faq.id); } : undefined} canPublish={canPublish} canArchive={canArchive} first={index === 0} last={index === detail.faqs.length - 1} />)}{!detail.faqs.length && <p className="text-sm text-zinc-500">No questions assigned yet.</p>}</div>{canCreate && detail.status !== "PUBLISHED" && <DocumentFaqRow key={`new-${locale}`} faq={null} locale={locale} disabled={faqBusy} onSave={(question, answer) => saveFaq(null, question, answer, detail.faqs.length)} first last />}{detail.status === "DRAFT" && <div className="mt-4 rounded-xl border border-dashed border-zinc-300 p-3"><p className="text-sm font-semibold">Add an existing question</p><p className="mt-1 text-xs text-zinc-500">A private copy is added to this page. The source question remains unchanged.</p><input className={`${inputClass} mt-3`} value={faqSearch} onChange={(event) => setFaqSearch(event.target.value)} placeholder="Search existing questions" aria-label="Search existing FAQs" /><div className="mt-2 space-y-1">{faqChoices.map((item) => <button type="button" key={item.id} disabled={faqBusy} onClick={() => void attachFaq(item.id)} className="block w-full rounded-lg px-2 py-2 text-start text-sm hover:bg-zinc-50 disabled:opacity-50">+ {item.question}</button>)}</div></div>}</div>}
+
+            {editorTab === "content" && <div className="bg-white px-5 py-8 sm:px-10 sm:py-12">
               <h3 className="font-medium text-zinc-900">Structured content sections</h3>
-              <p className="mt-1 text-xs text-zinc-500">
-                Reorder sections or edit paragraphs, headings, lists, tables, and safe internal links without modifying source files.
-              </p>
+
               <div className="mt-4 space-y-5" dir={localeDirection(locale)}>
                 {form.sections.map((section, sectionIndex) => (
                   <div
                     key={section.id ?? `${section.key}-${sectionIndex}`}
-                    className="rounded-xl border border-zinc-200 p-3"
+                    id={`editor-section-${sectionIndex}`}
+                    className="group/section scroll-mt-28 border-t border-zinc-100 py-10"
                   >
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="text-xs font-medium text-zinc-500">
-                        Section {sectionIndex + 1}
-                      </span>
-                      <div className="flex items-center gap-2">
-                        <button
-                          type="button"
-                          disabled={sectionIndex === 0}
-                          onClick={() => moveSection(sectionIndex, sectionIndex - 1)}
-                          className="text-xs font-medium text-zinc-600 hover:underline disabled:opacity-40"
-                        >
-                          Move up
-                        </button>
-                        <button
-                          type="button"
-                          disabled={sectionIndex === form.sections.length - 1}
-                          onClick={() => moveSection(sectionIndex, sectionIndex + 1)}
-                          className="text-xs font-medium text-zinc-600 hover:underline disabled:opacity-40"
-                        >
-                          Move down
-                        </button>
-                        <button
-                          type="button"
-                          className="text-xs font-medium text-rose-700 hover:underline"
-                          onClick={() =>
-                            patch({
-                              sections: form.sections.filter((_, index) => index !== sectionIndex),
-                            })
-                          }
-                        >
-                          Remove section
-                        </button>
-                      </div>
+                    <div className="flex items-center justify-between gap-2 text-zinc-500">
+                      <button type="button" className="rounded-lg px-2 py-1 text-xs hover:bg-zinc-100" aria-label={`${collapsedSections.includes(section.key) ? "Expand" : "Collapse"} section`} aria-expanded={!collapsedSections.includes(section.key)} onClick={() => { setSelectedBlock(null); setSelectedSection(sectionIndex); setCollapsedSections((current) => current.includes(section.key) ? current.filter((key) => key !== section.key) : [...current, section.key]); }}>{collapsedSections.includes(section.key) ? "▸" : "▾"} {section.heading || "Untitled section"}</button>
+                      <details className="relative"><summary className="grid h-8 w-8 cursor-pointer list-none place-items-center rounded-lg hover:bg-zinc-100" aria-label="Section actions" title="Section actions">⋯</summary><div className="absolute end-0 top-9 z-10 w-44 rounded-xl border border-zinc-200 bg-white p-1 shadow-lg"><button type="button" onClick={() => patch({ sections: [...form.sections.slice(0, sectionIndex + 1), { ...structuredClone(section), id: undefined, key: `${section.key}-copy-${Date.now()}` }, ...form.sections.slice(sectionIndex + 1)].map((entry, index) => ({ ...entry, displayOrder: index })) })} className="block w-full rounded-lg px-3 py-2 text-start text-xs hover:bg-zinc-50">Duplicate section</button><button type="button" disabled={sectionIndex === 0} onClick={() => moveSection(sectionIndex, sectionIndex - 1)} className="block w-full rounded-lg px-3 py-2 text-start text-xs hover:bg-zinc-50 disabled:opacity-40">Move up</button><button type="button" disabled={sectionIndex === form.sections.length - 1} onClick={() => moveSection(sectionIndex, sectionIndex + 1)} className="block w-full rounded-lg px-3 py-2 text-start text-xs hover:bg-zinc-50 disabled:opacity-40">Move down</button><button type="button" onClick={() => { if (window.confirm("Remove this section and its blocks?")) patch({ sections: form.sections.filter((_, index) => index !== sectionIndex) }); }} className="block w-full rounded-lg px-3 py-2 text-start text-xs text-rose-700 hover:bg-rose-50">Delete section</button></div></details>
                     </div>
-                    <div className="mt-2 grid gap-2 sm:grid-cols-2">
-                      <input
-                        className={inputClass}
-                        value={section.key}
-                        aria-label="Section identifier"
-                        onChange={(event) =>
-                          patch({
-                            sections: form.sections.map((entry, index) =>
-                              index === sectionIndex
-                                ? { ...entry, key: event.target.value }
-                                : entry
-                            ),
-                          })
-                        }
-                      />
-                      <input
-                        className={inputClass}
-                        type="number"
-                        value={section.displayOrder}
-                        aria-label="Section order"
-                        onChange={(event) =>
-                          patch({
-                            sections: form.sections.map((entry, index) =>
-                              index === sectionIndex
-                                ? { ...entry, displayOrder: Number(event.target.value) }
-                                : entry
-                            ),
-                          })
-                        }
-                      />
-                    </div>
+                    {!collapsedSections.includes(section.key) && <>
                     <input
-                      className={`${inputClass} mt-2`}
+                      className="mt-4 w-full border-0 border-b border-transparent bg-transparent px-0 py-2 text-2xl font-semibold tracking-tight text-zinc-950 outline-none placeholder:text-zinc-300 hover:border-zinc-200 focus:border-zinc-400"
                       value={section.heading}
-                      placeholder="Section heading (optional)"
+                      placeholder="Add a section heading…"
                       onChange={(event) =>
                         patch({
                           sections: form.sections.map((entry, index) =>
@@ -1158,18 +1324,12 @@ function DocumentEditor({
                         })
                       }
                     />
-                    <div className="mt-3 flex flex-wrap items-center gap-2">
-                      <span className="text-xs text-zinc-600">
-                        {mediaSelectionLabel(section.imageMediaAssetId, "No section image selected")}
-                      </span>
-                      <button type="button" onClick={() => setMediaTarget(sectionIndex)} className="rounded-lg border border-zinc-300 px-3 py-1.5 text-xs font-medium text-zinc-800">
-                        Choose section image
-                      </button>
-                      {section.imageMediaAssetId && <button type="button" onClick={() => patch({ sections: form.sections.map((entry, index) => index === sectionIndex ? { ...entry, imageMediaAssetId: null } : entry) })} className="text-xs text-rose-700 hover:underline">Remove image</button>}
-                    </div>
+                    <div className="mt-2 flex items-center gap-2 text-xs opacity-50 transition group-hover/section:opacity-100 focus-within:opacity-100"><button type="button" onClick={() => setMediaTarget(sectionIndex)} className="rounded-lg px-2 py-1 hover:bg-zinc-100">{section.imageMediaAssetId ? "Replace image" : "+ Add image"}</button>{section.imageMediaAssetId && <button type="button" onClick={() => patch({ sections: form.sections.map((entry, index) => index === sectionIndex ? { ...entry, imageMediaAssetId: null } : entry) })} className="text-rose-700 hover:underline">Remove</button>}</div>
+                    <div className="mt-3"><CmsImagePreview id={section.imageMediaAssetId} alt={section.heading || "Section image"} /></div>
                     <div className="mt-3">
                       <ContentBlocksEditor
                         blocks={section.content}
+                        onSelect={(block) => { setSelectedSection(null); setSelectedBlock({ section: sectionIndex, block }); }}
                         onChange={(content) =>
                           patch({
                             sections: form.sections.map((entry, index) =>
@@ -1179,6 +1339,7 @@ function DocumentEditor({
                         }
                       />
                     </div>
+                    </>}
                   </div>
                 ))}
               </div>
@@ -1203,7 +1364,9 @@ function DocumentEditor({
               >
                 + Add section
               </button>
-            </div>
+            </div>}
+
+            {editorTab === "history" && <div className="rounded-2xl border border-zinc-200 p-5"><h3 className="text-lg font-semibold">Revision history</h3><div className="mt-4 space-y-3">{revisions.length ? revisions.map((item) => <div key={item.id} className="flex items-center justify-between gap-3 border-b border-zinc-100 pb-3 text-sm"><span>{item.snapshot ? "Previous public version" : humanize(item.status)} · {new Date(item.updatedAt).toLocaleString()} {typeof item.version === "number" ? `· v${item.version}` : ""}</span><a className="font-medium underline" href={`/admin/information-preview/document/${encodeURIComponent(item.id)}?locale=${locale}`} target="_blank" rel="noreferrer">Preview</a></div>) : <p className="text-zinc-500">No previous revisions.</p>}</div></div>}
 
             {error && <p className="rounded-xl bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}
             {success && (
@@ -1211,7 +1374,9 @@ function DocumentEditor({
             )}
           </div>
 
-          <aside className={`${mobilePanel === "edit" ? "hidden lg:block" : "block"} space-y-4`}>
+          {showSettings && <aside className={`${mobilePanel === "edit" ? "hidden lg:block" : "block"} space-y-4`}>
+            {editorTab === "content" && selectedBlock && form.sections[selectedBlock.section]?.content[selectedBlock.block] && <div className="rounded-xl border border-zinc-200 bg-white p-4"><div className="flex items-center justify-between"><p className="text-xs font-semibold uppercase tracking-wider text-zinc-500">Block settings</p><button type="button" onClick={() => setSelectedBlock(null)} aria-label="Close block settings" className="text-zinc-500">✕</button></div><h3 className="mt-2 text-base font-semibold capitalize">{form.sections[selectedBlock.section].content[selectedBlock.block].type}</h3>{["paragraph", "heading"].includes(form.sections[selectedBlock.section].content[selectedBlock.block].type) && <label className="mt-4 block text-xs font-medium text-zinc-700">Link destination<input className={`${inputClass} mt-1`} value={blockFirstHref(form.sections[selectedBlock.section].content[selectedBlock.block])} onChange={(event) => { const section = form.sections[selectedBlock.section]; const block = section.content[selectedBlock.block]; const href = event.target.value; patch({ sections: form.sections.map((entry, index) => index === selectedBlock.section ? { ...entry, content: section.content.map((item, itemIndex) => itemIndex === selectedBlock.block ? { ...block, content: (block.content ?? []).map((part) => ({ ...part, href: href || undefined })) } : item) } : entry) }); }} placeholder="/help/... or https://..." /></label>}{form.sections[selectedBlock.section].content[selectedBlock.block].type === "image" && <div className="mt-4 space-y-3"><CmsImagePreview id={typeof form.sections[selectedBlock.section].content[selectedBlock.block].mediaAssetId === "string" ? form.sections[selectedBlock.section].content[selectedBlock.block].mediaAssetId as string : null} alt={form.sections[selectedBlock.section].content[selectedBlock.block].alt} /><button type="button" onClick={() => setMediaTarget(selectedBlock)} className="rounded-lg border border-zinc-300 px-3 py-2 text-xs font-medium">Replace image</button><label className="block text-xs font-medium">Alt text<input className={`${inputClass} mt-1`} value={form.sections[selectedBlock.section].content[selectedBlock.block].alt ?? ""} onChange={(event) => { const { section, block } = selectedBlock; patch({ sections: form.sections.map((item, index) => index === section ? { ...item, content: item.content.map((entry, entryIndex) => entryIndex === block ? { ...entry, alt: event.target.value } : entry) } : item) }); }} /></label><label className="block text-xs font-medium">Caption<input className={`${inputClass} mt-1`} value={form.sections[selectedBlock.section].content[selectedBlock.block].caption ?? ""} onChange={(event) => { const { section, block } = selectedBlock; patch({ sections: form.sections.map((item, index) => index === section ? { ...item, content: item.content.map((entry, entryIndex) => entryIndex === block ? { ...entry, caption: event.target.value } : entry) } : item) }); }} /></label></div>}</div>}
+            {editorTab === "content" && selectedSection !== null && form.sections[selectedSection] && <div className="rounded-xl border border-zinc-200 bg-white p-4"><div className="flex items-center justify-between"><h3 className="font-semibold">Section settings</h3><button type="button" onClick={() => setSelectedSection(null)} aria-label="Close section settings">✕</button></div><label className="mt-4 block text-xs font-medium">Heading<input className={`${inputClass} mt-1`} value={form.sections[selectedSection].heading} onChange={(event) => patch({ sections: form.sections.map((section, index) => index === selectedSection ? { ...section, heading: event.target.value } : section) })} /></label><button type="button" onClick={() => setMediaTarget(selectedSection)} className="mt-4 rounded-lg border border-zinc-300 px-3 py-2 text-xs font-medium">{form.sections[selectedSection].imageMediaAssetId ? "Replace section image" : "+ Add section image"}</button></div>}
             <div className="rounded-2xl border border-zinc-200 bg-zinc-50 p-4">
               <h3 className="font-medium text-zinc-900">Approval, publication & preview</h3>
               {detail ? (
@@ -1232,59 +1397,11 @@ function DocumentEditor({
                       item={detail}
                       canPublish={canPublish && !isUnsupported}
                       canArchive={canArchive}
-                      onTransition={(entity, item, action) =>
-                        onTransition(entity, item, action, async () => {
-                          await onSaved();
-                        })
-                      }
+                      onTransition={(entity, item, action) => {
+                        if (hasUnsavedChanges || saving || faqBusy) { setError("Save all draft changes before changing its review or publication status."); return; }
+                        onTransition(entity, item, action, async () => { await onSaved(); });
+                      }}
                     />
-                  </div>
-                  {canPreview && (
-                    <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-zinc-200 pt-3">
-                      <select
-                        className="rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5 text-xs"
-                        value={device}
-                        onChange={(event) => setDevice(event.target.value as typeof device)}
-                      >
-                        <option value="desktop">Desktop</option>
-                        <option value="tablet">Tablet (768px)</option>
-                        <option value="mobile">Mobile (390px)</option>
-                      </select>
-                      <span className="text-xs text-zinc-500">
-                        Previewing {localeLabel(locale)} {localeDirection(locale).toUpperCase()}
-                      </span>
-                      <a
-                        className="rounded-lg bg-zinc-950 px-2.5 py-1.5 text-xs font-medium text-white"
-                        href={frameUrl}
-                        target="_blank"
-                        rel="noreferrer"
-                      >
-                        Open preview
-                      </a>
-                    </div>
-                  )}
-                  {hasUnsavedChanges && (
-                    <p role="status" className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-2 text-xs leading-5 text-amber-900">
-                      This preview shows the last saved draft. Save Draft to review your current edits.
-                    </p>
-                  )}
-                  <div className="mt-3 overflow-hidden rounded-xl border border-zinc-300 bg-white">
-                    <div
-                      className={`mx-auto origin-top ${
-                        device === "desktop"
-                          ? "w-full"
-                          : device === "tablet"
-                          ? "w-[768px] max-w-full"
-                          : "w-[390px] max-w-full"
-                      }`}
-                    >
-                      <iframe
-                        key={frameUrl}
-                        title="Protected document preview"
-                        src={frameUrl}
-                        className="h-[550px] w-full bg-white"
-                      />
-                    </div>
                   </div>
                 </>
               ) : (
@@ -1313,7 +1430,8 @@ function DocumentEditor({
                 </dl>
               </div>
             )}
-          </aside>
+            {detail && <details className="rounded-2xl border border-zinc-200 p-4 text-sm"><summary className="cursor-pointer font-medium text-zinc-900">Revision history</summary><div className="mt-3 space-y-2">{revisions.length ? revisions.map((item) => <div key={item.id} className="flex items-center justify-between gap-3 border-t border-zinc-100 pt-2"><span className="text-xs text-zinc-600">{item.snapshot ? "Previous public version" : humanize(item.status)} · {new Date(item.updatedAt).toLocaleDateString()} {typeof item.version === "number" ? `· v${item.version}` : ""}</span><a href={`/admin/information-preview/document/${encodeURIComponent(item.id)}?locale=${locale}`} target="_blank" rel="noreferrer" className="text-xs font-medium underline">Preview</a></div>) : <p className="text-xs text-zinc-500">No earlier revisions.</p>}</div></details>}
+          </aside>}
         </div>
       </div>
 
@@ -1328,7 +1446,8 @@ function DocumentEditor({
           setMediaTarget(null);
         }}
       />
-    </ModalOverlay>
+      {previewFullscreen && detail && <div className="fixed inset-0 z-[120] flex flex-col bg-zinc-100"><div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-200 bg-white px-4 py-3"><div><p className="font-semibold">Private preview</p><p className="text-xs text-zinc-500">{localeLabel(locale)} · {hasUnsavedChanges ? "Save the draft to preview current edits" : "Showing saved draft"}</p></div><div className="flex gap-2"><select className="rounded-lg border border-zinc-300 px-2 py-1 text-sm" value={device} onChange={(event) => setDevice(event.target.value as typeof device)} aria-label="Preview device"><option value="desktop">Desktop</option><option value="tablet">Tablet</option><option value="mobile">Mobile</option></select><button type="button" onClick={() => setPreviewFullscreen(false)} className="rounded-lg bg-zinc-950 px-3 py-1.5 text-sm font-medium text-white">Close preview</button></div></div><div className="min-h-0 flex-1 overflow-auto p-3"><iframe key={`${frameUrl}-${previewVersion}-full`} src={frameUrl} title="Full protected preview" className="mx-auto h-full min-h-[700px] max-w-full border border-zinc-200 bg-white shadow-xl" style={{ width: device === "desktop" ? "100%" : device === "tablet" ? 768 : 390 }} /></div></div>}
+    </div>
   );
 }
 
@@ -1345,6 +1464,8 @@ function buildCategoryForm(existing: Category | null, locale: SupportedLocale): 
       locale,
       title: tr?.title ?? "",
       description: tr?.description ?? "",
+      metaTitle: tr?.metadata?.seoTitle ?? "",
+      metaDescription: tr?.metadata?.seoDescription ?? "",
     },
   };
 }
@@ -1384,8 +1505,9 @@ type EntityModalProps =
   | {
       entity: "category";
       item: Category | null;
+      initialParentId?: string;
       categories: Category[];
-      documents: DocumentRow[];
+      documents: DocumentChoice[];
       onClose: () => void;
       onSaved: () => Promise<void>;
     }
@@ -1393,7 +1515,7 @@ type EntityModalProps =
       entity: "faq";
       item: Faq | null;
       categories: Category[];
-      documents: DocumentRow[];
+      documents: DocumentChoice[];
       onClose: () => void;
       onSaved: () => Promise<void>;
     }
@@ -1401,7 +1523,7 @@ type EntityModalProps =
       entity: "navigation";
       item: Navigation | null;
       categories: Category[];
-      documents: DocumentRow[];
+      documents: DocumentChoice[];
       onClose: () => void;
       onSaved: () => Promise<void>;
     };
@@ -1413,7 +1535,7 @@ function EntityModal(props: EntityModalProps) {
   const [error, setError] = useState<string | null>(null);
 
   const [catData, setCatData] = useState<CategoryFormData>(() =>
-    entity === "category" ? buildCategoryForm(props.item, "en") : buildCategoryForm(null, "en")
+    props.entity === "category" ? { ...buildCategoryForm(props.item, "en"), parentId: props.initialParentId ?? props.item?.parentId ?? null } : buildCategoryForm(null, "en")
   );
   const [faqData, setFaqData] = useState<FaqFormData>(() =>
     entity === "faq" ? buildFaqForm(props.item, "en") : buildFaqForm(null, "en")
@@ -1421,47 +1543,115 @@ function EntityModal(props: EntityModalProps) {
   const [navData, setNavData] = useState<NavigationFormData>(() =>
     entity === "navigation" ? buildNavForm(props.item, "en") : buildNavForm(null, "en")
   );
+  const [baseline, setBaseline] = useState(() => JSON.stringify(entity === "category" ? catData : entity === "faq" ? faqData : navData));
+  const [pickerQuery, setPickerQuery] = useState("");
+  const [articleQuery, setArticleQuery] = useState("");
+  const [articleChoices, setArticleChoices] = useState<DocumentChoice[]>([]);
+  const [assignments, setAssignments] = useState<CategoryAssignments | null>(null);
+  const [assignmentBusy, setAssignmentBusy] = useState(false);
+  const [assignmentMessage, setAssignmentMessage] = useState<string | null>(null);
+  const [assignmentDraftId, setAssignmentDraftId] = useState<string | null>(null);
+  const [moveDestination, setMoveDestination] = useState<Record<string, string>>({});
+  const currentData = entity === "category" ? catData : entity === "faq" ? faqData : navData;
+  const dirty = JSON.stringify(currentData) !== baseline;
+  const validParent = (candidate: Category) => {
+    if (candidate.id === props.item?.id) return false;
+    if (candidate.audience !== "PUBLIC" && candidate.audience !== catData.audience) return false;
+    let cursor: string | null = candidate.parentId;
+    const visited = new Set<string>();
+    while (cursor) {
+      if (cursor === props.item?.id || visited.has(cursor)) return false;
+      visited.add(cursor);
+      cursor = categories.find((item) => item.id === cursor)?.parentId ?? null;
+    }
+    return true;
+  };
+
+  useEffect(() => {
+    if (entity !== "category" || !props.item) return;
+    let active = true;
+    void Promise.all([
+      request<DocumentChoice[]>("/api/v1/admin/information?view=document-choices"),
+      request<CategoryAssignments>(`/api/v1/admin/information/categories/${encodeURIComponent(props.item.id)}/assignments?locale=${locale}`),
+    ]).then(([choices, assigned]) => { if (active) { setArticleChoices(choices); setAssignments(assigned); } }).catch((cause) => { if (active) setError(cause instanceof Error ? cause.message : "Could not load category assignments"); });
+    return () => { active = false; };
+  }, [entity, props.item, locale]);
+
+  const changeAssignment = async (documentId: string, action: "add" | "remove" | "move", destinationCategoryId?: string) => {
+    if (entity !== "category" || !props.item || assignmentBusy) return;
+    setAssignmentBusy(true);
+    setAssignmentMessage(null);
+    try {
+      const result = await request<{ documentId: string; workingDraft: boolean }>(`/api/v1/admin/information/categories/${props.item.id}/assignments`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ documentId, action, destinationCategoryId }) });
+      setAssignments(await request<CategoryAssignments>(`/api/v1/admin/information/categories/${props.item.id}/assignments?locale=${locale}`));
+      await onSaved();
+      setAssignmentMessage(result.workingDraft ? "Assignment saved in a private working draft. Review and publish that page to make the change public." : "Assignment saved to the draft article.");
+      setAssignmentDraftId(result.workingDraft ? result.documentId : null);
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not change assignment"); }
+    finally { setAssignmentBusy(false); }
+  };
+  const reorderAssignedArticles = async (from: number, to: number) => {
+    if (entity !== "category" || !props.item || !assignments || assignmentBusy) return;
+    const ids = moveArrayItem(assignments.articles.map((item) => item.id), from, to);
+    if (ids.length < 2) return;
+    setAssignmentBusy(true);
+    try {
+      const result = await request<{ workingDraftIds: string[] }>(`/api/v1/admin/information/categories/${props.item.id}/assignments`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids }) });
+      setAssignments((current) => current ? { ...current, articles: ids.map((id, displayOrder) => ({ ...current.articles.find((article) => article.id === id)!, displayOrder })) } : current);
+      setAssignmentMessage(result.workingDraftIds.length ? "Article order saved in private working drafts. Publish each affected page after review." : "Article order saved.");
+      setAssignmentDraftId(result.workingDraftIds[0] ?? null);
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not reorder assigned articles"); }
+    finally { setAssignmentBusy(false); }
+  };
 
   const switchLocale = (nextLocale: SupportedLocale) => {
+    if (nextLocale === locale || saving) return;
+    if (dirty && !window.confirm("Switch language and discard unsaved edits?")) return;
     setLocale(nextLocale);
     setError(null);
     if (entity === "category") {
       if (props.item) {
         const nextTr = exactTranslation(props.item.translations, nextLocale);
-        setCatData((c) => ({
-          ...c,
-          translation: {
-            locale: nextLocale,
-            title: nextTr?.title ?? "",
-            description: nextTr?.description ?? "",
-          },
-        }));
+        const next = {
+          ...catData,
+          translation: { locale: nextLocale, title: nextTr?.title ?? "", description: nextTr?.description ?? "", metaTitle: nextTr?.metadata?.seoTitle ?? "", metaDescription: nextTr?.metadata?.seoDescription ?? "" },
+        };
+        setBaseline(JSON.stringify(next));
+        setCatData(next);
       } else {
-        setCatData((c) => ({ ...c, translation: { ...c.translation, locale: nextLocale } }));
+        const next = { ...catData, translation: { ...catData.translation, locale: nextLocale } };
+        setBaseline(JSON.stringify(next));
+        setCatData(next);
       }
     } else if (entity === "faq") {
       if (props.item) {
         const nextTr = exactTranslation(props.item.translations, nextLocale);
-        setFaqData((c) => ({
-          ...c,
+        const next = { ...faqData,
           translation: {
             locale: nextLocale,
             question: nextTr?.question ?? "",
             answer: nextTr?.answer ?? [{ type: "paragraph", content: [{ text: "" }] }],
           },
-        }));
+        };
+        setBaseline(JSON.stringify(next));
+        setFaqData(next);
       } else {
-        setFaqData((c) => ({ ...c, translation: { ...c.translation, locale: nextLocale } }));
+        const next = { ...faqData, translation: { ...faqData.translation, locale: nextLocale } };
+        setBaseline(JSON.stringify(next));
+        setFaqData(next);
       }
     } else {
       if (props.item) {
         const nextTr = exactTranslation(props.item.translations, nextLocale);
-        setNavData((c) => ({
-          ...c,
+        const next = { ...navData,
           translation: { locale: nextLocale, label: nextTr?.label ?? "" },
-        }));
+        };
+        setBaseline(JSON.stringify(next));
+        setNavData(next);
       } else {
-        setNavData((c) => ({ ...c, translation: { ...c.translation, locale: nextLocale } }));
+        const next = { ...navData, translation: { ...navData.translation, locale: nextLocale } };
+        setBaseline(JSON.stringify(next));
+        setNavData(next);
       }
     }
   };
@@ -1469,6 +1659,7 @@ function EntityModal(props: EntityModalProps) {
   const save = async () => {
     setError(null);
     const payloadData = entity === "category" ? catData : entity === "faq" ? faqData : navData;
+    if ((entity === "category" || entity === "faq") && props.item?.status === "PUBLISHED" && !window.confirm("Save these changes to published content now? Assigned public pages will update immediately.")) return;
 
     if (entity === "category") {
       if (!catData.slug.trim() || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(catData.slug.trim())) {
@@ -1520,15 +1711,15 @@ function EntityModal(props: EntityModalProps) {
   };
 
   return (
-    <ModalOverlay className="fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto bg-black/40 p-4">
-      <div className="w-full max-w-2xl rounded-2xl bg-white p-5 shadow-2xl">
+    <ModalOverlay className={`fixed inset-0 z-[100] flex overflow-y-auto bg-black/40 ${entity === "navigation" ? "items-center justify-center p-4" : "justify-end"}`}>
+      <div className={`w-full bg-white p-5 shadow-2xl ${entity === "navigation" ? "max-w-2xl rounded-2xl" : "min-h-screen max-w-2xl overflow-y-auto sm:p-8"}`}>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-lg font-medium">
               {props.item ? "Edit" : "Create"} {entity}
             </h2>
             <p className="text-xs text-zinc-500">
-              Changes stay in draft/review until published.
+              {props.item?.status === "PUBLISHED" ? "Published changes appear on assigned public pages after saving." : "Changes stay in draft or review until published."}
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -1542,100 +1733,23 @@ function EntityModal(props: EntityModalProps) {
         <div className="mt-5 space-y-4">
           {entity === "category" && (
             <>
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div>
-                  <label className={labelClass}>Slug</label>
-                  <input
-                    className={inputClass}
-                    value={catData.slug}
-                    onChange={(event) =>
-                      setCatData({
-                        ...catData,
-                        slug: event.target.value.toLowerCase().replace(/\s+/g, "-"),
-                      })
-                    }
-                  />
-                </div>
-                <div>
-                  <label className={labelClass}>Parent category</label>
-                  <select
-                    className={inputClass}
-                    value={catData.parentId ?? ""}
-                    onChange={(event) =>
-                      setCatData({ ...catData, parentId: event.target.value || null })
-                    }
-                  >
-                    <option value="">Top-level category</option>
-                    {categories
-                      .filter((category) => category.id !== props.item?.id)
-                      .map((category) => (
-                        <option key={category.id} value={category.id}>
-                          {category.title}
-                        </option>
-                      ))}
-                  </select>
-                </div>
-                <div>
-                  <label className={labelClass}>Audience</label>
-                  <select
-                    className={inputClass}
-                    value={catData.audience}
-                    onChange={(event) => setCatData({ ...catData, audience: event.target.value })}
-                  >
-                    <option value="PUBLIC">Public</option>
-                    <option value="GUEST">Guest</option>
-                    <option value="HOST">Host</option>
-                  </select>
-                </div>
-                <div>
-                  <label className={labelClass}>Icon token (optional)</label>
-                  <input
-                    className={inputClass}
-                    value={catData.icon}
-                    placeholder="e.g. shield, book, calendar"
-                    onChange={(event) => setCatData({ ...catData, icon: event.target.value })}
-                  />
-                </div>
+              {props.item?.status === "PUBLISHED" && <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-amber-900">This category is published. Saving its details updates the public category immediately.</p>}
+              <div dir={localeDirection(locale)}><label className={labelClass}>Category name ({localeLabel(locale)})</label><input className={`${inputClass} text-lg font-semibold`} value={catData.translation.title} onChange={(event) => setCatData({ ...catData, translation: { ...catData.translation, title: event.target.value }, slug: props.item ? catData.slug : catData.slug || event.target.value.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") })} placeholder="Category name" /><label className={`${labelClass} mt-4`}>Description</label><textarea className={`${inputClass} min-h-24`} value={catData.translation.description} onChange={(event) => setCatData({ ...catData, translation: { ...catData.translation, description: event.target.value } })} placeholder="What can people find here?" /></div>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div><label className={labelClass}>Parent category</label><select className={inputClass} value={catData.parentId ?? ""} onChange={(event) => setCatData({ ...catData, parentId: event.target.value || null })}><option value="">Top-level category</option>{categories.filter(validParent).map((category) => <option key={category.id} value={category.id}>{category.title}</option>)}</select></div>
+                <div><label className={labelClass}>Audience</label><select className={inputClass} value={catData.audience} onChange={(event) => setCatData({ ...catData, audience: event.target.value })}><option value="PUBLIC">Public</option><option value="GUEST">Guest</option><option value="HOST">Host</option></select></div>
               </div>
-              <label className="flex items-center gap-2 text-sm font-medium">
-                <input
-                  type="checkbox"
-                  checked={catData.featured}
-                  onChange={(event) => setCatData({ ...catData, featured: event.target.checked })}
-                />
-                Feature category on landing page
-              </label>
-              <div dir={localeDirection(locale)}>
-                <label className={labelClass}>
-                  Title ({localeLabel(locale)})
-                </label>
-                <input
-                  className={inputClass}
-                  value={catData.translation.title}
-                  onChange={(event) =>
-                    setCatData({
-                      ...catData,
-                      translation: { ...catData.translation, title: event.target.value },
-                    })
-                  }
-                />
-                <label className={`${labelClass} mt-3`}>Description</label>
-                <textarea
-                  className={inputClass}
-                  value={catData.translation.description}
-                  onChange={(event) =>
-                    setCatData({
-                      ...catData,
-                      translation: { ...catData.translation, description: event.target.value },
-                    })
-                  }
-                />
-              </div>
+              <details className="rounded-xl border border-zinc-200 p-4"><summary className="cursor-pointer text-sm font-medium">Advanced settings</summary><div className="mt-4 grid gap-4 sm:grid-cols-2"><div><label className={labelClass}>URL slug</label><input className={inputClass} value={catData.slug} onChange={(event) => setCatData({ ...catData, slug: event.target.value.toLowerCase().replace(/\s+/g, "-") })} /></div><div><label className={labelClass}>Icon name</label><input className={inputClass} value={catData.icon} onChange={(event) => setCatData({ ...catData, icon: event.target.value })} placeholder="For example, shield" /></div><div><label className={labelClass}>Display order</label><input type="number" className={inputClass} value={catData.displayOrder} onChange={(event) => setCatData({ ...catData, displayOrder: Number(event.target.value) })} /></div><label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={catData.featured} onChange={(event) => setCatData({ ...catData, featured: event.target.checked })} />Featured category</label><div className="sm:col-span-2"><label className={labelClass}>Search title</label><input className={inputClass} value={catData.translation.metaTitle} onChange={(event) => setCatData({ ...catData, translation: { ...catData.translation, metaTitle: event.target.value } })} placeholder="Defaults to category name" /></div><div className="sm:col-span-2"><label className={labelClass}>Search description</label><textarea className={inputClass} value={catData.translation.metaDescription} onChange={(event) => setCatData({ ...catData, translation: { ...catData.translation, metaDescription: event.target.value } })} placeholder="Defaults to category description" /></div></div></details>
+              {props.item && <p className="text-sm text-zinc-500">{props.item._count.documents} directly assigned articles · {props.item._count.faqs} FAQs · {props.item._count.children} subcategories</p>}
+              {props.item && <section className="rounded-xl border border-zinc-200 p-4"><h3 className="font-semibold">Assigned articles</h3><p className="mt-1 text-xs text-zinc-500">Changes to a live article are prepared in its private working draft.</p><div className="mt-4 space-y-2">{assignments?.articles.map((article, index) => <div key={article.id} className="rounded-lg border border-zinc-100 p-3"><div className="flex flex-wrap items-center justify-between gap-2"><span className="text-sm font-medium">{article.title} <span className="text-xs font-normal text-zinc-500">· {humanize(article.status)}</span></span><div className="flex gap-3 text-xs"><button type="button" disabled={assignmentBusy || index === 0} onClick={() => void reorderAssignedArticles(index, index - 1)} className="disabled:opacity-30" aria-label={`Move ${article.title} up`}>↑</button><button type="button" disabled={assignmentBusy || index === (assignments?.articles.length ?? 0) - 1} onClick={() => void reorderAssignedArticles(index, index + 1)} className="disabled:opacity-30" aria-label={`Move ${article.title} down`}>↓</button><a href={`/admin/information-preview/document/${article.id}`} target="_blank" rel="noreferrer" className="underline">Preview</a><a href={`/admin/information/editor/${article.id}`} className="underline">Edit</a><button type="button" disabled={assignmentBusy} onClick={() => void changeAssignment(article.id, "remove")} className="text-rose-700 underline">Remove</button></div></div><div className="mt-2 flex gap-2"><select className="min-w-0 flex-1 rounded-lg border border-zinc-200 px-2 py-1 text-xs" value={moveDestination[article.id] ?? ""} onChange={(event) => setMoveDestination((current) => ({ ...current, [article.id]: event.target.value }))} aria-label={`Move ${article.title} to category`}><option value="">Move to another category…</option>{categories.filter((category) => category.id !== props.item?.id).map((category) => <option key={category.id} value={category.id}>{category.title}</option>)}</select><button type="button" disabled={assignmentBusy || !moveDestination[article.id]} onClick={() => void changeAssignment(article.id, "move", moveDestination[article.id])} className="rounded-lg border border-zinc-200 px-2 text-xs disabled:opacity-40">Move</button></div></div>)}{assignments && !assignments.articles.length && <p className="text-sm text-zinc-500">No articles directly assigned.</p>}</div><input className={`${inputClass} mt-4`} value={articleQuery} onChange={(event) => setArticleQuery(event.target.value)} placeholder="Search articles to assign" aria-label="Search articles to assign" /><div className="mt-2 max-h-48 overflow-y-auto rounded-lg border border-zinc-200">{articleChoices.filter((article) => !assignments?.articles.some((assigned) => assigned.id === article.id) && `${article.title} ${article.slug}`.toLowerCase().includes(articleQuery.toLowerCase())).slice(0, 30).map((article) => <div key={article.id} className="flex items-center justify-between gap-3 border-b border-zinc-100 px-3 py-2 text-sm"><span className="truncate">{article.title}</span><button type="button" disabled={assignmentBusy} onClick={() => void changeAssignment(article.id, "add")} className="shrink-0 text-xs font-semibold underline">Assign</button></div>)}</div>{assignmentMessage && <p role="status" className="mt-3 rounded-lg bg-emerald-50 p-2 text-xs text-emerald-800">{assignmentMessage} {assignmentDraftId && <a href={`/admin/information/editor/${assignmentDraftId}`} className="font-semibold underline">Open working draft</a>}</p>}</section>}
+              {props.item && <section className="rounded-xl border border-zinc-200 p-4"><h3 className="font-semibold">Assigned FAQs</h3><div className="mt-3 space-y-2">{assignments?.faqs.map((faq) => <p key={faq.id} className="border-b border-zinc-100 pb-2 text-sm">{faq.question} <span className="text-xs text-zinc-500">· {humanize(faq.status)}</span></p>)}{assignments && !assignments.faqs.length && <p className="text-sm text-zinc-500">No FAQs directly assigned.</p>}</div></section>}
             </>
           )}
 
           {entity === "faq" && (
             <>
+              {props.item?.status === "PUBLISHED" && <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-amber-900">This FAQ is published. Saving changes here updates its assigned public page or category immediately. Review the affected location before saving.</p>}
+              <input className={inputClass} value={pickerQuery} onChange={(event) => setPickerQuery(event.target.value)} placeholder="Search pages and categories" aria-label="Search FAQ assignments" />
               <div className="grid gap-3 sm:grid-cols-3">
                 <div>
                   <label className={labelClass}>Category</label>
@@ -1647,7 +1761,7 @@ function EntityModal(props: EntityModalProps) {
                     }
                   >
                     <option value="">None</option>
-                    {categories.map((category) => (
+                    {categories.filter((category) => category.title.toLowerCase().includes(pickerQuery.toLowerCase()) || category.id === faqData.categoryId).map((category) => (
                       <option key={category.id} value={category.id}>
                         {category.title}
                       </option>
@@ -1664,7 +1778,7 @@ function EntityModal(props: EntityModalProps) {
                     }
                   >
                     <option value="">None</option>
-                    {documents.map((document) => (
+                    {documents.filter((document) => document.title.toLowerCase().includes(pickerQuery.toLowerCase()) || document.id === faqData.documentId).map((document) => (
                       <option key={document.id} value={document.id}>
                         {document.title}
                       </option>
@@ -1705,7 +1819,9 @@ function EntityModal(props: EntityModalProps) {
                     setFaqData({ ...faqData, translation: { ...faqData.translation, answer } })
                   }
                 />
+                <details className="mt-4 rounded-xl border border-zinc-200 bg-zinc-50 p-4" open><summary className="cursor-pointer text-sm font-semibold">Live accordion preview</summary><div className="mt-3 rounded-lg bg-white p-4"><p className="font-medium">{faqData.translation.question || "Your question will appear here"}</p><div className="mt-3 space-y-2 text-sm leading-6 text-zinc-700">{faqData.translation.answer.map((block, index) => <p key={index}>{blockText(block)}</p>)}</div></div></details>
               </div>
+              <details className="rounded-xl border border-zinc-200 p-4"><summary className="cursor-pointer text-sm font-medium">Advanced settings</summary><label className={`${labelClass} mt-3`}>Display order</label><input type="number" className={inputClass} value={faqData.displayOrder} onChange={(event) => setFaqData({ ...faqData, displayOrder: Number(event.target.value) })} /></details>
             </>
           )}
 
@@ -1824,7 +1940,9 @@ function EntityModal(props: EntityModalProps) {
   );
 }
 
-export function InformationManagementClient() {
+export function InformationManagementClient({ initialEditorId }: { initialEditorId?: string } = {}) {
+  const router = useRouter();
+  const searchParams = useSearchParams();
   const { data: session } = useSession();
   const user = session?.user;
   const canCreate = hasPermission(user, PERMISSIONS.CMS_CREATE);
@@ -1833,29 +1951,46 @@ export function InformationManagementClient() {
   const canArchive = hasPermission(user, PERMISSIONS.CMS_UNPUBLISH);
   const canPreview = hasPermission(user, PERMISSIONS.CMS_PREVIEW);
 
-  const [tab, setTab] = useState<Tab>("overview");
+  const tabParam = searchParams.get("section");
+  const tab: Tab = ["overview", "content", "categories", "faqs", "navigation", "translations", "review"].includes(tabParam ?? "") ? tabParam as Tab : "overview";
   const [summary, setSummary] = useState<Summary | null>(null);
   const [documents, setDocuments] = useState<DocumentRow[]>([]);
+  const [editorChoices, setEditorChoices] = useState<DocumentChoice[]>([]);
+  const [documentPage, setDocumentPage] = useState(() => Math.max(1, Number(searchParams.get("page") || 1)));
+  const [documentPageSize, setDocumentPageSize] = useState(() => [10, 25, 50, 100].includes(Number(searchParams.get("size"))) ? Number(searchParams.get("size")) : 25);
+  const [documentTotal, setDocumentTotal] = useState(0);
+  const [documentTotalPages, setDocumentTotalPages] = useState(1);
   const [categories, setCategories] = useState<Category[]>([]);
   const [faqs, setFaqs] = useState<Faq[]>([]);
+  const [faqTotal, setFaqTotal] = useState(0);
+  const [faqPage, setFaqPage] = useState(1);
+  const [faqQuery, setFaqQuery] = useState("");
+  const [faqCategoryId, setFaqCategoryId] = useState("");
+  const [faqDocumentId, setFaqDocumentId] = useState("");
+  const [faqAudience, setFaqAudience] = useState("");
+  const [faqStatus, setFaqStatus] = useState("");
+  const [faqLanguage, setFaqLanguage] = useState("");
+  const [faqContentAreaId, setFaqContentAreaId] = useState("");
   const [navigation, setNavigation] = useState<Navigation[]>([]);
   const [review, setReview] = useState<ReviewAuditData | null>(null);
   const [translationDashboard, setTranslationDashboard] = useState<TranslationDashboard | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const [query, setQuery] = useState("");
-  const [status, setStatus] = useState("");
-  const [kind, setKind] = useState("");
-  const [audience, setAudience] = useState("");
-  const [approvalStatus, setApprovalStatus] = useState("");
-  const [translationFilter, setTranslationFilter] = useState("");
-  const [source, setSource] = useState("");
+  const [query, setQuery] = useState(() => searchParams.get("query") || "");
+  const [status, setStatus] = useState(() => searchParams.get("status") || "");
+  const [kind, setKind] = useState(() => searchParams.get("kind") || "");
+  const [audience, setAudience] = useState(() => searchParams.get("audience") || "");
+  const [approvalStatus, setApprovalStatus] = useState(() => searchParams.get("approval") || "");
+  const [translationFilter, setTranslationFilter] = useState(() => searchParams.get("translation") || "");
+  const [source, setSource] = useState(() => searchParams.get("source") || "");
+  const [categoryFilter, setCategoryFilter] = useState(() => searchParams.get("category") || "");
+  const [sortOrder, setSortOrder] = useState(() => searchParams.get("sort") || "");
   const [placementFilter, setPlacementFilter] = useState("");
 
   const [detail, setDetail] = useState<Detail | null | undefined>(undefined);
   const [entityModal, setEntityModal] = useState<
-    | { entity: "category"; item: Category | null }
+    | { entity: "category"; item: Category | null; initialParentId?: string }
     | { entity: "faq"; item: Faq | null }
     | { entity: "navigation"; item: Navigation | null }
     | null
@@ -1874,10 +2009,11 @@ export function InformationManagementClient() {
   }>({ category: null, faq: null, navigation: null });
 
   const load = useCallback(async () => {
+    if (initialEditorId) return;
     setLoading(true);
     setError(null);
     try {
-      const params = new URLSearchParams({ view: "documents", limit: "250" });
+      const params = new URLSearchParams({ view: "documents", limit: String(documentPageSize), page: String(documentPage) });
       if (query) params.set("query", query);
       if (status) params.set("status", status);
       if (kind) params.set("kind", kind);
@@ -1885,37 +2021,71 @@ export function InformationManagementClient() {
       if (approvalStatus) params.set("approvalStatus", approvalStatus);
       if (translationFilter) params.set("translation", translationFilter);
       if (source) params.set("source", source);
+      if (categoryFilter) params.set("categoryId", categoryFilter);
+      if (sortOrder) params.set("sort", sortOrder);
+      const faqParams = new URLSearchParams({ view: "faqs", page: String(faqPage), limit: "25", locale: faqLanguage || "en" });
+      for (const [key, value] of Object.entries({ query: faqQuery, categoryId: faqCategoryId, documentId: faqDocumentId, audience: faqAudience, status: faqStatus, language: faqLanguage, contentAreaId: faqContentAreaId })) if (value) faqParams.set(key, value);
 
-      const [nextSummary, nextDocuments, nextCategories, nextFaqs, nextNavigation, nextReview, nextTranslationDashboard] =
+      const [nextSummary, nextDocuments, nextCategories, nextFaqs, nextChoices, nextNavigation, nextReview, nextTranslationDashboard] =
         await Promise.all([
-          request<Summary>("/api/v1/admin/information?view=summary"),
-          request<DocumentRow[]>(`/api/v1/admin/information?${params.toString()}`),
-          request<Category[]>("/api/v1/admin/information?view=categories"),
-          request<Faq[]>("/api/v1/admin/information?view=faqs"),
-          request<Navigation[]>("/api/v1/admin/information?view=navigation"),
-          request<ReviewAuditData>("/api/v1/admin/information?view=review"),
+          tab === "overview" ? request<Summary>("/api/v1/admin/information?view=summary") : Promise.resolve(null),
+          tab === "content" ? request<{ items: DocumentRow[]; total: number; totalPages: number }>(`/api/v1/admin/information?${params.toString()}`) : Promise.resolve(null),
+          tab === "content" || tab === "categories" || tab === "faqs" ? request<Category[]>("/api/v1/admin/information?view=categories") : Promise.resolve(null),
+          tab === "faqs" ? request<{ items: Faq[]; total: number }>(`/api/v1/admin/information?${faqParams}`) : Promise.resolve(null),
+          tab === "faqs" || tab === "navigation" ? request<DocumentChoice[]>("/api/v1/admin/information?view=document-choices") : Promise.resolve(null),
+          tab === "navigation" ? request<Navigation[]>("/api/v1/admin/information?view=navigation") : Promise.resolve(null),
+          tab === "review" ? request<ReviewAuditData>("/api/v1/admin/information?view=review") : Promise.resolve(null),
           tab === "translations" ? request<TranslationDashboard>("/api/v1/admin/information/translations") : Promise.resolve(null),
         ]);
-      setSummary(nextSummary);
-      setDocuments(nextDocuments);
-      setCategories(nextCategories);
-      setFaqs(nextFaqs);
-      setNavigation(nextNavigation);
-      setReview(nextReview);
-      setTranslationDashboard(nextTranslationDashboard);
+      if (nextSummary) setSummary(nextSummary);
+      if (nextDocuments) {
+        setDocuments(nextDocuments.items);
+        setDocumentTotal(nextDocuments.total);
+        setDocumentTotalPages(nextDocuments.totalPages);
+      }
+      if (nextCategories) setCategories(nextCategories);
+      if (nextFaqs) { setFaqs(nextFaqs.items); setFaqTotal(nextFaqs.total); }
+      if (nextChoices) setEditorChoices(nextChoices);
+      if (nextNavigation) setNavigation(nextNavigation);
+      if (nextReview) setReview(nextReview);
+      if (nextTranslationDashboard) setTranslationDashboard(nextTranslationDashboard);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not load information management");
     } finally {
       setLoading(false);
     }
-  }, [approvalStatus, audience, kind, query, source, status, tab, translationFilter]);
+  }, [approvalStatus, audience, categoryFilter, documentPage, documentPageSize, initialEditorId, kind, query, sortOrder, source, status, tab, translationFilter, faqPage, faqQuery, faqCategoryId, faqDocumentId, faqAudience, faqStatus, faqLanguage, faqContentAreaId]);
 
   useEffect(() => {
+    if (initialEditorId) {
+      let active = true;
+      void Promise.all([
+        initialEditorId === "new" ? Promise.resolve(null) : request<Detail>(`/api/v1/admin/information/${encodeURIComponent(initialEditorId)}?entity=document`),
+        request<Category[]>("/api/v1/admin/information?view=categories"),
+        request<DocumentChoice[]>("/api/v1/admin/information?view=document-choices"),
+      ]).then(([nextDetail, nextCategories, nextDocuments]) => {
+        if (!active) return;
+        setDetail(nextDetail);
+        setCategories(nextCategories);
+        setEditorChoices(nextDocuments);
+        setLoading(false);
+      }).catch((cause) => { if (active) { setError(cause instanceof Error ? cause.message : "Could not load editor"); setLoading(false); } });
+      return () => { active = false; };
+    }
     const timer = window.setTimeout(() => void load(), 180);
     return () => window.clearTimeout(timer);
-  }, [load]);
+  }, [initialEditorId, load]);
 
   const openDocument = async (id?: string) => {
+    if (!initialEditorId) {
+      const back = new URLSearchParams({ section: "content", page: String(documentPage), size: String(documentPageSize) });
+      for (const [key, value] of Object.entries({ query, status, kind, audience, approval: approvalStatus, translation: translationFilter, source, category: categoryFilter, sort: sortOrder })) if (value) back.set(key, value);
+      try {
+        const target = id && canEdit ? await request<Detail>(`/api/v1/admin/information/${encodeURIComponent(id)}/working-draft`, { method: "POST" }) : null;
+        router.push(`/admin/information/editor/${encodeURIComponent(target?.id ?? id ?? "new")}?return=${encodeURIComponent(`/admin/information?${back}`)}`);
+      } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not open editor"); }
+      return;
+    }
     if (!id) {
       setDetail(null);
       return;
@@ -1937,11 +2107,16 @@ export function InformationManagementClient() {
     const run = async () => {
       setBusy(true);
       try {
-        await request(`/api/v1/admin/information/${item.id}/workflow`, {
+        const workflowResult = await request<{ id?: string }>(`/api/v1/admin/information/${item.id}/workflow`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ entity, action, confirmed: requiresConfirm }),
         });
+        if (initialEditorId && action === "publish" && workflowResult.id && workflowResult.id !== item.id) {
+          router.replace(`/admin/information/editor/${encodeURIComponent(workflowResult.id)}`);
+          setConfirm(null);
+          return;
+        }
         await load();
         if (detail && entity === "document" && detail.id === item.id) {
           const updated = await request<Detail>(`/api/v1/admin/information/${item.id}?entity=document`);
@@ -1982,7 +2157,7 @@ export function InformationManagementClient() {
             method: "POST",
           });
           await load();
-          setDetail(next);
+          router.push(`/admin/information/editor/${encodeURIComponent(next.id)}`);
         } catch (cause) {
           setError(cause instanceof Error ? cause.message : "Could not duplicate document");
         } finally {
@@ -1998,11 +2173,11 @@ export function InformationManagementClient() {
   ) => {
     if (entity === "category") {
       setCategories((current) =>
-        nextIds.map((id, displayOrder) => ({ ...current.find((item) => item.id === id)!, displayOrder }))
+        current.map((item) => nextIds.includes(item.id) ? { ...item, displayOrder: nextIds.indexOf(item.id) } : item)
       );
     } else if (entity === "faq") {
       setFaqs((current) =>
-        nextIds.map((id, displayOrder) => ({ ...current.find((item) => item.id === id)!, displayOrder }))
+        current.map((item) => nextIds.includes(item.id) ? { ...item, displayOrder: nextIds.indexOf(item.id) } : item)
       );
     } else {
       setNavigation((current) =>
@@ -2031,7 +2206,24 @@ export function InformationManagementClient() {
     if (!draggedId || draggedId === targetId) return;
     const sourceList =
       entity === "category" ? categories : entity === "faq" ? faqs : navigation;
-    const ids = sourceList.map((item) => item.id);
+    if (entity === "category") {
+      const dragged = categories.find((item) => item.id === draggedId);
+      const target = categories.find((item) => item.id === targetId);
+      if (!dragged || !target) return;
+      if (dragged.parentId !== target.parentId) {
+        try {
+          await request(`/api/v1/admin/information/${dragged.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ entity: "category", data: { ...buildCategoryForm(dragged, "en"), parentId: target.id } }) });
+          await load();
+        } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not move category"); }
+        return;
+      }
+    }
+    if (entity === "faq") {
+      const dragged = faqs.find((item) => item.id === draggedId);
+      const target = faqs.find((item) => item.id === targetId);
+      if (!dragged || !target || dragged.categoryId !== target.categoryId || dragged.documentId !== target.documentId) return;
+    }
+    const ids = sourceList.filter((item) => entity === "category" ? (item as Category).parentId === categories.find((entry) => entry.id === targetId)?.parentId : entity === "faq" ? (item as Faq).categoryId === faqs.find((entry) => entry.id === targetId)?.categoryId && (item as Faq).documentId === faqs.find((entry) => entry.id === targetId)?.documentId : true).map((item) => item.id);
     const from = ids.indexOf(draggedId);
     const to = ids.indexOf(targetId);
     if (from < 0 || to < 0) return;
@@ -2046,7 +2238,8 @@ export function InformationManagementClient() {
   ) => {
     const sourceList =
       entity === "category" ? categories : entity === "faq" ? faqs : navigation;
-    const ids = sourceList.map((item) => item.id);
+    const current = sourceList.find((item) => item.id === id);
+    const ids = sourceList.filter((item) => entity === "category" ? (item as Category).parentId === (current as Category)?.parentId : entity === "faq" ? (item as Faq).categoryId === (current as Faq)?.categoryId && (item as Faq).documentId === (current as Faq)?.documentId : true).sort((a, b) => a.displayOrder - b.displayOrder).map((item) => item.id);
     const from = ids.indexOf(id);
     const to = from + delta;
     if (from < 0 || to < 0 || to >= ids.length) return;
@@ -2063,8 +2256,11 @@ export function InformationManagementClient() {
   );
 
   const navigateWorkspace = (destination: { tab: Tab; kind?: string; audience?: string; placement?: string }) => {
-    setTab(destination.tab);
+    const next = new URLSearchParams(searchParams.toString());
+    if (destination.tab === "overview") next.delete("section"); else next.set("section", destination.tab);
+    router.push(`/admin/information${next.size ? `?${next.toString()}` : ""}`, { scroll: false });
     if (destination.tab === "content") {
+      setDocumentPage(1);
       setKind(destination.kind ?? "");
       setAudience(destination.audience ?? "");
       setQuery("");
@@ -2144,7 +2340,7 @@ export function InformationManagementClient() {
 
       <WorkspaceNav
         activeTab={tab}
-        onTab={setTab}
+        onTab={(nextTab) => navigateWorkspace({ tab: nextTab })}
         onContentFilter={handleContentFilter}
         onNavigationFilter={(placement) => navigateWorkspace({ tab: "navigation", placement })}
       />
@@ -2165,6 +2361,12 @@ export function InformationManagementClient() {
         {tab === "content" && (
           <ContentTable
             documents={documents}
+            total={documentTotal}
+            page={documentPage}
+            pageSize={documentPageSize}
+            totalPages={documentTotalPages}
+            onPage={setDocumentPage}
+            onPageSize={(value) => { setDocumentPageSize(value); setDocumentPage(1); }}
             loading={loading}
             query={query}
             status={status}
@@ -2173,18 +2375,23 @@ export function InformationManagementClient() {
             approvalStatus={approvalStatus}
             translationFilter={translationFilter}
             source={source}
+            categories={categories}
+            categoryFilter={categoryFilter}
+            sortOrder={sortOrder}
             canCreate={canCreate}
             canEdit={canEdit}
             canPublish={canPublish}
             canArchive={canArchive}
             canPreview={canPreview}
-            onQuery={setQuery}
-            onStatus={setStatus}
-            onKind={setKind}
-            onAudience={setAudience}
-            onApprovalStatus={setApprovalStatus}
-            onTranslationFilter={setTranslationFilter}
-            onSource={setSource}
+            onQuery={(value) => { setQuery(value); setDocumentPage(1); }}
+            onStatus={(value) => { setStatus(value); setDocumentPage(1); }}
+            onKind={(value) => { setKind(value); setDocumentPage(1); }}
+            onAudience={(value) => { setAudience(value); setDocumentPage(1); }}
+            onApprovalStatus={(value) => { setApprovalStatus(value); setDocumentPage(1); }}
+            onTranslationFilter={(value) => { setTranslationFilter(value); setDocumentPage(1); }}
+            onSource={(value) => { setSource(value); setDocumentPage(1); }}
+            onCategoryFilter={(value) => { setCategoryFilter(value); setDocumentPage(1); }}
+            onSortOrder={(value) => { setSortOrder(value); setDocumentPage(1); }}
             onCreate={() => openDocument()}
             onEdit={(id) => void openDocument(id)}
             onDuplicate={duplicate}
@@ -2201,6 +2408,7 @@ export function InformationManagementClient() {
             canPublish={canPublish}
             canArchive={canArchive}
             onCreate={() => setEntityModal({ entity: "category", item: null })}
+            onCreateChild={(initialParentId) => setEntityModal({ entity: "category", item: null, initialParentId })}
             onEdit={(item) => setEntityModal({ entity: "category", item })}
             onTransition={transition}
             onDragStart={(id) => setDraggedIds((c) => ({ ...c, category: id }))}
@@ -2212,6 +2420,13 @@ export function InformationManagementClient() {
         {tab === "faqs" && (
           <FaqTable
             items={faqs}
+            total={faqTotal}
+            page={faqPage}
+            filters={{ query: faqQuery, categoryId: faqCategoryId, documentId: faqDocumentId, contentAreaId: faqContentAreaId, audience: faqAudience, language: faqLanguage, status: faqStatus }}
+            onFilter={(key, value) => { setFaqPage(1); if (key === "query") setFaqQuery(value); else if (key === "categoryId") setFaqCategoryId(value); else if (key === "documentId") setFaqDocumentId(value); else if (key === "contentAreaId") setFaqContentAreaId(value); else if (key === "audience") setFaqAudience(value); else if (key === "language") setFaqLanguage(value); else setFaqStatus(value); }}
+            onPage={setFaqPage}
+            categories={categories}
+            documents={editorChoices}
             loading={loading}
             canCreate={canCreate}
             canEdit={canEdit}
@@ -2219,6 +2434,7 @@ export function InformationManagementClient() {
             canArchive={canArchive}
             onCreate={() => setEntityModal({ entity: "faq", item: null })}
             onEdit={(item) => setEntityModal({ entity: "faq", item })}
+            onDuplicate={(item) => { void request("/api/v1/admin/information", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ entity: "faq", data: buildFaqForm(item, "en") }) }).then(() => load()).catch((cause) => setError(cause instanceof Error ? cause.message : "Could not duplicate FAQ")); }}
             onTransition={transition}
             onDragStart={(id) => setDraggedIds((c) => ({ ...c, faq: id }))}
             onDrop={(id) => void handleDropReorder("faq", id)}
@@ -2271,15 +2487,17 @@ export function InformationManagementClient() {
           key={detail?.id ?? "new-document"}
           detail={detail}
           categories={categories}
-          documents={documents}
+          documents={initialEditorId ? editorChoices : documents}
           canEdit={canEdit}
           canCreate={canCreate}
           canPublish={canPublish}
           canArchive={canArchive}
           canPreview={canPreview}
           onTransition={transition}
-          onClose={() => setDetail(undefined)}
-          onSaved={load}
+          onClose={() => { if (initialEditorId) router.push(searchParams.get("return")?.startsWith("/admin/information?") ? searchParams.get("return")! : "/admin/information?section=content"); else setDetail(undefined); }}
+          onSaved={async () => { if (initialEditorId && initialEditorId !== "new") setDetail(await request<Detail>(`/api/v1/admin/information/${encodeURIComponent(initialEditorId)}?entity=document`)); else await load(); }}
+          onCreated={(id) => router.replace(`/admin/information/editor/${encodeURIComponent(id)}`)}
+          onDiscard={async (id) => { const result = await request<{ canonicalId: string }>(`/api/v1/admin/information/${encodeURIComponent(id)}/discard-draft`, { method: "POST" }); router.replace(`/admin/information/editor/${encodeURIComponent(result.canonicalId)}`); }}
         />
       )}
 
@@ -2288,8 +2506,9 @@ export function InformationManagementClient() {
           key={entityModal.item?.id ?? "new-category"}
           entity="category"
           item={entityModal.item}
+          initialParentId={entityModal.initialParentId}
           categories={categories}
-          documents={documents}
+          documents={editorChoices}
           onClose={() => setEntityModal(null)}
           onSaved={load}
         />
@@ -2301,7 +2520,7 @@ export function InformationManagementClient() {
           entity="faq"
           item={entityModal.item}
           categories={categories}
-          documents={documents}
+          documents={editorChoices}
           onClose={() => setEntityModal(null)}
           onSaved={load}
         />
@@ -2313,7 +2532,7 @@ export function InformationManagementClient() {
           entity="navigation"
           item={entityModal.item}
           categories={categories}
-          documents={documents}
+          documents={editorChoices}
           onClose={() => setEntityModal(null)}
           onSaved={load}
         />
@@ -2360,8 +2579,8 @@ function WorkspaceNav({
     { label: "Categories", tab: "categories" },
     { label: "FAQs", tab: "faqs" },
     { label: "Navigation", tab: "navigation" },
-    { label: "Translations", tab: "translations" },
-    { label: "Review", tab: "review" },
+    // { label: "Translations", tab: "translations" },
+    // { label: "Review", tab: "review" },
   ];
 
   return (
@@ -2381,13 +2600,7 @@ function WorkspaceNav({
             {item.label}
           </button>
         ))}
-        <Link
-          href="/admin/cms/media"
-          aria-current={pathname?.startsWith("/admin/cms/media") ? "page" : undefined}
-          className={`rounded-xl px-3 py-2 text-sm font-medium ${pathname?.startsWith("/admin/cms/media") ? "bg-zinc-950 text-white" : "text-zinc-600 hover:bg-zinc-100 hover:text-zinc-950"}`}
-        >
-          Media
-        </Link>
+       
       </div>
       {activeTab === "content" && <div className="mt-2 flex flex-wrap gap-2 border-t border-zinc-100 pt-2 text-xs">
         <span className="px-2 py-1 font-medium text-zinc-500">Content view</span>
@@ -2599,6 +2812,12 @@ type TransitionHandler = (
 
 function ContentTable({
   documents,
+  total,
+  page,
+  pageSize,
+  totalPages,
+  onPage,
+  onPageSize,
   loading,
   query,
   status,
@@ -2607,6 +2826,9 @@ function ContentTable({
   approvalStatus,
   translationFilter,
   source,
+  categories,
+  categoryFilter,
+  sortOrder,
   canCreate,
   canEdit,
   canPublish,
@@ -2625,6 +2847,12 @@ function ContentTable({
   onTransition,
 }: {
   documents: DocumentRow[];
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+  onPage: (value: number) => void;
+  onPageSize: (value: number) => void;
   loading: boolean;
   query: string;
   status: string;
@@ -2633,6 +2861,9 @@ function ContentTable({
   approvalStatus: string;
   translationFilter: string;
   source: string;
+  categories: Category[];
+  categoryFilter: string;
+  sortOrder: string;
   canCreate: boolean;
   canEdit: boolean;
   canPublish: boolean;
@@ -2645,6 +2876,8 @@ function ContentTable({
   onApprovalStatus: (value: string) => void;
   onTranslationFilter: (value: string) => void;
   onSource: (value: string) => void;
+  onCategoryFilter: (value: string) => void;
+  onSortOrder: (value: string) => void;
   onCreate: () => void;
   onEdit: (id: string) => void;
   onDuplicate: (id: string) => void;
@@ -2715,6 +2948,8 @@ function ContentTable({
             <option value="">All translations</option>
             {SUPPORTED_LOCALES.map((entry) => <React.Fragment key={entry.code}><option value={`missing:${entry.code}`}>Missing {entry.label}</option><option value={`has:${entry.code}`}>Has {entry.label}</option></React.Fragment>)}
           </select>
+          <select className={inputClass} aria-label="Filter by category" value={categoryFilter} onChange={(event) => onCategoryFilter(event.target.value)}><option value="">All categories</option>{categories.map((item) => <option value={item.id} key={item.id}>{item.title}</option>)}</select>
+          <select className={inputClass} aria-label="Sort content" value={sortOrder} onChange={(event) => onSortOrder(event.target.value)}><option value="">Default order</option><option value="createdAt">Recently created</option><option value="updatedAt">Recently updated</option></select>
         </div>}
       </div>
 
@@ -2849,241 +3084,90 @@ function ContentTable({
       <p className="p-4 text-xs text-zinc-500">
         Source records retain their original document file, SHA-256 checksum, and provenance. Duplicates start as unapproved drafts.
       </p>
-    </div>
-  );
-}
-
-function CategoryTable({
-  items,
-  loading,
-  canCreate,
-  canEdit,
-  canPublish,
-  canArchive,
-  onCreate,
-  onEdit,
-  onTransition,
-  onDragStart,
-  onDrop,
-  onMove,
-}: {
-  items: Category[];
-  loading: boolean;
-  canCreate: boolean;
-  canEdit: boolean;
-  canPublish: boolean;
-  canArchive: boolean;
-  onCreate: () => void;
-  onEdit: (item: Category) => void;
-  onTransition: TransitionHandler;
-  onDragStart: (id: string) => void;
-  onDrop: (id: string) => void;
-  onMove: (id: string, delta: -1 | 1) => void;
-}) {
-  return (
-    <div>
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-100 p-4">
-        <p className="text-sm text-zinc-600">
-          Drag categories or use arrows to reorder Help Center and Hosting Resources groupings.
-        </p>
-        {canCreate && (
-          <button
-            type="button"
-            onClick={onCreate}
-            className="rounded-xl bg-zinc-950 px-3 py-2 text-sm font-medium text-white"
-          >
-            + New category
-          </button>
-        )}
-      </div>
-      <div className="divide-y divide-zinc-100">
-        {loading && <p className="p-8 text-center text-zinc-500">Loading…</p>}
-        {!loading &&
-          items.map((item, idx) => (
-            <div
-              key={item.id}
-              draggable={canEdit}
-              onDragStart={() => onDragStart(item.id)}
-              onDragOver={(event) => event.preventDefault()}
-              onDrop={() => onDrop(item.id)}
-              className={`flex flex-col justify-between gap-3 p-4 sm:flex-row sm:items-center ${
-                canEdit ? "cursor-grab active:cursor-grabbing" : ""
-              }`}
-            >
-              <div>
-                <p className="font-medium text-zinc-950">
-                  {canEdit ? "⠿ " : ""}
-                  {item.parentId ? "↳ " : ""}
-                  {item.title}
-                </p>
-                <p className="mt-1 text-xs text-zinc-500">
-                  /{item.slug} · {item.audience} · {item._count.documents} articles ·{" "}
-                  {item._count.children} subcategories
-                </p>
-              </div>
-              <div className="flex flex-wrap items-center gap-3">
-                <Label value={item.status} />
-                {canEdit && (
-                  <>
-                    <button
-                      type="button"
-                      disabled={idx === 0}
-                      onClick={() => onMove(item.id, -1)}
-                      className="text-xs font-medium text-zinc-600 hover:underline disabled:opacity-30"
-                      title="Move up"
-                    >
-                      ↑
-                    </button>
-                    <button
-                      type="button"
-                      disabled={idx === items.length - 1}
-                      onClick={() => onMove(item.id, 1)}
-                      className="text-xs font-medium text-zinc-600 hover:underline disabled:opacity-30"
-                      title="Move down"
-                    >
-                      ↓
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => onEdit(item)}
-                      className="text-xs font-medium hover:underline"
-                    >
-                      Edit
-                    </button>
-                  </>
-                )}
-                <WorkflowButtons
-                  entity="category"
-                  item={item}
-                  canPublish={canPublish}
-                  canArchive={canArchive}
-                  onTransition={onTransition}
-                />
-              </div>
-            </div>
-          ))}
-        {!loading && items.length === 0 && (
-          <p className="p-8 text-center text-zinc-500">No category records yet.</p>
-        )}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-zinc-100 px-4 py-3 text-sm">
+        <span className="text-zinc-600">{total === 0 ? "No records" : `Showing ${(page - 1) * pageSize + 1}–${Math.min(page * pageSize, total)} of ${total}`}</span>
+        <div className="flex items-center gap-2">
+          <label className="text-xs text-zinc-600">Rows <select className="ms-1 rounded-lg border border-zinc-300 px-2 py-1" value={pageSize} onChange={(event) => onPageSize(Number(event.target.value))}>{[10, 25, 50, 100].map((size) => <option key={size} value={size}>{size}</option>)}</select></label>
+          <button type="button" className="rounded-lg border px-3 py-1.5 disabled:opacity-40" disabled={page <= 1 || loading} onClick={() => onPage(page - 1)}>Previous</button>
+          <span className="min-w-20 text-center text-xs text-zinc-600">Page {page} of {totalPages}</span>
+          <button type="button" className="rounded-lg border px-3 py-1.5 disabled:opacity-40" disabled={page >= totalPages || loading} onClick={() => onPage(page + 1)}>Next</button>
+        </div>
       </div>
     </div>
   );
 }
 
-function FaqTable({
-  items,
-  loading,
-  canCreate,
-  canEdit,
-  canPublish,
-  canArchive,
-  onCreate,
-  onEdit,
-  onTransition,
-  onDragStart,
-  onDrop,
-  onMove,
-}: {
-  items: Faq[];
-  loading: boolean;
-  canCreate: boolean;
-  canEdit: boolean;
-  canPublish: boolean;
-  canArchive: boolean;
-  onCreate: () => void;
-  onEdit: (item: Faq) => void;
-  onTransition: TransitionHandler;
-  onDragStart: (id: string) => void;
-  onDrop: (id: string) => void;
-  onMove: (id: string, delta: -1 | 1) => void;
+function CategoryTable({ items, loading, canCreate, canEdit, canPublish, canArchive, onCreate, onCreateChild, onEdit, onTransition, onDragStart, onDrop, onMove }: {
+  items: Category[]; loading: boolean; canCreate: boolean; canEdit: boolean; canPublish: boolean; canArchive: boolean;
+  onCreate: () => void; onCreateChild: (parentId: string) => void; onEdit: (item: Category) => void;
+  onTransition: TransitionHandler; onDragStart: (id: string) => void; onDrop: (id: string) => void; onMove: (id: string, delta: -1 | 1) => void;
 }) {
-  return (
-    <div>
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-100 p-4">
-        <p className="text-sm text-zinc-600">
-          FAQs are independently reviewed, ordered, and published.
-        </p>
-        {canCreate && (
-          <button
-            type="button"
-            onClick={onCreate}
-            className="rounded-xl bg-zinc-950 px-3 py-2 text-sm font-medium text-white"
-          >
-            + New faq
-          </button>
-        )}
-      </div>
-      <div className="divide-y divide-zinc-100">
-        {loading && <p className="p-8 text-center text-zinc-500">Loading…</p>}
-        {!loading &&
-          items.map((item, idx) => (
-            <div
-              key={item.id}
-              draggable={canEdit}
-              onDragStart={() => onDragStart(item.id)}
-              onDragOver={(event) => event.preventDefault()}
-              onDrop={() => onDrop(item.id)}
-              className={`flex flex-col justify-between gap-3 p-4 sm:flex-row sm:items-center ${
-                canEdit ? "cursor-grab active:cursor-grabbing" : ""
-              }`}
-            >
-              <div>
-                <p className="font-medium text-zinc-950">
-                  {canEdit ? "⠿ " : ""}
-                  {item.question}
-                </p>
-                <p className="mt-1 text-xs text-zinc-500">
-                  {item.audience} · Attached to{" "}
-                  {item.document?.slug ?? item.category?.slug ?? "unassigned"}
-                </p>
-              </div>
-              <div className="flex flex-wrap items-center gap-3">
-                <Label value={item.status} />
-                {canEdit && (
-                  <>
-                    <button
-                      type="button"
-                      disabled={idx === 0}
-                      onClick={() => onMove(item.id, -1)}
-                      className="text-xs font-medium text-zinc-600 hover:underline disabled:opacity-30"
-                      title="Move up"
-                    >
-                      ↑
-                    </button>
-                    <button
-                      type="button"
-                      disabled={idx === items.length - 1}
-                      onClick={() => onMove(item.id, 1)}
-                      className="text-xs font-medium text-zinc-600 hover:underline disabled:opacity-30"
-                      title="Move down"
-                    >
-                      ↓
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => onEdit(item)}
-                      className="text-xs font-medium hover:underline"
-                    >
-                      Edit
-                    </button>
-                  </>
-                )}
-                <WorkflowButtons
-                  entity="faq"
-                  item={item}
-                  canPublish={canPublish}
-                  canArchive={canArchive}
-                  onTransition={onTransition}
-                />
-              </div>
-            </div>
-          ))}
-        {!loading && items.length === 0 && (
-          <p className="p-8 text-center text-zinc-500">No faq records yet.</p>
-        )}
-      </div>
-    </div>
-  );
+  const [query, setQuery] = useState("");
+  const [collapsed, setCollapsed] = useState<string[]>([]);
+  const byParent = useMemo(() => {
+    const map = new Map<string, Category[]>();
+    const known = new Set(items.map((item) => item.id));
+    for (const item of items) {
+      const key = item.parentId && known.has(item.parentId) ? item.parentId : "root";
+      map.set(key, [...(map.get(key) ?? []), item]);
+    }
+    for (const list of map.values()) list.sort((a, b) => a.displayOrder - b.displayOrder || a.title.localeCompare(b.title));
+    return map;
+  }, [items]);
+  const visible = useMemo(() => {
+    const search = query.trim().toLowerCase();
+    const results: Array<{ item: Category; depth: number; group: string; siblingIndex: number; siblingCount: number }> = [];
+    const groupFor = (item: Category) => {
+      const name = `${item.slug} ${item.title}`.toLowerCase();
+      if (/(polic|legal|terms)/.test(name)) return "Policies and Legal";
+      if (/(support|safety|accessibility)/.test(name)) return "General Support";
+      if (item.audience === "HOST") return /(resource|hosting)/.test(name) ? "Hosting Resources" : "Host Help";
+      if (item.audience === "GUEST") return "Guest Help";
+      return "Other content areas";
+    };
+    const matches = (item: Category, visited = new Set<string>()): boolean => {
+      if (visited.has(item.id)) return false;
+      visited.add(item.id);
+      return `${item.title} ${item.slug}`.toLowerCase().includes(search) || (byParent.get(item.id) ?? []).some((child) => matches(child, new Set(visited)));
+    };
+    const walk = (list: Category[], depth: number, group?: string, ancestors = new Set<string>()) => {
+      list.forEach((item, siblingIndex) => {
+        if (ancestors.has(item.id) || (search && !matches(item))) return;
+        const rootGroup = group ?? groupFor(item);
+        results.push({ item, depth, group: rootGroup, siblingIndex, siblingCount: list.length });
+        if (search || !collapsed.includes(item.id)) walk(byParent.get(item.id) ?? [], depth + 1, rootGroup, new Set([...ancestors, item.id]));
+      });
+    };
+    walk(byParent.get("root") ?? [], 0);
+    return results;
+  }, [byParent, collapsed, query]);
+  const groups = ["Guest Help", "Host Help", "Hosting Resources", "Policies and Legal", "General Support", "Other content areas"];
+  const previewHref = (item: Category) => item.slug === "policies" ? "/policies" : item.audience === "HOST" ? `/hosting-resources/${item.slug}` : `/help/${item.slug}`;
+  return <div>
+    <div className="flex flex-wrap items-center gap-2 border-b border-zinc-100 p-4"><input className={`${inputClass} min-w-48 flex-1`} value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search categories and subcategories" aria-label="Search categories" /><button type="button" className="rounded-lg border border-zinc-300 px-3 py-2 text-xs font-medium" onClick={() => setCollapsed([])}>Expand all</button><button type="button" className="rounded-lg border border-zinc-300 px-3 py-2 text-xs font-medium" onClick={() => setCollapsed(items.map((item) => item.id))}>Collapse all</button>{canCreate && <button type="button" onClick={onCreate} className="rounded-xl bg-zinc-950 px-3 py-2 text-sm font-medium text-white">+ New category</button>}</div>
+    {loading ? <p className="p-8 text-center text-zinc-500">Loading…</p> : groups.map((group) => {
+      const rows = visible.filter((entry) => entry.group === group);
+      if (!rows.length) return null;
+      return <section key={group} className="border-b border-zinc-200"><h3 className="bg-zinc-50 px-5 py-3 text-xs font-semibold uppercase tracking-wider text-zinc-600">{group}</h3><div className="divide-y divide-zinc-100">{rows.map(({ item, depth, siblingIndex, siblingCount }) => <div key={item.id} draggable={canEdit} onDragStart={() => onDragStart(item.id)} onDragOver={(event) => event.preventDefault()} onDrop={() => onDrop(item.id)} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 hover:bg-zinc-50"><div className="flex min-w-0 flex-1 items-center gap-2" style={{ paddingInlineStart: Math.min(depth, 8) * 20 }}><button type="button" disabled={!item._count.children} aria-label={`${collapsed.includes(item.id) ? "Expand" : "Collapse"} ${item.title}`} onClick={() => setCollapsed((current) => current.includes(item.id) ? current.filter((id) => id !== item.id) : [...current, item.id])} className="w-6 shrink-0 text-sm text-zinc-500 disabled:opacity-20">{collapsed.includes(item.id) ? "▸" : "▾"}</button><span className="min-w-0"><span className="block truncate text-sm font-semibold text-zinc-950">{canEdit && <span className="me-2 cursor-grab text-zinc-400">⠿</span>}{item.title}</span><span className="block text-xs text-zinc-500">{item._count.documents} articles · {item._count.faqs} FAQs · {item._count.children} subcategories</span></span></div><div className="flex flex-wrap items-center gap-2"><Label value={item.status} />{item.status === "PUBLISHED" && <a className="text-xs font-medium underline" href={previewHref(item)} target="_blank" rel="noreferrer">Preview</a>}{canEdit && <><button type="button" disabled={siblingIndex === 0} onClick={() => onMove(item.id, -1)} className="rounded border border-zinc-200 px-2 text-xs disabled:opacity-30" aria-label={`Move ${item.title} up`}>↑</button><button type="button" disabled={siblingIndex === siblingCount - 1} onClick={() => onMove(item.id, 1)} className="rounded border border-zinc-200 px-2 text-xs disabled:opacity-30" aria-label={`Move ${item.title} down`}>↓</button><button type="button" className="text-xs font-medium underline" onClick={() => onEdit(item)}>Edit</button></>}{canCreate && <button type="button" className="text-xs font-medium underline" onClick={() => onCreateChild(item.id)}>+ Subcategory</button>}<WorkflowButtons entity="category" item={item} canPublish={canPublish} canArchive={canArchive} onTransition={onTransition} /></div></div>)}</div></section>;
+    })}
+    {!loading && !visible.length && <p className="p-8 text-center text-sm text-zinc-500">No matching categories.</p>}
+  </div>;
+}
+
+type FaqTableFilters = { query: string; categoryId: string; documentId: string; contentAreaId: string; audience: string; language: string; status: string };
+
+function FaqTable({ items, total, page, filters, onFilter, onPage, categories, documents, loading, canCreate, canEdit, canPublish, canArchive, onCreate, onEdit, onDuplicate, onTransition, onDragStart, onDrop, onMove }: {
+  items: Faq[]; total: number; page: number; filters: FaqTableFilters; onFilter: (key: keyof FaqTableFilters, value: string) => void; onPage: (page: number) => void;
+  categories: Category[]; documents: DocumentChoice[]; loading: boolean; canCreate: boolean; canEdit: boolean; canPublish: boolean; canArchive: boolean;
+  onCreate: () => void; onEdit: (item: Faq) => void; onDuplicate: (item: Faq) => void; onTransition: TransitionHandler;
+  onDragStart: (id: string) => void; onDrop: (id: string) => void; onMove: (id: string, delta: -1 | 1) => void;
+}) {
+  const totalPages = Math.max(1, Math.ceil(total / 25));
+  return <div>
+    <div className="border-b border-zinc-100 p-4"><div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-lg font-semibold">Frequently asked questions</h2><p className="text-xs text-zinc-500">Search and manage questions across pages and categories.</p></div>{canCreate && <button type="button" onClick={onCreate} className="rounded-xl bg-zinc-950 px-3 py-2 text-sm font-medium text-white">+ New FAQ</button>}</div><div className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-4"><input className={`${inputClass} sm:col-span-2`} value={filters.query} onChange={(event) => onFilter("query", event.target.value)} placeholder="Search questions" aria-label="Search FAQs" /><select className={inputClass} value={filters.contentAreaId} onChange={(event) => onFilter("contentAreaId", event.target.value)} aria-label="Content area"><option value="">All content areas</option>{categories.filter((item) => !item.parentId).map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}</select><select className={inputClass} value={filters.categoryId} onChange={(event) => onFilter("categoryId", event.target.value)} aria-label="Category"><option value="">All categories</option>{categories.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}</select><select className={inputClass} value={filters.documentId} onChange={(event) => onFilter("documentId", event.target.value)} aria-label="Page"><option value="">All pages</option>{documents.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}</select><select className={inputClass} value={filters.audience} onChange={(event) => onFilter("audience", event.target.value)} aria-label="Audience"><option value="">All audiences</option><option value="PUBLIC">Public</option><option value="GUEST">Guest</option><option value="HOST">Host</option></select><select className={inputClass} value={filters.language} onChange={(event) => onFilter("language", event.target.value)} aria-label="Language"><option value="">All languages</option>{SUPPORTED_LOCALES.map((locale) => <option key={locale.code} value={locale.code}>{locale.label}</option>)}</select><select className={inputClass} value={filters.status} onChange={(event) => onFilter("status", event.target.value)} aria-label="Publication status"><option value="">All statuses</option><option value="DRAFT">Draft</option><option value="IN_REVIEW">In review</option><option value="PUBLISHED">Published</option><option value="ARCHIVED">Archived</option></select></div></div>
+    <div className="divide-y divide-zinc-100">{loading ? <p className="p-8 text-center text-zinc-500">Loading…</p> : items.map((item, index) => { const translation = exactTranslation(item.translations, filters.language || "en") ?? exactTranslation(item.translations, "en"); const answer = translation?.answer ?? []; const href = item.document ? `/admin/information-preview/document/${item.documentId}` : item.category ? item.audience === "HOST" ? `/admin/information-preview/hosting-resources/${item.category.slug}` : `/admin/information-preview/help/${item.category.slug}` : null; return <div key={item.id} draggable={canEdit} onDragStart={() => onDragStart(item.id)} onDragOver={(event) => event.preventDefault()} onDrop={() => onDrop(item.id)} className="p-4 hover:bg-zinc-50"><div className="flex flex-wrap items-start justify-between gap-3"><div className="min-w-0 flex-1"><p className="font-semibold text-zinc-950">{canEdit && <span className="me-2 cursor-grab text-zinc-400">⠿</span>}{translation?.question ?? item.question}</p><p className="mt-1 text-xs text-zinc-500">{item.document?.slug ? `Page: ${item.document.slug}` : ""}{item.document?.slug && item.category?.slug ? " · " : ""}{item.category?.slug ? `Category: ${item.category.slug}` : ""} · {item.audience} · {item.translations.map((entry) => entry.locale.toUpperCase()).join(", ")}{item.updatedAt ? ` · Updated ${new Date(item.updatedAt).toLocaleDateString()}` : ""}</p></div><div className="flex flex-wrap items-center gap-2"><Label value={item.status} />{href && <a href={href} target="_blank" rel="noreferrer" className="text-xs font-medium underline">Preview page</a>}{canEdit && <><button type="button" onClick={() => onEdit(item)} className="text-xs font-medium underline">Edit</button><button type="button" onClick={() => onDuplicate(item)} className="text-xs font-medium underline">Duplicate</button><button type="button" disabled={index === 0} onClick={() => onMove(item.id, -1)} className="text-xs disabled:opacity-30">↑</button><button type="button" disabled={index === items.length - 1} onClick={() => onMove(item.id, 1)} className="text-xs disabled:opacity-30">↓</button></>}<WorkflowButtons entity="faq" item={item} canPublish={canPublish} canArchive={canArchive} onTransition={onTransition} /></div></div><details className="mt-2"><summary className="cursor-pointer text-xs font-medium text-zinc-600">Show answer</summary><div className="mt-2 rounded-lg bg-white p-3 text-sm leading-6 text-zinc-700" dir={localeDirection((translation?.locale ?? "en") as SupportedLocale)}>{answer.length ? answer.map((block, blockIndex) => <p key={blockIndex}>{blockText(block)}</p>) : "No answer for this language."}</div></details></div>; })}{!loading && !items.length && <p className="p-8 text-center text-sm text-zinc-500">No FAQs match these filters.</p>}</div>
+    <div className="flex items-center justify-between border-t border-zinc-200 p-4 text-sm"><span>{total} FAQs · Page {page} of {totalPages}</span><div className="flex gap-2"><button type="button" disabled={page <= 1} onClick={() => onPage(page - 1)} className="rounded-lg border border-zinc-300 px-3 py-1.5 disabled:opacity-40">Previous</button><button type="button" disabled={page >= totalPages} onClick={() => onPage(page + 1)} className="rounded-lg border border-zinc-300 px-3 py-1.5 disabled:opacity-40">Next</button></div></div>
+  </div>;
 }
 
 function NavigationTable({

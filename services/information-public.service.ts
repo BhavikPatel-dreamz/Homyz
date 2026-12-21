@@ -267,6 +267,8 @@ export const informationPublicService = {
       ...cardFromCategory(category, locale),
       title: translation?.title ?? category.slug,
       description: translation?.description ?? null,
+      seoTitle: translation?.metadata && typeof translation.metadata === "object" && !Array.isArray(translation.metadata) && typeof (translation.metadata as Record<string, unknown>).seoTitle === "string" ? (translation.metadata as Record<string, string>).seoTitle : null,
+      seoDescription: translation?.metadata && typeof translation.metadata === "object" && !Array.isArray(translation.metadata) && typeof (translation.metadata as Record<string, unknown>).seoDescription === "string" ? (translation.metadata as Record<string, string>).seoDescription : null,
       children: category.children.map((child) => cardFromCategory({ ...child, translations: child.translations.map((value) => ({ ...value, description: value.description })) }, locale)),
       articles: category.documents.map((entry) => cardFromDocument(entry.document, locale)),
       faqs: category.faqs.map((faq) => {
@@ -288,10 +290,10 @@ export const informationPublicService = {
     }, []);
   },
 
-  listPublishedPolicies: async (locale = "en") => {
+  listPublishedPolicies: async (locale = "en", group?: "community" | "legal") => {
     return publishedRead(async () => {
     const documents = await prisma.informationDocument.findMany({ where: { kind: InformationDocumentKind.POLICY, ...documentPublicationFilter() }, orderBy: [{ displayOrder: "asc" }, { lastUpdatedAt: "desc" }], include: { translations: true } });
-    return documents.map((document) => cardFromDocument(document, locale));
+    return documents.filter((document) => !group || (document.metadata && typeof document.metadata === "object" && !Array.isArray(document.metadata) && (document.metadata as Record<string, unknown>).phase2ContentGroup === (group === "legal" ? "LEGAL_TERMS" : "COMMUNITY_POLICIES"))).map((document) => cardFromDocument(document, locale));
     }, []);
   },
 
@@ -411,6 +413,14 @@ async function reviewDocumentView(document: ReviewDocumentWithDetails | null, lo
 }
 
 export const informationReviewService = {
+  getDocumentById: async (id: string, locale = "en") => {
+    if (!informationTablesAvailable()) return null;
+    const document = await prisma.informationDocument.findUnique({ where: { id }, include: reviewDocumentInclude });
+    const view = await reviewDocumentView(document, locale);
+    if (!view || !document?.previousPublishedVersionId) return view;
+    const canonical = await prisma.informationDocument.findUnique({ where: { id: document.previousPublishedVersionId }, select: { slug: true } });
+    return canonical ? { ...view, slug: canonical.slug } : view;
+  },
   getDocument: async (slug: string, locale = "en", kind?: InformationDocumentKind) => {
     if (!informationTablesAvailable()) return null;
     const document = await prisma.informationDocument.findFirst({

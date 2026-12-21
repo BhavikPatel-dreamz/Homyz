@@ -3,6 +3,9 @@ import { z } from "zod";
 const inlineSchema = z.object({
   text: z.string().max(20_000),
   href: z.string().max(2_048).optional(),
+  bold: z.boolean().optional(),
+  italic: z.boolean().optional(),
+  underline: z.boolean().optional(),
 });
 
 const blockSchema: z.ZodType<InformationBlock> = z.lazy(() =>
