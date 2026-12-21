@@ -7,6 +7,7 @@ import Link from "next/link";
 import { AppHeader } from "@/components/dashboard/app-header";
 import { HeroSection } from "./hero-section";
 import { HomePropertySection } from "./category-carousel";
+import type { PropertyCardData } from "./property-card";
 import { Footer } from "@/components/dashboard/footer";
 import { LazySection } from "./lazy-section";
 import { HomepageLoadingState } from "./home-section-skeleton";
@@ -670,6 +671,57 @@ export function HomeView({
       }));
   }, [pastSearchSections, searchLocationSections, propertySections, mode, activeContext, searchContext, canFavorite]);
 
+  const feedItems = useMemo(() => {
+    const asCollection = (section: HomepageSection & { cards: PropertyCardData[] }) => ({
+      kind: "COLLECTION" as const,
+      id: section.id,
+      priority: section.priority,
+      section,
+    });
+    const ordered = mode === "SEARCH"
+      ? [
+        ...searchLocationSections.map(asCollection),
+        ...uniquePastSections.map(asCollection),
+        ...otherSections.map(asCollection),
+      ]
+      : [...uniquePastSections.map(asCollection), ...defaultHomepageContent];
+    const seen = new Set<string>();
+    return ordered.filter((item) => {
+      if (seen.has(item.id)) return false;
+      seen.add(item.id);
+      return true;
+    });
+  }, [mode, searchLocationSections, uniquePastSections, otherSections, defaultHomepageContent]);
+
+  const feedScope = JSON.stringify({
+    mode,
+    viewerId,
+    city: activeContext?.city,
+    displayName: activeContext?.displayName,
+    checkIn: activeContext?.checkIn,
+    checkOut: activeContext?.checkOut,
+    guests: activeContext?.guests,
+  });
+  const [loadedFeed, setLoadedFeed] = useState<{ scope: string; ids: Set<string> }>(() => ({ scope: feedScope, ids: new Set() }));
+  const readyIds = loadedFeed.scope === feedScope ? loadedFeed.ids : new Set<string>();
+  let readyCount = 0;
+  while (readyCount < feedItems.length) {
+    const item = feedItems[readyCount];
+    if (item.kind === "COLLECTION" && item.section.cards.length === 0 && item.section.totalCount > 0 && !readyIds.has(item.id)) break;
+    readyCount += 1;
+  }
+  const visibleFeedItems = feedItems.slice(0, Math.min(feedItems.length, readyCount + 1));
+  const feedComplete = readyCount === feedItems.length;
+  const onFeedSectionSettled = useCallback((sectionId: string) => {
+    setLoadedFeed((current) => {
+      const ids = current.scope === feedScope ? current.ids : new Set<string>();
+      if (ids.has(sectionId)) return current;
+      const next = new Set(ids);
+      next.add(sectionId);
+      return { scope: feedScope, ids: next };
+    });
+  }, [feedScope]);
+
   const recentlyViewedCards = useMemo(() => {
     const currentCardsById = new Map(
       [...propertySections, ...uniquePastSections].flatMap((section) =>
@@ -754,7 +806,7 @@ export function HomeView({
             <HomepageLoadingState />
           ) : (
             <div className="mt-8 sm:mt-10 lg:mt-12 space-y-8 sm:space-y-10 lg:space-y-10">
-              {propertySections.length === 0 && campaignPlacements.length === 0 && marketingSections.length === 0 ? (
+              {feedItems.length === 0 ? (
                 <div className="py-16 text-center space-y-4 max-w-lg mx-auto bg-[#F3F4F5] shadow-[0_2px_4px_0px_#00000040] rounded-3xl border border-white p-8">
                   <div className="w-14 h-14 bg-amber-100/70 rounded-full flex items-center justify-center mx-auto text-2xl">
                     🏡
@@ -796,74 +848,15 @@ export function HomeView({
                     </Link>
                   </div>
                 </div>
-              ) : mode === "SEARCH" ? (
-                <>
-                  {/* 1. Latest searched location: 2-3 sections of that destination ONLY */}
-                  {searchLocationSections.map((section, idx) => (
-                    <LazySection
-                      key={section.id}
-                      priority={idx < 2}
-                      section={section}
-                      initialCards={section.cards}
-                      activeContext={activeContext}
-                      canFavorite={canFavorite}
-                      viewerId={viewerId}
-                    />
-                  ))}
-
-                  {/* 2. Last-to-last search rows (1 row each for previous searches) */}
-                  {uniquePastSections.map((section) => (
-                    <LazySection
-                      key={section.id}
-                      priority={false}
-                      section={section}
-                      initialCards={section.cards}
-                      activeContext={activeContext}
-                      canFavorite={canFavorite}
-                      viewerId={viewerId}
-                    />
-                  ))}
-
-                  {/* 3. Others (Trending stays, etc.) */}
-                  {otherSections.map((section) => (
-                    <LazySection
-                      key={section.id}
-                      priority={false}
-                      section={section}
-                      initialCards={section.cards}
-                      activeContext={activeContext}
-                      canFavorite={canFavorite}
-                      viewerId={viewerId}
-                    />
-                  ))}
-                </>
               ) : (
                 <>
-                  {/* 1. Client activity rows (previous searches / suggestions based on user activity) always on top */}
-                  {uniquePastSections.map((section, idx) => (
-                    <LazySection
-                      key={section.id}
-                      priority={idx === 0}
-                      section={section}
-                      initialCards={section.cards}
-                      activeContext={activeContext}
-                      canFavorite={canFavorite}
-                      viewerId={viewerId}
-                    />
-                  ))}
-
-                  {/* 2. CMS discovery rows and campaign placements share one persisted display order. */}
-                  {defaultHomepageContent.map((item, idx) => {
-                    const hasSsrCards = item.kind === "COLLECTION" && item.section.cards.length > 0;
-                    const isPriority =
-                      hasSsrCards ||
-                      (uniquePastSections.length === 0 ? idx < 2 : idx === 0 && uniquePastSections.length === 1);
+                  {visibleFeedItems.map((item, index) => {
                     if (item.kind === "CAMPAIGN") {
                       return <CampaignPlacement key={item.id} placement={item.placement} />;
                     }
                     if (item.kind === "MARKETING") {
                       return (
-                        <LazySection key={item.id} priority={isPriority}>
+                        <LazySection key={item.id} priority>
                           <MarketingSectionRenderer section={item.section} interactiveLinks />
                         </LazySection>
                       );
@@ -871,12 +864,14 @@ export function HomeView({
                     return (
                       <LazySection
                         key={item.id}
-                        priority={isPriority}
+                        priority={item.section.cards.length > 0}
                         section={item.section}
                         initialCards={item.section.cards}
                         activeContext={activeContext}
                         canFavorite={canFavorite}
                         viewerId={viewerId}
+                        showPendingSkeleton={index === readyCount}
+                        onInitialSettled={onFeedSectionSettled}
                       />
                     );
                   })}
@@ -886,8 +881,7 @@ export function HomeView({
           )}
 
           {/* Trending Locations Destination Cards */}
-          {trendingLocations.length > 0 && (
-            <LazySection priority={false}>
+          {feedComplete && trendingLocations.length > 0 && (
               <section className="mt-8 sm:mt-10 lg:mt-12">
                 <div className="mb-4 flex items-center justify-between gap-3 sm:mb-6">
                   <div>
@@ -963,7 +957,6 @@ export function HomeView({
                   </div>
                 )}
               </section>
-            </LazySection>
           )}
 
         </Container>
@@ -972,7 +965,7 @@ export function HomeView({
       <MobileBottomNav />
 
       {/* Footer */}
-      <Footer />
+      {feedComplete && <Footer />}
     </div>
   );
 }

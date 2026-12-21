@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import { cookies, headers } from "next/headers";
 import { HomeView } from "@/components/home/home-view";
 import { JsonLdScript } from "@/components/seo/json-ld";
@@ -14,7 +15,7 @@ import {
   RECENT_SEARCHES_COOKIE,
 } from "@/lib/storage/client-history";
 import {
-  getUserPrimarySearchInterest,
+  calculateSearchInterestScore,
   getUserRecentSearches,
 } from "@/services/search-analytics.service";
 
@@ -22,6 +23,22 @@ export const dynamic = "force-dynamic";
 
 export async function generateMetadata(): Promise<Metadata> {
   return seoService.resolveStaticPublicRouteMetadata("/");
+}
+
+async function HomepageStructuredData() {
+  let data: Array<Record<string, unknown>> | null = null;
+  try {
+    const [bundle, seoState] = await Promise.all([
+      seoService.getPublishedBundle(),
+      seoService.getAdminSeoState(),
+    ]);
+    if (seoState.generalSettings) {
+      data = buildHomepageJsonLd(bundle, seoState.generalSettings);
+    }
+  } catch {
+    // Structured data is optional and must not hold up the homepage.
+  }
+  return data ? <JsonLdScript data={data} /> : null;
 }
 
 export default async function HomePage({
@@ -57,7 +74,6 @@ export default async function HomePage({
   let marketingSections: Awaited<ReturnType<typeof homepageService.getHomepageData>>["marketingSections"] = [];
   let mode: "DEFAULT" | "SEARCH" = "DEFAULT";
   let resolvedContext: SearchContext | null = null;
-  let jsonLd: Array<Record<string, unknown>> | null = null;
   const user = await getSessionUser();
 
   try {
@@ -128,10 +144,10 @@ export default async function HomePage({
     const resolveRecentSearches = async () => {
       if (isExplicitClear) return { searches: [], primaryLocationQuery: null };
       if (user?.id) {
-        const [userRecent, primaryInterest] = await Promise.all([
-          getUserRecentSearches(user.id),
-          getUserPrimarySearchInterest(user.id),
-        ]);
+        const userRecent = await getUserRecentSearches(user.id);
+        const primaryInterest = userRecent
+          .map((search, index) => ({ search, index, score: calculateSearchInterestScore(search) }))
+          .sort((a, b) => b.score - a.score || a.index - b.index)[0]?.search ?? null;
         const primaryLocationQuery = primaryInterest
           ? (
             primaryInterest.city ||
@@ -203,11 +219,9 @@ export default async function HomePage({
       initialLoadedSectionsCount: 2,
     });
 
-    const [homepage, resolvedRecentSearchSections, seoBundle, seoState] = await Promise.all([
+    const [homepage, resolvedRecentSearchSections] = await Promise.all([
       homepagePromise,
       recentSearchesPromise,
-      seoService.getPublishedBundle(),
-      seoService.getAdminSeoState().catch(() => null),
     ]);
 
     sections = homepage.sections;
@@ -217,16 +231,15 @@ export default async function HomePage({
     marketingSections = homepage.marketingSections ?? [];
     recentSearchSections = resolvedRecentSearchSections;
     mode = hasSearch ? "SEARCH" : "DEFAULT";
-    if (seoState?.generalSettings) {
-      jsonLd = buildHomepageJsonLd(seoBundle, seoState.generalSettings);
-    }
   } catch (error) {
     console.error("Failed to load homepage discovery data:", error);
   }
 
   return (
     <>
-      {jsonLd ? <JsonLdScript data={jsonLd} /> : null}
+      <Suspense fallback={null}>
+        <HomepageStructuredData />
+      </Suspense>
       <HomeView
         sections={sections}
         recentSearchSections={recentSearchSections}

@@ -2439,9 +2439,6 @@ async function assembleHomepageData(params: {
     (searchContext.query || searchContext.city || (searchContext.latitude != null && searchContext.longitude != null)),
   );
 
-  // Fetch candidate published listings (cached across requests)
-  const allListings = await getDiscoveryCandidateListings();
-
   // Detect user current location (distinct from searched location)
   const userLocation: UserLocationContext = {
     city: normalizeCityName(requestContext?.city),
@@ -2456,13 +2453,16 @@ async function assembleHomepageData(params: {
   let campaignPlacements: CampaignHomepagePlacement[] = [];
   let marketingSections: MarketingHomepagePlacement[] = [];
 
-  // These three published sources are independent. Resolve them together so a
-  // slow CMS row query cannot hold up campaign or marketing content.
-  const [cmsResult, campaignResult, marketingResult] = await Promise.allSettled([
+  // Candidate listings and published sources are independent. Resolve them
+  // together so the initial listing read does not precede every CMS query.
+  const [listingsResult, cmsResult, campaignResult, marketingResult] = await Promise.allSettled([
+    getDiscoveryCandidateListings(),
     resolvePublishedCmsHomepageRows(visitorCountryCode),
     resolvePublishedCampaignHomepagePlacements(visitorCountryCode),
     resolvePublishedMarketingHomepageSections(),
   ]);
+  if (listingsResult.status === "rejected") throw listingsResult.reason;
+  const allListings = listingsResult.value;
 
   // Load published CMS configuration - render each row exactly once in displayOrder
   if (cmsResult.status === "fulfilled") {
@@ -2836,9 +2836,11 @@ async function getHomepageData(input: {
   deferOffscreenProperties?: boolean;
   initialLoadedSectionsCount?: number;
 } = {}): Promise<HomepageData> {
-  const version = await getCounter(CACHE_KEYS.LISTINGS_PUBLIC_VER());
-  const featuredDestinationsVersion = await getCounter(CACHE_KEYS.FEATURED_DESTINATIONS_VER());
-  const homepageCmsVersion = await getCounter(CACHE_KEYS.HOMEPAGE_CMS_VER());
+  const [version, featuredDestinationsVersion, homepageCmsVersion] = await Promise.all([
+    getCounter(CACHE_KEYS.LISTINGS_PUBLIC_VER()),
+    getCounter(CACHE_KEYS.FEATURED_DESTINATIONS_VER()),
+    getCounter(CACHE_KEYS.HOMEPAGE_CMS_VER()),
+  ]);
   const cacheKeyCity = input.searchContext?.city?.toLowerCase() || input.city?.trim().toLowerCase() || "all";
   const cacheMode = input.searchContext ? "search" : "default";
   const cacheQuery = input.searchContext?.query?.toLowerCase().replace(/[^a-z0-9]/g, "_") || "";

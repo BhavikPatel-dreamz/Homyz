@@ -25,7 +25,8 @@ const SECTION_CACHE_TTL_MS = 5 * 60 * 1000;
 const MAX_SECTION_CACHE_ENTRIES = 80;
 const SECTION_REQUEST_TIMEOUT_MS = 15_000;
 const SECTION_REQUEST_RETRIES = 1;
-const MAX_CONCURRENT_FETCHES = 2;
+const MAX_CONCURRENT_FETCHES = 1;
+let recentInitialFetchMs = 0;
 
 function getCachedSection(key: string): CachedSectionEntry | undefined {
   const cached = sectionDataCache.get(key);
@@ -64,7 +65,8 @@ type InFlightEntry = {
 // Request deduplication map shared cleanly across mounts (including React StrictMode)
 const inFlightRequests = new Map<string, InFlightEntry>();
 
-// Viewport-prioritized concurrency queue (max 2 active background requests)
+// Initial section requests are serialized. Horizontal carousel pagination is
+// intentionally independent and runs only after a user scrolls that carousel.
 let activeFetches = 0;
 type QueuedFetch = {
   run: () => Promise<void>;
@@ -124,15 +126,15 @@ function queueFetch(fn: () => Promise<void>, element: Element | null = null) {
 }
 
 function getPrefetchRootMargin() {
-  if (typeof navigator === "undefined") return "420px 0px";
+  if (typeof navigator === "undefined") return "720px 0px";
   const connection = (navigator as Navigator & {
-    connection?: { effectiveType?: string; saveData?: boolean };
+    connection?: { effectiveType?: string; saveData?: boolean; rtt?: number };
   }).connection;
-  if (connection?.saveData || connection?.effectiveType === "slow-2g" || connection?.effectiveType === "2g") {
-    return "180px 0px";
-  }
-  if (connection?.effectiveType === "3g") return "300px 0px";
-  return "420px 0px";
+  const viewport = window.innerHeight || 800;
+  const networkDelay = connection?.rtt ?? (connection?.effectiveType === "3g" ? 350 : 100);
+  const observedDelay = Math.min(recentInitialFetchMs, 1_500);
+  const distance = Math.min(1_000, Math.max(600, Math.round(viewport * 0.8 + networkDelay + observedDelay * 0.2)));
+  return `${distance}px 0px`;
 }
 
 type ObserverManager = {
@@ -387,13 +389,15 @@ export interface LazySectionProps {
   activeContext?: SearchContext | PersistedSearchContext | null;
   canFavorite?: boolean;
   viewerId?: string | null;
+  showPendingSkeleton?: boolean;
+  onInitialSettled?: (sectionId: string) => void;
 }
 
 /**
  * Viewport-based progressive section loader and horizontal carousel paginator.
  * - Priority/SSR sections render immediately with zero skeleton flash.
- * - Offscreen sections render a lightweight single-element placeholder until
- *   approaching the viewport (300–500px), then show a local skeleton while fetching.
+ * - The feed mounts only its immediate next section with a card-sized skeleton
+ *   and observes that boundary before starting its request.
  * - Cached collections restore immediately on scroll-back with zero duplicate requests.
  */
 export function LazySection({
@@ -404,6 +408,8 @@ export function LazySection({
   activeContext,
   canFavorite = false,
   viewerId = null,
+  showPendingSkeleton = false,
+  onInitialSettled,
 }: LazySectionProps) {
   if (!section) {
     return (
@@ -424,6 +430,8 @@ export function LazySection({
       activeContext={activeContext}
       canFavorite={canFavorite}
       viewerId={viewerId}
+      showPendingSkeleton={showPendingSkeleton}
+      onInitialSettled={onInitialSettled}
     />
   );
 }
@@ -463,6 +471,8 @@ function ProgressivePropertySection({
   activeContext,
   canFavorite = false,
   viewerId = null,
+  showPendingSkeleton = false,
+  onInitialSettled,
 }: {
   section: HomepageSection;
   priority?: boolean;
@@ -470,6 +480,8 @@ function ProgressivePropertySection({
   activeContext?: SearchContext | PersistedSearchContext | null;
   canFavorite?: boolean;
   viewerId?: string | null;
+  showPendingSkeleton?: boolean;
+  onInitialSettled?: (sectionId: string) => void;
 }) {
   const { t, language } = useLanguage();
   const { currency } = useCurrency();
@@ -529,6 +541,12 @@ function ProgressivePropertySection({
   const isMountedRef = useRef(true);
   const activeRequestRef = useRef<AbortController | null>(null);
   const previousCacheKeyRef = useRef(cacheKey);
+
+  useEffect(() => {
+    if (cards.length > 0 || isEmptyResult || section.totalCount <= 0) {
+      onInitialSettled?.(section.id);
+    }
+  }, [cards.length, isEmptyResult, onInitialSettled, section.id, section.totalCount]);
 
   useEffect(() => {
     isMountedRef.current = true;
@@ -596,6 +614,7 @@ function ProgressivePropertySection({
         setIsError(false);
       }
 
+      const startedAt = performance.now();
       try {
         const currentContext = activeContextRef.current;
         const currentCountry = visitorCountryRef.current;
@@ -614,6 +633,10 @@ function ProgressivePropertySection({
           `/api/v1/homepage/sections/${encodeURIComponent(section.id)}?${queryParams.toString()}`,
           signal,
         );
+        if (!isSubsequent) {
+          const duration = performance.now() - startedAt;
+          recentInitialFetchMs = recentInitialFetchMs === 0 ? duration : recentInitialFetchMs * 0.7 + duration * 0.3;
+        }
 
         const incomingCards = data.properties.map((p, index) =>
           mapPropertyToCard(p, currentContext, canFavorite, priority && !isSubsequent && index < 2),
@@ -767,22 +790,23 @@ function ProgressivePropertySection({
     return null;
   }
 
-  // Section has not yet approached the viewport: render a lightweight sentinel with 0 skeleton cards
+  // The feed mounts only its immediate next section, so this skeleton is the
+  // actual scroll boundary while its observer waits to prefetch.
   if (cards.length === 0 && !hasEnteredViewport) {
     return (
       <div
         ref={containerRef}
         data-section-sentinel={section.id}
-        className="min-h-[300px] sm:min-h-[330px]"
-        aria-hidden="true"
-      />
+      >
+        {showPendingSkeleton ? <HomeSectionSkeleton title={section.title} count={7} /> : null}
+      </div>
     );
   }
 
   // Actively fetching section near or inside viewport: show local matching skeleton
   if (cards.length === 0 && isLoading) {
     return (
-      <div ref={containerRef} className="min-h-[300px] sm:min-h-[330px]">
+      <div ref={containerRef}>
         <HomeSectionSkeleton title={section.title} count={7} />
       </div>
     );

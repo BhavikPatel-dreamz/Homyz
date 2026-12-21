@@ -202,6 +202,9 @@ const nextConfig: NextConfig = {
     "/*": ["./generated/prisma/**/*"],
   },
   experimental: {
+    // Restoring the multi-gigabyte dev cache on this mounted workspace has
+    // taken minutes before the homepage can compile. Keep dev work in memory.
+    turbopackFileSystemCacheForDev: false,
     // Enables forbidden()/unauthorized() + forbidden.tsx/unauthorized.tsx for
     // role-based 403/401 UI on SSR pages (auth boundary is still enforced in code).
     authInterrupts: true,
