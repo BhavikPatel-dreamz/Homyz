@@ -56,6 +56,9 @@ model User {
   CmsHomepageRevision                           CmsHomepageRevision[]
   uploadedCmsMedia                              CmsMediaAsset[]                @relation("CmsMediaUploaded")
   publishedCmsPublications                      CmsPublication[]               @relation("CmsPublishedBy")
+  createdInformationLayouts                     InformationPageLayout[]        @relation("InformationLayoutCreated")
+  updatedInformationLayouts                     InformationPageLayout[]        @relation("InformationLayoutUpdated")
+  authoredInformationLayoutRevisions            InformationPageRevision[]      @relation("InformationLayoutRevisionAuthor")
   createdCmsScheduledActions                    CmsScheduledAction[]           @relation("CmsScheduleCreated")
   guestConversations                            Conversation[]                 @relation("GuestConversations")
   hostConversations                             Conversation[]                 @relation("HostConversations")
@@ -2424,10 +2427,53 @@ model InformationDocument {
   faqs                       InformationFaq[]
   attachments                InformationAttachment[]
   navigationItems            InformationNavigationItem[]      @relation("InformationNavigationDocument")
+  pageLayout                 InformationPageLayout?
 
   @@index([kind, status, audience, displayOrder])
   @@index([status, publishedAt])
   @@index([sourceDocumentNumber, sourceDocumentVersion])
+}
+
+/// Puck is a draft layout attached to an existing InformationDocument identity.
+/// No public renderer reads this table until a later rollout explicitly opts in.
+model InformationPageLayout {
+  id                    String                    @id @default(cuid())
+  documentId            String                    @unique
+  schemaVersion         Int                       @default(1)
+  templateId            String                    @default("blank")
+  workingData           Json
+  version               Int                       @default(1)
+  latestRevisionNumber  Int                       @default(0)
+  publishedRevisionId   String?
+  createdById           String
+  updatedById           String
+  createdAt             DateTime                  @default(now())
+  updatedAt             DateTime                  @updatedAt
+  document              InformationDocument       @relation(fields: [documentId], references: [id], onDelete: Restrict)
+  createdBy             User                      @relation("InformationLayoutCreated", fields: [createdById], references: [id], onDelete: Restrict)
+  updatedBy             User                      @relation("InformationLayoutUpdated", fields: [updatedById], references: [id], onDelete: Restrict)
+  revisions             InformationPageRevision[]
+
+  @@index([updatedAt])
+}
+
+/// Immutable manual-save and restore checkpoints. Autosave updates workingData only.
+model InformationPageRevision {
+  id                  String                @id @default(cuid())
+  layoutId            String
+  revisionNumber      Int
+  schemaVersion       Int
+  templateId          String
+  data                Json
+  action              String                @default("SAVE")
+  previousRevisionId  String?
+  createdById         String
+  createdAt           DateTime              @default(now())
+  layout              InformationPageLayout @relation(fields: [layoutId], references: [id], onDelete: Restrict)
+  createdBy           User                  @relation("InformationLayoutRevisionAuthor", fields: [createdById], references: [id], onDelete: Restrict)
+
+  @@unique([layoutId, revisionNumber])
+  @@index([layoutId, createdAt])
 }
 
 model InformationDocumentTranslation {

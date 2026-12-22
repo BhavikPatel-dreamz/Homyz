@@ -197,7 +197,7 @@ const nextConfig: NextConfig = {
     ],
   },
   // Native / Node-only packages stay out of the RSC bundle.
-  serverExternalPackages: ["ioredis", "@aws-sdk/client-s3", "@prisma/adapter-pg"],
+  serverExternalPackages: ["ioredis", "@aws-sdk/client-s3", "@prisma/adapter-pg", "sharp"],
   outputFileTracingIncludes: {
     "/*": ["./generated/prisma/**/*"],
   },

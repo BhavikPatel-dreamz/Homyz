@@ -57,6 +57,7 @@ const ROUTE_NAV_KEY: Array<{ prefix: string; key: string; exact?: boolean }> = [
   { prefix: "/admin/cms/seo", key: "cms-seo" },
   { prefix: "/admin/cms/settings", key: "cms-settings" },
   { prefix: "/admin/cms", key: "cms-content" },
+  { prefix: "/admin/information", key: "information-management" },
   { prefix: "/admin/settings", key: "settings" },
   { prefix: "/admin", key: "dashboard", exact: true },
 ];
