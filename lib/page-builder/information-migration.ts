@@ -1,5 +1,6 @@
 import type { PageBuilderData } from "@/components/page-builder/types/data";
 import { isSafeInformationHref, stripDuplicateLeadingHeading, type InformationBlock, type InformationInline } from "@/lib/information/content";
+import { informationCardPath } from "@/lib/information/paths";
 import type { PuckNode } from "./reusable-utils";
 
 export type LegacyDocumentInput = {
@@ -241,9 +242,12 @@ function formatDateIso(val: Date | string | null | undefined): string {
 }
 
 function relatedHref(item: LegacyDocumentInput["related"][number]): string {
-  if (item.targetKind === "POLICY") return `/policies/${item.targetSlug}`;
-  const base = item.targetAudience === "HOST" ? "/hosting-resources" : "/help";
-  return item.targetCategorySlug ? `${base}/${item.targetCategorySlug}/${item.targetSlug}` : `${base}/${item.targetSlug}`;
+  return informationCardPath({
+    slug: item.targetSlug,
+    kind: item.targetKind,
+    audience: item.targetAudience,
+    categorySlug: item.targetCategorySlug ?? undefined,
+  });
 }
 
 function extractHeroActions(metadata: unknown): Array<{ label: string; href: string; style: "primary" | "secondary" }> {

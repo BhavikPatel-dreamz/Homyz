@@ -8,6 +8,7 @@ import {
   type ResponsiveVisibility,
   visibilityClasses,
 } from "../types/style-tokens";
+import { informationCardPath } from "@/lib/information/paths";
 
 export type SlotContent = () => ReactNode;
 
@@ -115,9 +116,7 @@ export type DynamicInfoCard = {
 
 export function cardHref(card: DynamicInfoCard): string {
   if (card.href) return safeLinkHref(card.href);
-  if (card.kind === "POLICY") return `/policies/${card.slug}`;
-  const base = card.audience === "HOST" ? "/hosting-resources" : "/help";
-  return card.categorySlug ? `${base}/${card.categorySlug}/${card.slug}` : `${base}/${card.slug}`;
+  return informationCardPath(card);
 }
 
 export function useInformationDiscoveryData({

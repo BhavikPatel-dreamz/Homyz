@@ -68,7 +68,7 @@ export const HOMYZ_INTERNAL_ROUTES: InternalRouteOption[] = [
   { path: "/host/dashboard", label: "Host analytics dashboard", category: "Hosting", description: "Host reporting & earnings" },
   { path: "/host/listings", label: "Host listings", category: "Hosting", description: "Manage property listings" },
   { path: "/wishlists", label: "Wishlists", category: "Account", description: "Saved favorite properties" },
-  { path: "/trips", label: "Trips", category: "Account", description: "Guest bookings & itineraries" },
+  { path: "/bookings", label: "Trips", category: "Account", description: "Guest bookings & itineraries" },
   { path: "/messages", label: "Messages", category: "Account", description: "Guest & host inbox" },
   { path: "/login", label: "Log in", category: "Account", description: "User sign-in page" },
   { path: "/signup", label: "Sign up", category: "Account", description: "Create a Homyz account" },

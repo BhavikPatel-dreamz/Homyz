@@ -215,6 +215,20 @@ const nextConfig: NextConfig = {
       bodySizeLimit: "200mb",
     },
   },
+  async redirects() {
+    return [
+      {
+        source: "/trips",
+        destination: "/bookings",
+        permanent: true,
+      },
+      {
+        source: "/host/referrals",
+        destination: "/host/refer",
+        permanent: true,
+      },
+    ];
+  },
   async rewrites() {
     return [
       {

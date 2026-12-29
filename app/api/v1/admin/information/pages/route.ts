@@ -6,7 +6,6 @@ import { prisma } from "@/lib/db/prisma";
 import { informationDocumentHref } from "@/services/information-public.service";
 import { requireApiPermission } from "@/lib/permissions/guards";
 import { PERMISSIONS } from "@/lib/permissions/permissions";
-import { HOMEPAGE_PUCK_DOCUMENT_ID } from "@/lib/page-builder/homepage-puck";
 
 type LayoutCapabilities = {
   hasTable: boolean;
@@ -125,25 +124,6 @@ export const GET = apiHandler(async (req) => {
         : informationDocumentHref({ ...doc, categories: primaryCatSlug ? [{ category: { slug: primaryCatSlug } }] : [] }) ?? "/admin/information",
     };
   });
-
-  if (!docs.some((doc) => doc.slug.toLowerCase() === "home")) {
-    items.push({
-      id: HOMEPAGE_PUCK_DOCUMENT_ID,
-      slug: "home",
-      title: "Home",
-      kind: "LANDING",
-      audience: "PUBLIC",
-      status: "DRAFT",
-      approvalStatus: "PENDING",
-      sourceDocumentNumber: null,
-      updatedAt: new Date().toISOString(),
-      hasPuckLayout: true,
-      hasUnpublishedChanges: false,
-      locales: ["en"],
-      editorHref: `/admin/information/editor/${HOMEPAGE_PUCK_DOCUMENT_ID}`,
-      previewHref: `/admin/information/editor/${HOMEPAGE_PUCK_DOCUMENT_ID}/preview`,
-    });
-  }
 
   const infoSlugs = new Set(docs.map((doc) => doc.slug.toLowerCase()));
   const staticSources = await prisma.cmsContent.findMany({

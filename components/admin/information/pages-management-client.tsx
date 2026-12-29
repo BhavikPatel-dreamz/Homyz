@@ -58,6 +58,8 @@ export function PagesManagementClient() {
   const user = session?.user;
   const canEdit = hasPermission(user, PERMISSIONS.CMS_EDIT);
   const canCreate = hasPermission(user, PERMISSIONS.CMS_CREATE) && canEdit;
+  const canArchive = hasPermission(user, PERMISSIONS.CMS_UNPUBLISH);
+  const canDelete = hasPermission(user, PERMISSIONS.CMS_MANAGE);
 
   const [items, setItems] = useState<PageRow[]>([]);
   const [total, setTotal] = useState(0);
@@ -212,6 +214,117 @@ export function PagesManagementClient() {
       await loadPages();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not duplicate page.");
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleArchive = async (row: PageRow) => {
+    setOpenMenu(null);
+    if (
+      !window.confirm(
+        `Archive "${row.title}"? It will be removed from public availability, while keeping its content and revision history.`,
+      )
+    ) {
+      return;
+    }
+    setBusyId(row.id);
+    setError(null);
+    setNotice(null);
+    try {
+      const res = row.hasPuckLayout
+        ? await fetch(`/api/v1/admin/information/page-layouts/${encodeURIComponent(row.id)}/lifecycle`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ action: "archive" }),
+          })
+        : await fetch(`/api/v1/admin/information/${encodeURIComponent(row.id)}/workflow`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ entity: "document", action: "archive" }),
+          });
+      const body = await res.json().catch(() => null);
+      if (!res.ok) throw new Error(body?.error?.message || "Could not archive page.");
+      setNotice(`Archived "${row.title}".`);
+      await loadPages();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not archive page.");
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleRestore = async (row: PageRow) => {
+    setOpenMenu(null);
+    setBusyId(row.id);
+    setError(null);
+    setNotice(null);
+    try {
+      const res = await fetch(`/api/v1/admin/information/${encodeURIComponent(row.id)}/workflow`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ entity: "document", action: "restore" }),
+      });
+      const body = await res.json().catch(() => null);
+      if (!res.ok) throw new Error(body?.error?.message || "Could not restore page.");
+      setNotice(`Restored "${row.title}" to draft.`);
+      await loadPages();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not restore page.");
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleUnpublish = async (row: PageRow) => {
+    setOpenMenu(null);
+    if (!window.confirm(`Unpublish "${row.title}"? It will be removed from public view until published again.`)) {
+      return;
+    }
+    setBusyId(row.id);
+    setError(null);
+    setNotice(null);
+    try {
+      const res = await fetch(`/api/v1/admin/information/page-layouts/${encodeURIComponent(row.id)}/lifecycle`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "unpublish" }),
+      });
+      const body = await res.json().catch(() => null);
+      if (!res.ok) throw new Error(body?.error?.message || "Could not unpublish page.");
+      setNotice(`Unpublished "${row.title}".`);
+      await loadPages();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not unpublish page.");
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleDelete = async (row: PageRow) => {
+    setOpenMenu(null);
+    if (
+      !window.confirm(
+        `Permanently delete "${row.title}" from the database? All layouts, revisions, sections, translations, and settings for this page will be removed forever. This cannot be undone.`,
+      )
+    ) {
+      return;
+    }
+    setBusyId(row.id);
+    setError(null);
+    setNotice(null);
+    try {
+      const res = await fetch(`/api/v1/admin/information/page-layouts/${encodeURIComponent(row.id)}/lifecycle`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "delete" }),
+      });
+      const body = await res.json().catch(() => null);
+      if (!res.ok) throw new Error(body?.error?.message || "Could not delete page.");
+      setNotice(`Permanently deleted "${row.title}".`);
+      await loadPages();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not delete page.");
     } finally {
       setBusyId(null);
     }
@@ -399,17 +512,17 @@ export function PagesManagementClient() {
                         <div className="inline-flex items-center gap-1.5">
                           <Link
                             href={row.editorHref}
-                            className="rounded-lg border border-zinc-300 bg-white px-2.5 py-1 text-xs font-medium text-zinc-800 hover:bg-zinc-50"
+                            className="whitespace-nowrap rounded-lg border border-zinc-300 bg-white px-2.5 py-1 text-xs font-medium text-zinc-800 hover:bg-zinc-50"
                           >
-                            {canEdit ? row.slug === "home" ? "Edit in Puck" : "Edit" : "Open"}
+                            {canEdit ? "Edit" : "Open"}
                           </Link>
                           <Link
                             href={row.previewHref}
-                            className="rounded-lg border border-zinc-200 bg-white px-2.5 py-1 text-xs font-medium text-zinc-600 hover:bg-zinc-50"
+                            className="whitespace-nowrap rounded-lg border border-zinc-200 bg-white px-2.5 py-1 text-xs font-medium text-zinc-600 hover:bg-zinc-50"
                           >
                             Preview
                           </Link>
-                          {canCreate && (
+                          {(canCreate || canArchive || canDelete || canEdit) && (
                             <button
                               type="button"
                               aria-label={`More actions for ${row.title}`}
@@ -422,8 +535,8 @@ export function PagesManagementClient() {
                                   return;
                                 }
                                 const rect = e.currentTarget.getBoundingClientRect();
-                                const menuWidth = 160;
-                                const menuHeight = 84;
+                                const menuWidth = 188;
+                                const menuHeight = 196;
                                 const left = Math.max(8, Math.min(window.innerWidth - menuWidth - 8, rect.right - menuWidth));
                                 const top = rect.bottom + menuHeight + 8 > window.innerHeight
                                   ? Math.max(8, rect.top - menuHeight - 6)
@@ -576,17 +689,19 @@ export function PagesManagementClient() {
         <div
           role="menu"
           onClick={(e) => e.stopPropagation()}
-          style={{ position: "fixed", top: openMenu.top, left: openMenu.left, width: 160, zIndex: 9999 }}
+          style={{ position: "fixed", top: openMenu.top, left: openMenu.left, width: 188, zIndex: 9999 }}
           className="rounded-xl border border-zinc-200 bg-white p-1 shadow-lg"
         >
-          <button
-            type="button"
-            role="menuitem"
-            onClick={() => void handleDuplicate(openMenu.row)}
-            className="w-full rounded-lg px-3 py-1.5 text-start text-xs font-medium text-zinc-700 hover:bg-zinc-100"
-          >
-            Duplicate
-          </button>
+          {canCreate && (
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => void handleDuplicate(openMenu.row)}
+              className="w-full rounded-lg px-3 py-1.5 text-start text-xs font-medium text-zinc-700 hover:bg-zinc-100"
+            >
+              Duplicate
+            </button>
+          )}
           <Link
             role="menuitem"
             href={openMenu.row.previewHref}
@@ -595,6 +710,68 @@ export function PagesManagementClient() {
           >
             Open preview
           </Link>
+          {openMenu.row.id !== "homepage" && (
+            <>
+              {(canArchive || (openMenu.row.status === "ARCHIVED" && canEdit) || (canDelete && !openMenu.row.sourceDocumentNumber)) && (
+                <div className="my-1 border-t border-zinc-100" />
+              )}
+              {openMenu.row.hasPuckLayout && openMenu.row.status === "PUBLISHED" && canArchive && (
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => void handleUnpublish(openMenu.row)}
+                  className="w-full rounded-lg px-3 py-1.5 text-start text-xs font-medium text-amber-800 hover:bg-amber-50"
+                >
+                  Unpublish
+                </button>
+              )}
+              {openMenu.row.status === "ARCHIVED" ? (
+                canEdit && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => void handleRestore(openMenu.row)}
+                    className="w-full rounded-lg px-3 py-1.5 text-start text-xs font-medium text-emerald-800 hover:bg-emerald-50"
+                  >
+                    Restore to draft
+                  </button>
+                )
+              ) : (
+                canArchive && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => void handleArchive(openMenu.row)}
+                    className="w-full rounded-lg px-3 py-1.5 text-start text-xs font-medium text-zinc-700 hover:bg-zinc-100"
+                  >
+                    Archive
+                  </button>
+                )
+              )}
+              {canDelete && !openMenu.row.sourceDocumentNumber && (
+                openMenu.row.status === "PUBLISHED" ? (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    disabled
+                    title="Unpublish this page before deleting it"
+                    className="w-full cursor-not-allowed rounded-lg px-3 py-1.5 text-start text-xs font-medium text-zinc-400"
+                  >
+                    Delete (unpublish first)
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => void handleDelete(openMenu.row)}
+                    className="w-full rounded-lg px-3 py-1.5 text-start text-xs font-medium text-rose-700 hover:bg-rose-50"
+                  >
+                    Delete
+                  </button>
+                )
+              )}
+            </>
+          )}
         </div>,
         document.body,
       )}

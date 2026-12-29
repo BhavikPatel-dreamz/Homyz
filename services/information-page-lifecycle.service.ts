@@ -772,20 +772,30 @@ export const informationPageLifecycleService = {
   },
 
   async deleteLayout(actor: AuthUser, documentId: string) {
-    const layout = await prisma.informationPageLayout.findUnique({ where: { documentId }, include: { document: true } });
-    if (!layout) throw AppError.notFound("Puck page layout not found");
-    if (layout.document.sourceDocumentNumber) {
-      throw AppError.conflict(`Original authoritative source document #${layout.document.sourceDocumentNumber} is protected and cannot be deleted.`);
+    if (documentId === "homepage") {
+      throw AppError.conflict("The homepage cannot be deleted.");
     }
-    if (layout.document.status === "PUBLISHED") {
+    const document = await prisma.informationDocument.findUnique({
+      where: { id: documentId },
+      include: { pageLayout: true },
+    });
+    if (!document) throw AppError.notFound("Page not found");
+    if (document.sourceDocumentNumber) {
+      throw AppError.conflict(`Original authoritative source document #${document.sourceDocumentNumber} is protected and cannot be deleted.`);
+    }
+    if (document.status === "PUBLISHED") {
       throw AppError.conflict("Unpublish this page before deleting it.");
     }
-    await prisma.$transaction([
-      prisma.informationPageRevision.deleteMany({ where: { layoutId: layout.id } }),
-      prisma.informationPageLayout.delete({ where: { id: layout.id } }),
-      prisma.informationDocument.update({ where: { id: documentId }, data: { status: "ARCHIVED", publishedAt: null } }),
-    ]);
-    await recordAudit(actor, "PUCK_PAGE_LAYOUT_DELETED", documentId, `Deleted Puck layout for "${layout.document.slug}" (source document archived safely)`);
+    await prisma.$transaction(async (tx) => {
+      await tx.puckReusableUsage.deleteMany({ where: { documentId } });
+      if (document.pageLayout) {
+        await tx.informationPageRevision.deleteMany({ where: { layoutId: document.pageLayout.id } });
+        await tx.informationPageLayout.delete({ where: { id: document.pageLayout.id } });
+      }
+      await tx.informationDocument.delete({ where: { id: documentId } });
+    });
+    safeRevalidate([`/${document.slug}`, "/sitemap.xml", "/admin/information", "/admin/information/editor"]);
+    await recordAudit(actor, "PUCK_PAGE_DELETED", documentId, `Permanently deleted page "${document.slug}" from database`);
     return { documentId, deleted: true };
   },
 
