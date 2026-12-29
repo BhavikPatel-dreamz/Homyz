@@ -12,6 +12,9 @@ import { requirePagePermission } from "@/lib/permissions/page-guards";
 import { PERMISSIONS } from "@/lib/permissions/permissions";
 import { EditorialLandingPage } from "@/components/information/editorial-landing-page";
 import { informationPublicService } from "@/services/information-public.service";
+import { PublishedInformationPage } from "@/components/page-builder/renderer/published-information-page";
+import { resolvePublishedPuckPage } from "@/services/information-puck-public.service";
+import { puckPageMetadata } from "@/components/page-builder/renderer/puck-metadata";
 
 const editorialSlugs = new Set(["host-experiences", "host-services", "find-a-co-host", "neighborhood-support", "accessibility-support", "newsroom", "careers"]);
 
@@ -24,7 +27,16 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const { slug } = await params;
   if (editorialSlugs.has(slug)) {
     const document = await informationPublicService.getPublishedLanding(slug);
+    if (document) {
+      const puck = await resolvePublishedPuckPage(document.id);
+      if (puck) return puckPageMetadata(puck, `/${slug}`);
+    }
     return { title: document?.title ?? "Information | Homyz", description: document?.description ?? undefined };
+  }
+  const informationDocument = await prisma.informationDocument.findUnique({ where: { slug: slug.toLowerCase() }, select: { id: true } });
+  if (informationDocument) {
+    const puck = await resolvePublishedPuckPage(informationDocument.id);
+    if (puck) return puckPageMetadata(puck, `/${slug}`);
   }
   const item = await cmsPublicService.getPublishedContent<StaticPagePayload>(
     CmsContentTypeEnum.STATIC_PAGE,
@@ -40,7 +52,17 @@ export default async function StaticPageRoute({ params, searchParams }: PageProp
   if (editorialSlugs.has(slug)) {
     const document = await informationPublicService.getPublishedLanding(slug);
     if (!document) notFound();
+    const puckPage = await PublishedInformationPage({ documentId: document.id });
+    if (puckPage) return puckPage;
     return <EditorialLandingPage document={document} />;
+  }
+  const informationDocument = await prisma.informationDocument.findUnique({
+    where: { slug: slug.toLowerCase() },
+    select: { id: true },
+  });
+  if (informationDocument) {
+    const puckPage = await PublishedInformationPage({ documentId: informationDocument.id });
+    if (puckPage) return puckPage;
   }
   const search = searchParams ? await searchParams : {};
   const isPreview = search?.preview === "true";

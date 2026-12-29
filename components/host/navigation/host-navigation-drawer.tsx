@@ -396,7 +396,7 @@ export function DrawerNavigation({
   isAdmin = false,
 }: DrawerNavigationProps) {
   const { t } = useLanguage();
-  const informationLinks = useInformationNavigation("HOST_NAVIGATION", "HOST");
+  const informationLinks = useInformationNavigation("HOST_NAVIGATION", "HOST").filter(item => item.href !== "/hosting-resources" && !item.href.startsWith("/hosting-resources/"));
   const isDashboardActive = currentPath === "/host/dashboard";
   const isEarningsActive = currentPath.startsWith("/host/earnings");
   const isInsightsActive = currentPath.startsWith("/host/insights");
@@ -527,6 +527,10 @@ export function DrawerNavigation({
           </svg>
           <span className="min-w-0">{t("host_drawer_help_resolution", "Help & Resolution Center")}</span>
         </div>
+      </button>
+
+      <button type="button" onClick={() => onNavigate("/hosting-resources")} className={drawerNavigationItemClass(currentPath === "/hosting-resources" || currentPath.startsWith("/hosting-resources/"))}>
+        <span className={drawerNavigationContentClass}>{t("host_nav_hosting_resources", "Hosting Resources")}</span>
       </button>
 
       {informationLinks.length > 0 && (

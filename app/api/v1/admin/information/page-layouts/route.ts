@@ -21,6 +21,7 @@ export const GET = apiHandler(async (req) => {
 
 export const POST = apiHandler(async (req) => {
   const actor = await requireApiPermission(req, PERMISSIONS.CMS_CREATE);
+  await requireApiPermission(req, PERMISSIONS.CMS_EDIT);
   const input = createSchema.parse(await req.json());
   return created(await informationPageLayoutService.create(actor.id, input));
 });

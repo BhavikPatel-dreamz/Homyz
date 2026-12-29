@@ -42,6 +42,55 @@ export type PageBuilderRootProps = {
   backgroundImage?: string;
   backgroundAssetId?: string;
   backgroundOverlayOpacity?: number;
+  // Phase 1.6: Page Settings (SEO, Social, Layout, Languages, Advanced)
+  // General
+  internalName?: string;
+  publicTitle?: string;
+  slug?: string;
+  pageType?: "LANDING" | "ARTICLE" | "POLICY" | "CATEGORY" | "HELP_CENTER" | "HOSTING_RESOURCES" | "CUSTOM";
+  parentDocumentId?: string;
+  categoryId?: string;
+  featuredMediaAssetId?: string;
+  statusDisplay?: string;
+  // SEO
+  seoTitle?: string;
+  metaDescription?: string;
+  canonicalUrl?: string;
+  robotsIndex?: boolean;
+  robotsFollow?: boolean;
+  searchVisibility?: boolean;
+  breadcrumbTitle?: string;
+  structuredData?: Record<string, unknown>;
+  // Social Sharing
+  ogTitle?: string;
+  ogDescription?: string;
+  ogImageAssetId?: string;
+  ogUrl?: string;
+  twitterCard?: "SUMMARY" | "SUMMARY_LARGE_IMAGE" | "APP" | "PLAYER";
+  twitterSite?: string;
+  twitterCreator?: string;
+  // Layout
+  headerVisible?: boolean;
+  footerVisible?: boolean;
+  breadcrumbVisible?: boolean;
+  contentWidthSetting?: "NARROW" | "STANDARD" | "WIDE" | "FULL";
+  fullWidthLayout?: boolean;
+  pageBackground?: string;
+  sectionSpacing?: "COMPACT" | "COMFORTABLE" | "SPACIOUS";
+  themeSettings?: Record<string, unknown>;
+  // Languages
+  defaultLocale?: string;
+  availableLocales?: string[];
+  localizedSlugs?: Record<string, string>;
+  // Advanced
+  customCss?: string;
+  customHeadScripts?: string;
+  customBodyScripts?: string;
+  sitemapEnabled?: boolean;
+  sitemapPriority?: number;
+  sitemapChangeFreq?: "ALWAYS" | "HOURLY" | "DAILY" | "WEEKLY" | "MONTHLY" | "YEARLY" | "NEVER";
+  noindex?: boolean;
+  nofollow?: boolean;
 };
 
 export type CommonLayoutProps = {
@@ -68,6 +117,13 @@ export type CmsRefItem = {
 export type NavLinkItem = { label: string; href: string };
 
 export type PageBuilderComponents = {
+  /** Live, database-backed homepage regions. Puck stores only composition and presentation. */
+  HomepageSection: {
+    section: "LISTINGS" | "DESTINATIONS" | "CAMPAIGNS" | "MARKETING";
+    heading: string;
+    visible: boolean;
+    spacing: "COMPACT" | "STANDARD" | "SPACIOUS";
+  };
   // 1. Navigation (4)
   Header: {
     cmsSource?: CmsSource;
@@ -797,9 +853,16 @@ export type PageBuilderComponents = {
     hoursNote: string;
     visibility?: ResponsiveVisibility;
   };
+  GlobalSection: {
+    globalSectionId: string;
+    label?: string;
+    showSyncBadge?: boolean;
+    visibility?: ResponsiveVisibility;
+  };
 };
 
 export const pageBuilderComponentSlots: Record<string, readonly string[]> = {
+  HomepageSection: [],
   // Navigation
   Header: [],
   Footer: [],
@@ -887,6 +950,8 @@ export const pageBuilderComponentSlots: Record<string, readonly string[]> = {
   SafetyNotice: [],
   ReportForm: [],
   ContactSupport: [],
+  // Reusable & Global (Phase 1.8)
+  GlobalSection: [],
 };
 
 export const LEGACY_COMPONENT_TYPES = new Set(["Text", "Columns", "Card"]);

@@ -138,7 +138,9 @@ async function main() {
   const { resolvePublishedPuckPage } = await import("@/services/information-puck-public.service");
   const publicPage = await resolvePublishedPuckPage(publicFixture.documentId);
   assert.ok(publicPage);
-  const publicArticles = Object.values(publicPage.resolution.sources).find((items) => items.some((item) => item.entity === "article"));
+  const publicArticles = Object.values(publicPage.resolution.sources).find((items) =>
+    items.some((item) => typeof item === "object" && item !== null && "entity" in item && (item as { entity?: string }).entity === "article"),
+  );
   assert.equal(publicArticles?.length, 1);
   console.log(JSON.stringify({ result: "PASS", draftIds, publicFixtureDocumentId: publicFixture.documentId, fixture: { articleIds: articleSlugs.map((slug) => documentIds[slug]), categoryIds, faqIds: ["phase15-faq-1", "phase15-faq-2"], policyIds: policySlugs.map((slug) => documentIds[slug]) }, adminResolutionMs: +adminMs.toFixed(1), adminPayloadBytes: Buffer.byteLength(JSON.stringify(admin)), selectorTotal: selected.total }, null, 2));
 }

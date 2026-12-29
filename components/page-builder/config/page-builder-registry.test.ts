@@ -14,13 +14,13 @@ import {
   toSafeVideoEmbedUrl,
 } from "../types/style-tokens";
 
-test("all 70 active components are registered across 14 categories with matching slot contracts", () => {
-  assert.equal(PAGE_BUILDER_CATEGORIES.length, 14);
-  assert.equal(ALL_ACTIVE_COMPONENT_IDS.length, 70);
-  assert.equal(REGISTERED_COMPONENT_COUNT, 70);
+test("all 71 active components are registered across 15 categories with matching slot contracts", () => {
+  assert.equal(PAGE_BUILDER_CATEGORIES.length, 15);
+  assert.equal(ALL_ACTIVE_COMPONENT_IDS.length, 71);
+  assert.equal(REGISTERED_COMPONENT_COUNT, 71);
 
   const unique = new Set(ALL_ACTIVE_COMPONENT_IDS);
-  assert.equal(unique.size, 70, "Duplicate component ID found in categories");
+  assert.equal(unique.size, 71, "Duplicate component ID found in categories");
 
   for (const id of ALL_ACTIVE_COMPONENT_IDS) {
     assert.ok(pageBuilderComponentSlots[id], `Missing slot entry for ${id}`);
@@ -69,8 +69,12 @@ test("security validators reject unsafe URLs, colors, video embeds, and rich tex
   assert.equal(toSafeVideoEmbedUrl("javascript:alert(1)").kind, "invalid");
   assert.equal(toSafeVideoEmbedUrl("https://evil.example/embed").kind, "invalid");
 
-  assert.equal(isUnsafeRichText("<p>Hello <strong>world</strong></p>"), false);
+  assert.equal(isUnsafeRichText("<p>Hello <strong>bold</strong> and <em>emphasized</em> world</p>"), false);
+  assert.equal(isUnsafeRichText("<h2>Privacy</h2><p>Transaction &amp; Communication Data: are used for bookings.</p><ul><li><a href=\"/help\">Help</a></li></ul>"), false);
   assert.equal(isUnsafeRichText("<script>alert(1)</script>"), true);
   assert.equal(isUnsafeRichText('<img src="x" onerror="alert(1)">'), true);
+  assert.equal(isUnsafeRichText('<a href="data:text/html,alert(1)">bad</a>'), true);
+  assert.equal(isUnsafeRichText('<a href="javascript:alert(1)">bad</a>'), true);
+  assert.equal(isUnsafeRichText('<a href="vbscript:msgbox(1)">bad</a>'), true);
 });
 

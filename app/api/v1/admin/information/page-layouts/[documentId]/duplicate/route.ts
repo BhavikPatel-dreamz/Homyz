@@ -7,6 +7,7 @@ import { informationPageLayoutService } from "@/services/information-page-layout
 export const POST = apiHandler(async (req, { params }: { params: Promise<{ documentId: string }> }) => {
   const actor = await requireApiPermission(req, PERMISSIONS.CMS_CREATE);
   await requireApiPermission(req, PERMISSIONS.CMS_VIEW);
+  await requireApiPermission(req, PERMISSIONS.CMS_EDIT);
   const { documentId } = await params;
   return created(await informationPageLayoutService.duplicate(actor.id, documentId));
 });

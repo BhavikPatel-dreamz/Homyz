@@ -3,7 +3,7 @@
 /* eslint-disable @next/next/no-img-element -- media assets may be served from configured media origins. */
 
 import React, { useState } from "react";
-import { usePuck } from "@puckeditor/core";
+import { createUsePuck } from "@puckeditor/core";
 import { isSafeMediaUrl } from "../types/style-tokens";
 import { PuckMediaPickerModal, type SelectedMediaPayload } from "./puck-media-picker-modal";
 
@@ -13,6 +13,8 @@ export type SiblingSyncOptions = {
   captionKey?: string;
   kind?: "cms-media" | "branding" | "homepage";
 };
+
+const usePagePuck = createUsePuck();
 
 function setNestedProp(root: Record<string, unknown>, path: string, value: unknown): Record<string, unknown> {
   const clone = structuredClone(root);
@@ -67,7 +69,9 @@ export function MediaUrlFieldControl({
   const [showManual, setShowManual] = useState(false);
   const [broken, setBroken] = useState(false);
   const [urlError, setUrlError] = useState<string | null>(null);
-  const { appState, dispatch, selectedItem } = usePuck();
+  const appState = usePagePuck((state) => state.appState);
+  const dispatch = usePagePuck((state) => state.dispatch);
+  const selectedItem = usePagePuck((state) => state.selectedItem);
 
   const isRoot = !selectedItem;
   const propsObj = (isRoot
@@ -234,7 +238,9 @@ export function MediaUrlFieldControl({
 
 export function MultiGalleryButtonControl() {
   const [open, setOpen] = useState(false);
-  const { appState, dispatch, selectedItem } = usePuck();
+  const appState = usePagePuck((state) => state.appState);
+  const dispatch = usePagePuck((state) => state.dispatch);
+  const selectedItem = usePagePuck((state) => state.selectedItem);
 
   const handleMultiSelect = (assets: SelectedMediaPayload[]) => {
     if (!assets.length || !selectedItem || !appState.ui.itemSelector) return;

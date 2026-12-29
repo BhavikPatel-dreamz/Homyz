@@ -1,0 +1,22 @@
+{
+  "status": "PASS",
+  "results": [
+    {
+      "path": "/help",
+      "fallback": "PASS"
+    },
+    {
+      "path": "/help/guest-during-your-stay/access-shared-guidebooks",
+      "fallback": "PASS"
+    },
+    {
+      "path": "/hosting-resources/host-getting-started/apply-to-become-a-host",
+      "fallback": "PASS"
+    },
+    {
+      "path": "/hosting-resources",
+      "fallback": "PASS"
+    }
+  ],
+  "metadataAbsent": "hosting landing/category/search/article supported; publish pointers and metadata restored"
+}

@@ -14,7 +14,7 @@ const hostLayoutPath = path.resolve("./app/(protected)/host/layout.tsx");
 
 const hostTodayPagePath = path.resolve("./app/(protected)/host/today/page.tsx");
 const hostCalendarPagePath = path.resolve("./app/(protected)/host/calendar/page.tsx");
-const hostListingsPagePath = path.resolve("./app/(protected)/host/listings/page.tsx");
+const hostListingsPagePath = path.resolve("./app/(protected)/host/listings/(overview)/page.tsx");
 const hostMessagesPagePath = path.resolve("./app/(protected)/host/messages/page.tsx");
 const hostBookingsPagePath = path.resolve("./app/(protected)/host/bookings/page.tsx");
 const hostBookingDetailPagePath = path.resolve("./app/(protected)/host/bookings/[id]/page.tsx");

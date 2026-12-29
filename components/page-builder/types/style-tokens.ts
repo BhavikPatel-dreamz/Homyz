@@ -261,7 +261,8 @@ export function toSafeVideoEmbedUrl(raw: string): { kind: "iframe" | "video" | "
 }
 
 export function isUnsafeRichText(html: string): boolean {
-  return /<\s*(script|iframe|object|embed|form|style|meta|link|base)\b|\bon[a-z]+\s*=|javascript\s*:|vbscript\s*:|data\s*:/i.test(html);
+  return /<\s*(script|iframe|object|embed|form|style|meta|link|base)\b|\bon[a-z]+\s*=|javascript\s*:|vbscript\s*:/i.test(html)
+    || /\b(?:href|src|xlink:href|action|formaction|poster)\s*=\s*(?:["']\s*)?data\s*:/i.test(html);
 }
 
 export function visibilityClasses(visibility?: ResponsiveVisibility): string {

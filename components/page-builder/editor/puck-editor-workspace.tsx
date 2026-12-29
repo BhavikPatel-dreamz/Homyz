@@ -14,8 +14,15 @@ import {
 import { pageBuilderConfig } from "../config/page-builder-config";
 import { getSampleTemplateData, type SampleTemplateId } from "../config/sample-templates";
 import type { PageBuilderData } from "../types/data";
+import type { PageBuilderRootProps } from "../types/schema";
 import { PuckEditorBoundary } from "./puck-editor-boundary";
-import { SearchableComponentDrawer } from "./searchable-drawer";
+import { ReusableSidebarDrawer } from "./reusable-sidebar-drawer";
+import { GlobalUsageModal } from "./global-usage-modal";
+import { GlobalSectionResolutionProvider } from "../components/global-section-context";
+import { PageSettingsPanel } from "./page-settings-panel";
+import { LifecyclePublishModal, type LifecycleSummary } from "./lifecycle-publish-modal";
+import { RevisionHistoryDrawer } from "./revision-history-drawer";
+import { SUPPORTED_LOCALES, type SupportedLocale } from "@/lib/i18n/config";
 
 type Props = { draftId: string | null; templateId?: SampleTemplateId };
 type LoadState =
@@ -46,11 +53,50 @@ type DatabaseDraft = {
   updatedAt?: string;
 };
 
-type RevisionItem = {
-  id: string;
-  revisionNumber: number;
-  action?: string;
-  createdAt: string;
+type PageSettingsData = {
+  internalName?: string;
+  publicTitle?: string;
+  slug?: string;
+  description?: string;
+  pageType?: "LANDING" | "ARTICLE" | "POLICY" | "CATEGORY" | "HELP_CENTER" | "HOSTING_RESOURCES" | "CUSTOM";
+  parentDocumentId?: string;
+  categoryId?: string;
+  featuredMediaAssetId?: string;
+  statusDisplay?: string;
+  seoTitle?: string;
+  metaDescription?: string;
+  canonicalUrl?: string;
+  robotsIndex?: boolean;
+  robotsFollow?: boolean;
+  searchVisibility?: boolean;
+  breadcrumbTitle?: string;
+  structuredData?: Record<string, unknown>;
+  ogTitle?: string;
+  ogDescription?: string;
+  ogImageAssetId?: string;
+  ogUrl?: string;
+  twitterCard?: "SUMMARY" | "SUMMARY_LARGE_IMAGE" | "APP" | "PLAYER";
+  twitterSite?: string;
+  twitterCreator?: string;
+  headerVisible?: boolean;
+  footerVisible?: boolean;
+  breadcrumbVisible?: boolean;
+  contentWidth?: "NARROW" | "STANDARD" | "WIDE" | "FULL";
+  fullWidthLayout?: boolean;
+  pageBackground?: string;
+  sectionSpacing?: "COMPACT" | "COMFORTABLE" | "SPACIOUS";
+  themeSettings?: Record<string, unknown>;
+  defaultLocale?: string;
+  availableLocales?: string[];
+  localizedSlugs?: Record<string, string>;
+  customCss?: string;
+  customHeadScripts?: string;
+  customBodyScripts?: string;
+  sitemapEnabled?: boolean;
+  sitemapPriority?: number;
+  sitemapChangeFreq?: "ALWAYS" | "HOURLY" | "DAILY" | "WEEKLY" | "MONTHLY" | "YEARLY" | "NEVER";
+  noindex?: boolean;
+  nofollow?: boolean;
 };
 
 class DraftRequestError extends Error {
@@ -77,6 +123,27 @@ async function requestDraft(url: string, init?: RequestInit): Promise<DatabaseDr
   return body.data as DatabaseDraft;
 }
 
+async function requestPageSettings(documentId: string): Promise<PageSettingsData | null> {
+  const response = await fetch(`/api/v1/admin/information/page-settings?documentId=${encodeURIComponent(documentId)}`, {
+    cache: "no-store",
+  });
+  if (!response.ok) return null;
+  const body = await response.json().catch(() => null);
+  return body?.data ?? null;
+}
+
+async function savePageSettings(documentId: string, settings: PageSettingsData): Promise<void> {
+  const response = await fetch(`/api/v1/admin/information/page-settings?documentId=${encodeURIComponent(documentId)}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(settings),
+  });
+  if (!response.ok) {
+    const body = await response.json().catch(() => null);
+    throw new Error(body?.error?.message ?? "Failed to save page settings");
+  }
+}
+
 function formatUpdatedAt(iso: string | null): string | null {
   if (!iso) return null;
   const date = new Date(iso);
@@ -99,6 +166,7 @@ export function PuckEditorWorkspace({ draftId, templateId = "blank" }: Props) {
   const [activeDraftId, setActiveDraftId] = useState(draftId);
   const [isLocalDraft, setIsLocalDraft] = useState(false);
   const [draftStatus, setDraftStatus] = useState<string>("DRAFT");
+  const [draftVersion, setDraftVersion] = useState<number>(1);
   const [lastUpdatedAt, setLastUpdatedAt] = useState<string | null>(null);
   const [isDirty, setIsDirty] = useState(false);
   const [message, setMessage] = useState("");
@@ -107,9 +175,19 @@ export function PuckEditorWorkspace({ draftId, templateId = "blank" }: Props) {
   const [isDuplicating, setIsDuplicating] = useState(false);
   const [isRestoring, setIsRestoring] = useState(false);
   const [reloadNonce, setReloadNonce] = useState(0);
-  const [revisions, setRevisions] = useState<RevisionItem[] | null>(null);
+  const [showHistory, setShowHistory] = useState(false);
+  const [showLifecycle, setShowLifecycle] = useState(false);
+  const [usageModalId, setUsageModalId] = useState<string | null>(null);
+  const [saveTemplateBusy, setSaveTemplateBusy] = useState(false);
   const [saveEpoch, setSaveEpoch] = useState(0);
   const [editorEpoch, setEditorEpoch] = useState(0);
+
+  // Page Settings
+  const [showSettings, setShowSettings] = useState(false);
+  const [pageSettings, setPageSettings] = useState<PageSettingsData | null>(null);
+  const [activeLocale, setActiveLocale] = useState<SupportedLocale>("en");
+  const [localeFallback, setLocaleFallback] = useState(false);
+  const [settingsLoading, setSettingsLoading] = useState(false);
 
   const savedSnapshot = useRef("");
   const currentData = useRef<PageBuilderData>(emptyDraftFallback);
@@ -132,6 +210,8 @@ export function PuckEditorWorkspace({ draftId, templateId = "blank" }: Props) {
     Promise.resolve().then(() => {
       if (cancelled) return;
       setLoadState({ status: "loading" });
+      setPageSettings(null);
+      setSettingsLoading(false);
       setSaveError(null);
       setHasConflict(false);
       if (!draftId) {
@@ -155,6 +235,7 @@ export function PuckEditorWorkspace({ draftId, templateId = "blank" }: Props) {
         .then((draft) => {
           if (cancelled) return;
           versionRef.current = draft.version;
+          setDraftVersion(draft.version);
           localMode.current = false;
           setIsLocalDraft(false);
           setDraftStatus(draft.status ?? "DRAFT");
@@ -205,6 +286,47 @@ export function PuckEditorWorkspace({ draftId, templateId = "blank" }: Props) {
     };
   }, [draftId, templateId, reloadNonce]);
 
+  // Load page settings when draft is ready
+  useEffect(() => {
+    if (!activeDraftId || isLocalDraft || loadState.status !== "ready") return;
+    let cancelled = false;
+    Promise.resolve()
+      .then(() => {
+        if (cancelled) return;
+        setSettingsLoading(true);
+        return requestPageSettings(activeDraftId);
+      })
+      .then(async (settings) => {
+        if (!cancelled && settings) {
+          setPageSettings(settings);
+          if (settings?.defaultLocale) {
+            const locale = settings.defaultLocale as SupportedLocale;
+            setActiveLocale(locale);
+            if (locale !== "en") {
+              const response = await fetch(`/api/v1/admin/information/page-layouts/${encodeURIComponent(activeDraftId)}/locales?locale=${locale}`, { cache: "no-store" });
+              const body = await response.json().catch(() => null);
+              if (!response.ok || !body?.data?.data) throw new Error(body?.error?.message ?? `Could not load ${locale} content`);
+              const localizedData = body.data.data as PageBuilderData;
+              currentData.current = localizedData;
+              savedSnapshot.current = serialize(localizedData);
+              setLocaleFallback(Boolean(body.data.isFallback));
+              setLoadState({ status: "ready", data: localizedData });
+              setEditorEpoch(value => value + 1);
+            }
+          }
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setPageSettings(null);
+      })
+      .finally(() => {
+        if (!cancelled) setSettingsLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeDraftId, isLocalDraft, loadState.status]);
+
   useEffect(() => {
     const guardUnload = (event: BeforeUnloadEvent) => {
       if (!dirtyRef.current) return;
@@ -239,6 +361,23 @@ export function PuckEditorWorkspace({ draftId, templateId = "blank" }: Props) {
           return activeDraftId;
         }
 
+        if (activeDraftId && activeLocale !== "en") {
+          const response = await fetch(`/api/v1/admin/information/page-layouts/${encodeURIComponent(activeDraftId)}/locales`, {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ locale: activeLocale, data }),
+          });
+          const body = await response.json().catch(() => null);
+          if (!response.ok) throw new Error(body?.error?.message ?? `Could not save ${activeLocale} Puck content`);
+          savedSnapshot.current = snapshot;
+          const stillDirty = serialize(currentData.current) !== snapshot;
+          dirtyRef.current = stillDirty;
+          setIsDirty(stillDirty);
+          setMessage(stillDirty ? "Unsaved changes" : checkpoint ? "Localized draft saved" : "Localized draft saved");
+          setSaveError(null);
+          setLocaleFallback(false);
+          return activeDraftId;
+        }
         const draft = activeDraftId
           ? await requestDraft(`/api/v1/admin/information/page-layouts/${encodeURIComponent(activeDraftId)}`, {
               method: "PUT",
@@ -289,8 +428,31 @@ export function PuckEditorWorkspace({ draftId, templateId = "blank" }: Props) {
         if (saveInFlight.current === save) saveInFlight.current = null;
       }
     },
-    [activeDraftId, clearAutosaveTimer, router, templateId],
+    [activeDraftId, activeLocale, clearAutosaveTimer, router, templateId],
   );
+
+  const handleLocaleChange = async (nextLocale: SupportedLocale) => {
+    if (nextLocale === activeLocale || !activeDraftId || localMode.current) { setActiveLocale(nextLocale); return; }
+    if (dirtyRef.current) await persistDraft(currentData.current, false);
+    setSettingsLoading(true);
+    try {
+      const response = await fetch(`/api/v1/admin/information/page-layouts/${encodeURIComponent(activeDraftId)}/locales?locale=${nextLocale}`, { cache: "no-store" });
+      const body = await response.json().catch(() => null);
+      if (!response.ok || !body?.data?.data) throw new Error(body?.error?.message ?? `Could not load ${nextLocale} content`);
+      const data = body.data.data as PageBuilderData;
+      setActiveLocale(nextLocale);
+      setLocaleFallback(Boolean(body.data.isFallback));
+      currentData.current = data;
+      savedSnapshot.current = serialize(data);
+      dirtyRef.current = false;
+      setIsDirty(false);
+      setLoadState({ status: "ready", data });
+      setEditorEpoch(value => value + 1);
+      setMessage(body.data.isFallback ? `Showing English fallback for ${nextLocale}` : `${nextLocale} translation loaded`);
+    } catch (error) {
+      setSaveError(error instanceof Error ? error.message : "Could not switch page language");
+    } finally { setSettingsLoading(false); }
+  };
 
   const handleChange = useCallback(
     (data: PageBuilderData) => {
@@ -316,6 +478,46 @@ export function PuckEditorWorkspace({ draftId, templateId = "blank" }: Props) {
     [persistDraft],
   );
 
+  const handleSettingsChange = useCallback((settings: PageSettingsData) => {
+    setPageSettings(settings);
+  }, []);
+
+  const handleRootPropsChange = useCallback((props: Partial<PageBuilderRootProps>) => {
+    const prev = currentData.current.root.props;
+    currentData.current = {
+      ...currentData.current,
+      root: {
+        ...currentData.current.root,
+        props: {
+          title: props.title ?? prev?.title ?? "Untitled page",
+          description: props.description ?? prev?.description ?? "",
+          background: props.background ?? prev?.background ?? "white",
+          ...prev,
+          ...props,
+        },
+      },
+    };
+  }, []);
+
+  const handleSettingsSave = useCallback(async (settings: PageSettingsData, rootProps: PageBuilderRootProps) => {
+    if (!activeDraftId) return;
+    await savePageSettings(activeDraftId, settings);
+    // Also update the root props in the current data
+    currentData.current = {
+      ...currentData.current,
+      root: { ...currentData.current.root, props: rootProps },
+    };
+    setMessage("Page settings saved");
+  }, [activeDraftId]);
+
+  const handleOpenSettings = useCallback(() => {
+    setShowSettings(true);
+  }, []);
+
+  const handleCloseSettings = useCallback(() => {
+    setShowSettings(false);
+  }, []);
+
   useEffect(() => {
     if (!isDirty || !activeDraftId || loadState.status !== "ready" || hasConflict || localMode.current) {
       return;
@@ -329,12 +531,6 @@ export function PuckEditorWorkspace({ draftId, templateId = "blank" }: Props) {
     return () => clearAutosaveTimer();
   }, [isDirty, activeDraftId, loadState.status, hasConflict, persistDraft, saveEpoch, clearAutosaveTimer]);
 
-  const handleBackToDrafts = () => {
-    if (!confirmLeave()) return;
-    clearAutosaveTimer();
-    router.push("/admin/information/editor");
-  };
-
   const handleBackToInformation = () => {
     if (!confirmLeave()) return;
     clearAutosaveTimer();
@@ -344,7 +540,7 @@ export function PuckEditorWorkspace({ draftId, templateId = "blank" }: Props) {
   const handlePreview = async () => {
     try {
       const id = await persistDraft(currentData.current, true);
-      router.push(`/admin/information/editor/${id}/preview`);
+      router.push(`/admin/information/editor/${id}/preview?locale=${activeLocale}`);
     } catch {
       // Error banner displays the exact failure reason.
     }
@@ -430,19 +626,54 @@ export function PuckEditorWorkspace({ draftId, templateId = "blank" }: Props) {
     }
   };
 
-  const openHistory = async () => {
+  const openHistory = () => {
     if (!activeDraftId || localMode.current) return;
+    setSaveError(null);
+    setDraftVersion(versionRef.current ?? 1);
+    setShowHistory(true);
+  };
+
+  const handleRollbackPublish = async (revisionId: string) => {
+    if (!activeDraftId || localMode.current || isRestoring) return;
+    clearAutosaveTimer();
+    setIsRestoring(true);
     setSaveError(null);
     try {
       const response = await fetch(
-        `/api/v1/admin/information/page-layouts/${encodeURIComponent(activeDraftId)}/revisions`,
-        { cache: "no-store" },
+        `/api/v1/admin/information/page-layouts/${encodeURIComponent(activeDraftId)}/lifecycle`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "rollback_publish", revisionId, version: versionRef.current ?? undefined }),
+        },
       );
       const body = await response.json().catch(() => null);
-      if (!response.ok) throw new Error(body?.error?.message ?? "Could not load revision history");
-      setRevisions(Array.isArray(body?.data) ? body.data : []);
+      if (!response.ok) throw new Error(body?.error?.message ?? "Rollback publish failed");
+      setShowHistory(false);
+      setMessage("Rolled back & published");
+      setReloadNonce((n) => n + 1);
     } catch (error) {
-      setSaveError(error instanceof Error ? error.message : "Could not load revision history.");
+      setSaveError(error instanceof Error ? error.message : "Rollback publish failed.");
+    } finally {
+      setIsRestoring(false);
+    }
+  };
+
+  const ensureSavedForLifecycle = async (): Promise<number> => {
+    if (!activeDraftId) throw new Error("Save the draft first.");
+    if (dirtyRef.current) {
+      await persistDraft(currentData.current, false);
+    }
+    return versionRef.current ?? 1;
+  };
+
+  const handleLifecycleUpdated = (summary: LifecycleSummary, label: string) => {
+    versionRef.current = summary.version;
+    setDraftVersion(summary.version);
+    setDraftStatus(summary.effectiveState);
+    setMessage(label);
+    if (label === "Discarded working draft") {
+      setReloadNonce((n) => n + 1);
     }
   };
 
@@ -485,7 +716,7 @@ export function PuckEditorWorkspace({ draftId, templateId = "blank" }: Props) {
       removeLocalRecovery(activeDraftId);
       setLoadState({ status: "ready", data: restored.data });
       setEditorEpoch((value) => value + 1);
-      setRevisions(null);
+      setShowHistory(false);
       setMessage("Restored saved revision");
     } catch (error) {
       setSaveError(error instanceof Error ? error.message : "Restore failed.");
@@ -614,18 +845,10 @@ export function PuckEditorWorkspace({ draftId, templateId = "blank" }: Props) {
           <button
             type="button"
             className="homyz-puck-back"
-            onClick={handleBackToDrafts}
-            aria-label="Back to Visual Page Builder drafts"
-          >
-            ← <span>Drafts</span>
-          </button>
-          <button
-            type="button"
-            className="homyz-puck-back homyz-puck-back--secondary"
             onClick={handleBackToInformation}
-            aria-label="Back to Information Management"
+            aria-label="Back to Pages"
           >
-            Information
+            ← <span>Pages</span>
           </button>
         </div>
 
@@ -661,6 +884,75 @@ export function PuckEditorWorkspace({ draftId, templateId = "blank" }: Props) {
               History
             </button>
           ) : null}
+          {activeDraftId && !isLocalDraft ? (
+            <button
+              type="button"
+              disabled={saveTemplateBusy}
+              onClick={async () => {
+                setSaveTemplateBusy(true);
+                setSaveError(null);
+                try {
+                  const title = `${currentData.current.root.props?.title || "Page"} Template`;
+                  const res = await fetch("/api/v1/admin/information/reusable/from-page", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                      mode: "save_template",
+                      documentId: activeDraftId,
+                      title,
+                      category: "custom",
+                    }),
+                  });
+                  const body = await res.json().catch(() => null);
+                  if (!res.ok) throw new Error(body?.error?.message || "Could not save as template");
+                  setMessage(`Saved template "${title}"`);
+                } catch (err) {
+                  setSaveError(err instanceof Error ? err.message : "Could not save as template");
+                } finally {
+                  setSaveTemplateBusy(false);
+                }
+              }}
+            >
+              {saveTemplateBusy ? "Saving…" : "Save as template"}
+            </button>
+          ) : null}
+          {activeDraftId && !isLocalDraft ? (
+            <button
+              type="button"
+              className="homyz-puck-publish-btn"
+              onClick={() => {
+                setDraftVersion(versionRef.current ?? 1);
+                setShowLifecycle(true);
+              }}
+            >
+              Publish
+            </button>
+          ) : null}
+          <div className="homyz-puck-workspace__divider" aria-hidden="true" />
+          <button
+            type="button"
+            className="homyz-puck-settings-button"
+            onClick={handleOpenSettings}
+            aria-label="Page settings"
+            title="Page Settings"
+          >
+            ⚙️
+          </button>
+          <div className="homyz-puck-language-selector">
+            <select
+              value={activeLocale}
+              onChange={(e) => void handleLocaleChange(e.target.value as SupportedLocale)}
+              className="homyz-puck-language-select"
+              aria-label="Page language"
+              disabled={settingsLoading}
+            >
+              {SUPPORTED_LOCALES.filter((l) => pageSettings?.availableLocales?.includes(l.code) ?? l.code === "en").map((l) => (
+                <option key={l.code} value={l.code}>
+                  {l.nativeLabel} {l.direction === "rtl" && "📖"}
+                </option>
+              ))}
+            </select>
+          </div>
         </div>
       </div>
 
@@ -686,56 +978,111 @@ export function PuckEditorWorkspace({ draftId, templateId = "blank" }: Props) {
           </div>
         </div>
       ) : null}
+      {localeFallback && activeLocale !== "en" ? <p className="homyz-puck-notice" role="status">This page has no saved {activeLocale} Puck draft yet. English is shown as the starting point; saving creates only the {activeLocale} translation.</p> : null}
 
-      {revisions ? (
-        <div className="homyz-puck-history" role="dialog" aria-label="Revision history">
-          <button type="button" onClick={() => setRevisions(null)}>
-            Close
-          </button>
-          <h2>Revision history</h2>
-          {revisions.length === 0 ? (
-            <p>No manual save checkpoints yet. Click Save draft to create revision 1.</p>
-          ) : (
-            revisions.map((revision) => (
-              <div key={revision.id}>
-                <span>
-                  Revision {revision.revisionNumber} ({revision.action === "RESTORE" ? "Restored" : "Saved"}) ·{" "}
-                  {new Date(revision.createdAt).toLocaleString()}
-                </span>
-                <button
-                  type="button"
-                  disabled={isRestoring}
-                  onClick={() => void restoreRevision(revision.id)}
-                >
-                  {isRestoring ? "Restoring…" : "Restore"}
-                </button>
-              </div>
-            ))
-          )}
-        </div>
+      {showHistory && activeDraftId && !isLocalDraft ? (
+        <RevisionHistoryDrawer
+          documentId={activeDraftId}
+          version={draftVersion}
+          isRestoring={isRestoring}
+          onRestoreToDraft={(id) => void restoreRevision(id)}
+          onRollbackPublish={handleRollbackPublish}
+          onClose={() => setShowHistory(false)}
+        />
       ) : null}
+
+      {usageModalId ? (
+        <GlobalUsageModal reusableId={usageModalId} onClose={() => setUsageModalId(null)} />
+      ) : null}
+
+      {showLifecycle && activeDraftId && !isLocalDraft ? (
+        <LifecyclePublishModal
+          documentId={activeDraftId}
+          version={draftVersion}
+          onClose={() => setShowLifecycle(false)}
+          onUpdated={handleLifecycleUpdated}
+          onEnsureSaved={ensureSavedForLifecycle}
+        />
+      ) : null}
+
+      {showSettings && activeDraftId && loadState.status === "ready" && (
+        <PageSettingsPanel
+          draftId={activeDraftId}
+          documentId={activeDraftId}
+          activeLocale={activeLocale}
+          onLocaleChange={(locale) => void handleLocaleChange(locale)}
+          isDirty={isDirty}
+          initialSettings={pageSettings}
+          initialRootProps={loadState.data.root.props ?? { title: "Untitled page", description: "", background: "white" }}
+          onSettingsChange={handleSettingsChange}
+          onRootPropsChange={handleRootPropsChange}
+          onSave={handleSettingsSave}
+          onClose={handleCloseSettings}
+        />
+      )}
 
       <PuckEditorBoundary key={`${draftId ?? "new"}-${editorEpoch}`}>
         <div className="homyz-puck-editor">
-          <Puck
-            config={pageBuilderConfig}
-            data={loadState.data}
-            onChange={handleChange}
-            onPublish={handlePublish}
-            headerTitle="Homyz page draft"
-            headerPath={activeDraftId ? `draft/${activeDraftId}` : "draft/new"}
-            dictionary={{ "header-publish": "Save draft" }}
-            overrides={{
-              drawer: ({ children }) => <SearchableComponentDrawer>{children}</SearchableComponentDrawer>,
+          <GlobalSectionResolutionProvider
+            value={{
+              mode: "admin_preview",
+              sections: {},
+              config: pageBuilderConfig,
+              onViewUsage: (gid) => setUsageModalId(gid),
+              onDetach: async (nodeId, globalSectionId) => {
+                if (!activeDraftId || isLocalDraft) return;
+                if (!window.confirm("Detach this global section into an independent local copy on this page?")) return;
+                try {
+                  const res = await fetch("/api/v1/admin/information/reusable/from-page", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                      mode: "detach_global",
+                      documentId: activeDraftId,
+                      nodeId,
+                      globalSectionId,
+                      expectedVersion: versionRef.current ?? undefined,
+                    }),
+                  });
+                  const body = await res.json().catch(() => null);
+                  if (!res.ok) throw new Error(body?.error?.message || "Detach failed");
+                  versionRef.current = body.data.version;
+                  setDraftVersion(body.data.version);
+                  currentData.current = body.data.data;
+                  savedSnapshot.current = serialize(body.data.data);
+                  setLoadState({ status: "ready", data: body.data.data });
+                  setEditorEpoch((n) => n + 1);
+                  setMessage("Detached global section into an independent copy");
+                } catch (err) {
+                  setSaveError(err instanceof Error ? err.message : "Could not detach global section");
+                }
+              },
             }}
-            viewports={[
-              { width: "100%", label: "Desktop", icon: "Monitor" },
-              { width: 768, label: "Tablet", icon: "Tablet" },
-              { width: 390, label: "Mobile", icon: "Smartphone" },
-            ]}
-            iframe={{ enabled: true, waitForStyles: true, syncHostStyles: true }}
-            height="100%"
-          />
+          >
+            <Puck
+              config={pageBuilderConfig}
+              data={loadState.data}
+              onChange={handleChange}
+              onPublish={handlePublish}
+              headerTitle="Homyz page draft"
+              headerPath={activeDraftId ? `draft/${activeDraftId}` : "draft/new"}
+              dictionary={{ "header-publish": "Save draft" }}
+              overrides={{
+                drawer: ({ children }) => (
+                  <ReusableSidebarDrawer onOpenUsage={(gid) => setUsageModalId(gid)}>
+                    {children}
+                  </ReusableSidebarDrawer>
+                ),
+              }}
+              viewports={[
+                { width: "100%", label: "Desktop", icon: "Monitor" },
+                { width: 768, label: "Tablet", icon: "Tablet" },
+                { width: 390, label: "Mobile", icon: "Smartphone" },
+              ]}
+              iframe={{ enabled: true, waitForStyles: true, syncHostStyles: true }}
+              height="100%"
+            />
+          </GlobalSectionResolutionProvider>
         </div>
       </PuckEditorBoundary>
     </main>

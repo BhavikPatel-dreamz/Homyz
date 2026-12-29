@@ -5,7 +5,7 @@ import { requireApiPermission } from "@/lib/permissions/guards";
 import { PERMISSIONS } from "@/lib/permissions/permissions";
 import { informationPageLayoutService } from "@/services/information-page-layout.service";
 
-const saveSchema = z.object({ version: z.number().int().positive(), data: z.unknown(), checkpoint: z.boolean().default(false) });
+const saveSchema = z.object({ version: z.number().int().nonnegative(), data: z.unknown(), checkpoint: z.boolean().default(false) });
 
 export const GET = apiHandler(async (req, { params }: { params: Promise<{ documentId: string }> }) => {
   await requireApiPermission(req, PERMISSIONS.CMS_VIEW);

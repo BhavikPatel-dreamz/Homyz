@@ -1,0 +1,10 @@
+{
+  "status": "PASS",
+  "documentSlug": "about",
+  "locale": "ar",
+  "draftSaveReopen": "PASS",
+  "englishIsolation": "PASS",
+  "publishedSnapshotLocale": "PASS",
+  "englishPublishedContent": "PASS",
+  "translationApprovalGate": "PASS"
+}

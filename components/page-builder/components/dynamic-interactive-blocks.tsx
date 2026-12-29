@@ -21,7 +21,7 @@ import {
   useInformationSearchData,
 } from "./block-helpers";
 import { BlockIcon } from "./icons";
-import { RichText } from "@/components/information/information-pages";
+import { RichText } from "@/components/information/rich-text";
 import type { InformationBlock } from "@/lib/information/content";
 
 // ── Dynamic CMS Content Blocks ───────────────────────────────────────────────

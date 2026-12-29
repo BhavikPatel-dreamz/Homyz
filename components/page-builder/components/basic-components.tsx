@@ -32,7 +32,7 @@ import { resolveObjectPosition, type ImagePositionToken } from "../types/media";
 import { BlockShell, SafeButtonLink, safeLinkHref, type SlotContent } from "./block-helpers";
 import { BlockIcon } from "./icons";
 import { useCmsSource } from "./use-cms-source";
-import { RichText } from "@/components/information/information-pages";
+import { RichText } from "@/components/information/rich-text";
 import type { InformationBlock } from "@/lib/information/content";
 
 const ink = "#182b24";
@@ -721,6 +721,7 @@ export function PageRoot({
   borderRadius = "lg",
   contentWidth = "wide",
   pageSpacing = "md",
+  sectionSpacing = "COMFORTABLE",
   baseFontSize = "base",
   lineHeight = "normal",
   showPageIntro = true,
@@ -760,6 +761,7 @@ export function PageRoot({
     ["--hpb-fg" as string]: fg,
     ["--hpb-muted" as string]: "#5f6d65",
     ["--hpb-radius" as string]: RADIUS_MAP[borderRadius] ?? "18px",
+    ["--hpb-section-gap" as string]: sectionSpacing === "COMPACT" ? "1rem" : sectionSpacing === "SPACIOUS" ? "4rem" : "2rem",
   };
 
   return (

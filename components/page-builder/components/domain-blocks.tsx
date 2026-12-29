@@ -18,7 +18,7 @@ import {
 import { BlockIcon } from "./icons";
 import { useCmsSource } from "./use-cms-source";
 import type { CmsSource } from "../types/cms-source";
-import { RichText } from "@/components/information/information-pages";
+import { RichText } from "@/components/information/rich-text";
 import type { InformationBlock } from "@/lib/information/content";
 
 // ── Help Center Blocks ───────────────────────────────────────────────────────
@@ -28,6 +28,7 @@ export function HelpSearchBlock({
   subtitle,
   placeholder,
   buttonLabel,
+  audience = "PUBLIC",
   suggestions = [],
   visibility,
 }: {
@@ -48,13 +49,14 @@ export function HelpSearchBlock({
           <span className="hpb-search-bar__icon" aria-hidden="true">
             <BlockIcon name="search" size={18} />
           </span>
-          <input type="search" name="q" placeholder={placeholder} aria-label={placeholder} />
+          <input type="hidden" name="audience" value={audience.toLowerCase()} />
+          <input type="search" name="q" required minLength={2} maxLength={100} placeholder={placeholder} aria-label={placeholder} />
           <button type="submit">{buttonLabel || "Search"}</button>
         </form>
         {suggestions.length > 0 ? (
           <div className="hpb-tag-row">
             {suggestions.map((item, idx) => (
-              <a key={`${item.label}-${idx}`} href={`/help/search?q=${encodeURIComponent(item.query)}`}>
+              <a key={`${item.label}-${idx}`} href={`/help/search?q=${encodeURIComponent(item.query)}&audience=${audience.toLowerCase()}`}>
                 {item.label}
               </a>
             ))}
@@ -97,12 +99,12 @@ export function HelpTopicGridBlock({
       <section className="hpb-block-wrap">
         <div className="hpb-section-header-row">
           {heading ? <h2 className="hpb-section-title">{heading}</h2> : <span />}
-          {showLive ? <span className="hpb-cms-badge">Live Help Topics</span> : null}
+
         </div>
         <div className={`hpb-auto-grid hpb-auto-grid--${columns}`}>
           {showLive
             ? resolvedCategories.map((cat) => (
-                <a key={cat.slug} href={"href" in cat ? cat.href : `/help/${cat.slug}`} className="hpb-category-card hpb-category-card--white">
+                <a key={cat.slug} href={"href" in cat ? cat.href : `${cat.audience === "HOST" ? "/hosting-resources" : "/help"}/${cat.slug}`} className="hpb-category-card hpb-category-card--white">
                   <span className="hpb-icon-badge"><BlockIcon name="help" size={20} /></span>
                   <h3>{cat.title}</h3>
                   {cat.description ? <p>{cat.description}</p> : null}
@@ -239,6 +241,7 @@ export function ResourceHeroBlock({
             <input
               type="search"
               name="q"
+              required minLength={2} maxLength={100}
               placeholder={searchPlaceholder || "Search guides…"}
               aria-label={searchPlaceholder || "Search hosting guides"}
             />

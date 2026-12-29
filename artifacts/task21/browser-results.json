@@ -1,0 +1,30 @@
+{
+  "status": "PASS",
+  "results": [
+    {
+      "slug": "help",
+      "path": "/help",
+      "lifecycle": "browser edit/save/preview/reopen/refresh/publish PASS"
+    },
+    {
+      "slug": "hosting-resources",
+      "path": "/hosting-resources",
+      "lifecycle": "browser edit/save/preview/reopen/refresh/publish PASS"
+    },
+    {
+      "slug": "access-shared-guidebooks",
+      "path": "/help/guest-during-your-stay/access-shared-guidebooks",
+      "lifecycle": "browser edit/save/preview/reopen/refresh/publish PASS"
+    },
+    {
+      "slug": "apply-to-become-a-host",
+      "path": "/hosting-resources/host-getting-started/apply-to-become-a-host",
+      "lifecycle": "browser edit/save/preview/reopen/refresh/publish PASS"
+    }
+  ],
+  "responsiveWidths": [
+    390,
+    1440
+  ],
+  "search": "empty, no results, partial/case-insensitive pinned-revision body search passed"
+}

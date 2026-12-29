@@ -18,6 +18,8 @@ import {
   calculateSearchInterestScore,
   getUserRecentSearches,
 } from "@/services/search-analytics.service";
+import { resolvePublishedPuckPage } from "@/services/information-puck-public.service";
+import { readHomepagePuckComposition, HOMEPAGE_PUCK_DOCUMENT_ID } from "@/lib/page-builder/homepage-puck";
 
 export const dynamic = "force-dynamic";
 
@@ -235,6 +237,16 @@ export default async function HomePage({
     console.error("Failed to load homepage discovery data:", error);
   }
 
+  // Until a valid Puck revision is published, retain the established homepage
+  // renderer and all of its dynamic services. Puck controls composition only.
+  let puckComposition: ReturnType<typeof readHomepagePuckComposition> | undefined;
+  try {
+    const published = await resolvePublishedPuckPage(HOMEPAGE_PUCK_DOCUMENT_ID);
+    if (published) puckComposition = readHomepagePuckComposition(published.data);
+  } catch (error) {
+    console.error("Failed to resolve published homepage composition:", error);
+  }
+
   return (
     <>
       <Suspense fallback={null}>
@@ -251,6 +263,7 @@ export default async function HomePage({
         mode={mode}
         searchContext={resolvedContext}
         viewerId={user?.id ?? null}
+        puckComposition={puckComposition}
       />
     </>
   );

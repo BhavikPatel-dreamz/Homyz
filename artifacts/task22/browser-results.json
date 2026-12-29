@@ -1,0 +1,46 @@
+{
+  "status": "PASS",
+  "adminListing": "PASS",
+  "viewportWidths": [
+    390,
+    768,
+    1440
+  ],
+  "results": [
+    {
+      "slug": "help",
+      "route": "/help",
+      "status": "browser edit/save/reopen/refresh/preview/publish/public/responsive PASS"
+    },
+    {
+      "slug": "hosting-resources",
+      "route": "/hosting-resources",
+      "status": "browser edit/save/reopen/refresh/preview/publish/public/responsive PASS"
+    },
+    {
+      "slug": "about",
+      "route": "/about",
+      "status": "browser edit/save/reopen/refresh/preview/publish/public/responsive PASS"
+    },
+    {
+      "slug": "hosting",
+      "route": "/hosting",
+      "status": "browser edit/save/reopen/refresh/preview/publish/public/responsive PASS"
+    },
+    {
+      "slug": "referrals",
+      "route": "/referrals",
+      "status": "browser edit/save/reopen/refresh/preview/publish/public/responsive PASS"
+    },
+    {
+      "slug": "accessibility",
+      "route": "/accessibility",
+      "status": "browser edit/save/reopen/refresh/preview/publish/public/responsive PASS"
+    },
+    {
+      "slug": "homyz-privacy-policy",
+      "route": "/policies/homyz-privacy-policy",
+      "status": "browser edit/save/reopen/refresh/preview/publish/public/responsive PASS"
+    }
+  ]
+}

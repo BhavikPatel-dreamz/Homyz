@@ -86,6 +86,7 @@ import {
   SupportOptionsBlock,
   TableOfContentsBlock,
 } from "../components/domain-blocks";
+import { GlobalSectionBlock } from "../components/global-section-block";
 import type { PageBuilderData } from "../types/data";
 import type { PageBuilderComponents, PageBuilderRootProps } from "../types/schema";
 import { PAGE_BUILDER_CATEGORIES } from "./page-builder-registry";
@@ -160,6 +161,49 @@ export const pageBuilderConfig: Config<PageBuilderComponents, PageBuilderRootPro
       lineHeight: "normal",
       showPageIntro: true,
       direction: "auto",
+      // Phase 1.6: Page Settings defaults
+      internalName: "",
+      publicTitle: "",
+      slug: "",
+      pageType: "LANDING",
+      parentDocumentId: "",
+      categoryId: "",
+      featuredMediaAssetId: "",
+      statusDisplay: "",
+      seoTitle: "",
+      metaDescription: "",
+      canonicalUrl: "",
+      robotsIndex: true,
+      robotsFollow: true,
+      searchVisibility: true,
+      breadcrumbTitle: "",
+      structuredData: {},
+      ogTitle: "",
+      ogDescription: "",
+      ogImageAssetId: "",
+      ogUrl: "",
+      twitterCard: "SUMMARY_LARGE_IMAGE",
+      twitterSite: "",
+      twitterCreator: "",
+      headerVisible: true,
+      footerVisible: true,
+      breadcrumbVisible: true,
+      contentWidthSetting: "WIDE",
+      fullWidthLayout: false,
+      pageBackground: "",
+      sectionSpacing: "COMFORTABLE",
+      themeSettings: {},
+      defaultLocale: "en",
+      availableLocales: ["en"],
+      localizedSlugs: {},
+      customCss: "",
+      customHeadScripts: "",
+      customBodyScripts: "",
+      sitemapEnabled: true,
+      sitemapPriority: 0.5,
+      sitemapChangeFreq: "WEEKLY",
+      noindex: false,
+      nofollow: false,
     },
     fields: {
       title: { type: "text", label: "Page title (synced to DB)" },
@@ -202,10 +246,125 @@ export const pageBuilderConfig: Config<PageBuilderComponents, PageBuilderRootPro
       pageSpacing: spacingField("Page padding"),
       backgroundImage: mediaUrlField("Background image", { assetIdKey: "backgroundAssetId" }),
       backgroundOverlayOpacity: { type: "number", label: "Background overlay (%)", min: 0, max: 90 },
+      // Phase 1.6: Page Settings fields (synced with PageSettingsPanel)
+      internalName: { type: "text", label: "Internal name" },
+      publicTitle: { type: "text", label: "Public title" },
+      slug: { type: "text", label: "Page slug" },
+      pageType: {
+        type: "select",
+        label: "Page type",
+        options: [
+          { label: "Landing Page", value: "LANDING" },
+          { label: "Article", value: "ARTICLE" },
+          { label: "Policy", value: "POLICY" },
+          { label: "Category", value: "CATEGORY" },
+          { label: "Help Center", value: "HELP_CENTER" },
+          { label: "Hosting Resources", value: "HOSTING_RESOURCES" },
+          { label: "Custom", value: "CUSTOM" },
+        ],
+      },
+      parentDocumentId: { type: "text", label: "Parent document ID" },
+      categoryId: { type: "text", label: "Category ID" },
+      featuredMediaAssetId: { type: "text", label: "Featured media asset ID" },
+      statusDisplay: { type: "text", label: "Status display" },
+      seoTitle: { type: "text", label: "SEO title" },
+      metaDescription: { type: "textarea", label: "Meta description" },
+      canonicalUrl: { type: "text", label: "Canonical URL" },
+      robotsIndex: { type: "radio", label: "Allow indexing", options: [{ label: "Yes", value: true }, { label: "No", value: false }] },
+      robotsFollow: { type: "radio", label: "Follow links", options: [{ label: "Yes", value: true }, { label: "No", value: false }] },
+      searchVisibility: { type: "radio", label: "Show in search", options: [{ label: "Yes", value: true }, { label: "No", value: false }] },
+      breadcrumbTitle: { type: "text", label: "Breadcrumb title" },
+      // structuredData is managed via the validated Page Settings panel (Puck has no native json field)
+      ogTitle: { type: "text", label: "OG title" },
+      ogDescription: { type: "textarea", label: "OG description" },
+      ogImageAssetId: { type: "text", label: "OG image asset ID" },
+      ogUrl: { type: "text", label: "OG URL" },
+      twitterCard: {
+        type: "select",
+        label: "Twitter card",
+        options: [
+          { label: "Summary", value: "SUMMARY" },
+          { label: "Summary Large Image", value: "SUMMARY_LARGE_IMAGE" },
+          { label: "App", value: "APP" },
+          { label: "Player", value: "PLAYER" },
+        ],
+      },
+      twitterSite: { type: "text", label: "Twitter site" },
+      twitterCreator: { type: "text", label: "Twitter creator" },
+      headerVisible: { type: "radio", label: "Show header", options: [{ label: "Yes", value: true }, { label: "No", value: false }] },
+      footerVisible: { type: "radio", label: "Show footer", options: [{ label: "Yes", value: true }, { label: "No", value: false }] },
+      breadcrumbVisible: { type: "radio", label: "Show breadcrumb", options: [{ label: "Yes", value: true }, { label: "No", value: false }] },
+      contentWidthSetting: {
+        type: "select",
+        label: "Content width",
+        options: [
+          { label: "Narrow", value: "NARROW" },
+          { label: "Standard", value: "STANDARD" },
+          { label: "Wide", value: "WIDE" },
+          { label: "Full", value: "FULL" },
+        ],
+      },
+      fullWidthLayout: { type: "radio", label: "Full-width layout", options: [{ label: "Yes", value: true }, { label: "No", value: false }] },
+      pageBackground: { type: "text", label: "Page background" },
+      sectionSpacing: {
+        type: "select",
+        label: "Section spacing",
+        options: [
+          { label: "Compact", value: "COMPACT" },
+          { label: "Comfortable", value: "COMFORTABLE" },
+          { label: "Spacious", value: "SPACIOUS" },
+        ],
+      },
+      // themeSettings is managed via the validated Page Settings panel (Puck has no native json field)
+      defaultLocale: { type: "text", label: "Default locale" },
+      // availableLocales and localizedSlugs are managed via the validated Page Settings panel
+      customCss: { type: "textarea", label: "Custom CSS" },
+      customHeadScripts: { type: "textarea", label: "Custom head scripts" },
+      customBodyScripts: { type: "textarea", label: "Custom body scripts" },
+      sitemapEnabled: { type: "radio", label: "Include in sitemap", options: [{ label: "Yes", value: true }, { label: "No", value: false }] },
+      sitemapPriority: { type: "number", label: "Sitemap priority", min: 0, max: 1, step: 0.1 },
+      sitemapChangeFreq: {
+        type: "select",
+        label: "Sitemap change frequency",
+        options: [
+          { label: "Always", value: "ALWAYS" },
+          { label: "Hourly", value: "HOURLY" },
+          { label: "Daily", value: "DAILY" },
+          { label: "Weekly", value: "WEEKLY" },
+          { label: "Monthly", value: "MONTHLY" },
+          { label: "Yearly", value: "YEARLY" },
+          { label: "Never", value: "NEVER" },
+        ],
+      },
+      noindex: { type: "radio", label: "Noindex", options: [{ label: "Yes", value: true }, { label: "No", value: false }] },
+      nofollow: { type: "radio", label: "Nofollow", options: [{ label: "Yes", value: true }, { label: "No", value: false }] },
     },
     render: (props) => <PageRoot {...props}>{props.children}</PageRoot>,
   },
   components: {
+    HomepageSection: {
+      label: "Live Homepage Section",
+      defaultProps: { section: "LISTINGS", heading: "Featured stays", visible: true, spacing: "STANDARD" },
+      fields: {
+        section: { type: "select", label: "Live data section", options: [
+          { label: "Property listings", value: "LISTINGS" },
+          { label: "Trending destinations", value: "DESTINATIONS" },
+          { label: "Campaign placements", value: "CAMPAIGNS" },
+          { label: "Marketing sections", value: "MARKETING" },
+        ] },
+        heading: { type: "text", label: "Section heading" },
+        visible: { type: "radio", label: "Visible", options: [{ label: "Yes", value: true }, { label: "No", value: false }] },
+        spacing: { type: "select", label: "Spacing", options: [
+          { label: "Compact", value: "COMPACT" }, { label: "Standard", value: "STANDARD" }, { label: "Spacious", value: "SPACIOUS" },
+        ] },
+      },
+      render: ({ section, heading, visible, spacing }) => <div className={`rounded-xl border border-dashed border-emerald-400 bg-emerald-50 p-5 ${visible ? "" : "opacity-50"}`}>
+        <span className="text-xs font-semibold uppercase tracking-wide text-emerald-800">Live homepage data · {section.toLowerCase()}</span>
+        <h3 className="mt-2 text-lg font-semibold">{heading}</h3>
+        <p className="mt-1 text-sm text-zinc-600">Live listings, campaigns, and content are loaded by the homepage services when this page is rendered.</p>
+        <p className="mt-2 text-xs text-zinc-500">{spacing.toLowerCase()} spacing · {visible ? "shown" : "hidden"}</p>
+      </div>,
+    },
     // ── 1. Navigation ───────────────────────────────────────────────────────
     Header: {
       label: "Header",
@@ -2779,6 +2938,29 @@ export const pageBuilderConfig: Config<PageBuilderComponents, PageBuilderRootPro
         visibility: visibilityField,
       },
       render: (props) => <ContactSupportBlock {...props} />,
+    },
+    // ── Phase 1.8: Synchronized Global Section reference ─────────────────────
+    GlobalSection: {
+      label: "Global Section",
+      defaultProps: {
+        globalSectionId: "",
+        label: "Synchronized global section",
+        showSyncBadge: true,
+      },
+      fields: {
+        globalSectionId: { type: "text", label: "Global section ID" },
+        label: { type: "text", label: "Display label" },
+        showSyncBadge: {
+          type: "radio",
+          label: "Show sync indicator in editor",
+          options: [
+            { label: "Yes", value: true },
+            { label: "No", value: false },
+          ],
+        },
+        visibility: visibilityField,
+      },
+      render: (props) => <GlobalSectionBlock {...props} />,
     },
   },
 };

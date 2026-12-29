@@ -8,6 +8,7 @@ import { SAMPLE_TEMPLATE_IDS } from "@/components/page-builder/config/sample-tem
 import { COMPONENT_SCHEMA_VERSION, pageBuilderComponentSlots } from "@/components/page-builder/types/schema";
 import { collectMediaAssetIds } from "@/components/page-builder/types/media";
 import { assertPuckCmsReferences } from "@/services/information-puck-data.service";
+import { puckReusableService } from "@/services/puck-reusable.service";
 import {
   isSafeCssColor,
   isSafeHref,
@@ -16,6 +17,10 @@ import {
   toSafeVideoEmbedUrl,
 } from "@/components/page-builder/types/style-tokens";
 import type { PageBuilderData } from "@/components/page-builder/types/data";
+import { convertInformationDocumentToPuck } from "@/lib/page-builder/information-migration";
+import { loadLegacyDocument } from "@/services/information-puck-migration.service";
+import { cmsPageToInformationCreate } from "@/services/cms-static-page-puck-migration.service";
+import { createHomepagePuckData, HOMEPAGE_PUCK_DOCUMENT_ID } from "@/lib/page-builder/homepage-puck";
 
 const SCHEMA_VERSION = COMPONENT_SCHEMA_VERSION;
 const MAX_DATA_BYTES = 2 * 1024 * 1024;
@@ -97,17 +102,58 @@ let layoutTablesVerified = false;
 async function ensurePageLayoutTablesReady() {
   if (layoutTablesVerified) return;
   try {
-    const rows = await prisma.$queryRaw<
-      Array<{ layout: string | null; revision: string | null }>
-    >`
+    const rows = await prisma.$queryRaw<Array<{
+      layout: string | null;
+      revision: string | null;
+      missingLayoutColumns: string[];
+      missingRevisionColumns: string[];
+    }>>`
+      WITH required(table_name, column_name) AS (
+        VALUES
+          ('InformationPageLayout', 'hasUnpublishedChanges'),
+          ('InformationPageLayout', 'lastPublishedAt'),
+          ('InformationPageLayout', 'lastPublishedById'),
+          ('InformationPageLayout', 'unpublishedAt'),
+          ('InformationPageLayout', 'scheduledPublishAt'),
+          ('InformationPageLayout', 'scheduledRevisionId'),
+          ('InformationPageLayout', 'scheduledById'),
+          ('InformationPageLayout', 'scheduledStatus'),
+          ('InformationPageLayout', 'scheduledError'),
+          ('InformationPageLayout', 'scheduledAt'),
+          ('InformationPageRevision', 'title'),
+          ('InformationPageRevision', 'summary'),
+          ('InformationPageRevision', 'settingsSnapshot'),
+          ('InformationPageRevision', 'translationsSnapshot'),
+          ('InformationPageRevision', 'statusSnapshot')
+      )
       SELECT
         to_regclass('public."InformationPageLayout"')::text AS layout,
-        to_regclass('public."InformationPageRevision"')::text AS revision
+        to_regclass('public."InformationPageRevision"')::text AS revision,
+        COALESCE(array_agg(required.column_name) FILTER (
+          WHERE required.table_name = 'InformationPageLayout' AND columns.column_name IS NULL
+        ), ARRAY[]::text[]) AS "missingLayoutColumns",
+        COALESCE(array_agg(required.column_name) FILTER (
+          WHERE required.table_name = 'InformationPageRevision' AND columns.column_name IS NULL
+        ), ARRAY[]::text[]) AS "missingRevisionColumns"
+      FROM required
+      LEFT JOIN information_schema.columns AS columns
+        ON columns.table_schema = 'public'
+        AND columns.table_name = required.table_name
+        AND columns.column_name = required.column_name
     `;
     const row = rows[0];
     if (!row?.layout || !row?.revision) {
       throw AppError.serviceUnavailable(
         "Visual Page Builder database tables are not applied to the connected database yet. Run 'npx prisma migrate deploy' against an authorized development database."
+      );
+    }
+    if (row.missingLayoutColumns.length || row.missingRevisionColumns.length) {
+      const missing = [
+        ...row.missingLayoutColumns.map((column) => `InformationPageLayout.${column}`),
+        ...row.missingRevisionColumns.map((column) => `InformationPageRevision.${column}`),
+      ];
+      throw AppError.serviceUnavailable(
+        `Visual Page Builder database schema is out of date. Missing lifecycle columns: ${missing.join(", ")}. Apply the pending Puck lifecycle migration to an authorized database before using the editor. No database changes were attempted by this request.`
       );
     }
     layoutTablesVerified = true;
@@ -208,6 +254,52 @@ function toResult(layout: {
     status: string;
     approvalStatus: string;
     translations?: Array<{ locale: string; title: string }>;
+    pageSettings?: {
+      id: string;
+      internalName: string | null;
+      publicTitle: string | null;
+      slug: string | null;
+      description: string | null;
+      pageType: string;
+      parentDocumentId: string | null;
+      categoryId: string | null;
+      featuredMediaAssetId: string | null;
+      statusDisplay: string | null;
+      seoTitle: string | null;
+      metaDescription: string | null;
+      canonicalUrl: string | null;
+      robotsIndex: boolean;
+      robotsFollow: boolean;
+      searchVisibility: boolean;
+      breadcrumbTitle: string | null;
+      structuredData: Prisma.JsonValue | null;
+      ogTitle: string | null;
+      ogDescription: string | null;
+      ogImageAssetId: string | null;
+      ogUrl: string | null;
+      twitterCard: string;
+      twitterSite: string | null;
+      twitterCreator: string | null;
+      headerVisible: boolean;
+      footerVisible: boolean;
+      breadcrumbVisible: boolean;
+      contentWidth: string;
+      fullWidthLayout: boolean;
+      pageBackground: string | null;
+      sectionSpacing: string;
+      themeSettings: Prisma.JsonValue | null;
+      defaultLocale: string;
+      availableLocales: string[];
+      localizedSlugs: Prisma.JsonValue | null;
+      customCss: string | null;
+      customHeadScripts: string | null;
+      customBodyScripts: string | null;
+      sitemapEnabled: boolean;
+      sitemapPriority: number;
+      sitemapChangeFreq: string;
+      noindex: boolean;
+      nofollow: boolean;
+    } | null;
   };
 }) {
   const data = layout.workingData as PageBuilderData;
@@ -229,6 +321,7 @@ function toResult(layout: {
     version: layout.version,
     latestRevisionNumber: layout.latestRevisionNumber,
     updatedAt: layout.updatedAt.toISOString(),
+    pageSettings: layout.document?.pageSettings ?? null,
   };
 }
 
@@ -353,6 +446,13 @@ export const informationPageLayoutService = {
           },
         });
       }
+      await puckReusableService.syncPageGlobalUsage(tx, {
+        documentId: document.id,
+        data: validData,
+        scope: "DRAFT",
+        pageTitle: validData.root.props?.title?.trim() || document.slug,
+        pageStatus: document.status,
+      });
       return toResult({
         ...document.pageLayout,
         document: {
@@ -376,11 +476,46 @@ export const informationPageLayoutService = {
             status: true,
             approvalStatus: true,
             translations: { where: { locale: "en" }, select: { locale: true, title: true } },
+            pageSettings: true,
           },
         },
       },
     });
-    if (!layout) throw AppError.notFound("Puck draft not found");
+    if (!layout) {
+      if (documentId === HOMEPAGE_PUCK_DOCUMENT_ID) {
+        const data = createHomepagePuckData();
+        return {
+          id: documentId, documentId, slug: "home", title: "Home", status: "DRAFT", approvalStatus: "PENDING",
+          schemaVersion: SCHEMA_VERSION, templateId: "blank", data, version: 0, latestRevisionNumber: 0,
+          updatedAt: new Date().toISOString(), pageSettings: null, isVirtualSource: true,
+        };
+      }
+      const source = await loadLegacyDocument(documentId);
+      if (!source) throw AppError.notFound("Information page not found");
+      const converted = convertInformationDocumentToPuck(source);
+      if (converted.unsupportedBlocks.length || !isValidPageBuilderData(converted.data)) {
+        throw AppError.validation(
+          `This page cannot be opened in Puck because its source contains unsupported content: ${converted.unsupportedBlocks.join(", ") || "invalid converted layout"}.`,
+        );
+      }
+      const data = converted.data;
+      return {
+        id: documentId,
+        documentId,
+        slug: source.slug,
+        title: data.root.props?.title || source.slug,
+        status: source.status,
+        approvalStatus: source.approvalStatus,
+        schemaVersion: SCHEMA_VERSION,
+        templateId: converted.templateId,
+        data,
+        version: 0,
+        latestRevisionNumber: 0,
+        updatedAt: new Date(source.updatedAt).toISOString(),
+        pageSettings: null,
+        isVirtualSource: true,
+      };
+    }
     return toResult(layout);
   },
 
@@ -395,7 +530,7 @@ export const informationPageLayoutService = {
     await assertPuckCmsReferences(data, source.workingData);
     return this.create(
       actorId,
-      { title, templateId: source.templateId, data, checkpoint: false },
+      { title, templateId: source.templateId, data, checkpoint: true },
       { allowExistingAssetIds: collectMediaAssetIds(source.workingData), allowExistingCmsData: source.workingData },
     );
   },
@@ -408,10 +543,127 @@ export const informationPageLayoutService = {
     await ensurePageLayoutTablesReady();
     assertValidData(input.data);
     const validData = input.data;
-    if (!Number.isSafeInteger(input.version) || input.version < 1) throw AppError.validation("Invalid draft version");
+    if (!Number.isSafeInteger(input.version) || input.version < 0) throw AppError.validation("Invalid draft version");
 
     const referenceBaseline = await prisma.informationPageLayout.findUnique({ where: { documentId }, select: { workingData: true, version: true } });
+    if (!referenceBaseline && input.version === 0) {
+      if (documentId === HOMEPAGE_PUCK_DOCUMENT_ID) {
+        await assertPuckCmsReferences(validData, null);
+        try {
+          return await prisma.$transaction(async (tx) => {
+            const existing = await tx.informationDocument.findUnique({ where: { id: documentId }, select: { id: true } });
+            if (existing || await tx.informationDocument.findUnique({ where: { slug: "home" }, select: { id: true } })) {
+              throw AppError.conflict("A canonical homepage Puck record already exists. Reload the editor before saving.");
+            }
+            await assertMediaReferencesAllowed(tx, validData);
+            const document = await tx.informationDocument.create({
+              data: {
+                id: documentId, kind: "LANDING", slug: "home", status: "DRAFT", approvalStatus: "PENDING",
+                translations: { create: { locale: "en", title: validData.root.props!.title.trim() } },
+              },
+            });
+            const layout = await tx.informationPageLayout.create({
+              data: {
+                documentId: document.id, schemaVersion: SCHEMA_VERSION, templateId: "blank", workingData: toJson(validData),
+                version: 1, latestRevisionNumber: input.checkpoint ? 1 : 0, hasUnpublishedChanges: true,
+                createdById: actorId, updatedById: actorId,
+              },
+              include: { document: { select: { slug: true, status: true, approvalStatus: true, translations: { where: { locale: "en" }, select: { locale: true, title: true } }, pageSettings: true } } },
+            });
+            if (input.checkpoint) await tx.informationPageRevision.create({ data: {
+              layoutId: layout.id, revisionNumber: 1, schemaVersion: SCHEMA_VERSION, templateId: "blank", data: toJson(validData),
+              action: "MIGRATE_AND_SAVE", title: validData.root.props!.title.trim(), summary: "Initial Puck homepage composition", statusSnapshot: "DRAFT", createdById: actorId,
+            } });
+            await puckReusableService.syncPageGlobalUsage(tx, { documentId: document.id, data: validData, scope: "DRAFT", pageTitle: "Home", pageStatus: document.status });
+            return toResult(layout);
+          });
+        } catch (error) {
+          if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") throw AppError.conflict("A canonical homepage Puck record already exists. Reload the editor before saving.");
+          throw error;
+        }
+      }
+      const source = await loadLegacyDocument(documentId);
+      if (!source) throw AppError.notFound("Information page not found");
+      const converted = convertInformationDocumentToPuck(source);
+      if (converted.unsupportedBlocks.length || !isValidPageBuilderData(converted.data)) {
+        throw AppError.validation("The original page content cannot be safely converted to Puck. The source page was left unchanged.");
+      }
+      await assertPuckCmsReferences(validData, converted.data);
+      try {
+        return await prisma.$transaction(async (tx) => {
+          const existing = await tx.informationPageLayout.findUnique({ where: { documentId } });
+          if (existing) throw AppError.conflict("Another editor created this Puck draft. Reload the page before saving.");
+          if ("legacyCmsSourceRows" in source && Array.isArray(source.legacyCmsSourceRows)) {
+            const sourceRows = source.legacyCmsSourceRows;
+            if (!await tx.informationDocument.findUnique({ where: { id: documentId }, select: { id: true } })) {
+              await tx.informationDocument.create({
+                data: cmsPageToInformationCreate(source.slug, sourceRows, actorId, documentId),
+              });
+            }
+          }
+          await assertMediaReferencesAllowed(tx, validData, collectMediaAssetIds(converted.data));
+          const layout = await tx.informationPageLayout.create({
+            data: {
+              documentId,
+              schemaVersion: SCHEMA_VERSION,
+              templateId: converted.templateId,
+              workingData: toJson(validData),
+              version: 1,
+              latestRevisionNumber: input.checkpoint ? 1 : 0,
+              hasUnpublishedChanges: true,
+              createdById: actorId,
+              updatedById: actorId,
+            },
+            include: {
+              document: {
+                select: {
+                  slug: true,
+                  status: true,
+                  approvalStatus: true,
+                  translations: { where: { locale: "en" }, select: { locale: true, title: true } },
+                  pageSettings: true,
+                },
+              },
+            },
+          });
+          await tx.informationDocumentTranslation.updateMany({
+            where: { documentId, locale: "en" },
+            data: { title: validData.root.props!.title.trim() },
+          });
+          if (input.checkpoint) {
+            await tx.informationPageRevision.create({
+              data: {
+                layoutId: layout.id,
+                revisionNumber: 1,
+                schemaVersion: SCHEMA_VERSION,
+                templateId: converted.templateId,
+                data: toJson(validData),
+                action: "MIGRATE_AND_SAVE",
+                title: validData.root.props!.title.trim(),
+                summary: "First Puck save from preserved Information source content",
+                statusSnapshot: source.status,
+                createdById: actorId,
+              },
+            });
+          }
+          await puckReusableService.syncPageGlobalUsage(tx, {
+            documentId,
+            data: validData,
+            scope: "DRAFT",
+            pageTitle: validData.root.props?.title?.trim() || source.slug,
+            pageStatus: source.status,
+          });
+          return toResult(layout);
+        });
+      } catch (error) {
+        if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+          throw AppError.conflict("Another editor created this Puck draft. Reload the page before saving.");
+        }
+        throw error;
+      }
+    }
     if (!referenceBaseline) throw AppError.notFound("Puck draft not found");
+    if (input.version === 0) throw AppError.conflict("This Puck draft already exists. Reload before saving.");
     if (referenceBaseline.version !== input.version) throw AppError.conflict("This draft changed in another session. Reload before saving.");
     await assertPuckCmsReferences(validData, referenceBaseline.workingData);
 
@@ -426,6 +678,7 @@ export const informationPageLayoutService = {
         where: { id: current.id, version: input.version },
         data: {
           workingData: toJson(validData),
+          hasUnpublishedChanges: true,
           version: { increment: 1 },
           updatedById: actorId,
           ...(input.checkpoint ? { latestRevisionNumber: { increment: 1 } } : {}),
@@ -445,15 +698,22 @@ export const informationPageLayoutService = {
           },
         },
       });
-      await tx.informationDocumentTranslation.update({
-        where: { documentId_locale: { documentId, locale: "en" } },
+      await tx.informationDocumentTranslation.updateMany({
+        where: { documentId, locale: "en" },
         data: { title: validData.root.props!.title.trim() },
       });
       if (input.checkpoint) {
-        const previous = await tx.informationPageRevision.findUnique({
-          where: { layoutId_revisionNumber: { layoutId: current.id, revisionNumber: current.latestRevisionNumber } },
-          select: { id: true },
-        });
+        const [previous, docMeta] = await Promise.all([
+          tx.informationPageRevision.findUnique({
+            where: { layoutId_revisionNumber: { layoutId: current.id, revisionNumber: current.latestRevisionNumber } },
+            select: { id: true },
+          }),
+          tx.informationDocument.findUnique({
+            where: { id: documentId },
+            select: { status: true, pageSettings: true, translations: true },
+          }),
+        ]);
+        const revTitle = validData.root.props?.title?.trim() || updated.document.slug;
         await tx.informationPageRevision.create({
           data: {
             layoutId: current.id,
@@ -462,11 +722,23 @@ export const informationPageLayoutService = {
             templateId: current.templateId,
             data: toJson(validData),
             action: input.action ?? "SAVE",
+            title: revTitle,
+            summary: input.action === "RESTORE" ? "Restored working draft from revision" : "Manual save checkpoint",
+            settingsSnapshot: docMeta?.pageSettings ? (JSON.parse(JSON.stringify(docMeta.pageSettings)) as Prisma.InputJsonValue) : Prisma.JsonNull,
+            translationsSnapshot: docMeta?.translations ? (JSON.parse(JSON.stringify(docMeta.translations)) as Prisma.InputJsonValue) : Prisma.JsonNull,
+            statusSnapshot: docMeta?.status ?? "DRAFT",
             previousRevisionId: previous?.id,
             createdById: actorId,
           },
         });
       }
+      await puckReusableService.syncPageGlobalUsage(tx, {
+        documentId,
+        data: validData,
+        scope: "DRAFT",
+        pageTitle: validData.root.props?.title?.trim() || updated.document.slug,
+        pageStatus: updated.document.status,
+      });
       return toResult(updated);
     });
   },

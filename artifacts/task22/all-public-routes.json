@@ -1,0 +1,1314 @@
+{
+  "status": "PASS",
+  "inspected": 145,
+  "publicExpected": 129,
+  "nonpublicExpected": 16,
+  "failures": [],
+  "results": [
+    {
+      "slug": "about",
+      "path": "/about",
+      "status": 200,
+      "puck": true,
+      "expectedPublic": true,
+      "routeHasPublishedOwner": true,
+      "canonical": "https://homyz.com/about"
+    },
+    {
+      "slug": "about-us-and-brand-mission",
+      "path": "/help/legal-privacy/about-us-and-brand-mission",
+      "status": 200,
+      "puck": true,
+      "expectedPublic": true,
+      "routeHasPublishedOwner": true,
+      "canonical": "https://homyz.com/help/legal-privacy/about-us-and-brand-mission"
+    },
+    {
+      "slug": "about-working-f9d0f6c5",
+      "path": "/about-working-f9d0f6c5",
+      "status": 404,
+      "puck": false,
+      "expectedPublic": false,
+      "routeHasPublishedOwner": false,
+      "canonical": null
+    },
+    {
+      "slug": "accessibility",
+      "path": "/accessibility",
+      "status": 200,
+      "puck": true,
+      "expectedPublic": true,
+      "routeHasPublishedOwner": true,
+      "canonical": "https://homyz.com/accessibility"
+    },
+    {
+      "slug": "accessibility-and-accessible-stays-policy",
+      "path": "/policies/accessibility-and-accessible-stays-policy",
+      "status": 200,
+      "puck": true,
+      "expectedPublic": true,
+      "routeHasPublishedOwner": true,
+      "canonical": "https://homyz.com/policies/accessibility-and-accessible-stays-policy"
+    },
+    {
+      "slug": "accessibility-support",
+      "path": "/accessibility-support",
+      "status": 200,
+      "puck": true,
+      "expectedPublic": true,
+      "routeHasPublishedOwner": true,
+      "canonical": "https://homyz.com/accessibility-support"
+    },
+    {
+      "slug": "access-shared-guidebooks",
+      "path": "/help/guest-during-your-stay/access-shared-guidebooks",
+      "status": 200,
+      "puck": true,
+      "expectedPublic": true,
+      "routeHasPublishedOwner": true,
+      "canonical": "https://homyz.com/help/guest-during-your-stay/access-shared-guidebooks"
+    },
+    {
+      "slug": "account-integrity-fraud-and-abuse-policy",
+      "path": "/policies/account-integrity-fraud-and-abuse-policy",
+      "status": 200,
+      "puck": true,
+      "expectedPublic": true,
+      "routeHasPublishedOwner": true,
+      "canonical": "https://homyz.com/policies/account-integrity-fraud-and-abuse-policy"
+    },
+    {
+      "slug": "ai-assistance-and-automated-translation-policy",
+      "path": "/policies/ai-assistance-and-automated-translation-policy",
+      "status": 200,
+      "puck": true,
+      "expectedPublic": true,
+      "routeHasPublishedOwner": true,
+      "canonical": "https://homyz.com/policies/ai-assistance-and-automated-translation-policy"
+    },
+    {
+      "slug": "anti-discrimination",
+      "path": "/anti-discrimination",
+      "status": 200,
+      "puck": true,
+      "expectedPublic": true,
+      "routeHasPublishedOwner": true,
+      "canonical": "https://homyz.com/anti-discrimination"
+    },
+    {
+      "slug": "anti-trafficking-and-community-safety-report",
+      "path": "/policies/anti-trafficking-and-community-safety-report",
+      "status": 200,
+      "puck": true,
+      "expectedPublic": true,
+      "routeHasPublishedOwner": true,
+      "canonical": "https://homyz.com/policies/anti-trafficking-and-community-safety-report"
+    },
+    {
+      "slug": "apply-to-become-a-host",
+      "path": "/hosting-resources/host-getting-started/apply-to-become-a-host",
+      "status": 200,
+      "puck": true,
+      "expectedPublic": true,
+      "routeHasPublishedOwner": true,
+      "canonical": "https://homyz.com/hosting-resources/host-getting-started/apply-to-become-a-host"
+    },
+    {
+      "slug": "become-a-host",
+      "path": "/become-a-host",
+      "status": 200,
+      "puck": true,
+      "expectedPublic": true,
+      "routeHasPublishedOwner": true,
+      "canonical": "https://homyz.com/become-a-host"
+    },
+    {
+      "slug": "billing-disputes-and-invoice-corrections-policy",
+      "path": "/policies/billing-disputes-and-invoice-corrections-policy",
+      "status": 200,
+      "puck": true,
+      "expectedPublic": true,
+      "routeHasPublishedOwner": true,
+      "canonical": "https://homyz.com/policies/billing-disputes-and-invoice-corrections-policy"
+    },
+    {
+      "slug": "book-a-stay-on-homyz",
+      "path": "/help/guest-planning-and-booking/book-a-stay-on-homyz",
+      "status": 200,
+      "puck": true,
+      "expectedPublic": true,
+      "routeHasPublishedOwner": true,
+      "canonical": "https://homyz.com/help/guest-planning-and-booking/book-a-stay-on-homyz"
+    },
+    {
+      "slug": "business-travel-and-corporate-stays-policy",
+      "path": "/policies/business-travel-and-corporate-stays-policy",
+      "status": 200,
+      "puck": true,
+      "expectedPublic": true,
+      "routeHasPublishedOwner": true,
+      "canonical": "https://homyz.com/policies/business-travel-and-corporate-stays-policy"
+    },
+    {
+      "slug": "calendar-accuracy-and-double-booking-prevention",
+      "path": "/policies/calendar-accuracy-and-double-booking-prevention",
+      "status": 200,
+      "puck": true,
+      "expectedPublic": true,
+      "routeHasPublishedOwner": true,
+      "canonical": "https://homyz.com/policies/calendar-accuracy-and-double-booking-prevention"
+    },
+    {
+      "slug": "cancel-a-reservation",
+      "path": "/help/guest-reservation-changes/cancel-a-reservation",
+      "status": 200,
+      "puck": false,
+      "expectedPublic": false,
+      "routeHasPublishedOwner": false,
+      "canonical": null
+    },
+    {
+      "slug": "cancellation-and-refunds",
+      "path": "/cancellation-policy",
+      "status": 200,
+      "puck": true,
+      "expectedPublic": true,
+      "routeHasPublishedOwner": true,
+      "canonical": "https://homyz.com/cancellation-and-refunds"
+    },
+    {
+      "slug": "cancellation-policy",
+      "path": "/cancellation-policy",
+      "status": 200,
+      "puck": true,
+      "expectedPublic": false,
+      "routeHasPublishedOwner": true,
+      "canonical": "https://homyz.com/cancellation-and-refunds"
+    },
+    {
+      "slug": "careers",
+      "path": "/careers",
+      "status": 200,
+      "puck": true,
+      "expectedPublic": true,
+      "routeHasPublishedOwner": true,
+      "canonical": "https://homyz.com/careers"
+    },
+    {
+      "slug": "carrer",
+      "path": "/carrer",
+      "status": 404,
+      "puck": false,
+      "expectedPublic": false,
+      "routeHasPublishedOwner": false,
+      "canonical": null
+    },
+    {
+      "slug": "change-reservation-dates",
+      "path": "/help/guest-reservation-changes/change-reservation-dates",
+      "status": 200,
+      "puck": false,
+      "expectedPublic": false,
+      "routeHasPublishedOwner": false,
+      "canonical": null
+    },
+    {
+      "slug": "channel-manager-and-api-partner-guidelines",
+      "path": "/hosting-resources/technical-help-and-support/channel-manager-and-api-partner-guidelines",
+      "status": 200,
+      "puck": true,
+      "expectedPublic": true,
+      "routeHasPublishedOwner": true,
+      "canonical": "https://homyz.com/hosting-resources/technical-help-and-support/channel-manager-and-api-partner-guidelines"
+    },
+    {
+      "slug": "checkin-smart-locks-and-access-codes-policy",
+      "path": "/policies/checkin-smart-locks-and-access-codes-policy",
+      "status": 200,
+      "puck": true,
+      "expectedPublic": true,
+      "routeHasPublishedOwner": true,
+      "canonical": "https://homyz.com/policies/checkin-smart-locks-and-access-codes-policy"
+    },
+    {
+      "slug": "cleaning-fees-extra-services-and-local-taxes",
+      "path": "/policies/cleaning-fees-extra-services-and-local-taxes",
+      "status": 200,
+      "puck": true,
+      "expectedPublic": true,
+      "routeHasPublishedOwner": true,
+      "canonical": "https://homyz.com/policies/cleaning-fees-extra-services-and-local-taxes"
+    },
+    {
+      "slug": "cleanliness-and-turnover-sanitization-standards",
+      "path": "/policies/cleanliness-and-turnover-sanitization-standards",
+      "status": 200,
+      "puck": true,
+      "expectedPublic": true,
+      "routeHasPublishedOwner": true,
+      "canonical": "https://homyz.com/policies/cleanliness-and-turnover-sanitization-standards"
+    },
+    {
+      "slug": "cohost-and-property-manager-policy",
+      "path": "/policies/cohost-and-property-manager-policy",
+      "status": 200,
+      "puck": true,
+      "expectedPublic": true,
+      "routeHasPublishedOwner": true,
+      "canonical": "https://homyz.com/policies/cohost-and-property-manager-policy"
+    },
+    {
+      "slug": "complaint-handling-and-escalation-policy",
+      "path": "/policies/complaint-handling-and-escalation-policy",
+      "status": 200,
+      "puck": true,
+      "expectedPublic": true,
+      "routeHasPublishedOwner": true,
+      "canonical": "https://homyz.com/policies/complaint-handling-and-escalation-policy"
+    },
+    {
+      "slug": "complete-host-verification",
+      "path": "/hosting-resources/host-getting-started/complete-host-verification",
+      "status": 200,
+      "puck": true,
+      "expectedPublic": true,
+      "routeHasPublishedOwner": true,
+      "canonical": "https://homyz.com/hosting-resources/host-getting-started/complete-host-verification"
+    },
+    {
+      "slug": "configure-amenities-rules-and-arrival",
+      "path": "/hosting-resources/host-listing-operations/configure-amenities-rules-and-arrival",
+      "status": 200,
+      "puck": true,
+      "expectedPublic": true,
+      "routeHasPublishedOwner": true,
+      "canonical": "https://homyz.com/hosting-resources/host-listing-operations/configure-amenities-rules-and-arrival"
+    },
+    {
+      "slug": "contact",
+      "path": "/contact",
+      "status": 200,
+      "puck": true,
+      "expectedPublic": true,
+      "routeHasPublishedOwner": true,
+      "canonical": "https://homyz.com/contact"
+    },
+    {
+      "slug": "contact-homyz-support",
+      "path": "/help/technical-help-and-support/contact-homyz-support",
+      "status": 200,
+      "puck": true,
+      "expectedPublic": true,
+      "routeHasPublishedOwner": true,
+      "canonical": "https://homyz.com/help/technical-help-and-support/contact-homyz-support"
+    },
+    {
+      "slug": "contact-support",
+      "path": "/contact-support",
+      "status": 200,
+      "puck": true,
+      "expectedPublic": true,
+      "routeHasPublishedOwner": true,
+      "canonical": "https://homyz.com/contact-support"
+    },
+    {
+      "slug": "cookies",
+      "path": "/cookies",
+      "status": 200,
+      "puck": true,
+      "expectedPublic": true,
+      "routeHasPublishedOwner": true,
+      "canonical": "https://homyz.com/cookies"
+    },
+    {
+      "slug": "create-homyz-account",
+      "path": "/help/guest-account-security/create-homyz-account",
+      "status": 200,
+      "puck": true,
+      "expectedPublic": true,
+      "routeHasPublishedOwner": true,
+      "canonical": "https://homyz.com/help/guest-account-security/create-homyz-account"
+    },
+    {
+      "slug": "create-your-first-listing",
+      "path": "/hosting-resources/host-getting-started/create-your-first-listing",
+      "status": 200,
+      "puck": true,
+      "expectedPublic": true,
+      "routeHasPublishedOwner": true,
+      "canonical": "https://homyz.com/hosting-resources/host-getting-started/create-your-first-listing"
+    },
+    {
+      "slug": "cultural-prayer-and-modesty-etiquette-guide",
+      "path": "/help/guest-during-your-stay/cultural-prayer-and-modesty-etiquette-guide",
+      "status": 200,
+      "puck": true,
+      "expectedPublic": true,
+      "routeHasPublishedOwner": true,
+      "canonical": "https://homyz.com/help/guest-during-your-stay/cultural-prayer-and-modesty-etiquette-guide"
+    },
+    {
+      "slug": "currency-conversion-and-exchange-rate-policy",
+      "path": "/policies/currency-conversion-and-exchange-rate-policy",
+      "status": 200,
+      "puck": true,
+      "expectedPublic": true,
+      "routeHasPublishedOwner": true,
+      "canonical": "https://homyz.com/policies/currency-conversion-and-exchange-rate-policy"
+    },
+    {
+      "slug": "data-subject-requests-and-account-deletion-guide",
+      "path": "/help/legal-privacy/data-subject-requests-and-account-deletion-guide",
+      "status": 200,
+      "puck": true,
+      "expectedPublic": true,
+      "routeHasPublishedOwner": true,
+      "canonical": "https://homyz.com/help/legal-privacy/data-subject-requests-and-account-deletion-guide"
+    },
+    {
+      "slug": "digital-accessibility-statement",
+      "path": "/policies/digital-accessibility-statement",
+      "status": 200,
+      "puck": true,
+      "expectedPublic": true,
+      "routeHasPublishedOwner": true,
+      "canonical": "https://homyz.com/policies/digital-accessibility-statement"
+    },
+    {
+      "slug": "edit-and-submit-your-listing",
+      "path": "/hosting-resources/host-listing-operations/edit-and-submit-your-listing",
+      "status": 200,
+      "puck": true,
+      "expectedPublic": true,
+      "routeHasPublishedOwner": true,
+      "canonical": "https://homyz.com/hosting-resources/host-listing-operations/edit-and-submit-your-listing"
+    },
+    {
+      "slug": "experiences-and-local-tours-policy",
+      "path": "/policies/experiences-and-local-tours-policy",
+      "status": 200,
+      "puck": true,
+      "expectedPublic": true,
+      "routeHasPublishedOwner": true,
+      "canonical": "https://homyz.com/policies/experiences-and-local-tours-policy"
+    },
+    {
+      "slug": "extenuating-circumstances-policy",
+      "path": "/policies/extenuating-circumstances-policy",
+      "status": 200,
+      "puck": true,
+      "expectedPublic": true,
+      "routeHasPublishedOwner": true,
+      "canonical": "https://homyz.com/policies/extenuating-circumstances-policy"
+    },
+    {
+      "slug": "family-child-and-infant-safety-guidelines",
+      "path": "/help/guest-during-your-stay/family-child-and-infant-safety-guidelines",
+      "status": 200,
+      "puck": true,
+      "expectedPublic": true,
+      "routeHasPublishedOwner": true,
+      "canonical": "https://homyz.com/help/guest-during-your-stay/family-child-and-infant-safety-guidelines"
+    },
+    {
+      "slug": "find-a-co-host",
+      "path": "/find-a-co-host",
+      "status": 200,
+      "puck": true,
+      "expectedPublic": true,
+      "routeHasPublishedOwner": true,
+      "canonical": "https://homyz.com/find-a-co-host"
+    },
+    {
+      "slug": "find-a-receipt-or-invoice",
+      "path": "/help/guest-bookings-and-trips/find-a-receipt-or-invoice",
+      "status": 200,
+      "puck": false,
+      "expectedPublic": false,
+      "routeHasPublishedOwner": false,
+      "canonical": null
+    },
+    {
+      "slug": "get-help-with-a-reservation",
+      "path": "/help/technical-help-and-support/get-help-with-a-reservation",
+      "status": 200,
+      "puck": true,
+      "expectedPublic": true,
+      "routeHasPublishedOwner": true,
+      "canonical": "https://homyz.com/help/technical-help-and-support/get-help-with-a-reservation"
+    },
+    {
+      "slug": "giftcards",
+      "path": "/giftcards",
+      "status": 200,
+      "puck": true,
+      "expectedPublic": true,
+      "routeHasPublishedOwner": true,
+      "canonical": "https://homyz.com/giftcards"
+    },
+    {
+      "slug": "gift-cards-and-travel-vouchers-policy",
+      "path": "/policies/gift-cards-and-travel-vouchers-policy",
+      "status": 200,
+      "puck": true,
+      "expectedPublic": true,
+      "routeHasPublishedOwner": true,
+      "canonical": "https://homyz.com/policies/gift-cards-and-travel-vouchers-policy"
+    },
+    {
+      "slug": "group-bookings-and-multiroom-guidelines",
+      "path": "/help/guest-planning-and-booking/group-bookings-and-multiroom-guidelines",
+      "status": 200,
+      "puck": true,
+      "expectedPublic": true,
+      "routeHasPublishedOwner": true,
+      "canonical": "https://homyz.com/help/guest-planning-and-booking/group-bookings-and-multiroom-guidelines"
+    },
+    {
+      "slug": "guest-cancellation-policies",
+      "path": "/policies/guest-cancellation-policies",
+      "status": 200,
+      "puck": true,
+      "expectedPublic": true,
+      "routeHasPublishedOwner": true,
+      "canonical": "https://homyz.com/policies/guest-cancellation-policies"
+    },
+    {
+      "slug": "guest-faq",
+      "path": "/help/guest-planning-and-booking/guest-faq",
+      "status": 200,
+      "puck": true,
+      "expectedPublic": true,
+      "routeHasPublishedOwner": true,
+      "canonical": "https://homyz.com/help/guest-planning-and-booking/guest-faq"
+    },
+    {
+      "slug": "guest-help-and-trip-management-guide",
+      "path": "/help/guest-planning-and-booking/guest-help-and-trip-management-guide",
+      "status": 200,
+      "puck": true,
+      "expectedPublic": true,
+      "routeHasPublishedOwner": true,
+      "canonical": "https://homyz.com/help/guest-planning-and-booking/guest-help-and-trip-management-guide"
+    },
+    {
+      "slug": "guest-loyalty-and-rewards-program",
+      "path": "/policies/guest-loyalty-and-rewards-program",
+      "status": 200,
+      "puck": true,
+      "expectedPublic": true,
+      "routeHasPublishedOwner": true,
+      "canonical": "https://homyz.com/policies/guest-loyalty-and-rewards-program"
+    },
+    {
+      "slug": "help",
+      "path": "/help",
+      "status": 200,
+      "puck": true,
+      "expectedPublic": true,
+      "routeHasPublishedOwner": true,
+      "canonical": "https://homyz.com/help"
+    },
+    {
+      "slug": "help-working-7838e79c",
+      "path": "/help-working-7838e79c",
+      "status": 404,
+      "puck": false,
+      "expectedPublic": false,
+      "routeHasPublishedOwner": false,
+      "canonical": null
+    },
+    {
+      "slug": "heritage-homes-farms-and-seasonal-cabins-policy",
+      "path": "/policies/heritage-homes-farms-and-seasonal-cabins-policy",
+      "status": 200,
+      "puck": true,
+      "expectedPublic": true,
+      "routeHasPublishedOwner": true,
+      "canonical": "https://homyz.com/policies/heritage-homes-farms-and-seasonal-cabins-policy"
+    },
+    {
+      "slug": "homyz-cookie-policy",
+      "path": "/policies/homyz-cookie-policy",
+      "status": 200,
+      "puck": true,
+      "expectedPublic": true,
+      "routeHasPublishedOwner": true,
+      "canonical": "https://homyz.com/policies/homyz-cookie-policy"
+    },
+    {
+      "slug": "homyz-nondiscrimination-policy",
+      "path": "/policies/homyz-nondiscrimination-policy",
+      "status": 200,
+      "puck": true,
+      "expectedPublic": true,
+      "routeHasPublishedOwner": true,
+      "canonical": "https://homyz.com/policies/homyz-nondiscrimination-policy"
+    },
+    {
+      "slug": "homyz-privacy-policy",
+      "path": "/policies/homyz-privacy-policy",
+      "status": 200,
+      "puck": true,
+      "expectedPublic": true,
+      "routeHasPublishedOwner": true,
+      "canonical": "https://homyz.com/policies/homyz-privacy-policy"
+    },
+    {
+      "slug": "homyz-terms-of-service",
+      "path": "/policies/homyz-terms-of-service",
+      "status": 200,
+      "puck": true,
+      "expectedPublic": true,
+      "routeHasPublishedOwner": true,
+      "canonical": "https://homyz.com/policies/homyz-terms-of-service"
+    },
+    {
+      "slug": "host-and-guest-referral-program",
+      "path": "/policies/host-and-guest-referral-program",
+      "status": 200,
+      "puck": true,
+      "expectedPublic": true,
+      "routeHasPublishedOwner": true,
+      "canonical": "https://homyz.com/policies/host-and-guest-referral-program"
+    },
+    {
+      "slug": "host-cancellation-guidance",
+      "path": "/hosting-resources/host-reservation-management/host-cancellation-guidance",
+      "status": 200,
+      "puck": false,
+      "expectedPublic": false,
+      "routeHasPublishedOwner": false,
+      "canonical": null
+    },
+    {
+      "slug": "host-damage-protection-and-liability-terms",
+      "path": "/policies/host-damage-protection-and-liability-terms",
+      "status": 200,
+      "puck": true,
+      "expectedPublic": true,
+      "routeHasPublishedOwner": true,
+      "canonical": "https://homyz.com/policies/host-damage-protection-and-liability-terms"
+    },
+    {
+      "slug": "host-experiences",
+      "path": "/host-experiences",
+      "status": 200,
+      "puck": true,
+      "expectedPublic": true,
+      "routeHasPublishedOwner": true,
+      "canonical": "https://homyz.com/host-experiences"
+    },
+    {
+      "slug": "host-faq",
+      "path": "/hosting-resources/host-getting-started/host-faq",
+      "status": 200,
+      "puck": true,
+      "expectedPublic": true,
+      "routeHasPublishedOwner": true,
+      "canonical": "https://homyz.com/hosting-resources/host-getting-started/host-faq"
+    },
+    {
+      "slug": "hosting",
+      "path": "/hosting",
+      "status": 200,
+      "puck": true,
+      "expectedPublic": true,
+      "routeHasPublishedOwner": true,
+      "canonical": "https://homyz.com/hosting"
+    },
+    {
+      "slug": "hosting-resources",
+      "path": "/hosting-resources",
+      "status": 200,
+      "puck": true,
+      "expectedPublic": true,
+      "routeHasPublishedOwner": true,
+      "canonical": "https://homyz.com/hosting-resources"
+    },
+    {
+      "slug": "hosting-responsibly",
+      "path": "/hosting-responsibly",
+      "status": 200,
+      "puck": true,
+      "expectedPublic": true,
+      "routeHasPublishedOwner": true,
+      "canonical": "https://homyz.com/hosting-responsibly"
+    },
+    {
+      "slug": "hosting-standards-and-ground-rules",
+      "path": "/policies/hosting-standards-and-ground-rules",
+      "status": 200,
+      "puck": true,
+      "expectedPublic": true,
+      "routeHasPublishedOwner": true,
+      "canonical": "https://homyz.com/policies/hosting-standards-and-ground-rules"
+    },
+    {
+      "slug": "host-services",
+      "path": "/host-services",
+      "status": 200,
+      "puck": true,
+      "expectedPublic": true,
+      "routeHasPublishedOwner": true,
+      "canonical": "https://homyz.com/host-services"
+    },
+    {
+      "slug": "host-tax-reporting-and-earnings-summary-guide",
+      "path": "/hosting-resources/host-earnings-and-taxes/host-tax-reporting-and-earnings-summary-guide",
+      "status": 200,
+      "puck": true,
+      "expectedPublic": true,
+      "routeHasPublishedOwner": true,
+      "canonical": "https://homyz.com/hosting-resources/host-earnings-and-taxes/host-tax-reporting-and-earnings-summary-guide"
+    },
+    {
+      "slug": "hotels-and-serviced-apartments-guidelines",
+      "path": "/hosting-resources/host-getting-started/hotels-and-serviced-apartments-guidelines",
+      "status": 200,
+      "puck": true,
+      "expectedPublic": true,
+      "routeHasPublishedOwner": true,
+      "canonical": "https://homyz.com/hosting-resources/host-getting-started/hotels-and-serviced-apartments-guidelines"
+    },
+    {
+      "slug": "how-it-works",
+      "path": "/how-it-works",
+      "status": 200,
+      "puck": true,
+      "expectedPublic": true,
+      "routeHasPublishedOwner": true,
+      "canonical": "https://homyz.com/how-it-works"
+    },
+    {
+      "slug": "identity-verification-and-risk-screening",
+      "path": "/policies/identity-verification-and-risk-screening",
+      "status": 200,
+      "puck": true,
+      "expectedPublic": true,
+      "routeHasPublishedOwner": true,
+      "canonical": "https://homyz.com/policies/identity-verification-and-risk-screening"
+    },
+    {
+      "slug": "individual-emergencies-and-flexible-exceptions",
+      "path": "/policies/individual-emergencies-and-flexible-exceptions",
+      "status": 200,
+      "puck": true,
+      "expectedPublic": true,
+      "routeHasPublishedOwner": true,
+      "canonical": "https://homyz.com/policies/individual-emergencies-and-flexible-exceptions"
+    },
+    {
+      "slug": "instant-book-and-booking-request-guidelines",
+      "path": "/help/guest-planning-and-booking/instant-book-and-booking-request-guidelines",
+      "status": 200,
+      "puck": true,
+      "expectedPublic": true,
+      "routeHasPublishedOwner": true,
+      "canonical": "https://homyz.com/help/guest-planning-and-booking/instant-book-and-booking-request-guidelines"
+    },
+    {
+      "slug": "law-enforcement-and-ip-policy",
+      "path": "/policies/law-enforcement-and-ip-policy",
+      "status": 200,
+      "puck": true,
+      "expectedPublic": true,
+      "routeHasPublishedOwner": true,
+      "canonical": "https://homyz.com/policies/law-enforcement-and-ip-policy"
+    },
+    {
+      "slug": "listing-deactivation-appeals-and-account-suspension",
+      "path": "/policies/listing-deactivation-appeals-and-account-suspension",
+      "status": 200,
+      "puck": true,
+      "expectedPublic": true,
+      "routeHasPublishedOwner": true,
+      "canonical": "https://homyz.com/policies/listing-deactivation-appeals-and-account-suspension"
+    },
+    {
+      "slug": "listing-photography-and-content-standards",
+      "path": "/policies/listing-photography-and-content-standards",
+      "status": 200,
+      "puck": true,
+      "expectedPublic": true,
+      "routeHasPublishedOwner": true,
+      "canonical": "https://homyz.com/policies/listing-photography-and-content-standards"
+    },
+    {
+      "slug": "listing-setup-pricing-and-calendar-guide",
+      "path": "/hosting-resources/host-getting-started/listing-setup-pricing-and-calendar-guide",
+      "status": 200,
+      "puck": true,
+      "expectedPublic": true,
+      "routeHasPublishedOwner": true,
+      "canonical": "https://homyz.com/hosting-resources/host-getting-started/listing-setup-pricing-and-calendar-guide"
+    },
+    {
+      "slug": "long-term-stays-policy",
+      "path": "/policies/long-term-stays-policy",
+      "status": 200,
+      "puck": true,
+      "expectedPublic": true,
+      "routeHasPublishedOwner": true,
+      "canonical": "https://homyz.com/policies/long-term-stays-policy"
+    },
+    {
+      "slug": "lost-and-found-policy",
+      "path": "/policies/lost-and-found-policy",
+      "status": 200,
+      "puck": true,
+      "expectedPublic": true,
+      "routeHasPublishedOwner": true,
+      "canonical": "https://homyz.com/policies/lost-and-found-policy"
+    },
+    {
+      "slug": "luxury-and-boutique-stays-standards",
+      "path": "/policies/luxury-and-boutique-stays-standards",
+      "status": 200,
+      "puck": true,
+      "expectedPublic": true,
+      "routeHasPublishedOwner": true,
+      "canonical": "https://homyz.com/policies/luxury-and-boutique-stays-standards"
+    },
+    {
+      "slug": "manage-calendar-and-pricing",
+      "path": "/hosting-resources/host-calendar-and-reservations/manage-calendar-and-pricing",
+      "status": 200,
+      "puck": true,
+      "expectedPublic": true,
+      "routeHasPublishedOwner": true,
+      "canonical": "https://homyz.com/hosting-resources/host-calendar-and-reservations/manage-calendar-and-pricing"
+    },
+    {
+      "slug": "manage-host-operations",
+      "path": "/hosting-resources/host-guest-experience/manage-host-operations",
+      "status": 200,
+      "puck": true,
+      "expectedPublic": true,
+      "routeHasPublishedOwner": true,
+      "canonical": "https://homyz.com/hosting-resources/host-guest-experience/manage-host-operations"
+    },
+    {
+      "slug": "manage-listing-photos",
+      "path": "/hosting-resources/host-listing-operations/manage-listing-photos",
+      "status": 200,
+      "puck": true,
+      "expectedPublic": true,
+      "routeHasPublishedOwner": true,
+      "canonical": "https://homyz.com/hosting-resources/host-listing-operations/manage-listing-photos"
+    },
+    {
+      "slug": "manage-your-reservation",
+      "path": "/help/guest-reservation-changes/manage-your-reservation",
+      "status": 200,
+      "puck": true,
+      "expectedPublic": true,
+      "routeHasPublishedOwner": true,
+      "canonical": "https://homyz.com/help/guest-reservation-changes/manage-your-reservation"
+    },
+    {
+      "slug": "master-sitemap-and-policy-index",
+      "path": "/help/legal-privacy/master-sitemap-and-policy-index",
+      "status": 200,
+      "puck": true,
+      "expectedPublic": true,
+      "routeHasPublishedOwner": true,
+      "canonical": "https://homyz.com/help/legal-privacy/master-sitemap-and-policy-index"
+    },
+    {
+      "slug": "message-guests",
+      "path": "/hosting-resources/host-guest-experience/message-guests",
+      "status": 200,
+      "puck": true,
+      "expectedPublic": true,
+      "routeHasPublishedOwner": true,
+      "canonical": "https://homyz.com/hosting-resources/host-guest-experience/message-guests"
+    },
+    {
+      "slug": "message-your-host-safely",
+      "path": "/help/guest-during-your-stay/message-your-host-safely",
+      "status": 200,
+      "puck": true,
+      "expectedPublic": true,
+      "routeHasPublishedOwner": true,
+      "canonical": "https://homyz.com/help/guest-during-your-stay/message-your-host-safely"
+    },
+    {
+      "slug": "messaging-and-offplatform-contact-policy",
+      "path": "/policies/messaging-and-offplatform-contact-policy",
+      "status": 200,
+      "puck": true,
+      "expectedPublic": true,
+      "routeHasPublishedOwner": true,
+      "canonical": "https://homyz.com/policies/messaging-and-offplatform-contact-policy"
+    },
+    {
+      "slug": "neighborhood-support",
+      "path": "/neighborhood-support",
+      "status": 200,
+      "puck": true,
+      "expectedPublic": true,
+      "routeHasPublishedOwner": true,
+      "canonical": "https://homyz.com/neighborhood-support"
+    },
+    {
+      "slug": "newsroom",
+      "path": "/newsroom",
+      "status": 200,
+      "puck": true,
+      "expectedPublic": true,
+      "routeHasPublishedOwner": true,
+      "canonical": "https://homyz.com/newsroom"
+    },
+    {
+      "slug": "parking-vehicle-safety-and-ev-charging-rules",
+      "path": "/policies/parking-vehicle-safety-and-ev-charging-rules",
+      "status": 200,
+      "puck": true,
+      "expectedPublic": true,
+      "routeHasPublishedOwner": true,
+      "canonical": "https://homyz.com/policies/parking-vehicle-safety-and-ev-charging-rules"
+    },
+    {
+      "slug": "payments-and-fees",
+      "path": "/payments-and-fees",
+      "status": 200,
+      "puck": true,
+      "expectedPublic": true,
+      "routeHasPublishedOwner": true,
+      "canonical": "https://homyz.com/payments-and-fees"
+    },
+    {
+      "slug": "payments-terms-of-service",
+      "path": "/policies/payments-terms-of-service",
+      "status": 200,
+      "puck": true,
+      "expectedPublic": true,
+      "routeHasPublishedOwner": true,
+      "canonical": "https://homyz.com/policies/payments-terms-of-service"
+    },
+    {
+      "slug": "peak-seasons-and-major-events-guidelines",
+      "path": "/hosting-resources/guest-planning-and-booking/peak-seasons-and-major-events-guidelines",
+      "status": 200,
+      "puck": true,
+      "expectedPublic": true,
+      "routeHasPublishedOwner": true,
+      "canonical": "https://homyz.com/hosting-resources/guest-planning-and-booking/peak-seasons-and-major-events-guidelines"
+    },
+    {
+      "slug": "permitted-gatherings-and-special-event-rules",
+      "path": "/policies/permitted-gatherings-and-special-event-rules",
+      "status": 200,
+      "puck": true,
+      "expectedPublic": true,
+      "routeHasPublishedOwner": true,
+      "canonical": "https://homyz.com/policies/permitted-gatherings-and-special-event-rules"
+    },
+    {
+      "slug": "pets-and-service-animals-policy",
+      "path": "/policies/pets-and-service-animals-policy",
+      "status": 200,
+      "puck": true,
+      "expectedPublic": true,
+      "routeHasPublishedOwner": true,
+      "canonical": "https://homyz.com/policies/pets-and-service-animals-policy"
+    },
+    {
+      "slug": "phishing-account-takeover-and-security-alerts",
+      "path": "/help/guest-account-security/phishing-account-takeover-and-security-alerts",
+      "status": 200,
+      "puck": true,
+      "expectedPublic": true,
+      "routeHasPublishedOwner": true,
+      "canonical": "https://homyz.com/help/guest-account-security/phishing-account-takeover-and-security-alerts"
+    },
+    {
+      "slug": "policy-updates-and-notification-policy",
+      "path": "/policies/policy-updates-and-notification-policy",
+      "status": 200,
+      "puck": true,
+      "expectedPublic": true,
+      "routeHasPublishedOwner": true,
+      "canonical": "https://homyz.com/policies/policy-updates-and-notification-policy"
+    },
+    {
+      "slug": "prepare-for-checkin-and-checkout",
+      "path": "/help/guest-during-your-stay/prepare-for-checkin-and-checkout",
+      "status": 200,
+      "puck": false,
+      "expectedPublic": false,
+      "routeHasPublishedOwner": false,
+      "canonical": null
+    },
+    {
+      "slug": "prepare-for-guests",
+      "path": "/hosting-resources/host-guest-experience/prepare-for-guests",
+      "status": 200,
+      "puck": true,
+      "expectedPublic": true,
+      "routeHasPublishedOwner": true,
+      "canonical": "https://homyz.com/hosting-resources/host-guest-experience/prepare-for-guests"
+    },
+    {
+      "slug": "privacy",
+      "path": "/privacy",
+      "status": 200,
+      "puck": true,
+      "expectedPublic": true,
+      "routeHasPublishedOwner": true,
+      "canonical": "https://homyz.com/privacy"
+    },
+    {
+      "slug": "property-inspection-checklist-template",
+      "path": "/hosting-resources/host-listing-operations/property-inspection-checklist-template",
+      "status": 200,
+      "puck": true,
+      "expectedPublic": true,
+      "routeHasPublishedOwner": true,
+      "canonical": "https://homyz.com/hosting-resources/host-listing-operations/property-inspection-checklist-template"
+    },
+    {
+      "slug": "property-types-and-space-privacy-guide",
+      "path": "/help/guest-planning-and-booking/property-types-and-space-privacy-guide",
+      "status": 200,
+      "puck": true,
+      "expectedPublic": true,
+      "routeHasPublishedOwner": true,
+      "canonical": "https://homyz.com/help/guest-planning-and-booking/property-types-and-space-privacy-guide"
+    },
+    {
+      "slug": "puck-draft-469f5479-941c-4b41-b5bd-e415ce4e3b81",
+      "path": "/puck-draft-469f5479-941c-4b41-b5bd-e415ce4e3b81",
+      "status": 404,
+      "puck": false,
+      "expectedPublic": false,
+      "routeHasPublishedOwner": false,
+      "canonical": null
+    },
+    {
+      "slug": "puck-draft-ad0b0044-31aa-45e0-b43f-a20b06a9fe81",
+      "path": "/puck-draft-ad0b0044-31aa-45e0-b43f-a20b06a9fe81",
+      "status": 200,
+      "puck": true,
+      "expectedPublic": true,
+      "routeHasPublishedOwner": true,
+      "canonical": "https://homyz.com/puck-draft-ad0b0044-31aa-45e0-b43f-a20b06a9fe81"
+    },
+    {
+      "slug": "rebooking-and-refund-policy",
+      "path": "/policies/rebooking-and-refund-policy",
+      "status": 200,
+      "puck": true,
+      "expectedPublic": true,
+      "routeHasPublishedOwner": true,
+      "canonical": "https://homyz.com/policies/rebooking-and-refund-policy"
+    },
+    {
+      "slug": "referrals",
+      "path": "/referrals",
+      "status": 200,
+      "puck": true,
+      "expectedPublic": true,
+      "routeHasPublishedOwner": true,
+      "canonical": "https://homyz.com/referrals"
+    },
+    {
+      "slug": "report-a-hosting-issue",
+      "path": "/hosting-resources/host-guest-experience/report-a-hosting-issue",
+      "status": 200,
+      "puck": false,
+      "expectedPublic": false,
+      "routeHasPublishedOwner": false,
+      "canonical": null
+    },
+    {
+      "slug": "report-a-safety-or-accessibility-issue",
+      "path": "/help/trust-and-safety/report-a-safety-or-accessibility-issue",
+      "status": 200,
+      "puck": false,
+      "expectedPublic": false,
+      "routeHasPublishedOwner": false,
+      "canonical": null
+    },
+    {
+      "slug": "reservation-modifications-credits-and-promotions",
+      "path": "/policies/reservation-modifications-credits-and-promotions",
+      "status": 200,
+      "puck": true,
+      "expectedPublic": true,
+      "routeHasPublishedOwner": true,
+      "canonical": "https://homyz.com/policies/reservation-modifications-credits-and-promotions"
+    },
+    {
+      "slug": "resolution-center-and-damage-protection",
+      "path": "/policies/resolution-center-and-damage-protection",
+      "status": 200,
+      "puck": true,
+      "expectedPublic": true,
+      "routeHasPublishedOwner": true,
+      "canonical": "https://homyz.com/policies/resolution-center-and-damage-protection"
+    },
+    {
+      "slug": "resolve-a-payment-failure",
+      "path": "/help/guest-bookings-and-trips/resolve-a-payment-failure",
+      "status": 200,
+      "puck": false,
+      "expectedPublic": false,
+      "routeHasPublishedOwner": false,
+      "canonical": null
+    },
+    {
+      "slug": "responsible-hosting-and-licensing",
+      "path": "/policies/responsible-hosting-and-licensing",
+      "status": 200,
+      "puck": true,
+      "expectedPublic": true,
+      "routeHasPublishedOwner": true,
+      "canonical": "https://homyz.com/policies/responsible-hosting-and-licensing"
+    },
+    {
+      "slug": "review-booking-requests",
+      "path": "/hosting-resources/host-reservation-management/review-booking-requests",
+      "status": 200,
+      "puck": true,
+      "expectedPublic": true,
+      "routeHasPublishedOwner": true,
+      "canonical": "https://homyz.com/hosting-resources/host-reservation-management/review-booking-requests"
+    },
+    {
+      "slug": "reviews-policy",
+      "path": "/policies/reviews-policy",
+      "status": 200,
+      "puck": true,
+      "expectedPublic": true,
+      "routeHasPublishedOwner": true,
+      "canonical": "https://homyz.com/policies/reviews-policy"
+    },
+    {
+      "slug": "safety",
+      "path": "/safety",
+      "status": 200,
+      "puck": true,
+      "expectedPublic": false,
+      "routeHasPublishedOwner": true,
+      "canonical": "https://homyz.com/trust-and-safety"
+    },
+    {
+      "slug": "save-and-manage-listings",
+      "path": "/help/guest-account-security/save-and-manage-listings",
+      "status": 200,
+      "puck": true,
+      "expectedPublic": true,
+      "routeHasPublishedOwner": true,
+      "canonical": "https://homyz.com/help/guest-account-security/save-and-manage-listings"
+    },
+    {
+      "slug": "search-and-filter-homes",
+      "path": "/help/guest-planning-and-booking/search-and-filter-homes",
+      "status": 200,
+      "puck": true,
+      "expectedPublic": true,
+      "routeHasPublishedOwner": true,
+      "canonical": "https://homyz.com/help/guest-planning-and-booking/search-and-filter-homes"
+    },
+    {
+      "slug": "security-deposits-and-preauthorization-policy",
+      "path": "/policies/security-deposits-and-preauthorization-policy",
+      "status": 200,
+      "puck": true,
+      "expectedPublic": true,
+      "routeHasPublishedOwner": true,
+      "canonical": "https://homyz.com/policies/security-deposits-and-preauthorization-policy"
+    },
+    {
+      "slug": "service-outage-and-payment-gateway-fallback-policy",
+      "path": "/policies/service-outage-and-payment-gateway-fallback-policy",
+      "status": 200,
+      "puck": true,
+      "expectedPublic": true,
+      "routeHasPublishedOwner": true,
+      "canonical": "https://homyz.com/policies/service-outage-and-payment-gateway-fallback-policy"
+    },
+    {
+      "slug": "shared-amenities-pools-and-facilities-policy",
+      "path": "/policies/shared-amenities-pools-and-facilities-policy",
+      "status": 200,
+      "puck": true,
+      "expectedPublic": true,
+      "routeHasPublishedOwner": true,
+      "canonical": "https://homyz.com/policies/shared-amenities-pools-and-facilities-policy"
+    },
+    {
+      "slug": "sponsored-listings-and-promoted-placement-policy",
+      "path": "/policies/sponsored-listings-and-promoted-placement-policy",
+      "status": 200,
+      "puck": true,
+      "expectedPublic": true,
+      "routeHasPublishedOwner": true,
+      "canonical": "https://homyz.com/policies/sponsored-listings-and-promoted-placement-policy"
+    },
+    {
+      "slug": "staff-and-domestic-workers-policy",
+      "path": "/policies/staff-and-domestic-workers-policy",
+      "status": 200,
+      "puck": true,
+      "expectedPublic": true,
+      "routeHasPublishedOwner": true,
+      "canonical": "https://homyz.com/policies/staff-and-domestic-workers-policy"
+    },
+    {
+      "slug": "stayelite",
+      "path": "/stayelite",
+      "status": 200,
+      "puck": true,
+      "expectedPublic": true,
+      "routeHasPublishedOwner": true,
+      "canonical": "https://homyz.com/stayelite"
+    },
+    {
+      "slug": "submit-a-review",
+      "path": "/help/guest-during-your-stay/submit-a-review",
+      "status": 200,
+      "puck": true,
+      "expectedPublic": true,
+      "routeHasPublishedOwner": true,
+      "canonical": "https://homyz.com/help/guest-during-your-stay/submit-a-review"
+    },
+    {
+      "slug": "superhost-program-and-assessment-rules",
+      "path": "/policies/superhost-program-and-assessment-rules",
+      "status": 200,
+      "puck": true,
+      "expectedPublic": true,
+      "routeHasPublishedOwner": true,
+      "canonical": "https://homyz.com/policies/superhost-program-and-assessment-rules"
+    },
+    {
+      "slug": "technical-troubleshooting-and-platform-status-guide",
+      "path": "/help/technical-help-and-support/technical-troubleshooting-and-platform-status-guide",
+      "status": 200,
+      "puck": true,
+      "expectedPublic": true,
+      "routeHasPublishedOwner": true,
+      "canonical": "https://homyz.com/help/technical-help-and-support/technical-troubleshooting-and-platform-status-guide"
+    },
+    {
+      "slug": "terms",
+      "path": "/terms",
+      "status": 200,
+      "puck": true,
+      "expectedPublic": true,
+      "routeHasPublishedOwner": true,
+      "canonical": "https://homyz.com/terms"
+    },
+    {
+      "slug": "test-cms-page",
+      "path": "/test-cms-page",
+      "status": 200,
+      "puck": true,
+      "expectedPublic": true,
+      "routeHasPublishedOwner": true,
+      "canonical": "https://homyz.com/test-cms-page"
+    },
+    {
+      "slug": "timeshare-and-shared-ownership-stays-policy",
+      "path": "/policies/timeshare-and-shared-ownership-stays-policy",
+      "status": 200,
+      "puck": true,
+      "expectedPublic": true,
+      "routeHasPublishedOwner": true,
+      "canonical": "https://homyz.com/policies/timeshare-and-shared-ownership-stays-policy"
+    },
+    {
+      "slug": "trust-and-safety",
+      "path": "/safety",
+      "status": 200,
+      "puck": true,
+      "expectedPublic": true,
+      "routeHasPublishedOwner": true,
+      "canonical": "https://homyz.com/trust-and-safety"
+    },
+    {
+      "slug": "trust-and-safety-guidelines",
+      "path": "/help/trust-and-safety/trust-and-safety-guidelines",
+      "status": 200,
+      "puck": true,
+      "expectedPublic": true,
+      "routeHasPublishedOwner": true,
+      "canonical": "https://homyz.com/help/trust-and-safety/trust-and-safety-guidelines"
+    },
+    {
+      "slug": "understand-listing-details",
+      "path": "/help/guest-planning-and-booking/understand-listing-details",
+      "status": 200,
+      "puck": true,
+      "expectedPublic": true,
+      "routeHasPublishedOwner": true,
+      "canonical": "https://homyz.com/help/guest-planning-and-booking/understand-listing-details"
+    },
+    {
+      "slug": "understand-your-refund",
+      "path": "/help/guest-reservation-changes/understand-your-refund",
+      "status": 200,
+      "puck": false,
+      "expectedPublic": false,
+      "routeHasPublishedOwner": false,
+      "canonical": null
+    },
+    {
+      "slug": "use-your-host-workspace",
+      "path": "/hosting-resources/host-business-management/use-your-host-workspace",
+      "status": 200,
+      "puck": true,
+      "expectedPublic": true,
+      "routeHasPublishedOwner": true,
+      "canonical": "https://homyz.com/hosting-resources/host-business-management/use-your-host-workspace"
+    },
+    {
+      "slug": "vdvdvdv",
+      "path": "/vdvdvdv",
+      "status": 200,
+      "puck": true,
+      "expectedPublic": true,
+      "routeHasPublishedOwner": true,
+      "canonical": "https://homyz.com/vdvdvdv"
+    },
+    {
+      "slug": "vfvfv",
+      "path": "/vfvfv",
+      "status": 404,
+      "puck": false,
+      "expectedPublic": false,
+      "routeHasPublishedOwner": false,
+      "canonical": null
+    },
+    {
+      "slug": "view-host-earnings-and-reports",
+      "path": "/hosting-resources/host-earnings-and-taxes/view-host-earnings-and-reports",
+      "status": 200,
+      "puck": true,
+      "expectedPublic": true,
+      "routeHasPublishedOwner": true,
+      "canonical": "https://homyz.com/hosting-resources/host-earnings-and-taxes/view-host-earnings-and-reports"
+    },
+    {
+      "slug": "vulnerability-disclosure-and-security-reporting",
+      "path": "/help/legal-privacy/vulnerability-disclosure-and-security-reporting",
+      "status": 200,
+      "puck": true,
+      "expectedPublic": true,
+      "routeHasPublishedOwner": true,
+      "canonical": "https://homyz.com/help/legal-privacy/vulnerability-disclosure-and-security-reporting"
+    },
+    {
+      "slug": "work-with-cohosts",
+      "path": "/hosting-resources/host-business-management/work-with-cohosts",
+      "status": 200,
+      "puck": true,
+      "expectedPublic": true,
+      "routeHasPublishedOwner": true,
+      "canonical": "https://homyz.com/hosting-resources/host-business-management/work-with-cohosts"
+    }
+  ]
+}

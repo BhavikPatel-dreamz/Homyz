@@ -8,6 +8,7 @@ export type CategoryDefinition = {
 };
 
 export const PAGE_BUILDER_CATEGORIES: CategoryDefinition[] = [
+  { id: "homepage", title: "Homepage", components: ["HomepageSection"], defaultExpanded: true },
   {
     id: "navigation",
     title: "Navigation",
@@ -90,6 +91,12 @@ export const PAGE_BUILDER_CATEGORIES: CategoryDefinition[] = [
     id: "support",
     title: "Support",
     components: ["Alert", "InformationBox", "SafetyNotice", "ReportForm", "ContactSupport"],
+    defaultExpanded: false,
+  },
+  {
+    id: "reusable",
+    title: "Reusable & Global",
+    components: ["GlobalSection"],
     defaultExpanded: false,
   },
 ];

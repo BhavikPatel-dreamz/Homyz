@@ -2130,6 +2130,12 @@ export function InformationManagementClient() {
             </>
           )}
           <Link
+            href="/admin/information/reusable"
+            className="inline-flex items-center gap-2 rounded-xl border border-zinc-300 bg-white px-3.5 py-2 text-sm font-medium text-zinc-800 shadow-sm transition hover:bg-zinc-50"
+          >
+            <span>Templates &amp; Globals</span>
+          </Link>
+          <Link
             href="/admin/information/editor"
             className="inline-flex items-center gap-2 rounded-xl border border-emerald-700 bg-emerald-700 px-3.5 py-2 text-sm font-medium text-white shadow-sm transition hover:bg-emerald-800"
           >

@@ -8,6 +8,9 @@ import { SECTION_TEMPLATE_REGISTRY, validateSectionConfig, listSectionTemplates 
 import { generatePreviewToken, verifyPreviewToken } from "../lib/cms/preview-token";
 import { validatePublicImageUpload } from "../lib/media/public-image-validation";
 
+// This suite must never inherit an authentication secret from an application environment.
+process.env.NEXTAUTH_SECRET = "cms-foundation-test-only-secret-32-characters";
+
 // Mock or In-Memory test harness for complete unit & integration coverage
 async function runCmsFoundationTests() {
   console.log("\n==================================================================");
@@ -183,9 +186,30 @@ async function runCmsFoundationTests() {
   });
 
   await test("CMS-312", "Prisma migration verified additive without table loss", () => {
-    // All 13 supported types in registry
-    assert.equal(Object.keys(CONTENT_TYPE_REGISTRY).length, 13);
-    assert.equal(listSectionTemplates().length, 5);
+    // All schema-supported types, including the database's CMS_FORM value.
+    assert.equal(Object.keys(CONTENT_TYPE_REGISTRY).length, 14);
+    const templates = listSectionTemplates();
+    assert.equal(templates.length, Object.keys(SECTION_TEMPLATE_REGISTRY).length);
+    assert.equal(new Set(templates.map((template) => template.id)).size, templates.length);
+    for (const [id, template] of Object.entries(SECTION_TEMPLATE_REGISTRY)) {
+      assert.equal(template.id, id);
+      assert.ok(template.name.trim().length > 0);
+      assert.ok(template.description.trim().length > 0);
+      assert.ok(template.category);
+      assert.ok(template.defaultConfig && typeof template.defaultConfig === "object");
+    }
+  });
+
+  await test("CMS-312A", "CMS_FORM payload validates the database's published support form shape", () => {
+    const form = validateContentPayload(CmsContentTypeEnum.CMS_FORM, {
+      title: "Contact Homyz Support",
+      category: "CONTACT_SUPPORT",
+      handlerType: "CREATE_SUPPORT_CASE",
+      fields: [{ id: "f-email", name: "email", type: "email", label: "Email Address", required: true }],
+    });
+    assert.equal(form.title, "Contact Homyz Support");
+    assert.equal(form.handlerType, "CREATE_SUPPORT_CASE");
+    assert.equal((form.fields as Array<{ name: string }>)[0].name, "email");
   });
 
   await test("CMS-313", "Section registry validates query configuration", () => {

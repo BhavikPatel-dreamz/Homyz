@@ -102,7 +102,7 @@ function cardFromCategory(category: { slug: string; audience: InformationAudienc
 
 function cardFromDocument(document: { slug: string; audience: InformationAudience; kind: InformationDocumentKind; updatedAt: Date; translations: Translation[] }, locale: string, categorySlug?: string, allowUnpublished = false): InformationCard {
   const translation = translationFor(document.translations, locale, allowUnpublished);
-  return { slug: document.slug, title: translation?.title ?? document.slug, description: translation?.excerpt ?? null, locale: translation?.locale ?? "en", audience: document.audience, kind: document.kind, updatedAt: document.updatedAt.toISOString(), categorySlug };
+  return { slug: document.slug, title: translation?.title ?? document.slug, description: translation?.excerpt ?? translation?.description ?? null, locale: translation?.locale ?? "en", audience: document.audience, kind: document.kind, updatedAt: document.updatedAt.toISOString(), categorySlug };
 }
 
 export function informationDocumentHref(document: { slug: string; kind: InformationDocumentKind; audience: InformationAudience; categories?: Array<{ category: { slug: string } }> }) {
@@ -129,7 +129,9 @@ export function informationDocumentHref(document: { slug: string; kind: Informat
       stayelite: "/stayelite",
       referrals: "/referrals",
     };
-    return knownLandingRoutes[document.slug] ?? null;
+    // CMS-only projected pages and editor-created landing pages live at the
+    // root catch-all. Keep their canonical root URL in discovery/admin links.
+    return knownLandingRoutes[document.slug] ?? `/${document.slug}`;
   }
   if (document.kind === InformationDocumentKind.POLICY) return `/policies/${document.slug}`;
   const category = document.categories?.[0]?.category.slug;
@@ -268,7 +270,7 @@ export const informationPublicService = {
       title: translation?.title ?? category.slug,
       description: translation?.description ?? null,
       children: category.children.map((child) => cardFromCategory({ ...child, translations: child.translations.map((value) => ({ ...value, description: value.description })) }, locale)),
-      articles: category.documents.map((entry) => cardFromDocument(entry.document, locale)),
+      articles: category.documents.map((entry) => cardFromDocument(entry.document, locale, category.slug)),
       faqs: category.faqs.map((faq) => {
         const item = translationFor(faq.translations, locale);
         return { question: item?.question ?? "", answer: parseInformationBlocks(item?.answer), locale: item?.locale ?? "en" };
@@ -331,13 +333,16 @@ export const informationPublicService = {
     const contentMatches = await prisma.$queryRaw<Array<{ id: string }>>(Prisma.sql`
       SELECT DISTINCT d."id"
       FROM "InformationDocument" d
-      INNER JOIN "InformationSection" s ON s."documentId" = d."id"
-      INNER JOIN "InformationSectionTranslation" st ON st."sectionId" = s."id"
+      LEFT JOIN "InformationPageLayout" pl ON pl."documentId" = d."id"
+      LEFT JOIN "InformationPageRevision" pr ON pr."id" = pl."publishedRevisionId" AND pr."layoutId" = pl."id"
+      LEFT JOIN "InformationSection" s ON s."documentId" = d."id" AND pr."id" IS NULL
+      LEFT JOIN "InformationSectionTranslation" st ON st."sectionId" = s."id"
       WHERE d."status" = 'PUBLISHED'::"InformationPublicationStatus"
         AND d."approvalStatus" = 'APPROVED'::"InformationApprovalStatus"
         AND d."publishedAt" <= CURRENT_TIMESTAMP
-        AND (st."locale" = 'en' OR (st."locale" = ${locale} AND st."metadata"->>'translationStatus' IN ('APPROVED', 'PUBLISHED')))
-        AND st."content"::text ILIKE ${likePattern} ESCAPE '\\'
+        AND ((pr."id" IS NOT NULL AND pr."data"::text ILIKE ${likePattern} ESCAPE '\\')
+          OR ((st."locale" = 'en' OR (st."locale" = ${locale} AND st."metadata"->>'translationStatus' IN ('APPROVED', 'PUBLISHED')))
+            AND st."content"::text ILIKE ${likePattern} ESCAPE '\\'))
         ${audienceClause}
       LIMIT 20
     `);
