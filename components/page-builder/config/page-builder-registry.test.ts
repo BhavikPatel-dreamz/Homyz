@@ -14,13 +14,13 @@ import {
   toSafeVideoEmbedUrl,
 } from "../types/style-tokens";
 
-test("all 71 active components are registered across 15 categories with matching slot contracts", () => {
-  assert.equal(PAGE_BUILDER_CATEGORIES.length, 15);
-  assert.equal(ALL_ACTIVE_COMPONENT_IDS.length, 71);
-  assert.equal(REGISTERED_COMPONENT_COUNT, 71);
+test("all 72 active components are registered across 16 categories with matching slot contracts", () => {
+  assert.equal(PAGE_BUILDER_CATEGORIES.length, 16);
+  assert.equal(ALL_ACTIVE_COMPONENT_IDS.length, 72);
+  assert.equal(REGISTERED_COMPONENT_COUNT, 72);
 
   const unique = new Set(ALL_ACTIVE_COMPONENT_IDS);
-  assert.equal(unique.size, 71, "Duplicate component ID found in categories");
+  assert.equal(unique.size, 72, "Duplicate component ID found in categories");
 
   for (const id of ALL_ACTIVE_COMPONENT_IDS) {
     assert.ok(pageBuilderComponentSlots[id], `Missing slot entry for ${id}`);

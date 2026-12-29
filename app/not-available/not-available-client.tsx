@@ -107,7 +107,7 @@ export function NotAvailableClient() {
                 href="/help"
                 className="rounded-full bg-white hover:bg-[#1f1f1f] border border-[#727272] text-[#1f1f1f] hover:text-white px-6 py-3 text-sm font-medium transition-colors duration-300"
               >
-                {t("page_not_available_help_center", "Help Centre")}
+                {t("page_not_available_help_center", "Help Center")}
               </Link>
             </div>
 
@@ -132,7 +132,7 @@ export function NotAvailableClient() {
               >
                 <span className="text-2xl" aria-hidden="true">💬</span>
                 <h2 className="mt-3 text-base font-medium text-[#1F1F1F] transition-colors">
-                  {t("page_not_available_help_center", "Help Centre")}
+                  {t("page_not_available_help_center", "Help Center")}
                 </h2>
                 <p className="mt-1 text-sm text-zinc-500 leading-normal">
                   {t("page_not_available_help_center_desc", "Find answers to questions and get 24/7 support.")}

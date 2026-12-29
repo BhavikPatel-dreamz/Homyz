@@ -337,6 +337,9 @@ export function PageHeaderBlock({
   eyebrow,
   title,
   subtitle,
+  variant = "default",
+  breadcrumbs = [],
+  actions = [],
   align = "start",
   showDivider = true,
   backgroundColor,
@@ -348,6 +351,9 @@ export function PageHeaderBlock({
   eyebrow: string;
   title: string;
   subtitle: string;
+  variant?: "default" | "editorial";
+  breadcrumbs?: NavLinkItem[];
+  actions?: Array<{ label: string; href: string; style?: "primary" | "secondary" }>;
   align?: TextAlignToken;
   showDivider: boolean;
   backgroundColor?: string;
@@ -357,29 +363,68 @@ export function PageHeaderBlock({
   visibility?: ResponsiveVisibility;
 }) {
   const safeBgImg = backgroundImage && isSafeMediaUrl(backgroundImage) ? backgroundImage : "";
+  const isEditorial = variant === "editorial";
+  const resolvedBg = backgroundColor && isSafeCssColor(backgroundColor)
+    ? backgroundColor
+    : isEditorial
+      ? "#f5f3ef"
+      : undefined;
+  const safeActions = (actions ?? []).filter((a) => a && a.label && a.href);
   return (
     <BlockShell visibility={visibility}>
       <header
-        className={`hpb-page-header${showDivider ? " has-divider" : ""}${safeBgImg ? " has-bg-image" : ""}`}
+        className={`hpb-page-header${isEditorial ? " hpb-page-header--editorial" : ""}${showDivider && !isEditorial ? " has-divider" : ""}${safeBgImg ? " has-bg-image" : ""}`}
         style={{
           textAlign: normalizeTextAlign(align),
-          backgroundColor: backgroundColor && isSafeCssColor(backgroundColor) ? backgroundColor : undefined,
+          backgroundColor: resolvedBg,
           backgroundImage: safeBgImg ? `linear-gradient(rgba(20,38,30,.66), rgba(20,38,30,.66)), url(${safeBgImg})` : undefined,
           backgroundSize: safeBgImg ? "cover" : undefined,
           backgroundPosition: safeBgImg ? "center" : undefined,
           color: textColor && isSafeCssColor(textColor) ? textColor : safeBgImg ? "#ffffff" : undefined,
-          paddingBlock: SPACING_MAP[padding],
+          paddingBlock: isEditorial ? undefined : SPACING_MAP[padding],
           paddingInline: safeBgImg ? "1.75rem" : undefined,
           borderRadius: safeBgImg ? "18px" : undefined,
         }}
       >
-        {eyebrow ? <p className="homyz-puck-eyebrow">{eyebrow}</p> : null}
-        <h1>{title}</h1>
-        {subtitle ? (
-          <p className="hpb-page-header__subtitle" style={{ marginInline: align === "center" ? "auto" : undefined }}>
-            {subtitle}
-          </p>
-        ) : null}
+        <div className={isEditorial ? "hpb-page-header__inner" : undefined}>
+          {breadcrumbs.length > 0 ? (
+            <nav aria-label="Breadcrumb" className="hpb-page-header__crumbs">
+              {breadcrumbs.map((crumb, idx) => {
+                const isLast = idx === breadcrumbs.length - 1;
+                return (
+                  <span key={`${crumb.label}-${idx}`}>
+                    {isLast ? (
+                      <span>{crumb.label}</span>
+                    ) : (
+                      <a href={safeLinkHref(crumb.href)}>{crumb.label}</a>
+                    )}
+                    {!isLast ? <span className="hpb-page-header__sep">/</span> : null}
+                  </span>
+                );
+              })}
+            </nav>
+          ) : null}
+          {eyebrow && !isEditorial ? <p className="homyz-puck-eyebrow">{eyebrow}</p> : null}
+          <h1>{title}</h1>
+          {subtitle ? (
+            <p className="hpb-page-header__subtitle" style={{ marginInline: align === "center" ? "auto" : undefined }}>
+              {subtitle}
+            </p>
+          ) : null}
+          {safeActions.length > 0 ? (
+            <div className="hpb-page-header__actions">
+              {safeActions.map((action, idx) => (
+                <a
+                  key={`${action.href}-${idx}`}
+                  href={safeLinkHref(action.href)}
+                  className={`hpb-page-header__action${action.style === "secondary" || (action.style !== "primary" && idx > 0) ? " is-secondary" : " is-primary"}`}
+                >
+                  {action.label}
+                </a>
+              ))}
+            </div>
+          ) : null}
+        </div>
       </header>
     </BlockShell>
   );

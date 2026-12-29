@@ -17,7 +17,21 @@ export const informationPuckLocalizationService = {
       where: { id: documentId },
       include: { translations: true, pageLayout: { select: { workingData: true } }, pageSettings: { select: { availableLocales: true, defaultLocale: true } } },
     });
-    if (!document?.pageLayout) return null;
+    if (!document?.pageLayout) {
+      const { informationPageLayoutService } = await import("@/services/information-page-layout.service");
+      const fallback = await informationPageLayoutService.get(documentId).catch(() => null);
+      if (!fallback) return null;
+      return {
+        locale,
+        data: fallback.data,
+        isFallback: locale !== DEFAULT_LOCALE,
+        version: Date.now(),
+        hasTranslation: Boolean(document?.translations?.some((row) => row.locale === locale)),
+        translationStatus: locale === DEFAULT_LOCALE ? "APPROVED" : "DRAFT",
+        status: fallback.status,
+        updatedAt: fallback.updatedAt,
+      };
+    }
     const defaultData = document.pageLayout.workingData as PageBuilderData;
     const translation = document.translations.find(row => row.locale === locale);
     const metadata = metadataObject(translation?.metadata);

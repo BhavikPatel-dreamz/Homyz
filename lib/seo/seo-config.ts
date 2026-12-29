@@ -44,8 +44,8 @@ export const PUBLIC_SEO_ROUTES: readonly PublicSeoRouteDescriptor[] = [
     path: "/help",
     label: "Help & Support",
     category: "Support",
-    description: "Guest and host Help Centre, FAQs, and support guides.",
-    defaultTitle: "Help Centre",
+    description: "Guest and host Help Center, FAQs, and support guides.",
+    defaultTitle: "Help Center",
     defaultDescription:
       "Find help, guides, and answers to common questions about booking and hosting on Homyz.",
     defaultIndexable: true,

@@ -38,6 +38,42 @@ export function isSafeInformationHref(href: string | undefined): boolean {
   return href.startsWith("mailto:") || /^https?:\/\//i.test(href);
 }
 
+export function normalizeInformationHeading(value: string | null | undefined): string {
+  return (value ?? "")
+    .toLowerCase()
+    .replace(/\s+/g, " ")
+    .replace(/[:.\s]+$/g, "")
+    .trim();
+}
+
+export function inlinePlainText(inlines: InformationInline[] | undefined): string {
+  if (!Array.isArray(inlines)) return "";
+  return inlines.map((item) => item.text ?? "").join("");
+}
+
+/**
+ * Strip leading heading block(s) inside `section.content` that duplicate
+ * `section.heading`. Never alters distinct subheadings, numbering, body
+ * paragraphs, lists, tables, links, or images.
+ */
+export function stripDuplicateLeadingHeading(
+  heading: string | null | undefined,
+  blocks: InformationBlock[],
+): InformationBlock[] {
+  const normHeading = normalizeInformationHeading(heading);
+  if (!normHeading || !Array.isArray(blocks) || blocks.length === 0) return blocks;
+  let start = 0;
+  while (start < blocks.length && blocks[start]?.type === "heading") {
+    const candidate = blocks[start] as Extract<InformationBlock, { type: "heading" }>;
+    if (normalizeInformationHeading(inlinePlainText(candidate.content)) === normHeading) {
+      start += 1;
+    } else {
+      break;
+    }
+  }
+  return start > 0 ? blocks.slice(start) : blocks;
+}
+
 export const informationImportManifestSchema = z.object({
   version: z.literal(1),
   categories: z.array(z.object({

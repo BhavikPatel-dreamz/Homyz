@@ -3,6 +3,7 @@ import test from "node:test";
 import { isValidPageBuilderData } from "@/components/page-builder/adapters/local-draft-adapter";
 import { isUnsafeRichText } from "@/components/page-builder/types/style-tokens";
 import { convertInformationDocumentToPuck, escapeHtml, type LegacyDocumentInput } from "./information-migration";
+import { stripDuplicateLeadingHeading, type InformationBlock } from "@/lib/information/content";
 import { mapCmsStaticPayloadToInformationBlocks } from "@/services/cms-static-page-puck-migration.service";
 
 function baseDoc(overrides: Partial<LegacyDocumentInput> = {}): LegacyDocumentInput {
@@ -103,6 +104,14 @@ test("POLICY migration produces valid Puck schema preserving headings, lists, ta
   assert.equal(res.tableCount, 1);
   assert.equal(res.faqCount, 1);
   assert.equal(isValidPageBuilderData(res.data), true);
+
+  const policyTwoCol = res.data.content.find((n) => n.type === "TwoColumn");
+  assert.ok(policyTwoCol);
+  const policyLeft = (policyTwoCol.props as { left: Array<{ type: string; props: Record<string, unknown> }> }).left;
+  const polNode = policyLeft.find((n) => n.type === "PolicyContent");
+  assert.ok(polNode, "POLICY migration must include PolicyContent wrapper");
+  assert.equal(polNode.props.policyTitle, "", "PolicyContent must not duplicate Page Header title");
+  assert.equal(polNode.props.summary, "", "PolicyContent must not duplicate Page Header subtitle");
 
   const json = JSON.stringify(res.data);
   assert.ok(json.includes("Cancellation Policy"));
@@ -210,6 +219,108 @@ test("ARTICLE and LANDING migrations produce valid Puck schemas with dynamic com
   assert.equal(isValidPageBuilderData(hostLandingRes.data), true);
   assert.ok(hostLandingRes.data.content.some((n) => n.type === "ResourceHero"));
   assert.ok(hostLandingRes.data.content.some((n) => n.type === "ResourceTopics"));
+
+  // Cancellation and Refunds / editorial landing parity check!
+  const editorialRes = convertInformationDocumentToPuck(baseDoc({
+    id: "ed_1",
+    kind: "LANDING",
+    slug: "cancellation-and-refunds",
+    audience: "PUBLIC",
+    metadata: { actions: [{ label: "Contact support", href: "/contact-support" }, { label: "Read policies", href: "/policies" }] },
+    related: [{
+      targetSlug: "guest-refund-guide",
+      targetKind: "ARTICLE",
+      targetAudience: "GUEST",
+      targetTitle: "Guest refund guide",
+      targetExcerpt: "How refunds work.",
+      targetCategorySlug: "cancellations",
+    }],
+  }));
+  assert.equal(isValidPageBuilderData(editorialRes.data), true);
+  const hdr = editorialRes.data.content.find((n) => n.type === "Page Header");
+  assert.ok(hdr, "Editorial landing must have Page Header");
+  const hdrProps = hdr.props as Record<string, unknown>;
+  assert.equal(hdrProps.variant, "editorial");
+  assert.equal(hdrProps.subtitle, "Summary of cancellation terms.", "Page Header must use 'subtitle', NOT 'description'");
+  assert.equal(hdrProps.description, undefined);
+  assert.equal((hdrProps.actions as Array<{ label: string }>).length, 2);
+  assert.equal((hdrProps.breadcrumbs as Array<{ label: string }>).length, 2);
+
+  const twoCol = editorialRes.data.content.find((n) => n.type === "TwoColumn");
+  assert.ok(twoCol, "Editorial landing with headings must have TwoColumn sticky TOC");
+  const tcProps = twoCol.props as Record<string, unknown>;
+  assert.equal(tcProps.ratio, "editorial");
+  const left = tcProps.left as Array<{ type: string; props: Record<string, unknown> }>;
+  const right = tcProps.right as Array<{ type: string; props: Record<string, unknown> }>;
+  assert.ok(left.some((n) => n.type === "Section"), "Sections must be wrapped as styled cards");
+  assert.ok(left.some((n) => n.type === "FAQ"), "FAQs must be preserved inside main column");
+  const rel = left.find((n) => n.type === "RelatedArticles");
+  assert.ok(rel, "Related guidance must be preserved on LANDING pages");
+  const refs = rel.props.selectedRefs as Array<{ item: { href: string } }>;
+  assert.equal(refs[0].item.href, "/help/cancellations/guest-refund-guide");
+  assert.ok(right.some((n) => n.type === "TableOfContents"), "Sticky TOC must live in right column");
+  assert.equal(editorialRes.data.root.props?.fontFamily, "poppins");
+});
+
+test("help, host landing, company/program, and article migrations preserve preview template parity", () => {
+  const helpRes = convertInformationDocumentToPuck(baseDoc({
+    id: "help_1",
+    kind: "LANDING",
+    slug: "help",
+    audience: "PUBLIC",
+  }));
+  assert.equal(isValidPageBuilderData(helpRes.data), true);
+  assert.ok(helpRes.data.content.some((n) => n.type === "HelpSearch"));
+  assert.ok(helpRes.data.content.some((n) => n.type === "HelpTopicGrid"));
+  assert.ok(helpRes.data.content.some((n) => n.type === "PopularArticles"));
+  assert.ok(helpRes.data.content.some((n) => n.type === "CTA"));
+
+  const hostRes = convertInformationDocumentToPuck(baseDoc({
+    id: "host_1",
+    kind: "LANDING",
+    slug: "become-a-host",
+    audience: "HOST",
+    metadata: {
+      hostLanding: {
+        eyebrow: "Host on Homyz",
+        image: { src: "/images/information/host-landing-hero.png", alt: "Host hero" },
+        heroActions: [{ label: "Start listing", href: "/host/start" }],
+        benefits: { heading: "Why host", description: "Earn more.", items: [{ title: "Flexible schedule", description: "Host when it suits you." }] },
+        process: { heading: "How it works", description: "Three steps.", steps: [{ number: "01", title: "List", description: "Create listing." }] },
+        propertyTypes: { heading: "Types", description: "Homes and villas.", items: [{ title: "Apartments", description: "City stays." }] },
+        pricing: { heading: "Pricing", description: "Stay in control.", items: [{ title: "Nightly rates", description: "Set your price." }, { title: "Payouts", description: "Fast transfers." }] },
+        safety: { heading: "Safety first", description: "Verified guests.", action: { label: "Learn more", href: "/safety" } },
+        finalCta: { heading: "Ready to host?", description: "Publish today.", action: { label: "Get started", href: "/host/start" } },
+      },
+    },
+  }));
+  assert.equal(isValidPageBuilderData(hostRes.data), true);
+  assert.ok(hostRes.data.content.some((n) => n.type === "Hero"));
+  assert.ok(hostRes.data.content.some((n) => n.type === "FeatureCards"));
+  assert.ok(hostRes.data.content.some((n) => n.type === "HowItWorks"));
+  assert.ok(hostRes.data.content.some((n) => n.type === "CardGrid"));
+  assert.ok(hostRes.data.content.some((n) => n.type === "CTA"));
+
+  const aboutRes = convertInformationDocumentToPuck(baseDoc({ id: "about_1", kind: "LANDING", slug: "about", audience: "PUBLIC" }));
+  assert.equal(isValidPageBuilderData(aboutRes.data), true);
+  assert.equal((aboutRes.data.content[0].props as Record<string, unknown>).backgroundColor, "#f2ede5");
+
+  const stayEliteRes = convertInformationDocumentToPuck(baseDoc({ id: "se_1", kind: "LANDING", slug: "stayelite", audience: "PUBLIC" }));
+  assert.equal(isValidPageBuilderData(stayEliteRes.data), true);
+  assert.equal(stayEliteRes.data.content[0].type, "Hero");
+  assert.equal((stayEliteRes.data.content[0].props as Record<string, unknown>).backgroundColor, "#171b18");
+
+  const referralsRes = convertInformationDocumentToPuck(baseDoc({ id: "ref_1", kind: "LANDING", slug: "referrals", audience: "PUBLIC" }));
+  assert.equal(isValidPageBuilderData(referralsRes.data), true);
+  assert.equal((referralsRes.data.content[0].props as Record<string, unknown>).backgroundColor, "#e5eee8");
+
+  const articleWithToc = convertInformationDocumentToPuck(baseDoc({ id: "art_2", kind: "ARTICLE", slug: "check-in-guide", audience: "GUEST", primaryCategorySlug: "stays" }));
+  assert.equal(isValidPageBuilderData(articleWithToc.data), true);
+  assert.equal(articleWithToc.data.content[0].type, "Breadcrumb");
+  assert.equal(articleWithToc.data.content[1].type, "Heading");
+  assert.equal(articleWithToc.data.content[2].type, "Paragraph");
+  assert.equal(articleWithToc.data.content[3].type, "TwoColumn");
+  assert.equal(articleWithToc.data.root.props?.fontFamily, "poppins");
 });
 
 test("unsafe script tags in legacy content are escaped rather than injected as raw HTML", () => {
@@ -234,4 +345,82 @@ test("unsafe script tags in legacy content are escaped rather than injected as r
   const serialized = JSON.stringify(res.data);
   assert.ok(!serialized.includes("<script>"));
   assert.ok(!serialized.includes("javascript:"));
+});
+
+test("duplicate leading section heading blocks (legacy structure-imported-information bug) are deduplicated once everywhere", () => {
+  const doc = baseDoc({
+    id: "ts_71",
+    slug: "timeshare-and-shared-ownership-stays-policy",
+    kind: "POLICY",
+    sections: [
+      {
+        id: "sec-1",
+        kind: "RICH_TEXT",
+        sortOrder: 0,
+        translations: [
+          {
+            locale: "en",
+            heading: "1. Eligibility & Co-Owner Authorization",
+            content: [
+              { type: "heading", level: 2, id: "1-eligibility-co-owner", content: [{ text: "1. Eligibility & Co-Owner Authorization" }] },
+              { type: "paragraph", content: [{ text: "All co-owners must provide written consent." }] },
+              { type: "heading", level: 3, id: "1-1-verification", content: [{ text: "1.1 Verification Documents" }] },
+              { type: "paragraph", content: [{ text: "Upload title deed and notarized authorization." }] },
+            ],
+          },
+        ],
+      },
+      {
+        id: "sec-2",
+        kind: "RICH_TEXT",
+        sortOrder: 1,
+        translations: [
+          {
+            locale: "en",
+            heading: "2. Licensing & Resort Check-In Disclosures",
+            content: [
+              { type: "heading", level: 2, id: "2-licensing-resort", content: [{ text: "2. Licensing & Resort Check-In Disclosures" }] },
+              { type: "paragraph", content: [{ text: "Hosts must disclose resort check-in rules." }] },
+            ],
+          },
+        ],
+      },
+    ],
+    faqs: [],
+    related: [],
+  });
+
+  const res = convertInformationDocumentToPuck(doc);
+  const htmlChunks: string[] = [];
+  const collectHtml = (val: unknown): void => {
+    if (Array.isArray(val)) { val.forEach(collectHtml); return; }
+    if (!val || typeof val !== "object") return;
+    const rec = val as Record<string, unknown>;
+    if (rec.type === "Rich Text" && rec.props && typeof rec.props === "object") {
+      const html = (rec.props as Record<string, unknown>).content;
+      if (typeof html === "string") htmlChunks.push(html);
+    }
+    Object.values(rec).forEach(collectHtml);
+  };
+  collectHtml(res.data.content);
+  const combinedHtml = htmlChunks.join("\n");
+
+  const count = (needle: string) => combinedHtml.split(needle).length - 1;
+  assert.equal(count("1. Eligibility &amp; Co-Owner Authorization"), 1, "Section 1 heading must appear exactly once");
+  assert.equal(count("2. Licensing &amp; Resort Check-In Disclosures"), 1, "Section 2 heading must appear exactly once");
+  assert.equal(count("1.1 Verification Documents"), 1, "Distinct subheading must be preserved");
+  assert.ok(combinedHtml.includes("All co-owners must provide written consent."));
+  assert.ok(combinedHtml.includes("Hosts must disclose resort check-in rules."));
+  assert.ok(combinedHtml.includes('id="1-eligibility-co-owner"'), "Original heading anchor ID must be preserved");
+  assert.equal(res.tocCount, 2, "TOC must not duplicate section headings");
+
+  // Idempotency check on shared helper
+  const blocks: InformationBlock[] = [
+    { type: "heading", level: 2, content: [{ text: "1. Eligibility & Co-Owner Authorization" }] },
+    { type: "paragraph", content: [{ text: "Body." }] },
+  ];
+  const once = stripDuplicateLeadingHeading("1. Eligibility & Co-Owner Authorization", blocks);
+  const twice = stripDuplicateLeadingHeading("1. Eligibility & Co-Owner Authorization", once);
+  assert.deepEqual(once, [{ type: "paragraph", content: [{ text: "Body." }] }]);
+  assert.deepEqual(twice, once);
 });

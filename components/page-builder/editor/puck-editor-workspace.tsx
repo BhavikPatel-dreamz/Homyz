@@ -19,6 +19,7 @@ import { PuckEditorBoundary } from "./puck-editor-boundary";
 import { ReusableSidebarDrawer } from "./reusable-sidebar-drawer";
 import { GlobalUsageModal } from "./global-usage-modal";
 import { GlobalSectionResolutionProvider } from "../components/global-section-context";
+import { CmsResolutionProvider } from "../components/cms-resolution-context";
 import { PageSettingsPanel } from "./page-settings-panel";
 import { LifecyclePublishModal, type LifecycleSummary } from "./lifecycle-publish-modal";
 import { RevisionHistoryDrawer } from "./revision-history-drawer";
@@ -189,6 +190,7 @@ export function PuckEditorWorkspace({ draftId, templateId = "blank" }: Props) {
   const [localeFallback, setLocaleFallback] = useState(false);
   const [settingsLoading, setSettingsLoading] = useState(false);
 
+  const editorHostRef = useRef<HTMLDivElement | null>(null);
   const savedSnapshot = useRef("");
   const currentData = useRef<PageBuilderData>(emptyDraftFallback);
   const dirtyRef = useRef(false);
@@ -285,6 +287,71 @@ export function PuckEditorWorkspace({ draftId, templateId = "blank" }: Props) {
       cancelled = true;
     };
   }, [draftId, templateId, reloadNonce]);
+
+  const rootDirection = loadState.status === "ready" ? loadState.data.root.props?.direction : undefined;
+
+  // Mirror host font CSS variables (Poppins, Geist Mono, Caveat), body font class,
+  // lang, and direction into Puck's isolated preview iframe so the editor canvas
+  // matches Preview typography and RTL layout identically.
+  useEffect(() => {
+    if (loadState.status !== "ready") return;
+    const host = editorHostRef.current;
+    if (!host) return;
+
+    const resolvedDir =
+      rootDirection === "rtl" || rootDirection === "ltr"
+        ? rootDirection
+        : activeLocale === "ar"
+          ? "rtl"
+          : "ltr";
+
+    const syncIframeDocument = () => {
+      const iframe = host.querySelector<HTMLIFrameElement>("iframe#preview-frame, iframe");
+      const frameDoc = iframe?.contentDocument;
+      if (!frameDoc?.documentElement) return;
+
+      const hostHtmlClasses = document.documentElement.className;
+      if (frameDoc.documentElement.className !== hostHtmlClasses) {
+        frameDoc.documentElement.className = hostHtmlClasses;
+      }
+      if (frameDoc.documentElement.lang !== activeLocale) {
+        frameDoc.documentElement.lang = activeLocale;
+      }
+      if (frameDoc.documentElement.dir !== resolvedDir) {
+        frameDoc.documentElement.dir = resolvedDir;
+      }
+      if (frameDoc.body) {
+        const bodyClasses = document.body.className
+          .split(/\s+/)
+          .filter((cls) => cls && cls !== "overflow-hidden" && !cls.startsWith("puck-"))
+          .join(" ");
+        if (frameDoc.body.className !== bodyClasses) {
+          frameDoc.body.className = bodyClasses;
+        }
+      }
+    };
+
+    const attached = new WeakSet<HTMLIFrameElement>();
+    const bindIframe = () => {
+      const iframe = host.querySelector<HTMLIFrameElement>("iframe#preview-frame, iframe");
+      if (!iframe) return;
+      if (!attached.has(iframe)) {
+        attached.add(iframe);
+        iframe.addEventListener("load", syncIframeDocument);
+      }
+      syncIframeDocument();
+    };
+
+    bindIframe();
+    const observer = new MutationObserver(bindIframe);
+    observer.observe(host, { childList: true, subtree: true });
+
+    return () => {
+      observer.disconnect();
+      const iframe = host.querySelector<HTMLIFrameElement>("iframe#preview-frame, iframe");
+      iframe?.removeEventListener("load", syncIframeDocument);
+    };
+  }, [loadState.status, rootDirection, activeLocale, editorEpoch]);
 
   // Load page settings when draft is ready
   useEffect(() => {
@@ -1022,7 +1089,8 @@ export function PuckEditorWorkspace({ draftId, templateId = "blank" }: Props) {
       )}
 
       <PuckEditorBoundary key={`${draftId ?? "new"}-${editorEpoch}`}>
-        <div className="homyz-puck-editor">
+        <div className="homyz-puck-editor" ref={editorHostRef}>
+          <CmsResolutionProvider value={{ mode: "admin", sources: {} }}>
           <GlobalSectionResolutionProvider
             value={{
               mode: "admin_preview",
@@ -1064,8 +1132,8 @@ export function PuckEditorWorkspace({ draftId, templateId = "blank" }: Props) {
               data={loadState.data}
               onChange={handleChange}
               onPublish={handlePublish}
-              headerTitle="Homyz page draft"
-              headerPath={activeDraftId ? `draft/${activeDraftId}` : "draft/new"}
+              headerTitle={loadState.data.root.props?.title || "Homyz page"}
+              headerPath={activeDraftId ? `pages/${activeDraftId}` : "pages/new"}
               dictionary={{ "header-publish": "Save draft" }}
               overrides={{
                 drawer: ({ children }) => (
@@ -1083,6 +1151,7 @@ export function PuckEditorWorkspace({ draftId, templateId = "blank" }: Props) {
               height="100%"
             />
           </GlobalSectionResolutionProvider>
+          </CmsResolutionProvider>
         </div>
       </PuckEditorBoundary>
     </main>

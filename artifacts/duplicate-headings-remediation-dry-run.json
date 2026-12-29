@@ -1,0 +1,2964 @@
+{
+  "generatedAt": "2026-12-29T09:28:00.818Z",
+  "mode": "dry_run",
+  "scannedSectionTranslations": 589,
+  "affectedDocuments": 74,
+  "affectedSections": 197,
+  "changes": [
+    {
+      "translationId": "cmxswch0600b3yras3jdqidv6",
+      "documentId": "cmxrc243y007g24as5fbr3yil",
+      "slug": "about-us-and-brand-mission",
+      "kind": "ARTICLE",
+      "sourceDocumentNumber": "64",
+      "sectionKey": "source-section-2",
+      "locale": "en",
+      "heading": "1. Who We Are",
+      "removedHeadingBlocks": [
+        "1. Who We Are"
+      ],
+      "beforeBlockCount": 3,
+      "afterBlockCount": 2
+    },
+    {
+      "translationId": "cmxswch2500b5yrasycrgkqss",
+      "documentId": "cmxrc243y007g24as5fbr3yil",
+      "slug": "about-us-and-brand-mission",
+      "kind": "ARTICLE",
+      "sourceDocumentNumber": "64",
+      "sectionKey": "source-section-3",
+      "locale": "en",
+      "heading": "2. Our Core Values",
+      "removedHeadingBlocks": [
+        "2. Our Core Values"
+      ],
+      "beforeBlockCount": 4,
+      "afterBlockCount": 3
+    },
+    {
+      "translationId": "cmxswca0h005xyrasc23s8kxu",
+      "documentId": "cmxrc1dwn003824as2s6hzcu0",
+      "slug": "accessibility-and-accessible-stays-policy",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "26",
+      "sectionKey": "source-section-2",
+      "locale": "en",
+      "heading": "1. Commitment to Accessible Hospitality",
+      "removedHeadingBlocks": [
+        "1. Commitment to Accessible Hospitality"
+      ],
+      "beforeBlockCount": 2,
+      "afterBlockCount": 1
+    },
+    {
+      "translationId": "cmxswca2e005zyrasdz50rl0s",
+      "documentId": "cmxrc1dwn003824as2s6hzcu0",
+      "slug": "accessibility-and-accessible-stays-policy",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "26",
+      "sectionKey": "source-section-3",
+      "locale": "en",
+      "heading": "2. Verified Accessibility Feature Guidelines",
+      "removedHeadingBlocks": [
+        "2. Verified Accessibility Feature Guidelines"
+      ],
+      "beforeBlockCount": 6,
+      "afterBlockCount": 5
+    },
+    {
+      "translationId": "cmxswca4a0061yrasupv5af4x",
+      "documentId": "cmxrc1dwn003824as2s6hzcu0",
+      "slug": "accessibility-and-accessible-stays-policy",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "26",
+      "sectionKey": "source-section-4",
+      "locale": "en",
+      "heading": "3. Accuracy Verification & Guest Support",
+      "removedHeadingBlocks": [
+        "3. Accuracy Verification & Guest Support"
+      ],
+      "beforeBlockCount": 2,
+      "afterBlockCount": 1
+    },
+    {
+      "translationId": "cmxswc9q6005pyraskkjwdjge",
+      "documentId": "cmxrc1d1u003424askmc40deu",
+      "slug": "account-integrity-fraud-and-abuse-policy",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "25",
+      "sectionKey": "source-section-2",
+      "locale": "en",
+      "heading": "1. One-User, One-Account Standard",
+      "removedHeadingBlocks": [
+        "1. One-User, One-Account Standard"
+      ],
+      "beforeBlockCount": 2,
+      "afterBlockCount": 1
+    },
+    {
+      "translationId": "cmxswc9s5005ryrasvvqilikf",
+      "documentId": "cmxrc1d1u003424askmc40deu",
+      "slug": "account-integrity-fraud-and-abuse-policy",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "25",
+      "sectionKey": "source-section-3",
+      "locale": "en",
+      "heading": "2. Prohibited Fraudulent & Manipulative Activities",
+      "removedHeadingBlocks": [
+        "2. Prohibited Fraudulent & Manipulative Activities"
+      ],
+      "beforeBlockCount": 5,
+      "afterBlockCount": 4
+    },
+    {
+      "translationId": "cmxswc9u3005tyrasvzja1ydc",
+      "documentId": "cmxrc1d1u003424askmc40deu",
+      "slug": "account-integrity-fraud-and-abuse-policy",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "25",
+      "sectionKey": "source-section-4",
+      "locale": "en",
+      "heading": "3. Investigation and Remedies",
+      "removedHeadingBlocks": [
+        "3. Investigation and Remedies"
+      ],
+      "beforeBlockCount": 2,
+      "afterBlockCount": 1
+    },
+    {
+      "translationId": "cmxswcgaw00alyras4rrrij6o",
+      "documentId": "cmxrc21k2007024as13xn87z3",
+      "slug": "ai-assistance-and-automated-translation-policy",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "60",
+      "sectionKey": "source-section-2",
+      "locale": "en",
+      "heading": "1. Automated Translation of Listings, Reviews & Messages",
+      "removedHeadingBlocks": [
+        "1. Automated Translation of Listings, Reviews & Messages"
+      ],
+      "beforeBlockCount": 4,
+      "afterBlockCount": 3
+    },
+    {
+      "translationId": "cmxswcgcs00anyrasjtzsomb9",
+      "documentId": "cmxrc21k2007024as13xn87z3",
+      "slug": "ai-assistance-and-automated-translation-policy",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "60",
+      "sectionKey": "source-section-3",
+      "locale": "en",
+      "heading": "2. AI-Powered Search, Pricing & Support Tools",
+      "removedHeadingBlocks": [
+        "2. AI-Powered Search, Pricing & Support Tools"
+      ],
+      "beforeBlockCount": 2,
+      "afterBlockCount": 1
+    },
+    {
+      "translationId": "cmxswck3300ddyrasg5er9pu6",
+      "documentId": "cmxrc1jet004424as9axa0dld",
+      "slug": "anti-trafficking-and-community-safety-report",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "34",
+      "sectionKey": "source-section-2",
+      "locale": "en",
+      "heading": "1. Proactive Prevention & Detection Controls",
+      "removedHeadingBlocks": [
+        "1. Proactive Prevention & Detection Controls"
+      ],
+      "beforeBlockCount": 5,
+      "afterBlockCount": 4
+    },
+    {
+      "translationId": "cmxswck7f00dfyras76xryxpr",
+      "documentId": "cmxrc1jet004424as9axa0dld",
+      "slug": "anti-trafficking-and-community-safety-report",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "34",
+      "sectionKey": "source-section-3",
+      "locale": "en",
+      "heading": "2. Rapid Escalation & Law Enforcement Cooperation",
+      "removedHeadingBlocks": [
+        "2. Rapid Escalation & Law Enforcement Cooperation"
+      ],
+      "beforeBlockCount": 2,
+      "afterBlockCount": 1
+    },
+    {
+      "translationId": "cmxswckvb00dvyrasx2xwxz9p",
+      "documentId": "cmxrc2a1k008g24ase81waoxs",
+      "slug": "billing-disputes-and-invoice-corrections-policy",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "73",
+      "sectionKey": "source-section-2",
+      "locale": "en",
+      "heading": "1. Reviewing Itemized Receipts & ZATCA Tax Invoices",
+      "removedHeadingBlocks": [
+        "1. Reviewing Itemized Receipts & ZATCA Tax Invoices"
+      ],
+      "beforeBlockCount": 4,
+      "afterBlockCount": 3
+    },
+    {
+      "translationId": "cmxswckxa00dxyras64wpyhza",
+      "documentId": "cmxrc2a1k008g24ase81waoxs",
+      "slug": "billing-disputes-and-invoice-corrections-policy",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "73",
+      "sectionKey": "source-section-3",
+      "locale": "en",
+      "heading": "2. Resolving Billing Discrepancies Prior to Bank Chargebacks",
+      "removedHeadingBlocks": [
+        "2. Resolving Billing Discrepancies Prior to Bank Chargebacks"
+      ],
+      "beforeBlockCount": 2,
+      "afterBlockCount": 1
+    },
+    {
+      "translationId": "cmxswcjs600d5yrasqfqd8etx",
+      "documentId": "cmxrc1fy4003k24ass6c0lyjt",
+      "slug": "business-travel-and-corporate-stays-policy",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "29",
+      "sectionKey": "source-section-2",
+      "locale": "en",
+      "heading": "1. Corporate Account Setup & Authorized Travelers",
+      "removedHeadingBlocks": [
+        "1. Corporate Account Setup & Authorized Travelers"
+      ],
+      "beforeBlockCount": 4,
+      "afterBlockCount": 3
+    },
+    {
+      "translationId": "cmxswcju200d7yras64qxplmb",
+      "documentId": "cmxrc1fy4003k24ass6c0lyjt",
+      "slug": "business-travel-and-corporate-stays-policy",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "29",
+      "sectionKey": "source-section-3",
+      "locale": "en",
+      "heading": "2. Centralized Billing & ZATCA Compliant Tax Invoices",
+      "removedHeadingBlocks": [
+        "2. Centralized Billing & ZATCA Compliant Tax Invoices"
+      ],
+      "beforeBlockCount": 4,
+      "afterBlockCount": 3
+    },
+    {
+      "translationId": "cmxswcjvy00d9yras5ae7mug8",
+      "documentId": "cmxrc1fy4003k24ass6c0lyjt",
+      "slug": "business-travel-and-corporate-stays-policy",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "29",
+      "sectionKey": "source-section-4",
+      "locale": "en",
+      "heading": "3. Work-Ready Listing Standards",
+      "removedHeadingBlocks": [
+        "3. Work-Ready Listing Standards"
+      ],
+      "beforeBlockCount": 2,
+      "afterBlockCount": 1
+    },
+    {
+      "translationId": "cmxswc4h4001nyras026t6bge",
+      "documentId": "cmxrc1ukh005w24astey47aqj",
+      "slug": "calendar-accuracy-and-double-booking-prevention",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "50",
+      "sectionKey": "source-section-2",
+      "locale": "en",
+      "heading": "1. Real-Time Calendar Accuracy Mandate",
+      "removedHeadingBlocks": [
+        "1. Real-Time Calendar Accuracy Mandate"
+      ],
+      "beforeBlockCount": 2,
+      "afterBlockCount": 1
+    },
+    {
+      "translationId": "cmxswc4j3001pyraskcx4ghuk",
+      "documentId": "cmxrc1ukh005w24astey47aqj",
+      "slug": "calendar-accuracy-and-double-booking-prevention",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "50",
+      "sectionKey": "source-section-3",
+      "locale": "en",
+      "heading": "2. Multi-Platform Calendar Synchronization",
+      "removedHeadingBlocks": [
+        "2. Multi-Platform Calendar Synchronization"
+      ],
+      "beforeBlockCount": 2,
+      "afterBlockCount": 1
+    },
+    {
+      "translationId": "cmxswc4ky001ryrasuptolpd4",
+      "documentId": "cmxrc1ukh005w24astey47aqj",
+      "slug": "calendar-accuracy-and-double-booking-prevention",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "50",
+      "sectionKey": "source-section-4",
+      "locale": "en",
+      "heading": "3. Consequences of Double-Booking & Unavailability Cancellations",
+      "removedHeadingBlocks": [
+        "3. Consequences of Double-Booking & Unavailability Cancellations"
+      ],
+      "beforeBlockCount": 2,
+      "afterBlockCount": 1
+    },
+    {
+      "translationId": "cmxswcdmv008nyrashi3dwkym",
+      "documentId": "cmxrc1qb2005824astor9pk8t",
+      "slug": "channel-manager-and-api-partner-guidelines",
+      "kind": "ARTICLE",
+      "sourceDocumentNumber": "44",
+      "sectionKey": "source-section-2",
+      "locale": "en",
+      "heading": "1. Authorized API Integration & Data Sync",
+      "removedHeadingBlocks": [
+        "1. Authorized API Integration & Data Sync"
+      ],
+      "beforeBlockCount": 4,
+      "afterBlockCount": 3
+    },
+    {
+      "translationId": "cmxswcdoq008pyras1b4snhni",
+      "documentId": "cmxrc1qb2005824astor9pk8t",
+      "slug": "channel-manager-and-api-partner-guidelines",
+      "kind": "ARTICLE",
+      "sourceDocumentNumber": "44",
+      "sectionKey": "source-section-3",
+      "locale": "en",
+      "heading": "2. Security, Rate Limits & Partner Conduct",
+      "removedHeadingBlocks": [
+        "2. Security, Rate Limits & Partner Conduct"
+      ],
+      "beforeBlockCount": 2,
+      "afterBlockCount": 1
+    },
+    {
+      "translationId": "cmxswcavc006lyras3r4oywg2",
+      "documentId": "cmxrc1gma003o24asroq152ph",
+      "slug": "checkin-smart-locks-and-access-codes-policy",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "30",
+      "sectionKey": "source-section-2",
+      "locale": "en",
+      "heading": "1. Self-Check-In & Smart Lock Security Standards",
+      "removedHeadingBlocks": [
+        "1. Self-Check-In & Smart Lock Security Standards"
+      ],
+      "beforeBlockCount": 5,
+      "afterBlockCount": 4
+    },
+    {
+      "translationId": "cmxswcax8006nyras705pdm94",
+      "documentId": "cmxrc1gma003o24asroq152ph",
+      "slug": "checkin-smart-locks-and-access-codes-policy",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "30",
+      "sectionKey": "source-section-3",
+      "locale": "en",
+      "heading": "2. In-Person Key Handover & Building Security",
+      "removedHeadingBlocks": [
+        "2. In-Person Key Handover & Building Security"
+      ],
+      "beforeBlockCount": 2,
+      "afterBlockCount": 1
+    },
+    {
+      "translationId": "cmxswcaz4006pyraski1vrcwo",
+      "documentId": "cmxrc1gma003o24asroq152ph",
+      "slug": "checkin-smart-locks-and-access-codes-policy",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "30",
+      "sectionKey": "source-section-4",
+      "locale": "en",
+      "heading": "3. Lockout & Access Failure Protocol",
+      "removedHeadingBlocks": [
+        "3. Lockout & Access Failure Protocol"
+      ],
+      "beforeBlockCount": 2,
+      "afterBlockCount": 1
+    },
+    {
+      "translationId": "cmxswc9fx005hyrasrp9chdoz",
+      "documentId": "cmxrc1cdk003024asqva230jr",
+      "slug": "cleaning-fees-extra-services-and-local-taxes",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "24",
+      "sectionKey": "source-section-2",
+      "locale": "en",
+      "heading": "1. Cleaning Fees and Checkout Expectations",
+      "removedHeadingBlocks": [
+        "1. Cleaning Fees and Checkout Expectations"
+      ],
+      "beforeBlockCount": 4,
+      "afterBlockCount": 3
+    },
+    {
+      "translationId": "cmxswc9hs005jyras7f0cyipm",
+      "documentId": "cmxrc1cdk003024asqva230jr",
+      "slug": "cleaning-fees-extra-services-and-local-taxes",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "24",
+      "sectionKey": "source-section-3",
+      "locale": "en",
+      "heading": "2. Extra Guest Fees & Optional Add-On Services",
+      "removedHeadingBlocks": [
+        "2. Extra Guest Fees & Optional Add-On Services"
+      ],
+      "beforeBlockCount": 2,
+      "afterBlockCount": 1
+    },
+    {
+      "translationId": "cmxswc9jo005lyrasbnm13np2",
+      "documentId": "cmxrc1cdk003024asqva230jr",
+      "slug": "cleaning-fees-extra-services-and-local-taxes",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "24",
+      "sectionKey": "source-section-4",
+      "locale": "en",
+      "heading": "3. Saudi Value Added Tax (VAT) & Regulatory Fees",
+      "removedHeadingBlocks": [
+        "3. Saudi Value Added Tax (VAT) & Regulatory Fees"
+      ],
+      "beforeBlockCount": 4,
+      "afterBlockCount": 3
+    },
+    {
+      "translationId": "cmxswcewo009lyrasot5snhcf",
+      "documentId": "cmxrc1v9m006024as9sbtbrtt",
+      "slug": "cleanliness-and-turnover-sanitization-standards",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "51",
+      "sectionKey": "source-section-2",
+      "locale": "en",
+      "heading": "1. Five-Step Turnover Sanitization Protocol",
+      "removedHeadingBlocks": [
+        "1. Five-Step Turnover Sanitization Protocol"
+      ],
+      "beforeBlockCount": 7,
+      "afterBlockCount": 6
+    },
+    {
+      "translationId": "cmxswceyl009nyraseqkg0w7i",
+      "documentId": "cmxrc1v9m006024as9sbtbrtt",
+      "slug": "cleanliness-and-turnover-sanitization-standards",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "51",
+      "sectionKey": "source-section-3",
+      "locale": "en",
+      "heading": "2. Cleanliness Enforcement & Quality Reviews",
+      "removedHeadingBlocks": [
+        "2. Cleanliness Enforcement & Quality Reviews"
+      ],
+      "beforeBlockCount": 2,
+      "afterBlockCount": 1
+    },
+    {
+      "translationId": "cmxswc8cv004nyras1c19ditl",
+      "documentId": "cmxrc16zv002424as7ir8a7ak",
+      "slug": "cohost-and-property-manager-policy",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "16",
+      "sectionKey": "source-section-2",
+      "locale": "en",
+      "heading": "1. Roles and Permission Tiers",
+      "removedHeadingBlocks": [
+        "1. Roles and Permission Tiers"
+      ],
+      "beforeBlockCount": 5,
+      "afterBlockCount": 4
+    },
+    {
+      "translationId": "cmxswc8er004pyrass88hr9h7",
+      "documentId": "cmxrc16zv002424as7ir8a7ak",
+      "slug": "cohost-and-property-manager-policy",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "16",
+      "sectionKey": "source-section-3",
+      "locale": "en",
+      "heading": "2. Payout Splits and Financial Arrangements",
+      "removedHeadingBlocks": [
+        "2. Payout Splits and Financial Arrangements"
+      ],
+      "beforeBlockCount": 5,
+      "afterBlockCount": 4
+    },
+    {
+      "translationId": "cmxswc8go004ryras5z1hjndj",
+      "documentId": "cmxrc16zv002424as7ir8a7ak",
+      "slug": "cohost-and-property-manager-policy",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "16",
+      "sectionKey": "source-section-4",
+      "locale": "en",
+      "heading": "3. Regulatory & Commercial Operator Compliance",
+      "removedHeadingBlocks": [
+        "3. Regulatory & Commercial Operator Compliance"
+      ],
+      "beforeBlockCount": 2,
+      "afterBlockCount": 1
+    },
+    {
+      "translationId": "cmxswcf50009ryras7ek6lgln",
+      "documentId": "cmxrc1vy0006424asyevgkukx",
+      "slug": "complaint-handling-and-escalation-policy",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "52",
+      "sectionKey": "source-section-2",
+      "locale": "en",
+      "heading": "1. Three-Tier Complaint Resolution Framework",
+      "removedHeadingBlocks": [
+        "1. Three-Tier Complaint Resolution Framework"
+      ],
+      "beforeBlockCount": 5,
+      "afterBlockCount": 4
+    },
+    {
+      "translationId": "cmxswcf6w009tyras9b2p5nk0",
+      "documentId": "cmxrc1vy0006424asyevgkukx",
+      "slug": "complaint-handling-and-escalation-policy",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "52",
+      "sectionKey": "source-section-3",
+      "locale": "en",
+      "heading": "2. External Consumer & Judicial Recourse",
+      "removedHeadingBlocks": [
+        "2. External Consumer & Judicial Recourse"
+      ],
+      "beforeBlockCount": 2,
+      "afterBlockCount": 1
+    },
+    {
+      "translationId": "cmxswckmd00dpyras2d4txr74",
+      "documentId": "cmxrc29dh008c24as7avm4ss9",
+      "slug": "cultural-prayer-and-modesty-etiquette-guide",
+      "kind": "ARTICLE",
+      "sourceDocumentNumber": "72",
+      "sectionKey": "source-section-2",
+      "locale": "en",
+      "heading": "1. Embracing Authentic Saudi Hospitality",
+      "removedHeadingBlocks": [
+        "1. Embracing Authentic Saudi Hospitality"
+      ],
+      "beforeBlockCount": 4,
+      "afterBlockCount": 3
+    },
+    {
+      "translationId": "cmxswckoc00dryras6kl0benx",
+      "documentId": "cmxrc29dh008c24as7avm4ss9",
+      "slug": "cultural-prayer-and-modesty-etiquette-guide",
+      "kind": "ARTICLE",
+      "sourceDocumentNumber": "72",
+      "sectionKey": "source-section-3",
+      "locale": "en",
+      "heading": "2. Prayer Amenities & Majlis Hospitality",
+      "removedHeadingBlocks": [
+        "2. Prayer Amenities & Majlis Hospitality"
+      ],
+      "beforeBlockCount": 2,
+      "afterBlockCount": 1
+    },
+    {
+      "translationId": "cmxswcbr70079yrasz6fz05l9",
+      "documentId": "cmxrc1iqj004024ass24ew37h",
+      "slug": "currency-conversion-and-exchange-rate-policy",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "33",
+      "sectionKey": "source-section-2",
+      "locale": "en",
+      "heading": "1. Base Settlement Currency (SAR) & Display Currencies",
+      "removedHeadingBlocks": [
+        "1. Base Settlement Currency (SAR) & Display Currencies"
+      ],
+      "beforeBlockCount": 4,
+      "afterBlockCount": 3
+    },
+    {
+      "translationId": "cmxswcbt8007byrasuyuykb52",
+      "documentId": "cmxrc1iqj004024ass24ew37h",
+      "slug": "currency-conversion-and-exchange-rate-policy",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "33",
+      "sectionKey": "source-section-3",
+      "locale": "en",
+      "heading": "2. Host Payout Currency",
+      "removedHeadingBlocks": [
+        "2. Host Payout Currency"
+      ],
+      "beforeBlockCount": 2,
+      "afterBlockCount": 1
+    },
+    {
+      "translationId": "cmxswcbv3007dyraspncrxs01",
+      "documentId": "cmxrc1iqj004024ass24ew37h",
+      "slug": "currency-conversion-and-exchange-rate-policy",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "33",
+      "sectionKey": "source-section-4",
+      "locale": "en",
+      "heading": "3. Exchange Rates on Cancellations & Refunds",
+      "removedHeadingBlocks": [
+        "3. Exchange Rates on Cancellations & Refunds"
+      ],
+      "beforeBlockCount": 2,
+      "afterBlockCount": 1
+    },
+    {
+      "translationId": "cmxswcb6q006tyraswat551y1",
+      "documentId": "cmxrc1hcx003s24as5ukbuqpv",
+      "slug": "data-subject-requests-and-account-deletion-guide",
+      "kind": "ARTICLE",
+      "sourceDocumentNumber": "31",
+      "sectionKey": "source-section-2",
+      "locale": "en",
+      "heading": "1. Exercising Your Personal Data Rights (PDPL)",
+      "removedHeadingBlocks": [
+        "1. Exercising Your Personal Data Rights (PDPL)"
+      ],
+      "beforeBlockCount": 4,
+      "afterBlockCount": 3
+    },
+    {
+      "translationId": "cmxswcb8n006vyrasvuewd7b1",
+      "documentId": "cmxrc1hcx003s24as5ukbuqpv",
+      "slug": "data-subject-requests-and-account-deletion-guide",
+      "kind": "ARTICLE",
+      "sourceDocumentNumber": "31",
+      "sectionKey": "source-section-3",
+      "locale": "en",
+      "heading": "2. Account Deactivation vs. Permanent Deletion",
+      "removedHeadingBlocks": [
+        "2. Account Deactivation vs. Permanent Deletion"
+      ],
+      "beforeBlockCount": 3,
+      "afterBlockCount": 2
+    },
+    {
+      "translationId": "cmxswcbaj006xyras0pc2u580",
+      "documentId": "cmxrc1hcx003s24as5ukbuqpv",
+      "slug": "data-subject-requests-and-account-deletion-guide",
+      "kind": "ARTICLE",
+      "sourceDocumentNumber": "31",
+      "sectionKey": "source-section-4",
+      "locale": "en",
+      "heading": "3. Mandatory Statutory Data Retention Exceptions",
+      "removedHeadingBlocks": [
+        "3. Mandatory Statutory Data Retention Exceptions"
+      ],
+      "beforeBlockCount": 2,
+      "afterBlockCount": 1
+    },
+    {
+      "translationId": "cmxswc4rn001vyras3yxoxxbv",
+      "documentId": "cmxrc1xcl006c24asspueannw",
+      "slug": "digital-accessibility-statement",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "54",
+      "sectionKey": "source-section-2",
+      "locale": "en",
+      "heading": "1. Commitment to Digital Inclusion",
+      "removedHeadingBlocks": [
+        "1. Commitment to Digital Inclusion"
+      ],
+      "beforeBlockCount": 2,
+      "afterBlockCount": 1
+    },
+    {
+      "translationId": "cmxswc4to001xyras46cm385z",
+      "documentId": "cmxrc1xcl006c24asspueannw",
+      "slug": "digital-accessibility-statement",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "54",
+      "sectionKey": "source-section-3",
+      "locale": "en",
+      "heading": "2. Implemented Accessibility Features",
+      "removedHeadingBlocks": [
+        "2. Implemented Accessibility Features"
+      ],
+      "beforeBlockCount": 4,
+      "afterBlockCount": 3
+    },
+    {
+      "translationId": "cmxswc4vm001zyrasaicyrskd",
+      "documentId": "cmxrc1xcl006c24asspueannw",
+      "slug": "digital-accessibility-statement",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "54",
+      "sectionKey": "source-section-4",
+      "locale": "en",
+      "heading": "3. Accessibility Feedback & Assistance",
+      "removedHeadingBlocks": [
+        "3. Accessibility Feedback & Assistance"
+      ],
+      "beforeBlockCount": 2,
+      "afterBlockCount": 1
+    },
+    {
+      "translationId": "cmxswcaat0065yrasr8fc9t45",
+      "documentId": "cmxrc1em4003c24as9c05r7s1",
+      "slug": "experiences-and-local-tours-policy",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "27",
+      "sectionKey": "source-section-2",
+      "locale": "en",
+      "heading": "1. Scope & Quality Standards for Homyz Experiences",
+      "removedHeadingBlocks": [
+        "1. Scope & Quality Standards for Homyz Experiences"
+      ],
+      "beforeBlockCount": 4,
+      "afterBlockCount": 3
+    },
+    {
+      "translationId": "cmxswcacp0067yras1znqzhhs",
+      "documentId": "cmxrc1em4003c24as9c05r7s1",
+      "slug": "experiences-and-local-tours-policy",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "27",
+      "sectionKey": "source-section-3",
+      "locale": "en",
+      "heading": "2. Safety, Insurance & High-Risk Activity Rules",
+      "removedHeadingBlocks": [
+        "2. Safety, Insurance & High-Risk Activity Rules"
+      ],
+      "beforeBlockCount": 4,
+      "afterBlockCount": 3
+    },
+    {
+      "translationId": "cmxswcael0069yras1pyt3i2h",
+      "documentId": "cmxrc1em4003c24as9c05r7s1",
+      "slug": "experiences-and-local-tours-policy",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "27",
+      "sectionKey": "source-section-4",
+      "locale": "en",
+      "heading": "3. Experience Cancellation & Weather Policy",
+      "removedHeadingBlocks": [
+        "3. Experience Cancellation & Weather Policy"
+      ],
+      "beforeBlockCount": 3,
+      "afterBlockCount": 2
+    },
+    {
+      "translationId": "cmxswc5xw002ryrasc9wt8f1f",
+      "documentId": "cmxrc106h001024asu815d5hq",
+      "slug": "extenuating-circumstances-policy",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "06",
+      "sectionKey": "source-section-2",
+      "locale": "en",
+      "heading": "1. Covered Major Disruptive Events",
+      "removedHeadingBlocks": [
+        "1. Covered Major Disruptive Events"
+      ],
+      "beforeBlockCount": 7,
+      "afterBlockCount": 6
+    },
+    {
+      "translationId": "cmxswc5zt002tyrasq62celxi",
+      "documentId": "cmxrc106h001024asu815d5hq",
+      "slug": "extenuating-circumstances-policy",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "06",
+      "sectionKey": "source-section-3",
+      "locale": "en",
+      "heading": "2. Events Not Covered Under This Policy",
+      "removedHeadingBlocks": [
+        "2. Events Not Covered Under This Policy"
+      ],
+      "beforeBlockCount": 6,
+      "afterBlockCount": 5
+    },
+    {
+      "translationId": "cmxswc61p002vyras6rra1zk9",
+      "documentId": "cmxrc106h001024asu815d5hq",
+      "slug": "extenuating-circumstances-policy",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "06",
+      "sectionKey": "source-section-4",
+      "locale": "en",
+      "heading": "3. Documentation and Verification Process",
+      "removedHeadingBlocks": [
+        "3. Documentation and Verification Process"
+      ],
+      "beforeBlockCount": 3,
+      "afterBlockCount": 2
+    },
+    {
+      "translationId": "cmxswcflr00a3yrasazmfie58",
+      "documentId": "cmxrc1yq8006k24asqnamjvst",
+      "slug": "family-child-and-infant-safety-guidelines",
+      "kind": "ARTICLE",
+      "sourceDocumentNumber": "56",
+      "sectionKey": "source-section-2",
+      "locale": "en",
+      "heading": "1. Guest Age Classifications & Pricing",
+      "removedHeadingBlocks": [
+        "1. Guest Age Classifications & Pricing"
+      ],
+      "beforeBlockCount": 5,
+      "afterBlockCount": 4
+    },
+    {
+      "translationId": "cmxswcfnn00a5yras6eu60l4s",
+      "documentId": "cmxrc1yq8006k24asqnamjvst",
+      "slug": "family-child-and-infant-safety-guidelines",
+      "kind": "ARTICLE",
+      "sourceDocumentNumber": "56",
+      "sectionKey": "source-section-3",
+      "locale": "en",
+      "heading": "2. Child Safety Disclosures & Pool Protection",
+      "removedHeadingBlocks": [
+        "2. Child Safety Disclosures & Pool Protection"
+      ],
+      "beforeBlockCount": 2,
+      "afterBlockCount": 1
+    },
+    {
+      "translationId": "cmxswc52t0023yraso0ce8r67",
+      "documentId": "cmxrc205c006s24asqp6n0yz7",
+      "slug": "gift-cards-and-travel-vouchers-policy",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "58",
+      "sectionKey": "source-section-2",
+      "locale": "en",
+      "heading": "1. Purchasing & Redeeming Homyz Gift Cards",
+      "removedHeadingBlocks": [
+        "1. Purchasing & Redeeming Homyz Gift Cards"
+      ],
+      "beforeBlockCount": 4,
+      "afterBlockCount": 3
+    },
+    {
+      "translationId": "cmxswc54p0025yrasg8hasezx",
+      "documentId": "cmxrc205c006s24asqp6n0yz7",
+      "slug": "gift-cards-and-travel-vouchers-policy",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "58",
+      "sectionKey": "source-section-3",
+      "locale": "en",
+      "heading": "2. Validity Period & Lost Cards",
+      "removedHeadingBlocks": [
+        "2. Validity Period & Lost Cards"
+      ],
+      "beforeBlockCount": 2,
+      "afterBlockCount": 1
+    },
+    {
+      "translationId": "cmxswc3fb000vyrask14rpajy",
+      "documentId": "cmxrc1y1v006g24as6aheippi",
+      "slug": "group-bookings-and-multiroom-guidelines",
+      "kind": "ARTICLE",
+      "sourceDocumentNumber": "55",
+      "sectionKey": "source-section-2",
+      "locale": "en",
+      "heading": "1. Primary Organizer Responsibility & Guest Roster",
+      "removedHeadingBlocks": [
+        "1. Primary Organizer Responsibility & Guest Roster"
+      ],
+      "beforeBlockCount": 4,
+      "afterBlockCount": 3
+    },
+    {
+      "translationId": "cmxswc3h8000xyrasraeifhrs",
+      "documentId": "cmxrc1y1v006g24as6aheippi",
+      "slug": "group-bookings-and-multiroom-guidelines",
+      "kind": "ARTICLE",
+      "sourceDocumentNumber": "55",
+      "sectionKey": "source-section-3",
+      "locale": "en",
+      "heading": "2. Multi-Unit & Compound Event Restrictions",
+      "removedHeadingBlocks": [
+        "2. Multi-Unit & Compound Event Restrictions"
+      ],
+      "beforeBlockCount": 2,
+      "afterBlockCount": 1
+    },
+    {
+      "translationId": "cmxswc5li002hyrasltx8sjrx",
+      "documentId": "cmxrc0zha000w24asmdtpdonv",
+      "slug": "guest-cancellation-policies",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "05",
+      "sectionKey": "source-section-2",
+      "locale": "en",
+      "heading": "1. Overview of Cancellation Tiers",
+      "removedHeadingBlocks": [
+        "1. Overview of Cancellation Tiers"
+      ],
+      "beforeBlockCount": 2,
+      "afterBlockCount": 1
+    },
+    {
+      "translationId": "cmxswc5nf002jyrast3h1r882",
+      "documentId": "cmxrc0zha000w24asmdtpdonv",
+      "slug": "guest-cancellation-policies",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "05",
+      "sectionKey": "source-section-3",
+      "locale": "en",
+      "heading": "2. Standard Short-Term Cancellation Policies",
+      "removedHeadingBlocks": [
+        "2. Standard Short-Term Cancellation Policies"
+      ],
+      "beforeBlockCount": 5,
+      "afterBlockCount": 4
+    },
+    {
+      "translationId": "cmxswc5pc002lyras1x1gmzg6",
+      "documentId": "cmxrc0zha000w24asmdtpdonv",
+      "slug": "guest-cancellation-policies",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "05",
+      "sectionKey": "source-section-4",
+      "locale": "en",
+      "heading": "3. Long-Term Cancellation Policy (28+ Nights)",
+      "removedHeadingBlocks": [
+        "3. Long-Term Cancellation Policy (28+ Nights)"
+      ],
+      "beforeBlockCount": 4,
+      "afterBlockCount": 3
+    },
+    {
+      "translationId": "cmxswc5ra002nyrasnqih69gx",
+      "documentId": "cmxrc0zha000w24asmdtpdonv",
+      "slug": "guest-cancellation-policies",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "05",
+      "sectionKey": "source-section-5",
+      "locale": "en",
+      "heading": "4. Cleaning Fees, Service Fees, and Host Cancellations",
+      "removedHeadingBlocks": [
+        "4. Cleaning Fees, Service Fees, and Host Cancellations"
+      ],
+      "beforeBlockCount": 6,
+      "afterBlockCount": 5
+    },
+    {
+      "translationId": "cmxswc7s40047yrasoqie0n7m",
+      "documentId": "cmxrc15od001w24aslurutn66",
+      "slug": "guest-faq",
+      "kind": "ARTICLE",
+      "sourceDocumentNumber": "14",
+      "sectionKey": "source-section-2",
+      "locale": "en",
+      "heading": "1. Searching & Booking Accommodations",
+      "removedHeadingBlocks": [
+        "1. Searching & Booking Accommodations"
+      ],
+      "beforeBlockCount": 4,
+      "afterBlockCount": 3
+    },
+    {
+      "translationId": "cmxswc7u00049yras066jhxmr",
+      "documentId": "cmxrc15od001w24aslurutn66",
+      "slug": "guest-faq",
+      "kind": "ARTICLE",
+      "sourceDocumentNumber": "14",
+      "sectionKey": "source-section-3",
+      "locale": "en",
+      "heading": "2. Check-In, Access & During Your Stay",
+      "removedHeadingBlocks": [
+        "2. Check-In, Access & During Your Stay"
+      ],
+      "beforeBlockCount": 4,
+      "afterBlockCount": 3
+    },
+    {
+      "translationId": "cmxswc7vx004byrasf6m73w9t",
+      "documentId": "cmxrc15od001w24aslurutn66",
+      "slug": "guest-faq",
+      "kind": "ARTICLE",
+      "sourceDocumentNumber": "14",
+      "sectionKey": "source-section-4",
+      "locale": "en",
+      "heading": "3. Payments, Cancellations & Refunds",
+      "removedHeadingBlocks": [
+        "3. Payments, Cancellations & Refunds"
+      ],
+      "beforeBlockCount": 4,
+      "afterBlockCount": 3
+    },
+    {
+      "translationId": "cmxswcee00097yraskxuig4bt",
+      "documentId": "cmxrc1t84005o24asn1t5lx3c",
+      "slug": "guest-help-and-trip-management-guide",
+      "kind": "ARTICLE",
+      "sourceDocumentNumber": "48",
+      "sectionKey": "source-section-2",
+      "locale": "en",
+      "heading": "1. Managing Your Upcoming & Active Trips",
+      "removedHeadingBlocks": [
+        "1. Managing Your Upcoming & Active Trips"
+      ],
+      "beforeBlockCount": 5,
+      "afterBlockCount": 4
+    },
+    {
+      "translationId": "cmxswcefx0099yrasbzxfec4w",
+      "documentId": "cmxrc1t84005o24asn1t5lx3c",
+      "slug": "guest-help-and-trip-management-guide",
+      "kind": "ARTICLE",
+      "sourceDocumentNumber": "48",
+      "sectionKey": "source-section-3",
+      "locale": "en",
+      "heading": "2. Reaching Homyz Customer Support",
+      "removedHeadingBlocks": [
+        "2. Reaching Homyz Customer Support"
+      ],
+      "beforeBlockCount": 2,
+      "afterBlockCount": 1
+    },
+    {
+      "translationId": "cmxswc400001byras2ohrvvwc",
+      "documentId": "cmxrc1lgg004g24as7lsqc3gk",
+      "slug": "guest-loyalty-and-rewards-program",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "37",
+      "sectionKey": "source-section-2",
+      "locale": "en",
+      "heading": "1. Membership Tiers & Progression",
+      "removedHeadingBlocks": [
+        "1. Membership Tiers & Progression"
+      ],
+      "beforeBlockCount": 5,
+      "afterBlockCount": 4
+    },
+    {
+      "translationId": "cmxswc41y001dyras6hjm6g2l",
+      "documentId": "cmxrc1lgg004g24as7lsqc3gk",
+      "slug": "guest-loyalty-and-rewards-program",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "37",
+      "sectionKey": "source-section-3",
+      "locale": "en",
+      "heading": "2. Earning & Redeeming Homyz Points",
+      "removedHeadingBlocks": [
+        "2. Earning & Redeeming Homyz Points"
+      ],
+      "beforeBlockCount": 2,
+      "afterBlockCount": 1
+    },
+    {
+      "translationId": "cmxswchnf00bjyraso4pm73lb",
+      "documentId": "cmxrc2611007s24askn07uowg",
+      "slug": "heritage-homes-farms-and-seasonal-cabins-policy",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "67",
+      "sectionKey": "source-section-2",
+      "locale": "en",
+      "heading": "1. Heritage & Historic District Properties",
+      "removedHeadingBlocks": [
+        "1. Heritage & Historic District Properties"
+      ],
+      "beforeBlockCount": 4,
+      "afterBlockCount": 3
+    },
+    {
+      "translationId": "cmxswchpe00blyrasp0h0dy8g",
+      "documentId": "cmxrc2611007s24askn07uowg",
+      "slug": "heritage-homes-farms-and-seasonal-cabins-policy",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "67",
+      "sectionKey": "source-section-3",
+      "locale": "en",
+      "heading": "2. Rural Farms (Mazar'e), Ranches & Seasonal Desert Camps",
+      "removedHeadingBlocks": [
+        "2. Rural Farms (Mazar'e), Ranches & Seasonal Desert Camps"
+      ],
+      "beforeBlockCount": 2,
+      "afterBlockCount": 1
+    },
+    {
+      "translationId": "cmxswc5b70029yras6qvfchs2",
+      "documentId": "cmxrc0y3m000o24as0ejlt6yw",
+      "slug": "homyz-cookie-policy",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "03",
+      "sectionKey": "source-section-2",
+      "locale": "en",
+      "heading": "1. What Are Cookies and Tracking Technologies?",
+      "removedHeadingBlocks": [
+        "1. What Are Cookies and Tracking Technologies?"
+      ],
+      "beforeBlockCount": 2,
+      "afterBlockCount": 1
+    },
+    {
+      "translationId": "cmxswc5d3002byrashzogmala",
+      "documentId": "cmxrc0y3m000o24as0ejlt6yw",
+      "slug": "homyz-cookie-policy",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "03",
+      "sectionKey": "source-section-3",
+      "locale": "en",
+      "heading": "2. Categories of Cookies Used by Homyz",
+      "removedHeadingBlocks": [
+        "2. Categories of Cookies Used by Homyz"
+      ],
+      "beforeBlockCount": 6,
+      "afterBlockCount": 5
+    },
+    {
+      "translationId": "cmxswc5f0002dyrasfb0unxgk",
+      "documentId": "cmxrc0y3m000o24as0ejlt6yw",
+      "slug": "homyz-cookie-policy",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "03",
+      "sectionKey": "source-section-4",
+      "locale": "en",
+      "heading": "3. Managing Your Cookie Preferences",
+      "removedHeadingBlocks": [
+        "3. Managing Your Cookie Preferences"
+      ],
+      "beforeBlockCount": 4,
+      "afterBlockCount": 3
+    },
+    {
+      "translationId": "cmxswc3nu0011yrashiikqsdf",
+      "documentId": "cmxrc0ysp000s24as7xus54yg",
+      "slug": "homyz-nondiscrimination-policy",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "04",
+      "sectionKey": "source-section-2",
+      "locale": "en",
+      "heading": "1. Commitment to Equitable Access",
+      "removedHeadingBlocks": [
+        "1. Commitment to Equitable Access"
+      ],
+      "beforeBlockCount": 3,
+      "afterBlockCount": 2
+    },
+    {
+      "translationId": "cmxswc3ps0013yras81pmvyoq",
+      "documentId": "cmxrc0ysp000s24as7xus54yg",
+      "slug": "homyz-nondiscrimination-policy",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "04",
+      "sectionKey": "source-section-3",
+      "locale": "en",
+      "heading": "2. Specific Guidelines for Hosts",
+      "removedHeadingBlocks": [
+        "2. Specific Guidelines for Hosts"
+      ],
+      "beforeBlockCount": 5,
+      "afterBlockCount": 4
+    },
+    {
+      "translationId": "cmxswc3rn0015yrasbw89vnz1",
+      "documentId": "cmxrc0ysp000s24as7xus54yg",
+      "slug": "homyz-nondiscrimination-policy",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "04",
+      "sectionKey": "source-section-4",
+      "locale": "en",
+      "heading": "3. Specific Guidelines for Guests",
+      "removedHeadingBlocks": [
+        "3. Specific Guidelines for Guests"
+      ],
+      "beforeBlockCount": 2,
+      "afterBlockCount": 1
+    },
+    {
+      "translationId": "cmxswc3ti0017yras846vi1on",
+      "documentId": "cmxrc0ysp000s24as7xus54yg",
+      "slug": "homyz-nondiscrimination-policy",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "04",
+      "sectionKey": "source-section-5",
+      "locale": "en",
+      "heading": "4. Reporting Violations and Enforcement",
+      "removedHeadingBlocks": [
+        "4. Reporting Violations and Enforcement"
+      ],
+      "beforeBlockCount": 3,
+      "afterBlockCount": 2
+    },
+    {
+      "translationId": "cmxswc2fx0003yras6mdpt9zn",
+      "documentId": "cmxrc0xfj000k24asa83t73ee",
+      "slug": "homyz-privacy-policy",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "02",
+      "sectionKey": "source-section-2",
+      "locale": "en",
+      "heading": "1. Personal Data We Collect",
+      "removedHeadingBlocks": [
+        "1. Personal Data We Collect"
+      ],
+      "beforeBlockCount": 6,
+      "afterBlockCount": 5
+    },
+    {
+      "translationId": "cmxswc2hu0005yrasnq6lvxko",
+      "documentId": "cmxrc0xfj000k24asa83t73ee",
+      "slug": "homyz-privacy-policy",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "02",
+      "sectionKey": "source-section-3",
+      "locale": "en",
+      "heading": "2. Legal Basis and Purposes of Processing",
+      "removedHeadingBlocks": [
+        "2. Legal Basis and Purposes of Processing"
+      ],
+      "beforeBlockCount": 6,
+      "afterBlockCount": 5
+    },
+    {
+      "translationId": "cmxswc2jt0007yraskx8f8sqd",
+      "documentId": "cmxrc0xfj000k24asa83t73ee",
+      "slug": "homyz-privacy-policy",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "02",
+      "sectionKey": "source-section-4",
+      "locale": "en",
+      "heading": "3. Sharing and Disclosure of Personal Data",
+      "removedHeadingBlocks": [
+        "3. Sharing and Disclosure of Personal Data"
+      ],
+      "beforeBlockCount": 5,
+      "afterBlockCount": 4
+    },
+    {
+      "translationId": "cmxswc2ls0009yrasikay9vcc",
+      "documentId": "cmxrc0xfj000k24asa83t73ee",
+      "slug": "homyz-privacy-policy",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "02",
+      "sectionKey": "source-section-5",
+      "locale": "en",
+      "heading": "4. Data Retention and Security Safeguards",
+      "removedHeadingBlocks": [
+        "4. Data Retention and Security Safeguards"
+      ],
+      "beforeBlockCount": 3,
+      "afterBlockCount": 2
+    },
+    {
+      "translationId": "cmxswc2np000byrashr3ay3ch",
+      "documentId": "cmxrc0xfj000k24asa83t73ee",
+      "slug": "homyz-privacy-policy",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "02",
+      "sectionKey": "source-section-6",
+      "locale": "en",
+      "heading": "5. Your Rights as a Data Subject",
+      "removedHeadingBlocks": [
+        "5. Your Rights as a Data Subject"
+      ],
+      "beforeBlockCount": 6,
+      "afterBlockCount": 5
+    },
+    {
+      "translationId": "cmxswc2pm000dyrasg1vle4s1",
+      "documentId": "cmxrc0xfj000k24asa83t73ee",
+      "slug": "homyz-privacy-policy",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "02",
+      "sectionKey": "source-section-7",
+      "locale": "en",
+      "heading": "6. Contacting Our Data Protection Officer",
+      "removedHeadingBlocks": [
+        "6. Contacting Our Data Protection Officer"
+      ],
+      "beforeBlockCount": 2,
+      "afterBlockCount": 1
+    },
+    {
+      "translationId": "cmxswcl4500e1yras6x7mri7n",
+      "documentId": "cmxrc0wra000g24asvan8vl83",
+      "slug": "homyz-terms-of-service",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "01",
+      "sectionKey": "source-section-2",
+      "locale": "en",
+      "heading": "1. Scope of Homyz Services",
+      "removedHeadingBlocks": [
+        "1. Scope of Homyz Services"
+      ],
+      "beforeBlockCount": 3,
+      "afterBlockCount": 2
+    },
+    {
+      "translationId": "cmxswcl6x00e3yraszl3tjqlw",
+      "documentId": "cmxrc0wra000g24asvan8vl83",
+      "slug": "homyz-terms-of-service",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "01",
+      "sectionKey": "source-section-3",
+      "locale": "en",
+      "heading": "2. Eligibility, Account Registration, and Verification",
+      "removedHeadingBlocks": [
+        "2. Eligibility, Account Registration, and Verification"
+      ],
+      "beforeBlockCount": 6,
+      "afterBlockCount": 5
+    },
+    {
+      "translationId": "cmxswcl8y00e5yraszhmvtavu",
+      "documentId": "cmxrc0wra000g24asvan8vl83",
+      "slug": "homyz-terms-of-service",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "01",
+      "sectionKey": "source-section-4",
+      "locale": "en",
+      "heading": "3. Terms Specific to Guests",
+      "removedHeadingBlocks": [
+        "3. Terms Specific to Guests"
+      ],
+      "beforeBlockCount": 5,
+      "afterBlockCount": 4
+    },
+    {
+      "translationId": "cmxswclav00e7yrask31pacnh",
+      "documentId": "cmxrc0wra000g24asvan8vl83",
+      "slug": "homyz-terms-of-service",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "01",
+      "sectionKey": "source-section-5",
+      "locale": "en",
+      "heading": "4. Terms Specific to Hosts",
+      "removedHeadingBlocks": [
+        "4. Terms Specific to Hosts"
+      ],
+      "beforeBlockCount": 5,
+      "afterBlockCount": 4
+    },
+    {
+      "translationId": "cmxswclcr00e9yrasl8rkld5p",
+      "documentId": "cmxrc0wra000g24asvan8vl83",
+      "slug": "homyz-terms-of-service",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "01",
+      "sectionKey": "source-section-6",
+      "locale": "en",
+      "heading": "5. Content, Intellectual Property, and Platform Integrity",
+      "removedHeadingBlocks": [
+        "5. Content, Intellectual Property, and Platform Integrity"
+      ],
+      "beforeBlockCount": 3,
+      "afterBlockCount": 2
+    },
+    {
+      "translationId": "cmxswclen00ebyrasdt9fmy17",
+      "documentId": "cmxrc0wra000g24asvan8vl83",
+      "slug": "homyz-terms-of-service",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "01",
+      "sectionKey": "source-section-7",
+      "locale": "en",
+      "heading": "6. Suspension, Termination, and Limitation of Liability",
+      "removedHeadingBlocks": [
+        "6. Suspension, Termination, and Limitation of Liability"
+      ],
+      "beforeBlockCount": 3,
+      "afterBlockCount": 2
+    },
+    {
+      "translationId": "cmxswclgn00edyrassbi9zbnk",
+      "documentId": "cmxrc0wra000g24asvan8vl83",
+      "slug": "homyz-terms-of-service",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "01",
+      "sectionKey": "source-section-8",
+      "locale": "en",
+      "heading": "7. Governing Law and Dispute Resolution",
+      "removedHeadingBlocks": [
+        "7. Governing Law and Dispute Resolution"
+      ],
+      "beforeBlockCount": 2,
+      "afterBlockCount": 1
+    },
+    {
+      "translationId": "cmxswc36v000pyrasrzu454le",
+      "documentId": "cmxrc1m5m004k24asclelafxj",
+      "slug": "host-and-guest-referral-program",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "38",
+      "sectionKey": "source-section-2",
+      "locale": "en",
+      "heading": "1. How the Referral Program Works",
+      "removedHeadingBlocks": [
+        "1. How the Referral Program Works"
+      ],
+      "beforeBlockCount": 4,
+      "afterBlockCount": 3
+    },
+    {
+      "translationId": "cmxswc38r000ryrasy6djgnro",
+      "documentId": "cmxrc1m5m004k24asclelafxj",
+      "slug": "host-and-guest-referral-program",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "38",
+      "sectionKey": "source-section-3",
+      "locale": "en",
+      "heading": "2. Eligibility Restrictions & Anti-Abuse Rules",
+      "removedHeadingBlocks": [
+        "2. Eligibility Restrictions & Anti-Abuse Rules"
+      ],
+      "beforeBlockCount": 2,
+      "afterBlockCount": 1
+    },
+    {
+      "translationId": "cmxswccm8007xyrascwvwntfv",
+      "documentId": "cmxrc1mtq004o24asyg4rg2rq",
+      "slug": "host-damage-protection-and-liability-terms",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "39",
+      "sectionKey": "source-section-2",
+      "locale": "en",
+      "heading": "1. Scope of Protection & Covered Losses",
+      "removedHeadingBlocks": [
+        "1. Scope of Protection & Covered Losses"
+      ],
+      "beforeBlockCount": 5,
+      "afterBlockCount": 4
+    },
+    {
+      "translationId": "cmxswcco4007zyrasw98tfsrp",
+      "documentId": "cmxrc1mtq004o24asyg4rg2rq",
+      "slug": "host-damage-protection-and-liability-terms",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "39",
+      "sectionKey": "source-section-3",
+      "locale": "en",
+      "heading": "2. Key Exclusions & Limitations",
+      "removedHeadingBlocks": [
+        "2. Key Exclusions & Limitations"
+      ],
+      "beforeBlockCount": 5,
+      "afterBlockCount": 4
+    },
+    {
+      "translationId": "cmxswc82g004fyras8435yyzx",
+      "documentId": "cmxrc16c5002024asn929b1vw",
+      "slug": "host-faq",
+      "kind": "ARTICLE",
+      "sourceDocumentNumber": "15",
+      "sectionKey": "source-section-2",
+      "locale": "en",
+      "heading": "1. Getting Started & Licensing",
+      "removedHeadingBlocks": [
+        "1. Getting Started & Licensing"
+      ],
+      "beforeBlockCount": 4,
+      "afterBlockCount": 3
+    },
+    {
+      "translationId": "cmxswc84e004hyrasvuw1hwbx",
+      "documentId": "cmxrc16c5002024asn929b1vw",
+      "slug": "host-faq",
+      "kind": "ARTICLE",
+      "sourceDocumentNumber": "15",
+      "sectionKey": "source-section-3",
+      "locale": "en",
+      "heading": "2. Pricing, Calendar & Reservations",
+      "removedHeadingBlocks": [
+        "2. Pricing, Calendar & Reservations"
+      ],
+      "beforeBlockCount": 4,
+      "afterBlockCount": 3
+    },
+    {
+      "translationId": "cmxswc86b004jyrasrv1rny3u",
+      "documentId": "cmxrc16c5002024asn929b1vw",
+      "slug": "host-faq",
+      "kind": "ARTICLE",
+      "sourceDocumentNumber": "15",
+      "sectionKey": "source-section-4",
+      "locale": "en",
+      "heading": "3. Payouts, Taxes & Property Protection",
+      "removedHeadingBlocks": [
+        "3. Payouts, Taxes & Property Protection"
+      ],
+      "beforeBlockCount": 4,
+      "afterBlockCount": 3
+    },
+    {
+      "translationId": "cmxswciay00bzyras303vz1u0",
+      "documentId": "cmxrc128f001c24asdbz3j1hc",
+      "slug": "hosting-standards-and-ground-rules",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "09",
+      "sectionKey": "source-section-2",
+      "locale": "en",
+      "heading": "1. Four Pillars of Homyz Hosting",
+      "removedHeadingBlocks": [
+        "1. Four Pillars of Homyz Hosting"
+      ],
+      "beforeBlockCount": 6,
+      "afterBlockCount": 5
+    },
+    {
+      "translationId": "cmxswcicw00c1yras0jkckkne",
+      "documentId": "cmxrc128f001c24asdbz3j1hc",
+      "slug": "hosting-standards-and-ground-rules",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "09",
+      "sectionKey": "source-section-3",
+      "locale": "en",
+      "heading": "2. Essential Amenities Checklist",
+      "removedHeadingBlocks": [
+        "2. Essential Amenities Checklist"
+      ],
+      "beforeBlockCount": 5,
+      "afterBlockCount": 4
+    },
+    {
+      "translationId": "cmxswciet00c3yrasnkdm2wjy",
+      "documentId": "cmxrc128f001c24asdbz3j1hc",
+      "slug": "hosting-standards-and-ground-rules",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "09",
+      "sectionKey": "source-section-4",
+      "locale": "en",
+      "heading": "3. Ground Rules for Guests",
+      "removedHeadingBlocks": [
+        "3. Ground Rules for Guests"
+      ],
+      "beforeBlockCount": 6,
+      "afterBlockCount": 5
+    },
+    {
+      "translationId": "cmxswcigr00c5yrasnwc0uutb",
+      "documentId": "cmxrc128f001c24asdbz3j1hc",
+      "slug": "hosting-standards-and-ground-rules",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "09",
+      "sectionKey": "source-section-5",
+      "locale": "en",
+      "heading": "4. Superhost Recognition & Quality Enforcement",
+      "removedHeadingBlocks": [
+        "4. Superhost Recognition & Quality Enforcement"
+      ],
+      "beforeBlockCount": 3,
+      "afterBlockCount": 2
+    },
+    {
+      "translationId": "cmxswcdec008hyrasswz71fro",
+      "documentId": "cmxrc1pm7005424asft1stun2",
+      "slug": "host-tax-reporting-and-earnings-summary-guide",
+      "kind": "ARTICLE",
+      "sourceDocumentNumber": "43",
+      "sectionKey": "source-section-2",
+      "locale": "en",
+      "heading": "1. Accessing Earnings & Payout Reports",
+      "removedHeadingBlocks": [
+        "1. Accessing Earnings & Payout Reports"
+      ],
+      "beforeBlockCount": 4,
+      "afterBlockCount": 3
+    },
+    {
+      "translationId": "cmxswcdg9008jyras9uhr1nyx",
+      "documentId": "cmxrc1pm7005424asft1stun2",
+      "slug": "host-tax-reporting-and-earnings-summary-guide",
+      "kind": "ARTICLE",
+      "sourceDocumentNumber": "43",
+      "sectionKey": "source-section-3",
+      "locale": "en",
+      "heading": "2. Host Tax & ZATCA Compliance Responsibilities",
+      "removedHeadingBlocks": [
+        "2. Host Tax & ZATCA Compliance Responsibilities"
+      ],
+      "beforeBlockCount": 2,
+      "afterBlockCount": 1
+    },
+    {
+      "translationId": "cmxswcgjf00aryrashblhh8u9",
+      "documentId": "cmxrc228o007424as9brutl9b",
+      "slug": "hotels-and-serviced-apartments-guidelines",
+      "kind": "ARTICLE",
+      "sourceDocumentNumber": "61",
+      "sectionKey": "source-section-2",
+      "locale": "en",
+      "heading": "1. Eligibility & Commercial Hospitality Licensing",
+      "removedHeadingBlocks": [
+        "1. Eligibility & Commercial Hospitality Licensing"
+      ],
+      "beforeBlockCount": 4,
+      "afterBlockCount": 3
+    },
+    {
+      "translationId": "cmxswcglb00atyrasxkcajsfm",
+      "documentId": "cmxrc228o007424as9brutl9b",
+      "slug": "hotels-and-serviced-apartments-guidelines",
+      "kind": "ARTICLE",
+      "sourceDocumentNumber": "61",
+      "sectionKey": "source-section-3",
+      "locale": "en",
+      "heading": "2. Room Inventory, Taxes & Cancellation Alignment",
+      "removedHeadingBlocks": [
+        "2. Room Inventory, Taxes & Cancellation Alignment"
+      ],
+      "beforeBlockCount": 2,
+      "afterBlockCount": 1
+    },
+    {
+      "translationId": "cmxswc2w9000hyrasb8o548do",
+      "documentId": "cmxrc1ace002o24as19httosw",
+      "slug": "identity-verification-and-risk-screening",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "21",
+      "sectionKey": "source-section-2",
+      "locale": "en",
+      "heading": "1. Mandatory Identity Verification Standards",
+      "removedHeadingBlocks": [
+        "1. Mandatory Identity Verification Standards"
+      ],
+      "beforeBlockCount": 5,
+      "afterBlockCount": 4
+    },
+    {
+      "translationId": "cmxswc2y6000jyrasabzuskbx",
+      "documentId": "cmxrc1ace002o24as19httosw",
+      "slug": "identity-verification-and-risk-screening",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "21",
+      "sectionKey": "source-section-3",
+      "locale": "en",
+      "heading": "2. Automated Risk Screening & Party Prevention",
+      "removedHeadingBlocks": [
+        "2. Automated Risk Screening & Party Prevention"
+      ],
+      "beforeBlockCount": 4,
+      "afterBlockCount": 3
+    },
+    {
+      "translationId": "cmxswc306000lyrasy65vnio8",
+      "documentId": "cmxrc1ace002o24as19httosw",
+      "slug": "identity-verification-and-risk-screening",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "21",
+      "sectionKey": "source-section-4",
+      "locale": "en",
+      "heading": "3. Data Privacy & Verification Disclaimer",
+      "removedHeadingBlocks": [
+        "3. Data Privacy & Verification Disclaimer"
+      ],
+      "beforeBlockCount": 2,
+      "afterBlockCount": 1
+    },
+    {
+      "translationId": "cmxswcd60008byraswvh8o635",
+      "documentId": "cmxrc1oxc005024asgrfz1fhg",
+      "slug": "individual-emergencies-and-flexible-exceptions",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "42",
+      "sectionKey": "source-section-2",
+      "locale": "en",
+      "heading": "1. Individual Emergencies vs. Major Disruptive Events",
+      "removedHeadingBlocks": [
+        "1. Individual Emergencies vs. Major Disruptive Events"
+      ],
+      "beforeBlockCount": 4,
+      "afterBlockCount": 3
+    },
+    {
+      "translationId": "cmxswcd7w008dyrasxopd595f",
+      "documentId": "cmxrc1oxc005024asgrfz1fhg",
+      "slug": "individual-emergencies-and-flexible-exceptions",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "42",
+      "sectionKey": "source-section-3",
+      "locale": "en",
+      "heading": "2. Travel Insurance Recommendation",
+      "removedHeadingBlocks": [
+        "2. Travel Insurance Recommendation"
+      ],
+      "beforeBlockCount": 2,
+      "afterBlockCount": 1
+    },
+    {
+      "translationId": "cmxswcdv8008tyrasc5mepmfy",
+      "documentId": "cmxrc1rx9005g24asoo2lwdf0",
+      "slug": "instant-book-and-booking-request-guidelines",
+      "kind": "ARTICLE",
+      "sourceDocumentNumber": "46",
+      "sectionKey": "source-section-2",
+      "locale": "en",
+      "heading": "1. Instant Book vs. Request to Book",
+      "removedHeadingBlocks": [
+        "1. Instant Book vs. Request to Book"
+      ],
+      "beforeBlockCount": 4,
+      "afterBlockCount": 3
+    },
+    {
+      "translationId": "cmxswcdx3008vyraswpbnv94j",
+      "documentId": "cmxrc1rx9005g24asoo2lwdf0",
+      "slug": "instant-book-and-booking-request-guidelines",
+      "kind": "ARTICLE",
+      "sourceDocumentNumber": "46",
+      "sectionKey": "source-section-3",
+      "locale": "en",
+      "heading": "2. Permissible Instant Book Guest Requirements",
+      "removedHeadingBlocks": [
+        "2. Permissible Instant Book Guest Requirements"
+      ],
+      "beforeBlockCount": 4,
+      "afterBlockCount": 3
+    },
+    {
+      "translationId": "cmxswcdyz008xyrasfp0lwg2y",
+      "documentId": "cmxrc1rx9005g24asoo2lwdf0",
+      "slug": "instant-book-and-booking-request-guidelines",
+      "kind": "ARTICLE",
+      "sourceDocumentNumber": "46",
+      "sectionKey": "source-section-4",
+      "locale": "en",
+      "heading": "3. Proper Handling of Booking Requests",
+      "removedHeadingBlocks": [
+        "3. Proper Handling of Booking Requests"
+      ],
+      "beforeBlockCount": 2,
+      "afterBlockCount": 1
+    },
+    {
+      "translationId": "cmxswc8xd0053yrasokoodo37",
+      "documentId": "cmxrc190a002g24asr25eeq0e",
+      "slug": "law-enforcement-and-ip-policy",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "19",
+      "sectionKey": "source-section-2",
+      "locale": "en",
+      "heading": "1. Law Enforcement & Regulatory Data Requests",
+      "removedHeadingBlocks": [
+        "1. Law Enforcement & Regulatory Data Requests"
+      ],
+      "beforeBlockCount": 5,
+      "afterBlockCount": 4
+    },
+    {
+      "translationId": "cmxswc8z90055yrasutizld8w",
+      "documentId": "cmxrc190a002g24asr25eeq0e",
+      "slug": "law-enforcement-and-ip-policy",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "19",
+      "sectionKey": "source-section-3",
+      "locale": "en",
+      "heading": "2. Intellectual Property, Copyright & Trademarks",
+      "removedHeadingBlocks": [
+        "2. Intellectual Property, Copyright & Trademarks"
+      ],
+      "beforeBlockCount": 4,
+      "afterBlockCount": 3
+    },
+    {
+      "translationId": "cmxswcbh10071yrast8dpof8c",
+      "documentId": "cmxrc1i0z003w24ask1sx950l",
+      "slug": "listing-deactivation-appeals-and-account-suspension",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "32",
+      "sectionKey": "source-section-2",
+      "locale": "en",
+      "heading": "1. Voluntary Listing Status Controls for Hosts",
+      "removedHeadingBlocks": [
+        "1. Voluntary Listing Status Controls for Hosts"
+      ],
+      "beforeBlockCount": 5,
+      "afterBlockCount": 4
+    },
+    {
+      "translationId": "cmxswcbiv0073yrasjwmehvs6",
+      "documentId": "cmxrc1i0z003w24ask1sx950l",
+      "slug": "listing-deactivation-appeals-and-account-suspension",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "32",
+      "sectionKey": "source-section-3",
+      "locale": "en",
+      "heading": "2. Administrative Suspension & Removal by Homyz",
+      "removedHeadingBlocks": [
+        "2. Administrative Suspension & Removal by Homyz"
+      ],
+      "beforeBlockCount": 5,
+      "afterBlockCount": 4
+    },
+    {
+      "translationId": "cmxswcbkr0075yrasso0v0vgt",
+      "documentId": "cmxrc1i0z003w24ask1sx950l",
+      "slug": "listing-deactivation-appeals-and-account-suspension",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "32",
+      "sectionKey": "source-section-4",
+      "locale": "en",
+      "heading": "3. Formal Appeals & Reinstatement Process",
+      "removedHeadingBlocks": [
+        "3. Formal Appeals & Reinstatement Process"
+      ],
+      "beforeBlockCount": 2,
+      "afterBlockCount": 1
+    },
+    {
+      "translationId": "cmxswcji300cxyras1a8kspb8",
+      "documentId": "cmxrc1bp9002w24asqn2wcz1h",
+      "slug": "listing-photography-and-content-standards",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "23",
+      "sectionKey": "source-section-2",
+      "locale": "en",
+      "heading": "1. Visual & Photography Standards",
+      "removedHeadingBlocks": [
+        "1. Visual & Photography Standards"
+      ],
+      "beforeBlockCount": 5,
+      "afterBlockCount": 4
+    },
+    {
+      "translationId": "cmxswcjjy00czyras65i7lwe0",
+      "documentId": "cmxrc1bp9002w24asqn2wcz1h",
+      "slug": "listing-photography-and-content-standards",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "23",
+      "sectionKey": "source-section-3",
+      "locale": "en",
+      "heading": "2. Accurate Descriptions & Mandatory Disclosures",
+      "removedHeadingBlocks": [
+        "2. Accurate Descriptions & Mandatory Disclosures"
+      ],
+      "beforeBlockCount": 4,
+      "afterBlockCount": 3
+    },
+    {
+      "translationId": "cmxswcjls00d1yras5jhfj4v9",
+      "documentId": "cmxrc1bp9002w24asqn2wcz1h",
+      "slug": "listing-photography-and-content-standards",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "23",
+      "sectionKey": "source-section-4",
+      "locale": "en",
+      "heading": "3. Prohibited Listing Content",
+      "removedHeadingBlocks": [
+        "3. Prohibited Listing Content"
+      ],
+      "beforeBlockCount": 2,
+      "afterBlockCount": 1
+    },
+    {
+      "translationId": "cmxswcemc009dyrask0rrm4gt",
+      "documentId": "cmxrc1tv7005s24asks3patxp",
+      "slug": "listing-setup-pricing-and-calendar-guide",
+      "kind": "ARTICLE",
+      "sourceDocumentNumber": "49",
+      "sectionKey": "source-section-2",
+      "locale": "en",
+      "heading": "1. Optimizing Your Listing Profile",
+      "removedHeadingBlocks": [
+        "1. Optimizing Your Listing Profile"
+      ],
+      "beforeBlockCount": 4,
+      "afterBlockCount": 3
+    },
+    {
+      "translationId": "cmxswceo9009fyras2qv9kh58",
+      "documentId": "cmxrc1tv7005s24asks3patxp",
+      "slug": "listing-setup-pricing-and-calendar-guide",
+      "kind": "ARTICLE",
+      "sourceDocumentNumber": "49",
+      "sectionKey": "source-section-3",
+      "locale": "en",
+      "heading": "2. Dynamic Pricing & Discount Strategies",
+      "removedHeadingBlocks": [
+        "2. Dynamic Pricing & Discount Strategies"
+      ],
+      "beforeBlockCount": 4,
+      "afterBlockCount": 3
+    },
+    {
+      "translationId": "cmxswceq6009hyrasmavy9hf4",
+      "documentId": "cmxrc1tv7005s24asks3patxp",
+      "slug": "listing-setup-pricing-and-calendar-guide",
+      "kind": "ARTICLE",
+      "sourceDocumentNumber": "49",
+      "sectionKey": "source-section-4",
+      "locale": "en",
+      "heading": "3. Availability Windows & Preparation Time",
+      "removedHeadingBlocks": [
+        "3. Availability Windows & Preparation Time"
+      ],
+      "beforeBlockCount": 2,
+      "afterBlockCount": 1
+    },
+    {
+      "translationId": "cmxswcj7u00cpyrasaci4of3y",
+      "documentId": "cmxrc19nt002k24asc2o01d8t",
+      "slug": "long-term-stays-policy",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "20",
+      "sectionKey": "source-section-2",
+      "locale": "en",
+      "heading": "1. Scope of Long-Term Stays (28+ Nights)",
+      "removedHeadingBlocks": [
+        "1. Scope of Long-Term Stays (28+ Nights)"
+      ],
+      "beforeBlockCount": 4,
+      "afterBlockCount": 3
+    },
+    {
+      "translationId": "cmxswcj9p00cryras0kb5q2k7",
+      "documentId": "cmxrc19nt002k24asc2o01d8t",
+      "slug": "long-term-stays-policy",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "20",
+      "sectionKey": "source-section-3",
+      "locale": "en",
+      "heading": "2. Utilities, Housekeeping & Maintenance During Extended Stays",
+      "removedHeadingBlocks": [
+        "2. Utilities, Housekeeping & Maintenance During Extended Stays"
+      ],
+      "beforeBlockCount": 4,
+      "afterBlockCount": 3
+    },
+    {
+      "translationId": "cmxswcjbm00ctyras0ie0sdph",
+      "documentId": "cmxrc19nt002k24asc2o01d8t",
+      "slug": "long-term-stays-policy",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "20",
+      "sectionKey": "source-section-4",
+      "locale": "en",
+      "heading": "3. Early Termination & Overstay Enforcement",
+      "removedHeadingBlocks": [
+        "3. Early Termination & Overstay Enforcement"
+      ],
+      "beforeBlockCount": 2,
+      "afterBlockCount": 1
+    },
+    {
+      "translationId": "cmxswckdx00djyras4gy8kmsf",
+      "documentId": "cmxrc1o93004w24asibfbuwsb",
+      "slug": "lost-and-found-policy",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "41",
+      "sectionKey": "source-section-2",
+      "locale": "en",
+      "heading": "1. Reporting & Locating Left-Behind Items",
+      "removedHeadingBlocks": [
+        "1. Reporting & Locating Left-Behind Items"
+      ],
+      "beforeBlockCount": 4,
+      "afterBlockCount": 3
+    },
+    {
+      "translationId": "cmxswckfu00dlyras4r5mwwth",
+      "documentId": "cmxrc1o93004w24asibfbuwsb",
+      "slug": "lost-and-found-policy",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "41",
+      "sectionKey": "source-section-3",
+      "locale": "en",
+      "heading": "2. Return Shipping & Handling Fees",
+      "removedHeadingBlocks": [
+        "2. Return Shipping & Handling Fees"
+      ],
+      "beforeBlockCount": 2,
+      "afterBlockCount": 1
+    },
+    {
+      "translationId": "cmxswcal1006dyrashm639p5x",
+      "documentId": "cmxrc1fb1003g24asfxsahlwf",
+      "slug": "luxury-and-boutique-stays-standards",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "28",
+      "sectionKey": "source-section-2",
+      "locale": "en",
+      "heading": "1. Eligibility for Homyz Luxe & Boutique Tier",
+      "removedHeadingBlocks": [
+        "1. Eligibility for Homyz Luxe & Boutique Tier"
+      ],
+      "beforeBlockCount": 4,
+      "afterBlockCount": 3
+    },
+    {
+      "translationId": "cmxswcamx006fyraspxvk64hg",
+      "documentId": "cmxrc1fb1003g24asfxsahlwf",
+      "slug": "luxury-and-boutique-stays-standards",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "28",
+      "sectionKey": "source-section-3",
+      "locale": "en",
+      "heading": "2. Mandatory Luxury Amenities & Concierge Readiness",
+      "removedHeadingBlocks": [
+        "2. Mandatory Luxury Amenities & Concierge Readiness"
+      ],
+      "beforeBlockCount": 3,
+      "afterBlockCount": 2
+    },
+    {
+      "translationId": "cmxswcaos006hyrasi1q64l4c",
+      "documentId": "cmxrc1fb1003g24asfxsahlwf",
+      "slug": "luxury-and-boutique-stays-standards",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "28",
+      "sectionKey": "source-section-4",
+      "locale": "en",
+      "heading": "3. Seasonal Chalets, Farms & Desert Camps",
+      "removedHeadingBlocks": [
+        "3. Seasonal Chalets, Farms & Desert Camps"
+      ],
+      "beforeBlockCount": 2,
+      "afterBlockCount": 1
+    },
+    {
+      "translationId": "cmxswchgt00bfyrasi8uzle7r",
+      "documentId": "cmxrc25ff007o24asj6jh142w",
+      "slug": "master-sitemap-and-policy-index",
+      "kind": "ARTICLE",
+      "sourceDocumentNumber": "66",
+      "sectionKey": "source-section-2",
+      "locale": "en",
+      "heading": "1. How to Navigate the Homyz Policy Center",
+      "removedHeadingBlocks": [
+        "1. How to Navigate the Homyz Policy Center"
+      ],
+      "beforeBlockCount": 4,
+      "afterBlockCount": 3
+    },
+    {
+      "translationId": "cmxswc95q0059yras1hsqooon",
+      "documentId": "cmxrc1b0c002s24as33p8icoz",
+      "slug": "messaging-and-offplatform-contact-policy",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "22",
+      "sectionKey": "source-section-2",
+      "locale": "en",
+      "heading": "1. Keeping Communications Inside Homyz",
+      "removedHeadingBlocks": [
+        "1. Keeping Communications Inside Homyz"
+      ],
+      "beforeBlockCount": 4,
+      "afterBlockCount": 3
+    },
+    {
+      "translationId": "cmxswc97m005byras25um7jd7",
+      "documentId": "cmxrc1b0c002s24as33p8icoz",
+      "slug": "messaging-and-offplatform-contact-policy",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "22",
+      "sectionKey": "source-section-3",
+      "locale": "en",
+      "heading": "2. Prohibition of Fee Circumvention & Off-Platform Solicitations",
+      "removedHeadingBlocks": [
+        "2. Prohibition of Fee Circumvention & Off-Platform Solicitations"
+      ],
+      "beforeBlockCount": 4,
+      "afterBlockCount": 3
+    },
+    {
+      "translationId": "cmxswc99h005dyrases8qeh5x",
+      "documentId": "cmxrc1b0c002s24as33p8icoz",
+      "slug": "messaging-and-offplatform-contact-policy",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "22",
+      "sectionKey": "source-section-4",
+      "locale": "en",
+      "heading": "3. Communication Conduct & Anti-Spam Rules",
+      "removedHeadingBlocks": [
+        "3. Communication Conduct & Anti-Spam Rules"
+      ],
+      "beforeBlockCount": 2,
+      "afterBlockCount": 1
+    },
+    {
+      "translationId": "cmxswcmcw00ezyras8db6gyyv",
+      "documentId": "cmxrc2aq2008k24asdilczz9b",
+      "slug": "parking-vehicle-safety-and-ev-charging-rules",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "74",
+      "sectionKey": "source-section-2",
+      "locale": "en",
+      "heading": "1. Designated Parking Disclosures & Access Rules",
+      "removedHeadingBlocks": [
+        "1. Designated Parking Disclosures & Access Rules"
+      ],
+      "beforeBlockCount": 4,
+      "afterBlockCount": 3
+    },
+    {
+      "translationId": "cmxswcmes00f1yrasly406g6c",
+      "documentId": "cmxrc2aq2008k24asdilczz9b",
+      "slug": "parking-vehicle-safety-and-ev-charging-rules",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "74",
+      "sectionKey": "source-section-3",
+      "locale": "en",
+      "heading": "2. Electric Vehicle (EV) Charging Policy",
+      "removedHeadingBlocks": [
+        "2. Electric Vehicle (EV) Charging Policy"
+      ],
+      "beforeBlockCount": 2,
+      "afterBlockCount": 1
+    },
+    {
+      "translationId": "cmxswc685002zyras8xi31jpz",
+      "documentId": "cmxrc10tu001424as4xb2n002",
+      "slug": "payments-terms-of-service",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "07",
+      "sectionKey": "source-section-2",
+      "locale": "en",
+      "heading": "1. Scope of Payment Services",
+      "removedHeadingBlocks": [
+        "1. Scope of Payment Services"
+      ],
+      "beforeBlockCount": 3,
+      "afterBlockCount": 2
+    },
+    {
+      "translationId": "cmxswc6a10031yrasxnnb04re",
+      "documentId": "cmxrc10tu001424as4xb2n002",
+      "slug": "payments-terms-of-service",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "07",
+      "sectionKey": "source-section-3",
+      "locale": "en",
+      "heading": "2. Guest Payment Methods and Authorization",
+      "removedHeadingBlocks": [
+        "2. Guest Payment Methods and Authorization"
+      ],
+      "beforeBlockCount": 4,
+      "afterBlockCount": 3
+    },
+    {
+      "translationId": "cmxswc6bz0033yraskwqxt0tg",
+      "documentId": "cmxrc10tu001424as4xb2n002",
+      "slug": "payments-terms-of-service",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "07",
+      "sectionKey": "source-section-4",
+      "locale": "en",
+      "heading": "3. Host Payouts and Disbursement Schedule",
+      "removedHeadingBlocks": [
+        "3. Host Payouts and Disbursement Schedule"
+      ],
+      "beforeBlockCount": 5,
+      "afterBlockCount": 4
+    },
+    {
+      "translationId": "cmxswc6dx0035yrasp1kb75x8",
+      "documentId": "cmxrc10tu001424as4xb2n002",
+      "slug": "payments-terms-of-service",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "07",
+      "sectionKey": "source-section-5",
+      "locale": "en",
+      "heading": "4. Service Fees and Value Added Tax (VAT)",
+      "removedHeadingBlocks": [
+        "4. Service Fees and Value Added Tax (VAT)"
+      ],
+      "beforeBlockCount": 5,
+      "afterBlockCount": 4
+    },
+    {
+      "translationId": "cmxswc6fv0037yrasq34qa8pj",
+      "documentId": "cmxrc10tu001424as4xb2n002",
+      "slug": "payments-terms-of-service",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "07",
+      "sectionKey": "source-section-6",
+      "locale": "en",
+      "heading": "5. Chargebacks, Currency Conversion, and Set-Off Rights",
+      "removedHeadingBlocks": [
+        "5. Chargebacks, Currency Conversion, and Set-Off Rights"
+      ],
+      "beforeBlockCount": 2,
+      "afterBlockCount": 1
+    },
+    {
+      "translationId": "cmxswcgrr00axyras23lioc0z",
+      "documentId": "cmxrc22v0007824asglo5oxgu",
+      "slug": "peak-seasons-and-major-events-guidelines",
+      "kind": "ARTICLE",
+      "sourceDocumentNumber": "62",
+      "sectionKey": "source-section-2",
+      "locale": "en",
+      "heading": "1. Honoring Confirmed Bookings During Peak Demand",
+      "removedHeadingBlocks": [
+        "1. Honoring Confirmed Bookings During Peak Demand"
+      ],
+      "beforeBlockCount": 4,
+      "afterBlockCount": 3
+    },
+    {
+      "translationId": "cmxswcgtn00azyrasqrauafoe",
+      "documentId": "cmxrc22v0007824asglo5oxgu",
+      "slug": "peak-seasons-and-major-events-guidelines",
+      "kind": "ARTICLE",
+      "sourceDocumentNumber": "62",
+      "sectionKey": "source-section-3",
+      "locale": "en",
+      "heading": "2. Traffic, Access & Check-In Coordination",
+      "removedHeadingBlocks": [
+        "2. Traffic, Access & Check-In Coordination"
+      ],
+      "beforeBlockCount": 2,
+      "afterBlockCount": 1
+    },
+    {
+      "translationId": "cmxswclvs00enyras85ve2yjj",
+      "documentId": "cmxrc26mw007w24ascb4scfqt",
+      "slug": "permitted-gatherings-and-special-event-rules",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "68",
+      "sectionKey": "source-section-2",
+      "locale": "en",
+      "heading": "1. Prohibition of Unauthorized Parties vs. Pre-Approved Gatherings",
+      "removedHeadingBlocks": [
+        "1. Prohibition of Unauthorized Parties vs. Pre-Approved Gatherings"
+      ],
+      "beforeBlockCount": 4,
+      "afterBlockCount": 3
+    },
+    {
+      "translationId": "cmxswclxr00epyrasb7shhyg9",
+      "documentId": "cmxrc26mw007w24ascb4scfqt",
+      "slug": "permitted-gatherings-and-special-event-rules",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "68",
+      "sectionKey": "source-section-3",
+      "locale": "en",
+      "heading": "2. Event Cleaning Fees & Deposit Requirements",
+      "removedHeadingBlocks": [
+        "2. Event Cleaning Fees & Deposit Requirements"
+      ],
+      "beforeBlockCount": 2,
+      "afterBlockCount": 1
+    },
+    {
+      "translationId": "cmxswc8n5004vyras9k0kft1j",
+      "documentId": "cmxrc17no002824asqt80hykx",
+      "slug": "pets-and-service-animals-policy",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "17",
+      "sectionKey": "source-section-2",
+      "locale": "en",
+      "heading": "1. Pet-Friendly Listings vs. No-Pet Listings",
+      "removedHeadingBlocks": [
+        "1. Pet-Friendly Listings vs. No-Pet Listings"
+      ],
+      "beforeBlockCount": 4,
+      "afterBlockCount": 3
+    },
+    {
+      "translationId": "cmxswc8p2004xyras53nzo1be",
+      "documentId": "cmxrc17no002824asqt80hykx",
+      "slug": "pets-and-service-animals-policy",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "17",
+      "sectionKey": "source-section-3",
+      "locale": "en",
+      "heading": "2. Pet Fees and Damage Responsibility",
+      "removedHeadingBlocks": [
+        "2. Pet Fees and Damage Responsibility"
+      ],
+      "beforeBlockCount": 3,
+      "afterBlockCount": 2
+    },
+    {
+      "translationId": "cmxswc8qx004zyras02zqbrgc",
+      "documentId": "cmxrc17no002824asqt80hykx",
+      "slug": "pets-and-service-animals-policy",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "17",
+      "sectionKey": "source-section-4",
+      "locale": "en",
+      "heading": "3. Certified Service Animals",
+      "removedHeadingBlocks": [
+        "3. Certified Service Animals"
+      ],
+      "beforeBlockCount": 5,
+      "afterBlockCount": 4
+    },
+    {
+      "translationId": "cmxswcfde009xyras5b3mxlwe",
+      "documentId": "cmxrc1wmz006824askthxju3d",
+      "slug": "phishing-account-takeover-and-security-alerts",
+      "kind": "ARTICLE",
+      "sourceDocumentNumber": "53",
+      "sectionKey": "source-section-2",
+      "locale": "en",
+      "heading": "1. Account Security & Two-Factor Authentication (2FA)",
+      "removedHeadingBlocks": [
+        "1. Account Security & Two-Factor Authentication (2FA)"
+      ],
+      "beforeBlockCount": 4,
+      "afterBlockCount": 3
+    },
+    {
+      "translationId": "cmxswcffa009zyrasofc1figp",
+      "documentId": "cmxrc1wmz006824askthxju3d",
+      "slug": "phishing-account-takeover-and-security-alerts",
+      "kind": "ARTICLE",
+      "sourceDocumentNumber": "53",
+      "sectionKey": "source-section-3",
+      "locale": "en",
+      "heading": "2. Recognizing & Reporting Phishing Attempts",
+      "removedHeadingBlocks": [
+        "2. Recognizing & Reporting Phishing Attempts"
+      ],
+      "beforeBlockCount": 2,
+      "afterBlockCount": 1
+    },
+    {
+      "translationId": "cmxswcc1r007hyrasj8oktvoq",
+      "documentId": "cmxrc1k30004824asvv47lfik",
+      "slug": "policy-updates-and-notification-policy",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "35",
+      "sectionKey": "source-section-2",
+      "locale": "en",
+      "heading": "1. Right to Update Terms and Policies",
+      "removedHeadingBlocks": [
+        "1. Right to Update Terms and Policies"
+      ],
+      "beforeBlockCount": 2,
+      "afterBlockCount": 1
+    },
+    {
+      "translationId": "cmxswcc3m007jyrassdgt6kxv",
+      "documentId": "cmxrc1k30004824asvv47lfik",
+      "slug": "policy-updates-and-notification-policy",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "35",
+      "sectionKey": "source-section-3",
+      "locale": "en",
+      "heading": "2. Advance Notice & Communication Channels",
+      "removedHeadingBlocks": [
+        "2. Advance Notice & Communication Channels"
+      ],
+      "beforeBlockCount": 5,
+      "afterBlockCount": 4
+    },
+    {
+      "translationId": "cmxswcc5j007lyrasvppgcs90",
+      "documentId": "cmxrc1k30004824asvv47lfik",
+      "slug": "policy-updates-and-notification-policy",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "35",
+      "sectionKey": "source-section-4",
+      "locale": "en",
+      "heading": "3. User Options Upon Policy Revision",
+      "removedHeadingBlocks": [
+        "3. User Options Upon Policy Revision"
+      ],
+      "beforeBlockCount": 2,
+      "afterBlockCount": 1
+    },
+    {
+      "translationId": "cmxswci4h00bvyrasw215tiyl",
+      "documentId": "cmxrc27yi008424asxix27qj8",
+      "slug": "property-inspection-checklist-template",
+      "kind": "ARTICLE",
+      "sourceDocumentNumber": "70",
+      "sectionKey": "source-section-2",
+      "locale": "en",
+      "heading": "1. Pre-Arrival Readiness Verification",
+      "removedHeadingBlocks": [
+        "1. Pre-Arrival Readiness Verification"
+      ],
+      "beforeBlockCount": 4,
+      "afterBlockCount": 3
+    },
+    {
+      "translationId": "cmxswce5h0091yras24k1j4vb",
+      "documentId": "cmxrc1skv005k24ast1ydgdrj",
+      "slug": "property-types-and-space-privacy-guide",
+      "kind": "ARTICLE",
+      "sourceDocumentNumber": "47",
+      "sectionKey": "source-section-2",
+      "locale": "en",
+      "heading": "1. Standardized Space Classifications",
+      "removedHeadingBlocks": [
+        "1. Standardized Space Classifications"
+      ],
+      "beforeBlockCount": 5,
+      "afterBlockCount": 4
+    },
+    {
+      "translationId": "cmxswce7f0093yrasj82a683k",
+      "documentId": "cmxrc1skv005k24ast1ydgdrj",
+      "slug": "property-types-and-space-privacy-guide",
+      "kind": "ARTICLE",
+      "sourceDocumentNumber": "47",
+      "sectionKey": "source-section-3",
+      "locale": "en",
+      "heading": "2. Mandatory Privacy & Access Disclosures",
+      "removedHeadingBlocks": [
+        "2. Mandatory Privacy & Access Disclosures"
+      ],
+      "beforeBlockCount": 2,
+      "afterBlockCount": 1
+    },
+    {
+      "translationId": "cmxswc6mg003byraszvp72f1a",
+      "documentId": "cmxrc11in001824as5a7mg98l",
+      "slug": "rebooking-and-refund-policy",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "08",
+      "sectionKey": "source-section-2",
+      "locale": "en",
+      "heading": "1. Qualifying Reservation Issues",
+      "removedHeadingBlocks": [
+        "1. Qualifying Reservation Issues"
+      ],
+      "beforeBlockCount": 6,
+      "afterBlockCount": 5
+    },
+    {
+      "translationId": "cmxswc6od003dyrasw0u1csqi",
+      "documentId": "cmxrc11in001824as5a7mg98l",
+      "slug": "rebooking-and-refund-policy",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "08",
+      "sectionKey": "source-section-3",
+      "locale": "en",
+      "heading": "2. Step-by-Step Claim Requirements for Guests",
+      "removedHeadingBlocks": [
+        "2. Step-by-Step Claim Requirements for Guests"
+      ],
+      "beforeBlockCount": 5,
+      "afterBlockCount": 4
+    },
+    {
+      "translationId": "cmxswc6qd003fyras288ltqqa",
+      "documentId": "cmxrc11in001824as5a7mg98l",
+      "slug": "rebooking-and-refund-policy",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "08",
+      "sectionKey": "source-section-4",
+      "locale": "en",
+      "heading": "3. Remedies and Financial Resolution",
+      "removedHeadingBlocks": [
+        "3. Remedies and Financial Resolution"
+      ],
+      "beforeBlockCount": 4,
+      "afterBlockCount": 3
+    },
+    {
+      "translationId": "cmxswcixm00chyrasgvaiaahx",
+      "documentId": "cmxrc18c3002c24ast7anoxjt",
+      "slug": "reservation-modifications-credits-and-promotions",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "18",
+      "sectionKey": "source-section-2",
+      "locale": "en",
+      "heading": "1. Modifying a Confirmed Reservation",
+      "removedHeadingBlocks": [
+        "1. Modifying a Confirmed Reservation"
+      ],
+      "beforeBlockCount": 5,
+      "afterBlockCount": 4
+    },
+    {
+      "translationId": "cmxswcizi00cjyrasfbf0v7a9",
+      "documentId": "cmxrc18c3002c24ast7anoxjt",
+      "slug": "reservation-modifications-credits-and-promotions",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "18",
+      "sectionKey": "source-section-3",
+      "locale": "en",
+      "heading": "2. Homyz Travel Credits",
+      "removedHeadingBlocks": [
+        "2. Homyz Travel Credits"
+      ],
+      "beforeBlockCount": 4,
+      "afterBlockCount": 3
+    },
+    {
+      "translationId": "cmxswcj1e00clyrasmowl6o3c",
+      "documentId": "cmxrc18c3002c24ast7anoxjt",
+      "slug": "reservation-modifications-credits-and-promotions",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "18",
+      "sectionKey": "source-section-4",
+      "locale": "en",
+      "heading": "3. Promotional Coupons, Discounts & Referral Rewards",
+      "removedHeadingBlocks": [
+        "3. Promotional Coupons, Discounts & Referral Rewards"
+      ],
+      "beforeBlockCount": 4,
+      "afterBlockCount": 3
+    },
+    {
+      "translationId": "cmxswcinb00c9yraseq1s98r8",
+      "documentId": "cmxrc14zb001s24asypixizwj",
+      "slug": "resolution-center-and-damage-protection",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "13",
+      "sectionKey": "source-section-2",
+      "locale": "en",
+      "heading": "1. Purpose of the Homyz Resolution Center",
+      "removedHeadingBlocks": [
+        "1. Purpose of the Homyz Resolution Center"
+      ],
+      "beforeBlockCount": 2,
+      "afterBlockCount": 1
+    },
+    {
+      "translationId": "cmxswcip600cbyras78n184c5",
+      "documentId": "cmxrc14zb001s24asypixizwj",
+      "slug": "resolution-center-and-damage-protection",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "13",
+      "sectionKey": "source-section-3",
+      "locale": "en",
+      "heading": "2. Covered Host Damage Claims",
+      "removedHeadingBlocks": [
+        "2. Covered Host Damage Claims"
+      ],
+      "beforeBlockCount": 6,
+      "afterBlockCount": 5
+    },
+    {
+      "translationId": "cmxswcir100cdyrase32adq5u",
+      "documentId": "cmxrc14zb001s24asypixizwj",
+      "slug": "resolution-center-and-damage-protection",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "13",
+      "sectionKey": "source-section-4",
+      "locale": "en",
+      "heading": "3. Mandatory Evidence & Step-by-Step Claims Process",
+      "removedHeadingBlocks": [
+        "3. Mandatory Evidence & Step-by-Step Claims Process"
+      ],
+      "beforeBlockCount": 5,
+      "afterBlockCount": 4
+    },
+    {
+      "translationId": "cmxswc6wz003jyrast6x1i6fj",
+      "documentId": "cmxrc12xd001g24as499gpdm5",
+      "slug": "responsible-hosting-and-licensing",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "10",
+      "sectionKey": "source-section-2",
+      "locale": "en",
+      "heading": "1. Saudi Ministry of Tourism Permit Requirements",
+      "removedHeadingBlocks": [
+        "1. Saudi Ministry of Tourism Permit Requirements"
+      ],
+      "beforeBlockCount": 5,
+      "afterBlockCount": 4
+    },
+    {
+      "translationId": "cmxswc6yw003lyraso9gpmu7p",
+      "documentId": "cmxrc12xd001g24as499gpdm5",
+      "slug": "responsible-hosting-and-licensing",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "10",
+      "sectionKey": "source-section-3",
+      "locale": "en",
+      "heading": "2. Guest Registration & Security Compliance",
+      "removedHeadingBlocks": [
+        "2. Guest Registration & Security Compliance"
+      ],
+      "beforeBlockCount": 4,
+      "afterBlockCount": 3
+    },
+    {
+      "translationId": "cmxswc70v003nyrasct8r174u",
+      "documentId": "cmxrc12xd001g24as499gpdm5",
+      "slug": "responsible-hosting-and-licensing",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "10",
+      "sectionKey": "source-section-4",
+      "locale": "en",
+      "heading": "3. Building Bylaws, Neighbors, and Municipal Rules",
+      "removedHeadingBlocks": [
+        "3. Building Bylaws, Neighbors, and Municipal Rules"
+      ],
+      "beforeBlockCount": 5,
+      "afterBlockCount": 4
+    },
+    {
+      "translationId": "cmxswc77c003ryraslz1s3945",
+      "documentId": "cmxrc13n8001k24asloxwhp04",
+      "slug": "reviews-policy",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "11",
+      "sectionKey": "source-section-2",
+      "locale": "en",
+      "heading": "1. How the Homyz Review System Works",
+      "removedHeadingBlocks": [
+        "1. How the Homyz Review System Works"
+      ],
+      "beforeBlockCount": 3,
+      "afterBlockCount": 2
+    },
+    {
+      "translationId": "cmxswc798003tyrash79l3wxw",
+      "documentId": "cmxrc13n8001k24asloxwhp04",
+      "slug": "reviews-policy",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "11",
+      "sectionKey": "source-section-3",
+      "locale": "en",
+      "heading": "2. Prohibited Review Content & Grounds for Removal",
+      "removedHeadingBlocks": [
+        "2. Prohibited Review Content & Grounds for Removal"
+      ],
+      "beforeBlockCount": 7,
+      "afterBlockCount": 6
+    },
+    {
+      "translationId": "cmxswc7b6003vyrase4psze5i",
+      "documentId": "cmxrc13n8001k24asloxwhp04",
+      "slug": "reviews-policy",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "11",
+      "sectionKey": "source-section-4",
+      "locale": "en",
+      "heading": "3. Submitting a Review Dispute & Public Responses",
+      "removedHeadingBlocks": [
+        "3. Submitting a Review Dispute & Public Responses"
+      ],
+      "beforeBlockCount": 3,
+      "afterBlockCount": 2
+    },
+    {
+      "translationId": "cmxswccuu0083yras3vwq1vbh",
+      "documentId": "cmxrc1nk8004s24asf35zmtib",
+      "slug": "security-deposits-and-preauthorization-policy",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "40",
+      "sectionKey": "source-section-2",
+      "locale": "en",
+      "heading": "1. How Homyz Security Deposits Work",
+      "removedHeadingBlocks": [
+        "1. How Homyz Security Deposits Work"
+      ],
+      "beforeBlockCount": 3,
+      "afterBlockCount": 2
+    },
+    {
+      "translationId": "cmxswccx10085yrask3zq2fec",
+      "documentId": "cmxrc1nk8004s24asf35zmtib",
+      "slug": "security-deposits-and-preauthorization-policy",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "40",
+      "sectionKey": "source-section-3",
+      "locale": "en",
+      "heading": "2. Pre-Authorization Hold & Release Timeline",
+      "removedHeadingBlocks": [
+        "2. Pre-Authorization Hold & Release Timeline"
+      ],
+      "beforeBlockCount": 1,
+      "afterBlockCount": 0
+    },
+    {
+      "translationId": "cmxswccze0087yrasddm514lu",
+      "documentId": "cmxrc1nk8004s24asf35zmtib",
+      "slug": "security-deposits-and-preauthorization-policy",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "40",
+      "sectionKey": "source-section-4",
+      "locale": "en",
+      "heading": "48 Hours Before Check-In: Homyz places a temporary authorization hold (not an actual charge) for the specified deposit amount on the Guest's payment method 48 hours prior to scheduled arrival.",
+      "removedHeadingBlocks": [
+        "48 Hours Before Check-In: Homyz places a temporary authorization hold (not an actual charge) for the specified deposit amount on the Guest's payment method 48 hours prior to scheduled arrival."
+      ],
+      "beforeBlockCount": 3,
+      "afterBlockCount": 2
+    },
+    {
+      "translationId": "cmxswchvx00bpyrasxewh5r8b",
+      "documentId": "cmxrc27aq008024asi8mm8tko",
+      "slug": "service-outage-and-payment-gateway-fallback-policy",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "69",
+      "sectionKey": "source-section-2",
+      "locale": "en",
+      "heading": "1. Payment Gateway & Banking Network Disruptions",
+      "removedHeadingBlocks": [
+        "1. Payment Gateway & Banking Network Disruptions"
+      ],
+      "beforeBlockCount": 4,
+      "afterBlockCount": 3
+    },
+    {
+      "translationId": "cmxswchxu00bryras3hp3016v",
+      "documentId": "cmxrc27aq008024asi8mm8tko",
+      "slug": "service-outage-and-payment-gateway-fallback-policy",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "69",
+      "sectionKey": "source-section-3",
+      "locale": "en",
+      "heading": "2. Host Payout Delays & Platform Outage Continuity",
+      "removedHeadingBlocks": [
+        "2. Host Payout Delays & Platform Outage Continuity"
+      ],
+      "beforeBlockCount": 2,
+      "afterBlockCount": 1
+    },
+    {
+      "translationId": "cmxswcfu300a9yrasm93o2czs",
+      "documentId": "cmxrc1zge006o24asivi5r99l",
+      "slug": "shared-amenities-pools-and-facilities-policy",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "57",
+      "sectionKey": "source-section-2",
+      "locale": "en",
+      "heading": "1. Accurate Disclosure of Shared vs. Private Facilities",
+      "removedHeadingBlocks": [
+        "1. Accurate Disclosure of Shared vs. Private Facilities"
+      ],
+      "beforeBlockCount": 4,
+      "afterBlockCount": 3
+    },
+    {
+      "translationId": "cmxswcfw000abyras4n26mifj",
+      "documentId": "cmxrc1zge006o24asivi5r99l",
+      "slug": "shared-amenities-pools-and-facilities-policy",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "57",
+      "sectionKey": "source-section-3",
+      "locale": "en",
+      "heading": "2. Guest Conduct in Shared Compound Spaces",
+      "removedHeadingBlocks": [
+        "2. Guest Conduct in Shared Compound Spaces"
+      ],
+      "beforeBlockCount": 2,
+      "afterBlockCount": 1
+    },
+    {
+      "translationId": "cmxswc48k001hyrasnkra8n0y",
+      "documentId": "cmxrc1qzq005c24as6d9inqv2",
+      "slug": "sponsored-listings-and-promoted-placement-policy",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "45",
+      "sectionKey": "source-section-2",
+      "locale": "en",
+      "heading": "1. How Sponsored Placements Work",
+      "removedHeadingBlocks": [
+        "1. How Sponsored Placements Work"
+      ],
+      "beforeBlockCount": 4,
+      "afterBlockCount": 3
+    },
+    {
+      "translationId": "cmxswc4ah001jyrasvoy359yz",
+      "documentId": "cmxrc1qzq005c24as6d9inqv2",
+      "slug": "sponsored-listings-and-promoted-placement-policy",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "45",
+      "sectionKey": "source-section-3",
+      "locale": "en",
+      "heading": "2. Organic Search Relevance Remains Primary",
+      "removedHeadingBlocks": [
+        "2. Organic Search Relevance Remains Primary"
+      ],
+      "beforeBlockCount": 2,
+      "afterBlockCount": 1
+    },
+    {
+      "translationId": "cmxswcln800ehyraskyh4b4cp",
+      "documentId": "cmxrc23h0007c24as77v3vtje",
+      "slug": "staff-and-domestic-workers-policy",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "63",
+      "sectionKey": "source-section-2",
+      "locale": "en",
+      "heading": "1. Guests Traveling with Domestic Helpers or Drivers",
+      "removedHeadingBlocks": [
+        "1. Guests Traveling with Domestic Helpers or Drivers"
+      ],
+      "beforeBlockCount": 4,
+      "afterBlockCount": 3
+    },
+    {
+      "translationId": "cmxswclp900ejyrasfdnwe1rj",
+      "documentId": "cmxrc23h0007c24as77v3vtje",
+      "slug": "staff-and-domestic-workers-policy",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "63",
+      "sectionKey": "source-section-3",
+      "locale": "en",
+      "heading": "2. Host On-Site Caretakers & Maintenance Staff",
+      "removedHeadingBlocks": [
+        "2. Host On-Site Caretakers & Maintenance Staff"
+      ],
+      "beforeBlockCount": 2,
+      "afterBlockCount": 1
+    },
+    {
+      "translationId": "cmxswccbz007pyrasghwctgtf",
+      "documentId": "cmxrc1ks6004c24ascy6m2xmo",
+      "slug": "superhost-program-and-assessment-rules",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "36",
+      "sectionKey": "source-section-2",
+      "locale": "en",
+      "heading": "1. Superhost Qualification Criteria",
+      "removedHeadingBlocks": [
+        "1. Superhost Qualification Criteria"
+      ],
+      "beforeBlockCount": 6,
+      "afterBlockCount": 5
+    },
+    {
+      "translationId": "cmxswccdw007ryras8loo34xm",
+      "documentId": "cmxrc1ks6004c24ascy6m2xmo",
+      "slug": "superhost-program-and-assessment-rules",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "36",
+      "sectionKey": "source-section-3",
+      "locale": "en",
+      "heading": "2. Quarterly Assessment Schedule",
+      "removedHeadingBlocks": [
+        "2. Quarterly Assessment Schedule"
+      ],
+      "beforeBlockCount": 2,
+      "afterBlockCount": 1
+    },
+    {
+      "translationId": "cmxswccfr007tyraspbqdwqn2",
+      "documentId": "cmxrc1ks6004c24ascy6m2xmo",
+      "slug": "superhost-program-and-assessment-rules",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "36",
+      "sectionKey": "source-section-4",
+      "locale": "en",
+      "heading": "3. Superhost Benefits & Badge Revocation",
+      "removedHeadingBlocks": [
+        "3. Superhost Benefits & Badge Revocation"
+      ],
+      "beforeBlockCount": 4,
+      "afterBlockCount": 3
+    },
+    {
+      "translationId": "cmxswcg2g00afyraszhh7f5e6",
+      "documentId": "cmxrc20td006w24asuqwb2h5o",
+      "slug": "technical-troubleshooting-and-platform-status-guide",
+      "kind": "ARTICLE",
+      "sourceDocumentNumber": "59",
+      "sectionKey": "source-section-2",
+      "locale": "en",
+      "heading": "1. Quick Self-Service Troubleshooting Steps",
+      "removedHeadingBlocks": [
+        "1. Quick Self-Service Troubleshooting Steps"
+      ],
+      "beforeBlockCount": 4,
+      "afterBlockCount": 3
+    },
+    {
+      "translationId": "cmxswcg4b00ahyrasi3f5shef",
+      "documentId": "cmxrc20td006w24asuqwb2h5o",
+      "slug": "technical-troubleshooting-and-platform-status-guide",
+      "kind": "ARTICLE",
+      "sourceDocumentNumber": "59",
+      "sectionKey": "source-section-3",
+      "locale": "en",
+      "heading": "2. Platform Uptime & Scheduled Maintenance",
+      "removedHeadingBlocks": [
+        "2. Platform Uptime & Scheduled Maintenance"
+      ],
+      "beforeBlockCount": 2,
+      "afterBlockCount": 1
+    },
+    {
+      "translationId": "cmxswcm4f00etyras2lub0683",
+      "documentId": "cmxrc28lw008824asjjwubbkq",
+      "slug": "timeshare-and-shared-ownership-stays-policy",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "71",
+      "sectionKey": "source-section-2",
+      "locale": "en",
+      "heading": "1. Eligibility & Co-Owner Authorization",
+      "removedHeadingBlocks": [
+        "1. Eligibility & Co-Owner Authorization"
+      ],
+      "beforeBlockCount": 4,
+      "afterBlockCount": 3
+    },
+    {
+      "translationId": "cmxswcm6b00evyrasgzw5mkas",
+      "documentId": "cmxrc28lw008824asjjwubbkq",
+      "slug": "timeshare-and-shared-ownership-stays-policy",
+      "kind": "POLICY",
+      "sourceDocumentNumber": "71",
+      "sectionKey": "source-section-3",
+      "locale": "en",
+      "heading": "2. Licensing & Resort Check-In Disclosures",
+      "removedHeadingBlocks": [
+        "2. Licensing & Resort Check-In Disclosures"
+      ],
+      "beforeBlockCount": 2,
+      "afterBlockCount": 1
+    },
+    {
+      "translationId": "cmxswc7hs003zyrase0r62hnq",
+      "documentId": "cmxrc14bk001o24aslvaw63az",
+      "slug": "trust-and-safety-guidelines",
+      "kind": "ARTICLE",
+      "sourceDocumentNumber": "12",
+      "sectionKey": "source-section-2",
+      "locale": "en",
+      "heading": "1. Home Safety & Fire Prevention Standards",
+      "removedHeadingBlocks": [
+        "1. Home Safety & Fire Prevention Standards"
+      ],
+      "beforeBlockCount": 5,
+      "afterBlockCount": 4
+    },
+    {
+      "translationId": "cmxswc7jp0041yraswgc5cgba",
+      "documentId": "cmxrc14bk001o24aslvaw63az",
+      "slug": "trust-and-safety-guidelines",
+      "kind": "ARTICLE",
+      "sourceDocumentNumber": "12",
+      "sectionKey": "source-section-3",
+      "locale": "en",
+      "heading": "2. Security Cameras, Noise Monitors, and Smart Devices",
+      "removedHeadingBlocks": [
+        "2. Security Cameras, Noise Monitors, and Smart Devices"
+      ],
+      "beforeBlockCount": 5,
+      "afterBlockCount": 4
+    },
+    {
+      "translationId": "cmxswc7lm0043yraszizt1b6s",
+      "documentId": "cmxrc14bk001o24aslvaw63az",
+      "slug": "trust-and-safety-guidelines",
+      "kind": "ARTICLE",
+      "sourceDocumentNumber": "12",
+      "sectionKey": "source-section-4",
+      "locale": "en",
+      "heading": "3. Account Protection & Off-Platform Scam Prevention",
+      "removedHeadingBlocks": [
+        "3. Account Protection & Off-Platform Scam Prevention"
+      ],
+      "beforeBlockCount": 5,
+      "afterBlockCount": 4
+    },
+    {
+      "translationId": "cmxswch8j00b9yras12t5u591",
+      "documentId": "cmxrc24tp007k24as176yl3rs",
+      "slug": "vulnerability-disclosure-and-security-reporting",
+      "kind": "ARTICLE",
+      "sourceDocumentNumber": "65",
+      "sectionKey": "source-section-2",
+      "locale": "en",
+      "heading": "1. Coordinated Vulnerability Disclosure",
+      "removedHeadingBlocks": [
+        "1. Coordinated Vulnerability Disclosure"
+      ],
+      "beforeBlockCount": 2,
+      "afterBlockCount": 1
+    },
+    {
+      "translationId": "cmxswchae00bbyras75z2vgp3",
+      "documentId": "cmxrc24tp007k24as176yl3rs",
+      "slug": "vulnerability-disclosure-and-security-reporting",
+      "kind": "ARTICLE",
+      "sourceDocumentNumber": "65",
+      "sectionKey": "source-section-3",
+      "locale": "en",
+      "heading": "2. Rules of Engagement & Safe Harbor",
+      "removedHeadingBlocks": [
+        "2. Rules of Engagement & Safe Harbor"
+      ],
+      "beforeBlockCount": 4,
+      "afterBlockCount": 3
+    }
+  ]
+}

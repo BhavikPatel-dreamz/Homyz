@@ -40,7 +40,7 @@ export function HostDashboardFooter() {
         {copyrightLabel ? <span className="text-sm">{copyrightLabel}</span> : <span />}
         <nav aria-label={t("host_dash_footer_aria", "Dashboard support links")} className="flex items-center gap-4">
           <Link href="/help" className="transition hover:text-[#1F1F1F]">
-            {t("host_dash_footer_help", "Help Centre")}
+            {t("host_dash_footer_help", "Help Center")}
           </Link>
           <Link href="/host/today" className="transition hover:text-[#1F1F1F]">
             {t("host_dash_footer_workspace", "Host workspace")}

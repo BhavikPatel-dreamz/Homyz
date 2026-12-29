@@ -709,7 +709,10 @@ export const pageBuilderConfig: Config<PageBuilderComponents, PageBuilderRootPro
       defaultProps: {
         eyebrow: "Information",
         title: "Clear page title",
-        subtitle: "Add a concise summary introducing the topic covered on this page.",
+        subtitle: "",
+        variant: "default",
+        breadcrumbs: [],
+        actions: [],
         align: "start",
         showDivider: true,
         padding: "md",
@@ -718,6 +721,40 @@ export const pageBuilderConfig: Config<PageBuilderComponents, PageBuilderRootPro
         eyebrow: { type: "text", label: "Eyebrow" },
         title: { type: "text", label: "Title", contentEditable: true },
         subtitle: { type: "textarea", label: "Subtitle" },
+        variant: {
+          type: "radio",
+          label: "Header style",
+          options: [
+            { label: "Standard", value: "default" },
+            { label: "Editorial hero", value: "editorial" },
+          ],
+        },
+        breadcrumbs: {
+          type: "array",
+          label: "Breadcrumbs",
+          arrayFields: {
+            label: { type: "text", label: "Label" },
+            href: { type: "text", label: "URL" },
+          },
+          defaultItemProps: { label: "Home", href: "/" },
+        },
+        actions: {
+          type: "array",
+          label: "Action buttons",
+          arrayFields: {
+            label: { type: "text", label: "Button label" },
+            href: { type: "text", label: "Button URL" },
+            style: {
+              type: "select",
+              label: "Style",
+              options: [
+                { label: "Primary", value: "primary" },
+                { label: "Secondary", value: "secondary" },
+              ],
+            },
+          },
+          defaultItemProps: { label: "Learn more", href: "/help", style: "primary" },
+        },
         align: alignField(),
         showDivider: {
           type: "radio",
@@ -1054,6 +1091,7 @@ export const pageBuilderConfig: Config<PageBuilderComponents, PageBuilderRootPro
             { label: "60 / 40", value: "60-40" },
             { label: "40 / 60", value: "40-60" },
             { label: "66 / 33", value: "66-33" },
+            { label: "Editorial (Main + TOC)", value: "editorial" },
           ],
         },
         gap: { type: "number", label: "Gap (px)", min: 0, max: 80 },

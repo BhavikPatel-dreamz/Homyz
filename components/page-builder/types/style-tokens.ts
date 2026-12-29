@@ -96,8 +96,8 @@ export const HOMYZ_TOKENS = {
 } as const;
 
 export const FONT_FAMILY_MAP: Record<FontFamilyToken, string> = {
-  inter: "var(--font-inter), Inter, ui-sans-serif, system-ui, sans-serif",
-  poppins: "Poppins, var(--font-inter), Inter, ui-sans-serif, system-ui, sans-serif",
+  inter: "var(--font-poppins), Poppins, ui-sans-serif, system-ui, sans-serif",
+  poppins: "var(--font-poppins), Poppins, ui-sans-serif, system-ui, sans-serif",
   system: "ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
   serif: "ui-serif, Georgia, Cambria, 'Times New Roman', Times, serif",
   mono: "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace",

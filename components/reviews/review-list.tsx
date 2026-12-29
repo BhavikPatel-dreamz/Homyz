@@ -433,7 +433,7 @@ export function ReviewList({
                 href="/help"
                 className="inline-block font-medium underline underline-offset-2 hover:text-zinc-950"
               >
-                {t("reviews_help_centre_link", "Learn more in our Help Centre")}
+                {t("reviews_help_centre_link", "Learn more in our Help Center")}
               </Link>
             </div>
           </div>

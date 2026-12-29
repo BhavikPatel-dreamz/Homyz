@@ -39,7 +39,7 @@ export function TwoColumnBlock({
   left: Left,
   right: Right,
 }: {
-  ratio: "50-50" | "60-40" | "40-60" | "66-33";
+  ratio: "50-50" | "60-40" | "40-60" | "66-33" | "editorial";
   gap: number;
   stackOnMobile: boolean;
   verticalAlign: "start" | "center" | "stretch";
@@ -50,17 +50,19 @@ export function TwoColumnBlock({
   right: SlotContent;
 }) {
   const columns =
-    ratio === "60-40"
-      ? "minmax(0, 1.5fr) minmax(0, 1fr)"
-      : ratio === "40-60"
-        ? "minmax(0, 1fr) minmax(0, 1.5fr)"
-        : ratio === "66-33"
-          ? "minmax(0, 2fr) minmax(0, 1fr)"
-          : "minmax(0, 1fr) minmax(0, 1fr)";
+    ratio === "editorial"
+      ? "minmax(0, 1fr) 240px"
+      : ratio === "60-40"
+        ? "minmax(0, 1.5fr) minmax(0, 1fr)"
+        : ratio === "40-60"
+          ? "minmax(0, 1fr) minmax(0, 1.5fr)"
+          : ratio === "66-33"
+            ? "minmax(0, 2fr) minmax(0, 1fr)"
+            : "minmax(0, 1fr) minmax(0, 1fr)";
   return (
     <BlockShell visibility={visibility}>
       <div
-        className={`hpb-two-col${stackOnMobile ? " hpb-stack-mobile" : ""}`}
+        className={`hpb-two-col${ratio === "editorial" ? " hpb-two-col--editorial" : ""}${stackOnMobile ? " hpb-stack-mobile" : ""}`}
         style={{
           gridTemplateColumns: columns,
           gap: Math.max(0, Math.min(80, gap)),

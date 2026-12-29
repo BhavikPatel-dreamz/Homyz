@@ -70,6 +70,7 @@ export async function loadLegacyDocuments(documentId?: string): Promise<Array<Le
               kind: true,
               audience: true,
               translations: { select: { locale: true, title: true, excerpt: true } },
+              categories: { take: 1, select: { category: { select: { slug: true } } } },
             },
           },
         },
@@ -92,6 +93,7 @@ export async function loadLegacyDocuments(documentId?: string): Promise<Array<Le
     jurisdiction: d.jurisdiction,
     updatedAt: d.lastUpdatedAt ?? d.updatedAt,
     publishedAt: d.publishedAt,
+    metadata: d.metadata,
     translations: d.translations.map((t) => ({
       locale: t.locale,
       title: t.title,
@@ -129,6 +131,7 @@ export async function loadLegacyDocuments(documentId?: string): Promise<Array<Le
         targetAudience: r.targetDocument.audience,
         targetTitle: tt?.title || r.targetDocument.slug,
         targetExcerpt: tt?.excerpt ?? null,
+        targetCategorySlug: r.targetDocument.categories[0]?.category.slug ?? null,
       };
     }),
     primaryCategorySlug: d.categories[0]?.category.slug ?? null,

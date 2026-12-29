@@ -19,7 +19,7 @@ import { BlockIcon } from "./icons";
 import { useCmsSource } from "./use-cms-source";
 import type { CmsSource } from "../types/cms-source";
 import { RichText } from "@/components/information/rich-text";
-import type { InformationBlock } from "@/lib/information/content";
+import { stripDuplicateLeadingHeading, type InformationBlock } from "@/lib/information/content";
 
 // ── Help Center Blocks ───────────────────────────────────────────────────────
 
@@ -468,7 +468,7 @@ export function PolicyContentBlock({
         {(policy?.description ?? summary) ? <p className="hpb-policy-doc__summary">{policy?.description ?? summary}</p> : null}
         {live && dynamic.loading ? <p>Loading policy…</p> : null}
         {live && !dynamic.loading && !policy ? <p>Policy unavailable.</p> : null}
-        {policy?.sections?.map((section) => <section key={section.id} id={section.id} className="hpb-policy-section"><h3>{section.heading}</h3><RichText blocks={section.content as InformationBlock[]} locale={policy.locale} /></section>)}
+        {policy?.sections?.map((section) => <section key={section.id} id={section.id} className="hpb-policy-section"><h3>{section.heading}</h3><RichText blocks={stripDuplicateLeadingHeading(section.heading, section.content as InformationBlock[])} locale={policy.locale} /></section>)}
         {!live && sections.map((section, idx) => (
           <section key={`${section.id}-${idx}`} id={section.id || `section-${idx + 1}`} className="hpb-policy-section">
             <h3>{section.heading}</h3>

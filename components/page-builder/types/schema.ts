@@ -218,6 +218,9 @@ export type PageBuilderComponents = {
     eyebrow: string;
     title: string;
     subtitle: string;
+    variant?: "default" | "editorial";
+    breadcrumbs?: NavLinkItem[];
+    actions?: Array<{ label: string; href: string; style?: "primary" | "secondary" }>;
     align?: TextAlignToken;
     showDivider: boolean;
     backgroundColor?: string;
@@ -331,7 +334,7 @@ export type PageBuilderComponents = {
     content: Slot;
   };
   TwoColumn: {
-    ratio: "50-50" | "60-40" | "40-60" | "66-33";
+    ratio: "50-50" | "60-40" | "40-60" | "66-33" | "editorial";
     gap: number;
     stackOnMobile: boolean;
     verticalAlign: "start" | "center" | "stretch";

@@ -1,5 +1,5 @@
 import type { PageBuilderData } from "@/components/page-builder/types/data";
-import { isSafeInformationHref, type InformationBlock, type InformationInline } from "@/lib/information/content";
+import { isSafeInformationHref, stripDuplicateLeadingHeading, type InformationBlock, type InformationInline } from "@/lib/information/content";
 import type { PuckNode } from "./reusable-utils";
 
 export type LegacyDocumentInput = {
@@ -16,6 +16,7 @@ export type LegacyDocumentInput = {
   jurisdiction: string | null;
   updatedAt: Date | string;
   publishedAt: Date | string | null;
+  metadata?: unknown;
   translations: Array<{
     locale: string;
     title: string;
@@ -51,6 +52,7 @@ export type LegacyDocumentInput = {
     targetAudience: string;
     targetTitle: string;
     targetExcerpt: string | null;
+    targetCategorySlug?: string | null;
   }>;
   primaryCategorySlug: string | null;
 };
@@ -241,7 +243,30 @@ function formatDateIso(val: Date | string | null | undefined): string {
 function relatedHref(item: LegacyDocumentInput["related"][number]): string {
   if (item.targetKind === "POLICY") return `/policies/${item.targetSlug}`;
   const base = item.targetAudience === "HOST" ? "/hosting-resources" : "/help";
-  return `${base}/${item.targetSlug}`;
+  return item.targetCategorySlug ? `${base}/${item.targetCategorySlug}/${item.targetSlug}` : `${base}/${item.targetSlug}`;
+}
+
+function extractHeroActions(metadata: unknown): Array<{ label: string; href: string; style: "primary" | "secondary" }> {
+  if (!metadata || typeof metadata !== "object" || Array.isArray(metadata)) return [];
+  const rec = metadata as { actions?: unknown; supportPage?: { actions?: unknown } };
+  const raw = Array.isArray(rec.actions)
+    ? rec.actions
+    : Array.isArray(rec.supportPage?.actions)
+      ? rec.supportPage.actions
+      : [];
+  return raw
+    .map((entry, idx) => {
+      if (!entry || typeof entry !== "object") return null;
+      const item = entry as { label?: unknown; href?: unknown; style?: unknown };
+      if (typeof item.label !== "string" || typeof item.href !== "string") return null;
+      if (!item.label.trim() || !isSafeInformationHref(item.href)) return null;
+      return {
+        label: item.label.trim(),
+        href: item.href.trim(),
+        style: item.style === "secondary" || (item.style !== "primary" && idx > 0) ? "secondary" : "primary",
+      } as const;
+    })
+    .filter((x): x is { label: string; href: string; style: "primary" | "secondary" } => Boolean(x));
 }
 
 function pickTranslation<T extends { locale: string }>(list: T[], locale = "en"): T | undefined {
@@ -266,9 +291,10 @@ export function convertInformationDocumentToPuck(doc: LegacyDocumentInput, local
 
   const sortedSections = [...doc.sections].sort((a, b) => a.sortOrder - b.sortOrder);
 
-  // Convert section contents verbatim first so TOC anchors are complete for policies.
+  // Convert section contents verbatim into alternating editorial cards matching public pages.
   const sectionNodes: PuckNode[] = [];
-  for (const sec of sortedSections) {
+  for (let sIdx = 0; sIdx < sortedSections.length; sIdx += 1) {
+    const sec = sortedSections[sIdx];
     const st = pickTranslation(sec.translations, locale);
     const heading = st?.heading?.trim() || "";
     const blocks = Array.isArray(st?.content) ? (st.content as InformationBlock[]) : [];
@@ -282,8 +308,8 @@ export function convertInformationDocumentToPuck(doc: LegacyDocumentInput, local
         type: "CTA",
         props: {
           id: uid("cta"),
-          heading: heading || "Need more help?",
-          description: blocksToPlainText(blocks) || "Explore Homyz resources or contact support.",
+          heading: heading || title,
+          description: blocksToPlainText(blocks) || description,
           primaryLabel: doc.audience === "HOST" ? "Hosting Resources" : "Contact Support",
           primaryHref: doc.audience === "HOST" ? "/hosting-resources" : "/contact-support",
           secondaryLabel: "Help Center",
@@ -294,39 +320,111 @@ export function convertInformationDocumentToPuck(doc: LegacyDocumentInput, local
     }
 
     const htmlParts: string[] = [];
+    const dedupedBlocks = heading ? stripDuplicateLeadingHeading(heading, blocks) : blocks;
+    const matchedHeadingBlock =
+      heading && dedupedBlocks.length < blocks.length && blocks[0]?.type === "heading"
+        ? blocks[0]
+        : null;
     if (heading) {
       stats.textLength += heading.length;
-      const anchor = slugAnchor(heading, stats.toc.length + 1);
+      const lvl =
+        matchedHeadingBlock && (matchedHeadingBlock.level === 2 || matchedHeadingBlock.level === 3 || matchedHeadingBlock.level === 4)
+          ? matchedHeadingBlock.level
+          : 2;
+      const anchor = matchedHeadingBlock?.id || slugAnchor(heading, stats.toc.length + 1);
       stats.toc.push({ label: heading, anchorId: anchor });
-      htmlParts.push(`<h2 id="${escapeHtml(anchor)}">${escapeHtml(heading)}</h2>`);
+      const inner = matchedHeadingBlock ? renderInline(matchedHeadingBlock.content) : escapeHtml(heading);
+      htmlParts.push(`<h${lvl} id="${escapeHtml(anchor)}">${inner}</h${lvl}>`);
     }
-    const bodyHtml = blocksToSafeHtml(blocks, stats, uid("sec"));
+    const bodyHtml = blocksToSafeHtml(dedupedBlocks, stats, uid("sec"));
     if (bodyHtml) htmlParts.push(bodyHtml);
 
     if (htmlParts.length > 0) {
-      sectionNodes.push({
+      const rtNode = {
         type: "Rich Text",
         props: {
           id: uid("rt"),
           content: htmlParts.join("\n"),
         },
+      } as unknown as PuckNode;
+      sectionNodes.push({
+        type: "Section",
+        props: {
+          id: uid("card"),
+          eyebrow: "",
+          title: "",
+          subtitle: "",
+          background: sIdx % 2 === 0 ? "#fafafa" : "#ffffff",
+          padding: "compact",
+          border: sIdx % 2 === 0 ? "none" : "subtle",
+          radius: "xl",
+          maxWidth: "full",
+          content: [rtNode],
+        },
       } as unknown as PuckNode);
     }
   }
+
+  // Extract FAQs early so they can live inside the main column alongside the TOC.
+  const sortedFaqs = [...doc.faqs].sort((a, b) => a.sortOrder - b.sortOrder);
+  const faqItems = sortedFaqs
+    .map((faq) => {
+      const ft = pickTranslation(faq.translations, locale);
+      if (!ft?.question?.trim()) return null;
+      const ansBlocks = Array.isArray(ft.answer) ? (ft.answer as InformationBlock[]) : [];
+      const answerText = blocksToPlainText(ansBlocks);
+      stats.textLength += ft.question.length + answerText.length;
+      return { question: ft.question.trim(), answer: answerText };
+    })
+    .filter((x): x is { question: string; answer: string } => Boolean(x));
+
+  const faqNode: PuckNode | null = faqItems.length > 0
+    ? ({
+        type: "FAQ",
+        props: {
+          id: uid("faq"),
+          title: "Common questions",
+          items: faqItems,
+          settings: { startOpen: false, compact: false },
+        },
+      } as unknown as PuckNode)
+    : null;
+
+  const relatedRefs = doc.related.slice(0, 6).map((r) => ({
+    item: {
+      title: r.targetTitle,
+      href: relatedHref(r),
+      slug: r.targetSlug,
+      description: r.targetExcerpt || "",
+      audience: r.targetAudience,
+    },
+  }));
+
+  const heroActions = extractHeroActions(
+    doc.metadata ?? (localizedDocument as { metadata?: unknown } | undefined)?.metadata,
+  );
 
   let templateId = "article";
 
   if (doc.kind === "POLICY") {
     templateId = "policy";
     content.push({
-      type: "Breadcrumb",
+      type: "Page Header",
       props: {
-        id: uid("bc"),
-        items: [
+        id: uid("hdr"),
+        eyebrow: "Policy",
+        title: localizedDocument?.heroTitle || title,
+        subtitle: description,
+        variant: "editorial",
+        breadcrumbs: [
           { label: "Home", href: "/" },
           { label: "Policies", href: "/policies" },
           { label: title, href: `/policies/${doc.slug}` },
         ],
+        actions: heroActions,
+        align: "start",
+        showDivider: false,
+        padding: "md",
       },
     } as unknown as PuckNode);
 
@@ -342,28 +440,50 @@ export function convertInformationDocumentToPuck(doc: LegacyDocumentInput, local
       },
     } as unknown as PuckNode);
 
+    const mainColumn: PuckNode[] = [
+      {
+        type: "PolicyContent",
+        props: {
+          id: uid("pol"),
+          policyTitle: "",
+          summary: "",
+          sections: [],
+          contentSlot: sectionNodes,
+        },
+      } as unknown as PuckNode,
+      ...(faqNode ? [faqNode] : []),
+    ];
+
     if (stats.toc.length > 0) {
       content.push({
-        type: "TableOfContents",
+        type: "TwoColumn",
         props: {
-          id: uid("toc"),
-          heading: "Contents",
-          items: stats.toc.slice(0, 60),
-          sticky: false,
+          id: uid("twocol"),
+          ratio: "editorial",
+          gap: 40,
+          stackOnMobile: true,
+          verticalAlign: "start",
+          padding: "none",
+          left: mainColumn,
+          right: [
+            {
+              type: "TableOfContents",
+              props: {
+                id: uid("toc"),
+                heading: "On this page",
+                items: [
+                  ...stats.toc.slice(0, 60),
+                  ...(faqNode ? [{ label: "Common questions", anchorId: "questions" }] : []),
+                ],
+                sticky: true,
+              },
+            } as unknown as PuckNode,
+          ],
         },
       } as unknown as PuckNode);
+    } else {
+      content.push(...mainColumn);
     }
-
-    content.push({
-      type: "PolicyContent",
-      props: {
-        id: uid("pol"),
-        policyTitle: title,
-        summary: description,
-        sections: [],
-        contentSlot: sectionNodes,
-      },
-    } as unknown as PuckNode);
 
     const relPolicies = doc.related.filter((r) => r.targetKind === "POLICY");
     if (relPolicies.length > 0) {
@@ -382,14 +502,18 @@ export function convertInformationDocumentToPuck(doc: LegacyDocumentInput, local
     }
   } else if (doc.kind === "LANDING") {
     templateId = doc.audience === "HOST" ? "hosting-resources" : "help-center";
+    const metaRec = doc.metadata && typeof doc.metadata === "object" && !Array.isArray(doc.metadata)
+      ? doc.metadata as Record<string, unknown>
+      : null;
+
     if (doc.slug === "help-center" || doc.slug === "help") {
       content.push({
         type: "HelpSearch",
         props: {
           id: uid("hcsearch"),
           heading: localizedDocument?.heroTitle || title,
-          subtitle: description || "Search guides, reservations, and policies.",
-          placeholder: "Search help topics…",
+          subtitle: description,
+          placeholder: "Search articles and guidance",
           buttonLabel: "Search",
           audience: doc.audience,
           suggestions: [],
@@ -399,37 +523,337 @@ export function convertInformationDocumentToPuck(doc: LegacyDocumentInput, local
         type: "HelpTopicGrid",
         props: {
           id: uid("hctopics"),
-          heading: "Explore help topics",
+          heading: "Browse by topic",
           audience: "ALL",
           columns: 3,
           useLiveCategories: true,
+          fallbackTopics: [],
+        },
+      } as unknown as PuckNode);
+      content.push(...sectionNodes);
+      content.push({
+        type: "PopularArticles",
+        props: {
+          id: uid("hcart"),
+          heading: "Featured guidance",
+          audience: "ALL",
+          limit: 6,
+          useLiveArticles: true,
+          fallbackArticles: relatedRefs.map((r) => ({
+            title: r.item.title,
+            description: r.item.description,
+            href: r.item.href,
+          })),
+        },
+      } as unknown as PuckNode);
+      if (faqNode) content.push(faqNode);
+      content.push({
+        type: "CTA",
+        props: {
+          id: uid("hccta"),
+          eyebrow: "",
+          heading: "Need help with your account or stay?",
+          description: "Contact Homyz Support with the reservation or listing details requested by the support flow.",
+          primaryLabel: "Contact Support",
+          primaryHref: "/profile/tab/support",
+          secondaryLabel: "",
+          secondaryHref: "",
+          variant: "forest",
         },
       } as unknown as PuckNode);
     } else if (doc.slug === "hosting-resources") {
+      const hr = metaRec?.hostingResourceCenter && typeof metaRec.hostingResourceCenter === "object" && !Array.isArray(metaRec.hostingResourceCenter)
+        ? metaRec.hostingResourceCenter as {
+            searchPlaceholder?: string;
+            topicsLabel?: string;
+            heroImage?: { src?: string; alt?: string };
+            supportCta?: { heading?: string; description?: string; action?: { label?: string; href?: string } };
+          }
+        : null;
+      const hrHeroImg = hr?.heroImage?.src && isSafeInformationHref(hr.heroImage.src)
+        ? hr.heroImage.src
+        : "/images/information/host-landing-hero.png";
       content.push({
         type: "ResourceHero",
         props: {
           id: uid("hrhero"),
           eyebrow: "Hosting Resources",
           title: localizedDocument?.heroTitle || title,
-          description: description || "Practical guides and best practices for hosts.",
-          imageUrl: "/images/information/host-landing-hero.png",
-          imageAlt: title,
+          description,
+          imageUrl: hrHeroImg,
+          imageAlt: hr?.heroImage?.alt || title,
           primaryLabel: "Host Dashboard",
           primaryHref: "/host/dashboard",
-          searchPlaceholder: "Search guides…",
+          searchPlaceholder: hr?.searchPlaceholder || "Search guides…",
         },
       } as unknown as PuckNode);
       content.push({
         type: "ResourceTopics",
         props: {
           id: uid("hrtopics"),
-          heading: "Explore by topic",
+          heading: hr?.topicsLabel || "Explore by topic",
           columns: 3,
           useLiveCategories: true,
           fallbackTopics: [],
         },
       } as unknown as PuckNode);
+      content.push(...sectionNodes);
+      if (faqNode) content.push(faqNode);
+      if (hr?.supportCta?.heading && hr.supportCta.action?.label && hr.supportCta.action?.href && isSafeInformationHref(hr.supportCta.action.href)) {
+        content.push({
+          type: "CTA",
+          props: {
+            id: uid("hrcta"),
+            eyebrow: "",
+            heading: hr.supportCta.heading,
+            description: hr.supportCta.description || "",
+            primaryLabel: hr.supportCta.action.label,
+            primaryHref: hr.supportCta.action.href,
+            secondaryLabel: "",
+            secondaryHref: "",
+            variant: "forest",
+          },
+        } as unknown as PuckNode);
+      }
+    } else if (doc.slug === "become-a-host" && metaRec?.hostLanding && typeof metaRec.hostLanding === "object" && !Array.isArray(metaRec.hostLanding)) {
+      const hl = metaRec.hostLanding as {
+        eyebrow?: string;
+        image?: { src?: string; alt?: string };
+        heroActions?: Array<{ label?: string; href?: string; style?: string }>;
+        benefits?: { heading?: string; description?: string; items?: Array<{ title?: string; description?: string; href?: string; actionLabel?: string }> };
+        process?: { heading?: string; description?: string; steps?: Array<{ number?: string; title?: string; description?: string }> };
+        propertyTypes?: { heading?: string; description?: string; items?: Array<{ eyebrow?: string; title?: string; description?: string; href?: string; actionLabel?: string }> };
+        requirements?: { heading?: string; description?: string; items?: Array<{ eyebrow?: string; title?: string; description?: string; href?: string; actionLabel?: string }> };
+        pricing?: { heading?: string; description?: string; items?: Array<{ title?: string; description?: string }> };
+        tools?: { heading?: string; description?: string; items?: Array<{ title?: string; description?: string; href?: string; actionLabel?: string }> };
+        safety?: { heading?: string; description?: string; action?: { label?: string; href?: string } };
+        resources?: { heading?: string; description?: string; cards?: Array<{ eyebrow?: string; title?: string; description?: string; href?: string; actionLabel?: string }> };
+        faqLabel?: string;
+        finalCta?: { heading?: string; description?: string; action?: { label?: string; href?: string } };
+      };
+      const safeHlActions = (hl.heroActions ?? [])
+        .filter((a): a is { label: string; href: string; style?: string } => Boolean(a?.label && a?.href && isSafeInformationHref(a.href)))
+        .map((a, idx) => ({ label: a.label, href: a.href, style: (a.style === "secondary" || idx > 0 ? "secondary" : "primary") as "primary" | "secondary" }));
+      content.push({
+        type: "Hero",
+        props: {
+          id: uid("hlhero"),
+          eyebrow: hl.eyebrow || "Become a host",
+          title: localizedDocument?.heroTitle || title,
+          description,
+          variant: "forest",
+          showBadge: false,
+          badgeText: "",
+          imageUrl: hl.image?.src && isSafeInformationHref(hl.image.src) ? hl.image.src : "",
+          imageAlt: hl.image?.alt || title,
+          backgroundColor: "#0a0a0a",
+          content: safeHlActions.map((a) => ({
+            type: "Button",
+            props: { id: uid("hlbtn"), label: a.label, href: a.href, variant: a.style === "secondary" ? "outline" : "accent" },
+          })),
+        },
+      } as unknown as PuckNode);
+      if (hl.benefits?.items?.length) {
+        content.push({
+          type: "FeatureCards",
+          props: {
+            id: uid("hlben"),
+            heading: hl.benefits.heading || "",
+            description: hl.benefits.description || "",
+            columns: 3,
+            variant: "bordered",
+            items: hl.benefits.items.map((item) => ({
+              icon: "sparkles",
+              title: item.title || "",
+              description: item.description || "",
+              href: item.href && isSafeInformationHref(item.href) ? item.href : "",
+              actionLabel: item.actionLabel || "",
+            })),
+          },
+        } as unknown as PuckNode);
+      }
+      if (hl.process?.steps?.length) {
+        content.push({
+          type: "HowItWorks",
+          props: {
+            id: uid("hlproc"),
+            heading: hl.process.heading || "",
+            description: hl.process.description || "",
+            layout: "horizontal",
+            steps: hl.process.steps.map((s, i) => ({
+              number: s.number || String(i + 1).padStart(2, "0"),
+              title: s.title || "",
+              description: s.description || "",
+            })),
+          },
+        } as unknown as PuckNode);
+      }
+      for (const group of [hl.propertyTypes, hl.requirements, hl.tools]) {
+        if (!group?.items?.length) continue;
+        content.push({
+          type: "CardGrid",
+          props: {
+            id: uid("hlgrid"),
+            heading: group.heading || "",
+            columns: 3,
+            gap: 16,
+            items: group.items.map((item) => ({
+              eyebrow: "eyebrow" in item && typeof item.eyebrow === "string" ? item.eyebrow : "",
+              title: item.title || "",
+              description: item.description || "",
+              href: "href" in item && item.href && isSafeInformationHref(item.href) ? item.href : "",
+              actionLabel: "actionLabel" in item && typeof item.actionLabel === "string" ? item.actionLabel : "",
+            })),
+          },
+        } as unknown as PuckNode);
+      }
+      if (hl.pricing?.heading && hl.pricing.items?.length) {
+        content.push({
+          type: "Section",
+          props: {
+            id: uid("hlprice"),
+            eyebrow: "",
+            title: hl.pricing.heading,
+            subtitle: hl.pricing.description || "",
+            background: "#efe9e1",
+            padding: "comfortable",
+            border: "none",
+            radius: "xl",
+            maxWidth: "full",
+            content: [{
+              type: "CardGrid",
+              props: {
+                id: uid("hlpricegrid"),
+                heading: "",
+                columns: Math.min(3, Math.max(2, hl.pricing.items.length)) as 2 | 3,
+                gap: 16,
+                items: hl.pricing.items.map((item) => ({
+                  eyebrow: "",
+                  title: item.title || "",
+                  description: item.description || "",
+                  href: "",
+                  actionLabel: "",
+                })),
+              },
+            }],
+          },
+        } as unknown as PuckNode);
+      }
+      if (hl.safety?.heading && hl.safety.action?.label && hl.safety.action?.href && isSafeInformationHref(hl.safety.action.href)) {
+        content.push({
+          type: "CTA",
+          props: {
+            id: uid("hlsafe"),
+            eyebrow: "",
+            heading: hl.safety.heading,
+            description: hl.safety.description || "",
+            primaryLabel: hl.safety.action.label,
+            primaryHref: hl.safety.action.href,
+            secondaryLabel: "",
+            secondaryHref: "",
+            variant: "forest",
+          },
+        } as unknown as PuckNode);
+      }
+      if (hl.resources?.cards?.length) {
+        content.push({
+          type: "CardGrid",
+          props: {
+            id: uid("hlres"),
+            heading: hl.resources.heading || "",
+            columns: 3,
+            gap: 16,
+            items: hl.resources.cards.map((item) => ({
+              eyebrow: item.eyebrow || "",
+              title: item.title || "",
+              description: item.description || "",
+              href: item.href && isSafeInformationHref(item.href) ? item.href : "",
+              actionLabel: item.actionLabel || "",
+            })),
+          },
+        } as unknown as PuckNode);
+      }
+      if (faqNode) {
+        if (hl.faqLabel) (faqNode.props as Record<string, unknown>).title = hl.faqLabel;
+        content.push(faqNode);
+      }
+      if (hl.finalCta?.heading && hl.finalCta.action?.label && hl.finalCta.action?.href && isSafeInformationHref(hl.finalCta.action.href)) {
+        content.push({
+          type: "CTA",
+          props: {
+            id: uid("hlfinal"),
+            eyebrow: "",
+            heading: hl.finalCta.heading,
+            description: hl.finalCta.description || "",
+            primaryLabel: hl.finalCta.action.label,
+            primaryHref: hl.finalCta.action.href,
+            secondaryLabel: "",
+            secondaryHref: "",
+            variant: "sage",
+          },
+        } as unknown as PuckNode);
+      }
+    } else if (doc.slug === "about" || doc.slug === "how-it-works" || doc.slug === "stayelite" || doc.slug === "referrals") {
+      const darkHero = doc.slug === "how-it-works" || doc.slug === "stayelite";
+      const heroBg = darkHero ? "#171b18" : doc.slug === "referrals" ? "#e5eee8" : "#f2ede5";
+      if (darkHero) {
+        content.push({
+          type: "Hero",
+          props: {
+            id: uid("cphero"),
+            eyebrow: `Homyz · ${title}`,
+            title: localizedDocument?.heroTitle || title,
+            description,
+            variant: "forest",
+            showBadge: false,
+            badgeText: "",
+            imageUrl: "",
+            backgroundColor: heroBg,
+            content: heroActions.map((a) => ({
+              type: "Button",
+              props: { id: uid("cpbtn"), label: a.label, href: a.href, variant: a.style === "secondary" ? "outline" : "accent" },
+            })),
+          },
+        } as unknown as PuckNode);
+      } else {
+        content.push({
+          type: "Page Header",
+          props: {
+            id: uid("cphdr"),
+            eyebrow: `Homyz · ${title}`,
+            title: localizedDocument?.heroTitle || title,
+            subtitle: description,
+            variant: "editorial",
+            backgroundColor: heroBg,
+            breadcrumbs: [
+              { label: "Home", href: "/" },
+              { label: title, href: `/${doc.slug}` },
+            ],
+            actions: heroActions,
+            align: "start",
+            showDivider: false,
+            padding: "md",
+          },
+        } as unknown as PuckNode);
+      }
+      content.push(...sectionNodes);
+      if (faqNode) {
+        (faqNode.props as Record<string, unknown>).title = "Questions and answers";
+        content.push(faqNode);
+      }
+      if (relatedRefs.length > 0) {
+        content.push({
+          type: "RelatedArticles",
+          props: {
+            id: uid("cprel"),
+            heading: "Source guidance",
+            audience: "ALL",
+            categorySlug: "",
+            selectedRefs: relatedRefs,
+            limit: relatedRefs.length,
+          },
+        } as unknown as PuckNode);
+      }
     } else {
       content.push({
         type: "Page Header",
@@ -437,11 +861,68 @@ export function convertInformationDocumentToPuck(doc: LegacyDocumentInput, local
           id: uid("hdr"),
           eyebrow: doc.audience === "HOST" ? "Hosting Resources" : "Homyz",
           title: localizedDocument?.heroTitle || title,
-          description,
+          subtitle: description,
+          variant: "editorial",
+          breadcrumbs: [
+            { label: "Home", href: "/" },
+            { label: title, href: `/${doc.slug}` },
+          ],
+          actions: heroActions,
+          align: "start",
+          showDivider: false,
+          padding: "md",
         },
       } as unknown as PuckNode);
+
+      const mainColumn: PuckNode[] = [
+        ...sectionNodes,
+        ...(faqNode ? [faqNode] : []),
+        ...(relatedRefs.length > 0
+          ? [{
+              type: "RelatedArticles",
+              props: {
+                id: uid("relart"),
+                heading: "Related guidance",
+                audience: "ALL",
+                categorySlug: "",
+                selectedRefs: relatedRefs,
+                limit: relatedRefs.length,
+              },
+            } as unknown as PuckNode]
+          : []),
+      ];
+
+      if (stats.toc.length > 0) {
+        content.push({
+          type: "TwoColumn",
+          props: {
+            id: uid("twocol"),
+            ratio: "editorial",
+            gap: 40,
+            stackOnMobile: true,
+            verticalAlign: "start",
+            padding: "none",
+            left: mainColumn,
+            right: [
+              {
+                type: "TableOfContents",
+                props: {
+                  id: uid("toc"),
+                  heading: "On this page",
+                  items: [
+                    ...stats.toc.slice(0, 60),
+                    ...(faqNode ? [{ label: "Common questions", anchorId: "questions" }] : []),
+                  ],
+                  sticky: true,
+                },
+              } as unknown as PuckNode,
+            ],
+          },
+        } as unknown as PuckNode);
+      } else {
+        content.push(...mainColumn);
+      }
     }
-    content.push(...sectionNodes);
   } else {
     templateId = "article";
     const baseHref = doc.audience === "HOST" ? "/hosting-resources" : "/help";
@@ -465,52 +946,71 @@ export function convertInformationDocumentToPuck(doc: LegacyDocumentInput, local
         text: localizedDocument?.heroTitle || title,
         level: "h1",
         align: "left",
-        color: "#182b24",
+        color: "#0a0a0a",
       },
     } as unknown as PuckNode);
 
-    content.push(...sectionNodes);
-
-    if (doc.related.length > 0) {
+    if (description) {
       content.push({
-        type: "RelatedArticles",
+        type: "Paragraph",
         props: {
-          id: uid("relart"),
-          heading: "Related articles",
-          limit: Math.min(6, doc.related.length),
-          articles: doc.related.slice(0, 6).map((r) => ({
-            title: r.targetTitle,
-            description: r.targetExcerpt || "",
-            href: relatedHref(r),
-          })),
+          id: uid("desc"),
+          text: description,
+          align: "left",
+          fontSize: "lg",
+          textColor: "#525252",
         },
       } as unknown as PuckNode);
     }
-  }
 
-  // Append FAQs dynamically if present
-  const sortedFaqs = [...doc.faqs].sort((a, b) => a.sortOrder - b.sortOrder);
-  const faqItems = sortedFaqs
-    .map((faq) => {
-    const ft = pickTranslation(faq.translations, locale);
-      if (!ft?.question?.trim()) return null;
-      const ansBlocks = Array.isArray(ft.answer) ? (ft.answer as InformationBlock[]) : [];
-      const answerText = blocksToPlainText(ansBlocks);
-      stats.textLength += ft.question.length + answerText.length;
-      return { question: ft.question.trim(), answer: answerText };
-    })
-    .filter((x): x is { question: string; answer: string } => Boolean(x));
+    const articleMain: PuckNode[] = [
+      ...sectionNodes,
+      ...(faqNode ? [faqNode] : []),
+      ...(relatedRefs.length > 0
+        ? [{
+            type: "RelatedArticles",
+            props: {
+              id: uid("relart"),
+              heading: "Related articles",
+              audience: "ALL",
+              categorySlug: "",
+              selectedRefs: relatedRefs,
+              limit: relatedRefs.length,
+            },
+          } as unknown as PuckNode]
+        : []),
+    ];
 
-  if (faqItems.length > 0) {
-    content.push({
-      type: "FAQ",
-      props: {
-        id: uid("faq"),
-        title: "Frequently asked questions",
-        items: faqItems,
-        settings: { startOpen: false, compact: false },
-      },
-    } as unknown as PuckNode);
+    if (stats.toc.length > 0) {
+      content.push({
+        type: "TwoColumn",
+        props: {
+          id: uid("twocol"),
+          ratio: "editorial",
+          gap: 40,
+          stackOnMobile: true,
+          verticalAlign: "start",
+          padding: "none",
+          left: articleMain,
+          right: [
+            {
+              type: "TableOfContents",
+              props: {
+                id: uid("toc"),
+                heading: "On this page",
+                items: [
+                  ...stats.toc.slice(0, 60),
+                  ...(faqNode ? [{ label: "Common questions", anchorId: "questions" }] : []),
+                ],
+                sticky: true,
+              },
+            } as unknown as PuckNode,
+          ],
+        },
+      } as unknown as PuckNode);
+    } else {
+      content.push(...articleMain);
+    }
   }
 
   const data: PageBuilderData = {
@@ -519,6 +1019,7 @@ export function convertInformationDocumentToPuck(doc: LegacyDocumentInput, local
         title: title.slice(0, 200),
         description,
         background: "white",
+        fontFamily: "poppins",
         showPageIntro: false,
         slug: doc.slug,
         seoTitle: localizedDocument?.metaTitle || undefined,

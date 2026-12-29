@@ -672,7 +672,7 @@ export function FaqBlock({
   const safeAccent = accentColor && isSafeCssColor(accentColor) ? accentColor : undefined;
   return (
     <BlockShell visibility={visibility}>
-      <section className={`homyz-puck-faq${settings?.compact ? " homyz-puck-faq--compact" : ""}`}>
+      <section id="questions" className={`homyz-puck-faq${settings?.compact ? " homyz-puck-faq--compact" : ""}`}>
         {title ? <h2 style={{ color: safeAccent }}>{title}</h2> : null}
         {live && dynamic.loading ? <p>Loading FAQs…</p> : null}
         {(live ? dynamic.items : items).map((item, index) => (

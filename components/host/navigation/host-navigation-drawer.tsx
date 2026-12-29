@@ -14,7 +14,6 @@ import { usePathname, useRouter } from "next/navigation";
 import { signOut } from "next-auth/react";
 import { lockBodyScroll } from "@/lib/ui/body-scroll-lock";
 import { useLanguage } from "@/lib/i18n/language-context";
-import { useInformationNavigation } from "@/components/information/information-navigation";
 import { HostDrawerNotifications } from "./host-drawer-notifications";
 
 export type HostDrawerView = "MENU" | "NOTIFICATIONS";
@@ -396,7 +395,6 @@ export function DrawerNavigation({
   isAdmin = false,
 }: DrawerNavigationProps) {
   const { t } = useLanguage();
-  const informationLinks = useInformationNavigation("HOST_NAVIGATION", "HOST").filter(item => item.href !== "/hosting-resources" && !item.href.startsWith("/hosting-resources/"));
   const isDashboardActive = currentPath === "/host/dashboard";
   const isEarningsActive = currentPath.startsWith("/host/earnings");
   const isInsightsActive = currentPath.startsWith("/host/insights");
@@ -529,35 +527,19 @@ export function DrawerNavigation({
         </div>
       </button>
 
-      <button type="button" onClick={() => onNavigate("/hosting-resources")} className={drawerNavigationItemClass(currentPath === "/hosting-resources" || currentPath.startsWith("/hosting-resources/"))}>
-        <span className={drawerNavigationContentClass}>{t("host_nav_hosting_resources", "Hosting Resources")}</span>
+      {/* 5. Hosting Resources */}
+      <button
+        type="button"
+        onClick={() => onNavigate("/hosting-resources")}
+        className={drawerNavigationItemClass(currentPath === "/hosting-resources" || currentPath.startsWith("/hosting-resources/"))}
+      >
+        <div className={drawerNavigationContentClass}>
+          <svg className={drawerNavigationIconClass} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8} aria-hidden="true">
+            <path strokeLinecap="round" strokeLinejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
+          </svg>
+          <span className="min-w-0">{t("host_nav_hosting_resources", "Hosting Resources")}</span>
+        </div>
       </button>
-
-      {informationLinks.length > 0 && (
-        <>
-          <div className="my-2 border-t border-zinc-100 dark:border-zinc-800/80" />
-          <p className="px-3.5 pb-1 pt-2 text-[11px] font-medium uppercase tracking-[0.12em] text-zinc-500 dark:text-zinc-400">
-            {t("host_drawer_resources", "Resources")}
-          </p>
-          {informationLinks.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => onNavigate(item.href)}
-              className={drawerNavigationItemClass(currentPath === item.href || currentPath.startsWith(`${item.href}/`))}
-            >
-              <div className={drawerNavigationContentClass}>
-                <svg className={drawerNavigationIconClass} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8} aria-hidden="true">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M5 4.75A2.75 2.75 0 0 1 7.75 2h8.5A2.75 2.75 0 0 1 19 4.75v14.5A2.75 2.75 0 0 1 16.25 22h-8.5A2.75 2.75 0 0 1 5 19.25V4.75Z" />
-                  <path strokeLinecap="round" d="M8.5 7.5h7M8.5 11h7M8.5 14.5h4" />
-                </svg>
-                <span className="min-w-0 truncate">{item.label}</span>
-              </div>
-              <svg className="size-4 text-zinc-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8} aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" d="m9 18 6-6-6-6" /></svg>
-            </button>
-          ))}
-        </>
-      )}
 
       {/* 5. Profile */}
       {/* <button
