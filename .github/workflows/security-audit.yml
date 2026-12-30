@@ -1,0 +1,76 @@
+name: Dependency Security Audit
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "package.json"
+      - "package-lock.json"
+      - "pnpm-lock.yaml"
+      - "pnpm-workspace.yaml"
+      - "media-server/package.json"
+      - ".github/workflows/security-audit.yml"
+  pull_request:
+    paths:
+      - "package.json"
+      - "package-lock.json"
+      - "pnpm-lock.yaml"
+      - "pnpm-workspace.yaml"
+      - "media-server/package.json"
+      - ".github/workflows/security-audit.yml"
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-audit-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  audit:
+    name: Audit Dependencies (Node 22)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+          cache: "pnpm"
+
+      - name: Verify reproducible pnpm install
+        run: pnpm install --frozen-lockfile --ignore-scripts
+
+      - name: Audit pnpm lockfile
+        run: pnpm audit --audit-level=moderate
+
+      - name: Audit npm lockfile (used by Dockerfile)
+        run: npm audit --package-lock-only --audit-level=moderate
+
+      - name: Verify Dockerfile npm ci resolution
+        working-directory: ${{ runner.temp }}
+        run: |
+          mkdir -p homyz-npm-check
+          cp "${GITHUB_WORKSPACE}/package.json" "${GITHUB_WORKSPACE}/package-lock.json" "${GITHUB_WORKSPACE}/.npmrc" homyz-npm-check/
+          cd homyz-npm-check
+          npm ci --ignore-scripts --dry-run --no-audit --no-fund
+
+      - name: Audit media-server manifest
+        working-directory: ${{ runner.temp }}
+        run: |
+          mkdir -p homyz-media-audit
+          cp "${GITHUB_WORKSPACE}/media-server/package.json" homyz-media-audit/
+          cd homyz-media-audit
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+          npm audit --audit-level=moderate
+

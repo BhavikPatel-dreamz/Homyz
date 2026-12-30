@@ -109,7 +109,8 @@ function getSmtpTransporter(): { transporter: Transporter; config: SmtpConfig } 
   if (!smtpTransporter || cachedSmtpSignature !== signature) {
     smtpTransporter =
       config.kind === "url"
-        ? nodemailer.createTransport(config.url, {
+        ? nodemailer.createTransport({
+            url: config.url,
             connectionTimeout: 10_000,
             greetingTimeout: 10_000,
             socketTimeout: 15_000,
@@ -178,8 +179,9 @@ async function sendViaSmtp(msg: EmailMessage): Promise<{ providerMessageId: stri
     ...(replyTo ? { replyTo } : {}),
   });
 
-  if ((!info.accepted || info.accepted.length === 0) && info.rejected?.length > 0) {
-    throw new Error(`SMTP delivery rejected: ${info.rejected.join(", ")}`);
+  const rejected = info.rejected ?? [];
+  if ((!info.accepted || info.accepted.length === 0) && rejected.length > 0) {
+    throw new Error(`SMTP delivery rejected: ${rejected.join(", ")}`);
   }
 
   if (OTP_TESTING_MODE.shouldLogEmails) {
