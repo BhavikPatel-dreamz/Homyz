@@ -22,32 +22,32 @@ type CategoryPage = InformationCard & { children: InformationCard[]; articles: I
 import { RichText } from "@/components/information/rich-text";
 export { RichText };
 
-function SearchForm({ action, locale, query = "" }: { action: string; locale?: string; query?: string }) {
+function SearchForm({ action, locale, query: initialQuery = "" }: { action: string; locale?: string; query?: string }) {
   const router = useRouter();
   const { language, t } = useLanguage();
-  const [query, setQuery] = useState("");
+  const [searchQuery, setSearchQuery] = useState(initialQuery);
   const [suggestions, setSuggestions] = useState<InformationCard[]>([]);
   const activeLocale = locale ?? language;
   useEffect(() => {
-    if (query.trim().length < 2) return;
+    if (searchQuery.trim().length < 2) return;
     const controller = new AbortController();
     const timer = window.setTimeout(async () => {
       try {
-        const response = await fetch(`/api/v1/information/search?q=${encodeURIComponent(query.trim())}&locale=${encodeURIComponent(activeLocale)}`, { signal: controller.signal });
+        const response = await fetch(`/api/v1/information/search?q=${encodeURIComponent(searchQuery.trim())}&locale=${encodeURIComponent(activeLocale)}`, { signal: controller.signal });
         if (!response.ok) return;
         const payload = await response.json();
         setSuggestions((payload.data?.items ?? payload.items ?? []).slice(0, 5));
       } catch { if (!controller.signal.aborted) setSuggestions([]); }
     }, 250);
     return () => { window.clearTimeout(timer); controller.abort(); };
-  }, [query, activeLocale]);
+  }, [searchQuery, activeLocale]);
   const searchLabel = locale ? MESSAGES[normalizeSupportedLocale(locale)].help_search_button : t("help_search_button", "Search");
   const searchPlaceholder = locale ? MESSAGES[normalizeSupportedLocale(locale)].help_search_placeholder : t("help_search_placeholder", "Search articles and guidance");
-  return <form role="search" className="relative mx-auto flex max-w-2xl gap-2 rounded-full bg-white p-2 shadow-[0_8px_30px_rgba(0,0,0,0.12)]" onSubmit={(event) => { event.preventDefault(); const data = new FormData(event.currentTarget); const query = String(data.get("q") || "").trim(); if (query) { const params = new URLSearchParams(action.split("?")[1] || ""); params.set("q", query); params.set("locale", activeLocale); router.push(`${action.split("?")[0]}?${params}`); } }}>
+  return <form role="search" className="relative mx-auto flex max-w-2xl gap-2 rounded-full bg-white p-2 shadow-[0_8px_30px_rgba(0,0,0,0.12)]" onSubmit={(event) => { event.preventDefault(); const data = new FormData(event.currentTarget); const submittedQuery = String(data.get("q") || "").trim(); if (submittedQuery) { const params = new URLSearchParams(action.split("?")[1] || ""); params.set("q", submittedQuery); params.set("locale", activeLocale); router.push(`${action.split("?")[0]}?${params}`); } }}>
     <label className="sr-only" htmlFor="information-search">{searchLabel}</label>
-    <input id="information-search" name="q" type="search" defaultValue={query} maxLength={100} minLength={2} required className="min-w-0 flex-1 rounded-full px-4 py-2 text-neutral-950 outline-none focus-visible:outline-2 focus-visible:outline-neutral-950" placeholder={searchPlaceholder} />
+    <input id="information-search" name="q" type="search" value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} maxLength={100} minLength={2} required className="min-w-0 flex-1 rounded-full px-4 py-2 text-neutral-950 outline-none focus-visible:outline-2 focus-visible:outline-neutral-950" placeholder={searchPlaceholder} />
     <button className="rounded-full bg-neutral-950 px-5 py-2 text-sm font-medium text-white" type="submit">{searchLabel}</button>
-    {suggestions.length > 0 ? <ul id="information-search-suggestions" className="absolute mt-14 w-full max-w-2xl rounded-2xl border border-neutral-200 bg-white p-2 shadow-lg" role="listbox">{suggestions.map((item) => <li key={item.slug}><Link className="block rounded-xl px-4 py-2 text-sm hover:bg-neutral-50" href={item.kind === "POLICY" ? `/policies/${item.slug}` : `${item.audience === "HOST" ? "/hosting-resources" : "/help"}/${item.categorySlug}/${item.slug}`}>{item.title}</Link></li>)}</ul> : null}
+    {searchQuery.trim().length >= 2 && suggestions.length > 0 ? <ul id="information-search-suggestions" className="absolute mt-14 w-full max-w-2xl rounded-2xl border border-neutral-200 bg-white p-2 shadow-lg" role="listbox">{suggestions.map((item) => <li key={item.slug}><Link className="block rounded-xl px-4 py-2 text-sm hover:bg-neutral-50" href={item.kind === "POLICY" ? `/policies/${item.slug}` : `${item.audience === "HOST" ? "/hosting-resources" : "/help"}/${item.categorySlug}/${item.slug}`}>{item.title}</Link></li>)}</ul> : null}
   </form>;
 }
 
