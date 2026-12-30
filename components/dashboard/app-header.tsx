@@ -443,7 +443,7 @@ export function AppHeader({ showBottomBorder, showSearchBar, user: initialUser }
               </button>
             ) : (
               <Link
-                href="/login?callbackUrl=/host/onboarding"
+                href="/become-a-host"
                 className={`hidden shrink-0 whitespace-nowrap rounded-full bg-[#FCDF9C] hover:bg-[#1F1F1F] px-3.5 py-1.5 text-xs font-medium text-[#1F1F1F] hover:text-white transition-colors duration-300 min-[992px]:inline-flex ${primaryButtonInteractionClass}`}
               >
                 {t("header_become_a_host") || "Become a host"}
@@ -568,13 +568,10 @@ export function AppHeader({ showBottomBorder, showSearchBar, user: initialUser }
                       <div className="my-2 border-t border-zinc-200/80" />
 
                       {/* Become a host Card Banner with Host Illustration */}
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setMenuOpen(false);
-                          setBecomeHostModalOpen(true);
-                        }}
-                        className="w-full flex items-center justify-between p-3.5 rounded-xl bg-white border border-zinc-300 transition-colors duration-200 group cursor-pointer text-left"
+                      <Link
+                        href="/become-a-host"
+                        onClick={() => setMenuOpen(false)}
+                        className="w-full flex items-center justify-between p-3.5 rounded-xl bg-white border border-zinc-300 transition-colors duration-200 group text-left"
                       >
                         <div className="pr-2">
                           <p className="text-sm font-normal text-[#1F1F1F] group-hover:text-[#727272] transition-colors">{t("header_become_a_host")}</p>
@@ -593,7 +590,7 @@ export function AppHeader({ showBottomBorder, showSearchBar, user: initialUser }
                             <rect x="21" y="44" width="5" height="3" rx="1.5" fill="#2B2D42" />
                           </svg>
                         </div>
-                      </button>
+                      </Link>
 
                       <div className="my-2 border-t border-zinc-200/80" />
 
@@ -807,7 +804,7 @@ export function AppHeader({ showBottomBorder, showSearchBar, user: initialUser }
                             <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-white group-hover:bg-[#F3F4F5] border border-zinc-200/60 shadow-2xs">
                               <Image src="/images/icons/help.svg" alt="" width={18} height={18} className="size-[18px] object-contain" />
                             </span>
-                            <span>{t("header_help_centre") || "Help Centre"}</span>
+                            <span>{t("header_help_centre") || "Help Center"}</span>
                           </Link>
 
                           {role === "ADMIN" && (

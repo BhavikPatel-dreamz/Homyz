@@ -135,7 +135,7 @@ export function StaticPageClient({
                       href="/help"
                       className="text-xs font-medium text-zinc-700 hover:text-zinc-900 underline flex items-center gap-1"
                     >
-                      {t("cms_static_need_help_cta", "Need help? Visit Help Centre →")}
+                      {t("cms_static_need_help_cta", "Need help? Visit Help Center →")}
                     </Link>
                   </div>
                 </div>

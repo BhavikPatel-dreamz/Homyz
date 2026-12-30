@@ -409,11 +409,15 @@ function exactTranslation<T extends { locale: string }>(entries: T[], locale: st
 }
 
 function resolvePreviewPath(document: {
+  id?: string;
   slug: string;
   kind: string;
   audience: string;
   categorySlug?: string | null;
 }) {
+  if (document.id && document.slug.startsWith("puck-draft-")) {
+    return `/admin/information/editor/${document.id}/preview`;
+  }
   if (document.kind === "LANDING") {
     return LANDING_PREVIEW_SLUGS.has(document.slug)
       ? `/admin/information-preview/${document.slug}`
@@ -428,8 +432,19 @@ function resolvePreviewPath(document: {
     : `/admin/information-preview/help/${document.categorySlug}/${document.slug}`;
 }
 
+function previewHref(document: Detail) {
+  return resolvePreviewPath({
+    id: document.id,
+    slug: document.slug,
+    kind: document.kind,
+    audience: document.audience,
+    categorySlug: document.categories[0]?.category.slug ?? null,
+  });
+}
+
 function rowPreviewHref(row: DocumentRow) {
   return resolvePreviewPath({
+    id: row.id,
     slug: row.slug,
     kind: row.kind,
     audience: row.audience,
@@ -2319,6 +2334,32 @@ export function InformationManagementClient({ initialEditorId }: { initialEditor
               </a>
             </>
           )}
+          <Link
+            href="/admin/information/reusable"
+            className="inline-flex items-center gap-2 rounded-xl border border-zinc-300 bg-white px-3.5 py-2 text-sm font-medium text-zinc-800 shadow-sm transition hover:bg-zinc-50"
+          >
+            <span>Templates &amp; Globals</span>
+          </Link>
+          <Link
+            href="/admin/information/editor"
+            className="inline-flex items-center gap-2 rounded-xl border border-emerald-700 bg-emerald-700 px-3.5 py-2 text-sm font-medium text-white shadow-sm transition hover:bg-emerald-800"
+          >
+            <svg
+              aria-hidden="true"
+              className="size-4 shrink-0"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              viewBox="0 0 24 24"
+            >
+              <rect x="3" y="3" width="7" height="7" rx="1" />
+              <rect x="14" y="3" width="7" height="7" rx="1" />
+              <rect x="3" y="14" width="18" height="7" rx="1" />
+            </svg>
+            <span>Visual Page Builder</span>
+          </Link>
           {canCreate && (
             <button
               type="button"
@@ -2685,6 +2726,7 @@ function OverviewPanel({
           <h3 className="font-semibold text-zinc-950">Common tasks</h3>
           <p className="mt-1 text-xs leading-5 text-zinc-600">Choose a safe starting point instead of searching internal records.</p>
           <div className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-1">
+            <Link href="/admin/information/editor" className="rounded-xl border border-emerald-700 bg-emerald-700 px-3 py-2 text-left text-sm font-medium text-white hover:bg-emerald-800">Open Visual Page Builder</Link>
             <button type="button" onClick={() => onNavigate({ tab: "content" })} className="rounded-xl bg-zinc-950 px-3 py-2 text-left text-sm font-medium text-white hover:bg-zinc-800">Find a page or article</button>
             <button type="button" onClick={() => onNavigate({ tab: "review" })} className="rounded-xl border border-zinc-300 bg-white px-3 py-2 text-left text-sm font-medium text-zinc-800 hover:bg-zinc-100">Review content before approval</button>
             <button type="button" onClick={() => onNavigate({ tab: "navigation", placement: "FOOTER" })} className="rounded-xl border border-zinc-300 bg-white px-3 py-2 text-left text-sm font-medium text-zinc-800 hover:bg-zinc-100">Manage footer and menus</button>
@@ -3028,6 +3070,14 @@ function ContentTable({
                     </td>
                     <td className="px-4 py-3">
                       <div className="flex flex-wrap gap-x-3 gap-y-2">
+                        {canEdit && document.slug.startsWith("puck-draft-") && (
+                          <Link
+                            href={`/admin/information/editor/${document.id}`}
+                            className="text-xs font-medium text-emerald-700 hover:underline"
+                          >
+                            Visual Builder
+                          </Link>
+                        )}
                         {canEdit && (
                           <button
                             type="button"

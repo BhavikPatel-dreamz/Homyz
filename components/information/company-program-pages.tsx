@@ -31,7 +31,7 @@ function Copy({ section }: { section: Section }) {
 }
 
 function SectionPhoto({ section, className = "" }: { section: Section; className?: string }) {
-  return section.imageUrl ? <div className={`relative min-h-64 overflow-hidden rounded-[2rem] ${className}`}><Image src={section.imageUrl} alt="" fill sizes="(max-width: 768px) 100vw, 50vw" className="object-cover" /></div> : null;
+  return section.imageUrl ? <div className={`relative min-h-64 overflow-hidden rounded-[2rem] ${className}`}><Image src={section.imageUrl} alt={section.heading ?? ""} fill sizes="(max-width: 768px) 100vw, 50vw" className="object-cover" /></div> : null;
 }
 
 function Faqs({ document }: { document: InformationDocumentView }) {
@@ -51,7 +51,7 @@ function SourceReferences({ document, reviewMode }: { document: InformationDocum
 function Hero({ document, variant }: { document: InformationDocumentView; variant: "about" | "works" | "stayelite" | "referrals" }) {
   const dark = variant === "works" || variant === "stayelite";
   return <section className={`relative isolate overflow-hidden ${dark ? "bg-[#171b18] text-white" : variant === "referrals" ? "bg-[#e5eee8] text-zinc-950" : "bg-[#f2ede5] text-zinc-950"}`}>
-    <Container className="relative grid min-h-[520px] gap-10 py-14 sm:py-20 lg:grid-cols-[0.95fr_1.05fr] lg:items-center lg:py-24"><div className="relative z-10 max-w-xl"><p className={`text-xs font-medium uppercase tracking-[0.25em] ${dark ? "text-[#ebd5aa]" : "text-[#53715e]"}`}>Homyz · {document.title}</p><h1 className={`mt-6 text-5xl font-medium leading-[1.04] tracking-[-0.05em] sm:text-6xl lg:text-7xl ${dark ? "!text-white" : ""}`}>{document.heroTitle || document.title}</h1><p className={`mt-7 max-w-lg text-lg leading-8 ${dark ? "text-white/75" : "text-zinc-700"}`}>{document.heroDescription || document.description}</p><div className="mt-9 flex flex-wrap gap-3">{document.sections.filter((section) => section.kind === "CTA").slice(0, 2).map((section) => <Action key={section.key} section={section} dark={dark} />)}</div></div>{document.heroMediaUrl ? <div className="relative min-h-[340px] overflow-hidden rounded-[2.25rem] shadow-2xl sm:min-h-[460px]"><Image src={document.heroMediaUrl} alt="" fill priority sizes="(max-width: 1024px) 100vw, 50vw" className="object-cover" /></div> : null}</Container>
+    <Container className="relative grid min-h-[520px] gap-10 py-14 sm:py-20 lg:grid-cols-[0.95fr_1.05fr] lg:items-center lg:py-24"><div className="relative z-10 max-w-xl"><p className={`text-xs font-medium uppercase tracking-[0.25em] ${dark ? "text-[#ebd5aa]" : "text-[#53715e]"}`}>Homyz · {document.title}</p><h1 className={`mt-6 text-5xl font-medium leading-[1.04] tracking-[-0.05em] sm:text-6xl lg:text-7xl ${dark ? "!text-white" : ""}`}>{document.heroTitle || document.title}</h1><p className={`mt-7 max-w-lg text-lg leading-8 ${dark ? "text-white/75" : "text-zinc-700"}`}>{document.heroDescription || document.description}</p><div className="mt-9 flex flex-wrap gap-3">{document.sections.filter((section) => section.kind === "CTA").slice(0, 2).map((section) => <Action key={section.key} section={section} dark={dark} />)}</div></div>{document.heroMediaUrl ? <div className="relative min-h-[340px] overflow-hidden rounded-[2.25rem] shadow-2xl sm:min-h-[460px]"><Image src={document.heroMediaUrl} alt={document.heroTitle || document.title} fill priority sizes="(max-width: 1024px) 100vw, 50vw" className="object-cover" /></div> : null}</Container>
   </section>;
 }
 

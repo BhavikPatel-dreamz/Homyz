@@ -56,6 +56,14 @@ model User {
   CmsHomepageRevision                           CmsHomepageRevision[]
   uploadedCmsMedia                              CmsMediaAsset[]                @relation("CmsMediaUploaded")
   publishedCmsPublications                      CmsPublication[]               @relation("CmsPublishedBy")
+  createdInformationLayouts                     InformationPageLayout[]        @relation("InformationLayoutCreated")
+  updatedInformationLayouts                     InformationPageLayout[]        @relation("InformationLayoutUpdated")
+  authoredInformationLayoutRevisions            InformationPageRevision[]      @relation("InformationLayoutRevisionAuthor")
+  createdPuckReusableItems                      PuckReusableItem[]             @relation("PuckReusableCreated")
+  updatedPuckReusableItems                      PuckReusableItem[]             @relation("PuckReusableUpdated")
+  authoredPuckReusableRevisions                 PuckReusableRevision[]         @relation("PuckReusableRevisionAuthor")
+  createdPageSettings                           PageSettings[]                 @relation("PageSettingsCreated")
+  updatedPageSettings                           PageSettings[]                 @relation("PageSettingsUpdated")
   createdCmsScheduledActions                    CmsScheduledAction[]           @relation("CmsScheduleCreated")
   guestConversations                            Conversation[]                 @relation("GuestConversations")
   hostConversations                             Conversation[]                 @relation("HostConversations")
@@ -2424,10 +2432,273 @@ model InformationDocument {
   faqs                       InformationFaq[]
   attachments                InformationAttachment[]
   navigationItems            InformationNavigationItem[]      @relation("InformationNavigationDocument")
+  pageLayout                 InformationPageLayout?
+  pageSettings               PageSettings?
 
   @@index([kind, status, audience, displayOrder])
   @@index([status, publishedAt])
   @@index([sourceDocumentNumber, sourceDocumentVersion])
+}
+
+/// Puck is a draft layout attached to an existing InformationDocument identity.
+/// No public renderer reads this table until a later rollout explicitly opts in.
+model InformationPageLayout {
+  id                    String                    @id @default(cuid())
+  documentId            String                    @unique
+  schemaVersion         Int                       @default(1)
+  templateId            String                    @default("blank")
+  workingData           Json
+  version               Int                       @default(1)
+  latestRevisionNumber  Int                       @default(0)
+  publishedRevisionId   String?
+  hasUnpublishedChanges Boolean                   @default(false)
+  lastPublishedAt       DateTime?
+  lastPublishedById     String?
+  unpublishedAt         DateTime?
+  scheduledPublishAt    DateTime?
+  scheduledRevisionId   String?
+  scheduledById         String?
+  scheduledStatus       String?
+  scheduledError        String?
+  scheduledAt           DateTime?
+  createdById           String
+  updatedById           String
+  createdAt             DateTime                  @default(now())
+  updatedAt             DateTime                  @updatedAt
+  document              InformationDocument       @relation(fields: [documentId], references: [id], onDelete: Restrict)
+  createdBy             User                      @relation("InformationLayoutCreated", fields: [createdById], references: [id], onDelete: Restrict)
+  updatedBy             User                      @relation("InformationLayoutUpdated", fields: [updatedById], references: [id], onDelete: Restrict)
+  revisions             InformationPageRevision[]
+
+  @@index([updatedAt])
+  @@index([scheduledStatus, scheduledPublishAt])
+}
+
+/// Page settings for SEO, social sharing, layout, multilingual, and advanced options.
+/// Attached to an InformationDocument for unified page configuration.
+model PageSettings {
+  id                        String            @id @default(cuid())
+  documentId                String            @unique
+  // General
+  internalName              String?
+  publicTitle               String?
+  slug                      String?           @unique
+  description               String?
+  pageType                  PageType          @default(LANDING)
+  parentDocumentId          String?
+  categoryId                String?
+  featuredMediaAssetId      String?
+  statusDisplay             String?
+  // SEO
+  seoTitle                  String?
+  metaDescription           String?
+  canonicalUrl              String?
+  robotsIndex               Boolean           @default(true)
+  robotsFollow              Boolean           @default(true)
+  searchVisibility          Boolean           @default(true)
+  breadcrumbTitle           String?
+  structuredData            Json?
+  // Social Sharing
+  ogTitle                   String?
+  ogDescription             String?
+  ogImageAssetId            String?
+  ogUrl                     String?
+  twitterCard               TwitterCardType   @default(SUMMARY_LARGE_IMAGE)
+  twitterSite               String?
+  twitterCreator            String?
+  // Layout
+  headerVisible             Boolean           @default(true)
+  footerVisible             Boolean           @default(true)
+  breadcrumbVisible         Boolean           @default(true)
+  contentWidth              ContentWidth      @default(WIDE)
+  fullWidthLayout           Boolean           @default(false)
+  pageBackground            String?
+  sectionSpacing            SectionSpacing    @default(COMFORTABLE)
+  themeSettings             Json?
+  // Languages
+  defaultLocale             String            @default("en")
+  availableLocales          String[]          @default(["en"])
+  localizedSlugs            Json?
+  // Advanced
+  customCss                 String?
+  customHeadScripts         String?
+  customBodyScripts         String?
+  sitemapEnabled            Boolean           @default(true)
+  sitemapPriority           Float             @default(0.5)
+  sitemapChangeFreq         SitemapChangeFreq @default(WEEKLY)
+  noindex                   Boolean           @default(false)
+  nofollow                  Boolean           @default(false)
+  // Metadata
+  createdAt                 DateTime          @default(now())
+  updatedAt                 DateTime          @updatedAt
+  createdById               String
+  updatedById               String
+  document                  InformationDocument @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  createdBy                 User              @relation("PageSettingsCreated", fields: [createdById], references: [id], onDelete: Restrict)
+  updatedBy                 User              @relation("PageSettingsUpdated", fields: [updatedById], references: [id], onDelete: Restrict)
+
+  @@index([slug])
+  @@index([documentId])
+}
+
+enum PageType {
+  LANDING
+  ARTICLE
+  POLICY
+  CATEGORY
+  HELP_CENTER
+  HOSTING_RESOURCES
+  CUSTOM
+}
+
+enum TwitterCardType {
+  SUMMARY
+  SUMMARY_LARGE_IMAGE
+  APP
+  PLAYER
+}
+
+enum ContentWidth {
+  NARROW
+  STANDARD
+  WIDE
+  FULL
+}
+
+enum SectionSpacing {
+  COMPACT
+  COMFORTABLE
+  SPACIOUS
+}
+
+enum SitemapChangeFreq {
+  ALWAYS
+  HOURLY
+  DAILY
+  WEEKLY
+  MONTHLY
+  YEARLY
+  NEVER
+}
+
+/// Immutable manual-save and restore checkpoints. Autosave updates workingData only.
+model InformationPageRevision {
+  id                   String                @id @default(cuid())
+  layoutId             String
+  revisionNumber       Int
+  schemaVersion        Int
+  templateId           String
+  data                 Json
+  action               String                @default("SAVE")
+  title                String?
+  summary              String?
+  settingsSnapshot     Json?
+  translationsSnapshot Json?
+  statusSnapshot       String?
+  previousRevisionId   String?
+  createdById          String
+  createdAt            DateTime              @default(now())
+  layout               InformationPageLayout @relation(fields: [layoutId], references: [id], onDelete: Restrict)
+  createdBy            User                  @relation("InformationLayoutRevisionAuthor", fields: [createdById], references: [id], onDelete: Restrict)
+
+  @@unique([layoutId, revisionNumber])
+  @@index([layoutId, createdAt])
+}
+
+/// Phase 1.8: Unified reusable content types (Page Templates, Saved Sections, Global Sections)
+enum PuckReusableKind {
+  PAGE_TEMPLATE
+  SAVED_SECTION
+  GLOBAL_SECTION
+}
+
+enum PuckReusableStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+model PuckReusableItem {
+  id                    String                 @id @default(cuid())
+  kind                  PuckReusableKind
+  slug                  String                 @unique
+  title                 String
+  description           String?
+  category              String                 @default("general")
+  tags                  String[]               @default([])
+  thumbnailUrl          String?
+  thumbnailAssetId      String?
+  schemaVersion         Int                    @default(2)
+  status                PuckReusableStatus     @default(DRAFT)
+  isStarter             Boolean                @default(false)
+  workingData           Json
+  publishedData         Json?
+  translations          Json?
+  version               Int                    @default(1)
+  latestRevisionNumber  Int                    @default(0)
+  publishedRevisionId   String?
+  hasUnpublishedChanges Boolean                @default(false)
+  lastPublishedAt       DateTime?
+  lastPublishedById     String?
+  scheduledPublishAt    DateTime?
+  scheduledRevisionId   String?
+  scheduledById         String?
+  scheduledStatus       String?
+  scheduledError        String?
+  usageCount            Int                    @default(0)
+  createdById           String
+  updatedById           String
+  createdAt             DateTime               @default(now())
+  updatedAt             DateTime               @updatedAt
+  archivedAt            DateTime?
+  createdBy             User                   @relation("PuckReusableCreated", fields: [createdById], references: [id], onDelete: Restrict)
+  updatedBy             User                   @relation("PuckReusableUpdated", fields: [updatedById], references: [id], onDelete: Restrict)
+  revisions             PuckReusableRevision[]
+  usages                PuckReusableUsage[]
+
+  @@index([kind, status, updatedAt])
+  @@index([kind, category])
+  @@index([scheduledStatus, scheduledPublishAt])
+}
+
+model PuckReusableRevision {
+  id                   String           @id @default(cuid())
+  itemId               String
+  revisionNumber       Int
+  schemaVersion        Int              @default(2)
+  action               String           @default("SAVE")
+  title                String?
+  summary              String?
+  data                 Json
+  translationsSnapshot Json?
+  statusSnapshot       String?
+  previousRevisionId   String?
+  createdById          String
+  createdAt            DateTime         @default(now())
+  item                 PuckReusableItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  createdBy            User             @relation("PuckReusableRevisionAuthor", fields: [createdById], references: [id], onDelete: Restrict)
+
+  @@unique([itemId, revisionNumber])
+  @@index([itemId, createdAt])
+}
+
+/// Accurate transactional usage tracking across pages (draft/published) and templates.
+model PuckReusableUsage {
+  id               String           @id @default(cuid())
+  reusableId       String
+  refType          String
+  usageScope       String
+  documentId       String?
+  sourceReusableId String?
+  pageTitle        String?
+  pageStatus       String?
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+  reusable         PuckReusableItem @relation(fields: [reusableId], references: [id], onDelete: Cascade)
+
+  @@index([reusableId, usageScope])
+  @@index([documentId])
+  @@index([sourceReusableId])
 }
 
 model InformationDocumentTranslation {
@@ -4269,6 +4540,7 @@ enum CampaignRedemptionStatus {
 }
 
 enum CmsContentTypeEnum {
+  CMS_FORM
   HOMEPAGE_BANNER
   HERO_SECTION
   FEATURED_CITIES

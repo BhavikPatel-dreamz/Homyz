@@ -48,10 +48,13 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
     setLanguageState(code);
     setSelectedLangLabel(label);
     if (typeof window !== "undefined") {
+      const currentCookieLocale = document.cookie.match(/(?:^|; )homyz_locale=([^;]*)/)?.[1];
       localStorage.setItem("homyz_selected_language", label);
+      document.cookie = `homyz_locale=${code}; path=/; max-age=31536000; SameSite=Lax`;
       document.documentElement.lang = code;
       // Keep website layout LTR to prevent full site flipping on RTL languages
       document.documentElement.dir = "ltr";
+      if (currentCookieLocale !== code) window.location.reload();
     }
   }, []);
 

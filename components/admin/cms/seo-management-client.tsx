@@ -24,6 +24,15 @@ type AdminSeoWithReadiness = AdminSeoState & {
 };
 
 type SeoTab = "general" | "pages" | "social";
+type StatusFilter = "ALL" | "DEFAULT" | "DRAFT" | "MODIFIED_DRAFT" | "PUBLISHED" | "NOINDEX";
+
+function getHostLabel(url: string): string {
+  try {
+    return new URL(url).host;
+  } catch {
+    return url.replace(/^https?:\/\//i, "").split("/")[0] || "homyz.co";
+  }
+}
 
 function toneBadgeClass(tone: "neutral" | "good" | "warn"): string {
   if (tone === "good") return "text-emerald-700";
@@ -82,6 +91,7 @@ export function SeoManagementClient() {
   // Page SEO Management state
   const [pageQuery, setPageQuery] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("ALL");
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>("ALL");
   const [selectedPath, setSelectedPath] = useState<string>("/");
   const [pageForm, setPageForm] = useState<PageSeoOverride>(EMPTY_OVERRIDE);
 
@@ -221,12 +231,20 @@ export function SeoManagementClient() {
     const q = pageQuery.trim().toLowerCase();
     return state.routes.filter((r) => {
       const matchesCat = categoryFilter === "ALL" || r.category === categoryFilter;
+      const activeIndexable =
+        r.draftOverride?.indexable ?? r.publishedOverride?.indexable ?? r.defaultIndexable;
+      const matchesStatus =
+        statusFilter === "ALL"
+          ? true
+          : statusFilter === "NOINDEX"
+          ? !activeIndexable
+          : r.status === statusFilter;
       const matchesQ =
         !q ||
         `${r.label} ${r.path} ${r.description} ${r.category}`.toLowerCase().includes(q);
-      return matchesCat && matchesQ;
+      return matchesCat && matchesStatus && matchesQ;
     });
-  }, [state, pageQuery, categoryFilter]);
+  }, [state, pageQuery, categoryFilter, statusFilter]);
 
   const selectedRoute = useMemo(
     () => state?.routes.find((r) => r.path === selectedPath) || null,
@@ -639,13 +657,31 @@ export function SeoManagementClient() {
               )}
             </div>
 
-            <input
-              type="search"
-              value={pageQuery}
-              onChange={(e) => setPageQuery(e.target.value)}
-              placeholder="Search page name or URL..."
-              className="w-full rounded-xl border border-zinc-200 px-3 py-2 text-xs text-zinc-900"
-            />
+            <div className="flex items-center gap-2">
+              <input
+                type="search"
+                value={pageQuery}
+                onChange={(e) => setPageQuery(e.target.value)}
+                placeholder="Search page name or URL..."
+                className="w-full rounded-xl border border-zinc-200 px-3 py-2 text-xs text-zinc-900"
+              />
+              <select
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value as StatusFilter)}
+                aria-label="Filter pages by SEO status"
+                className="shrink-0 rounded-xl border border-zinc-200 bg-white px-2.5 py-2 text-xs text-zinc-700"
+              >
+                <option value="ALL">All statuses</option>
+                <option value="DEFAULT">Default</option>
+                <option value="DRAFT">Draft Only</option>
+                <option value="MODIFIED_DRAFT">Draft Pending</option>
+                <option value="PUBLISHED">Published</option>
+                <option value="NOINDEX">Noindex</option>
+              </select>
+            </div>
+            <p className="text-[11px] text-zinc-500">
+              Showing {filteredRoutes.length} of {state.routes.length} public pages
+            </p>
 
             <div className="flex flex-wrap gap-1.5">
               {categories.map((cat) => (
@@ -729,22 +765,32 @@ export function SeoManagementClient() {
                       <p className="mt-1 text-xs text-zinc-500">{selectedRoute.description}</p>
                     </div>
 
-                    {canEdit && (
-                      <button
-                        type="button"
-                        disabled={busyAction !== null}
-                        onClick={() =>
-                          void postSeoAction(
-                            { action: canPublish ? "RESET_PAGE_PUBLISH" : "RESET_PAGE_DRAFT", path: selectedRoute.path },
-                            "RESET_PAGE",
-                            `Reset ${selectedRoute.label} to automatic SEO defaults.`,
-                          )
-                        }
-                        className="rounded-lg border border-zinc-200 px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 disabled:opacity-50 cursor-pointer"
+                    <div className="flex flex-wrap items-center gap-2">
+                      <a
+                        href={selectedRoute.path}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="rounded-lg border border-zinc-200 px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50"
                       >
-                        Reset to Default
-                      </button>
-                    )}
+                        View Live ↗
+                      </a>
+                      {canEdit && (
+                        <button
+                          type="button"
+                          disabled={busyAction !== null}
+                          onClick={() =>
+                            void postSeoAction(
+                              { action: canPublish ? "RESET_PAGE_PUBLISH" : "RESET_PAGE_DRAFT", path: selectedRoute.path },
+                              "RESET_PAGE",
+                              `Reset ${selectedRoute.label} to automatic SEO defaults.`,
+                            )
+                          }
+                          className="rounded-lg border border-zinc-200 px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 disabled:opacity-50 cursor-pointer"
+                        >
+                          Reset to Default
+                        </button>
+                      )}
+                    </div>
                   </div>
 
                   <div>
@@ -943,7 +989,7 @@ export function SeoManagementClient() {
                       </div>
                       <div className="space-y-1 p-3">
                         <p className="truncate text-[10px] uppercase tracking-wide text-zinc-500">
-                          {new URL(trustedSiteUrl).host}
+                          {getHostLabel(trustedSiteUrl)}
                         </p>
                         <p className="line-clamp-1 text-xs font-medium text-zinc-900">
                           {resolvedPageSocialTitle}
@@ -1027,7 +1073,18 @@ export function SeoManagementClient() {
                   </button>
                 )}
               </div>
-              <p className="truncate text-[11px] text-zinc-600">Resolved URL: {resolvedGlobalSocialImage}</p>
+              <div className="flex items-center gap-3">
+                <div className="h-16 w-28 shrink-0 overflow-hidden rounded-lg border border-zinc-200 bg-white">
+                  <img
+                    src={defaultOgImageUrl || "/images/home/hero.png"}
+                    alt="Default social sharing image"
+                    className="h-full w-full object-cover"
+                  />
+                </div>
+                <p className="min-w-0 flex-1 truncate text-[11px] text-zinc-600">
+                  Resolved URL: {resolvedGlobalSocialImage}
+                </p>
+              </div>
             </div>
 
             {canEdit && (
@@ -1057,7 +1114,7 @@ export function SeoManagementClient() {
                 </div>
                 <div className="space-y-1 p-3.5">
                   <p className="text-[11px] uppercase tracking-wide text-zinc-500">
-                    {new URL(trustedSiteUrl).host}
+                    {getHostLabel(trustedSiteUrl)}
                   </p>
                   <p className="line-clamp-1 text-sm font-medium text-zinc-900">
                     {resolvedGlobalSocialTitle}
@@ -1083,7 +1140,7 @@ export function SeoManagementClient() {
                     />
                   </div>
                   <div className="min-w-0 flex-1 space-y-1 p-3">
-                    <p className="truncate text-[11px] text-zinc-500">{new URL(trustedSiteUrl).host}</p>
+                    <p className="truncate text-[11px] text-zinc-500">{getHostLabel(trustedSiteUrl)}</p>
                     <p className="line-clamp-1 text-xs font-medium text-zinc-900">{resolvedGlobalSocialTitle}</p>
                     <p className="line-clamp-2 text-[11px] text-zinc-600">{resolvedGlobalSocialDesc}</p>
                   </div>
@@ -1099,7 +1156,7 @@ export function SeoManagementClient() {
                   </div>
                   <div className="space-y-1 p-3">
                     <p className="line-clamp-1 text-xs font-medium text-zinc-900">{resolvedGlobalSocialTitle}</p>
-                    <p className="truncate text-[11px] text-zinc-500">{new URL(trustedSiteUrl).host}</p>
+                    <p className="truncate text-[11px] text-zinc-500">{getHostLabel(trustedSiteUrl)}</p>
                   </div>
                 </div>
               )}

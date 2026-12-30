@@ -1,0 +1,4707 @@
+{
+  "source": "isolated local clone; production remains unchanged",
+  "counts": {
+    "cmsSourceRows": 17,
+    "informationBeforeProjection": 132,
+    "cmsProjectionCreates": 13,
+    "layoutCreates": 143,
+    "existingLayoutsPreserved": 2,
+    "skippedOverlaps": 4,
+    "shadowedDrafts": 2,
+    "duplicateSlugs": 0,
+    "missingLayout": 0,
+    "missingRoute": 0
+  },
+  "mapping": [
+    {
+      "documentId": "cmxre3z2d0004pfasnmsyjlwf",
+      "slug": "about",
+      "publicUrl": "/about",
+      "routeOwner": "about",
+      "shadowedBy": null,
+      "kind": "LANDING",
+      "status": "PUBLISHED",
+      "approvalStatus": "APPROVED",
+      "locales": [
+        "en",
+        "ar"
+      ],
+      "categorySlugs": [],
+      "seo": {
+        "translations": [
+          {
+            "locale": "en",
+            "title": "About Homyz | Homyz",
+            "description": "A place to find stays and share homes, shaped by thoughtful hospitality."
+          },
+          {
+            "locale": "ar",
+            "title": null,
+            "description": null
+          }
+        ],
+        "pageSettings": null
+      },
+      "source": "information",
+      "layout": "would_create",
+      "publishedRevision": true,
+      "layoutId": "cmy73d6uh0000jcas95xil370",
+      "importRevisionId": "cmy73d6up0001jcasp77672ku"
+    },
+    {
+      "documentId": "cmxrc243y007g24as5fbr3yil",
+      "slug": "about-us-and-brand-mission",
+      "publicUrl": "/help/legal-privacy/about-us-and-brand-mission",
+      "routeOwner": "about-us-and-brand-mission",
+      "shadowedBy": null,
+      "kind": "ARTICLE",
+      "status": "PUBLISHED",
+      "approvalStatus": "APPROVED",
+      "locales": [
+        "en"
+      ],
+      "categorySlugs": [
+        "legal-privacy"
+      ],
+      "seo": {
+        "translations": [
+          {
+            "locale": "en",
+            "title": null,
+            "description": null
+          }
+        ],
+        "pageSettings": null
+      },
+      "source": "information",
+      "layout": "would_create",
+      "publishedRevision": true,
+      "layoutId": "cmy73d7a3001yjcasypjmk57g",
+      "importRevisionId": "cmy73d7a5001zjcaslrgogc2b"
+    },
+    {
+      "documentId": "cmxx2zuy80001d9as7gsu6mvq",
+      "slug": "about-working-f9d0f6c5",
+      "publicUrl": "/about-working-f9d0f6c5",
+      "routeOwner": "about-working-f9d0f6c5",
+      "shadowedBy": null,
+      "kind": "LANDING",
+      "status": "DRAFT",
+      "approvalStatus": "PENDING",
+      "locales": [
+        "ar",
+        "en"
+      ],
+      "categorySlugs": [
+        "guest-bookings-and-trips"
+      ],
+      "seo": {
+        "translations": [
+          {
+            "locale": "ar",
+            "title": null,
+            "description": null
+          },
+          {
+            "locale": "en",
+            "title": "About Homyz | Homyz",
+            "description": "A place to find stays and share homes, shaped by thoughtful hospitality."
+          }
+        ],
+        "pageSettings": null
+      },
+      "source": "information",
+      "layout": "would_create",
+      "publishedRevision": false,
+      "layoutId": "cmy73d6vc0002jcasug8ot7ld",
+      "importRevisionId": "cmy73d6vg0003jcasbrwy2mgy"
+    },
+    {
+      "documentId": "cmy73ct6j0000gjas0exjpopp",
+      "slug": "accessibility",
+      "publicUrl": "/accessibility",
+      "routeOwner": "accessibility",
+      "shadowedBy": null,
+      "kind": "LANDING",
+      "status": "PUBLISHED",
+      "approvalStatus": "APPROVED",
+      "locales": [
+        "en"
+      ],
+      "categorySlugs": [],
+      "seo": {
+        "translations": [
+          {
+            "locale": "en",
+            "title": "Accessibility Statement & Disability Support — Homyz",
+            "description": "Our commitment to digital accessibility and accessible physical accommodation stays."
+          }
+        ],
+        "pageSettings": {
+          "slug": "accessibility",
+          "seoTitle": "Accessibility Statement & Disability Support — Homyz",
+          "metaDescription": "Our commitment to digital accessibility and accessible physical accommodation stays.",
+          "canonicalUrl": null
+        }
+      },
+      "source": "cms_static_projection",
+      "layout": "would_create",
+      "publishedRevision": true,
+      "layoutId": "cmy73d6vr0004jcaskasvfc6c",
+      "importRevisionId": "cmy73d6vv0005jcasxt3gdtzz"
+    },
+    {
+      "documentId": "cmxrc1dwn003824as2s6hzcu0",
+      "slug": "accessibility-and-accessible-stays-policy",
+      "publicUrl": "/policies/accessibility-and-accessible-stays-policy",
+      "routeOwner": "accessibility-and-accessible-stays-policy",
+      "shadowedBy": null,
+      "kind": "POLICY",
+      "status": "PUBLISHED",
+      "approvalStatus": "APPROVED",
+      "locales": [
+        "en"
+      ],
+      "categorySlugs": [
+        "guest-during-your-stay",
+        "host-guest-experience",
+        "host-responsible-hosting"
+      ],
+      "seo": {
+        "translations": [
+          {
+            "locale": "en",
+            "title": null,
+            "description": null
+          }
+        ],
+        "pageSettings": null
+      },
+      "source": "information",
+      "layout": "would_create",
+      "publishedRevision": true,
+      "layoutId": "cmy73d7sf0050jcasmabq2k1u",
+      "importRevisionId": "cmy73d7sh0051jcasqgzzp4lj"
+    },
+    {
+      "documentId": "cmxswboc20022sqaskuu54wg5",
+      "slug": "accessibility-support",
+      "publicUrl": "/accessibility-support",
+      "routeOwner": "accessibility-support",
+      "shadowedBy": null,
+      "kind": "LANDING",
+      "status": "PUBLISHED",
+      "approvalStatus": "APPROVED",
+      "locales": [
+        "en"
+      ],
+      "categorySlugs": [],
+      "seo": {
+        "translations": [
+          {
+            "locale": "en",
+            "title": "Accessibility Support | Homyz",
+            "description": "Find accommodation information and assistance with accessibility questions."
+          }
+        ],
+        "pageSettings": null
+      },
+      "source": "information",
+      "layout": "would_create",
+      "publishedRevision": true,
+      "layoutId": "cmy73d6w70006jcaso22mly9l",
+      "importRevisionId": "cmy73d6wc0007jcascb8s10v3"
+    },
+    {
+      "documentId": "cmxsk541o002cqfaszr5u0rxo",
+      "slug": "access-shared-guidebooks",
+      "publicUrl": "/help/guest-during-your-stay/access-shared-guidebooks",
+      "routeOwner": "access-shared-guidebooks",
+      "shadowedBy": null,
+      "kind": "ARTICLE",
+      "status": "PUBLISHED",
+      "approvalStatus": "APPROVED",
+      "locales": [
+        "en"
+      ],
+      "categorySlugs": [
+        "guest-during-your-stay"
+      ],
+      "seo": {
+        "translations": [
+          {
+            "locale": "en",
+            "title": null,
+            "description": null
+          }
+        ],
+        "pageSettings": null
+      },
+      "source": "information",
+      "layout": "would_create",
+      "publishedRevision": true,
+      "layoutId": "cmy73d7ac0020jcasrjk3wj9t",
+      "importRevisionId": "cmy73d7ag0021jcas1vza0clw"
+    },
+    {
+      "documentId": "cmxrc1d1u003424askmc40deu",
+      "slug": "account-integrity-fraud-and-abuse-policy",
+      "publicUrl": "/policies/account-integrity-fraud-and-abuse-policy",
+      "routeOwner": "account-integrity-fraud-and-abuse-policy",
+      "shadowedBy": null,
+      "kind": "POLICY",
+      "status": "PUBLISHED",
+      "approvalStatus": "APPROVED",
+      "locales": [
+        "en"
+      ],
+      "categorySlugs": [
+        "guest-account-security"
+      ],
+      "seo": {
+        "translations": [
+          {
+            "locale": "en",
+            "title": null,
+            "description": null
+          }
+        ],
+        "pageSettings": null
+      },
+      "source": "information",
+      "layout": "would_create",
+      "publishedRevision": true,
+      "layoutId": "cmy73d7sq0052jcaskdbvu2k8",
+      "importRevisionId": "cmy73d7su0053jcasnh8e7y4k"
+    },
+    {
+      "documentId": "cmxrc21k2007024as13xn87z3",
+      "slug": "ai-assistance-and-automated-translation-policy",
+      "publicUrl": "/policies/ai-assistance-and-automated-translation-policy",
+      "routeOwner": "ai-assistance-and-automated-translation-policy",
+      "shadowedBy": null,
+      "kind": "POLICY",
+      "status": "PUBLISHED",
+      "approvalStatus": "APPROVED",
+      "locales": [
+        "en"
+      ],
+      "categorySlugs": [
+        "technical-help-and-support"
+      ],
+      "seo": {
+        "translations": [
+          {
+            "locale": "en",
+            "title": null,
+            "description": null
+          }
+        ],
+        "pageSettings": null
+      },
+      "source": "information",
+      "layout": "would_create",
+      "publishedRevision": true,
+      "layoutId": "cmy73d7t10054jcasktlh920o",
+      "importRevisionId": "cmy73d7t40055jcasds0priyu"
+    },
+    {
+      "documentId": "cmy73ct7r0009gjasqzkrpbpu",
+      "slug": "anti-discrimination",
+      "publicUrl": "/anti-discrimination",
+      "routeOwner": "anti-discrimination",
+      "shadowedBy": null,
+      "kind": "LANDING",
+      "status": "PUBLISHED",
+      "approvalStatus": "APPROVED",
+      "locales": [
+        "en"
+      ],
+      "categorySlugs": [],
+      "seo": {
+        "translations": [
+          {
+            "locale": "en",
+            "title": "Nondiscrimination Policy — Homyz",
+            "description": "Our shared commitment to inclusion, respect, and zero tolerance for discrimination."
+          }
+        ],
+        "pageSettings": {
+          "slug": "anti-discrimination",
+          "seoTitle": "Nondiscrimination Policy — Homyz",
+          "metaDescription": "Our shared commitment to inclusion, respect, and zero tolerance for discrimination.",
+          "canonicalUrl": null
+        }
+      },
+      "source": "cms_static_projection",
+      "layout": "would_create",
+      "publishedRevision": true,
+      "layoutId": "cmy73d6wp0008jcasfcegegk7",
+      "importRevisionId": "cmy73d6wt0009jcaswkfwqh5k"
+    },
+    {
+      "documentId": "cmxrc1jet004424as9axa0dld",
+      "slug": "anti-trafficking-and-community-safety-report",
+      "publicUrl": "/policies/anti-trafficking-and-community-safety-report",
+      "routeOwner": "anti-trafficking-and-community-safety-report",
+      "shadowedBy": null,
+      "kind": "POLICY",
+      "status": "PUBLISHED",
+      "approvalStatus": "APPROVED",
+      "locales": [
+        "en"
+      ],
+      "categorySlugs": [
+        "trust-and-safety"
+      ],
+      "seo": {
+        "translations": [
+          {
+            "locale": "en",
+            "title": null,
+            "description": null
+          }
+        ],
+        "pageSettings": null
+      },
+      "source": "information",
+      "layout": "would_create",
+      "publishedRevision": true,
+      "layoutId": "cmy73d7tb0056jcasv4oprmuk",
+      "importRevisionId": "cmy73d7te0057jcas1rhd5e4x"
+    },
+    {
+      "documentId": "cmxsk55tm003iqfase3kxeje3",
+      "slug": "apply-to-become-a-host",
+      "publicUrl": "/hosting-resources/host-getting-started/apply-to-become-a-host",
+      "routeOwner": "apply-to-become-a-host",
+      "shadowedBy": null,
+      "kind": "ARTICLE",
+      "status": "PUBLISHED",
+      "approvalStatus": "APPROVED",
+      "locales": [
+        "en"
+      ],
+      "categorySlugs": [
+        "host-getting-started"
+      ],
+      "seo": {
+        "translations": [
+          {
+            "locale": "en",
+            "title": null,
+            "description": null
+          }
+        ],
+        "pageSettings": null
+      },
+      "source": "information",
+      "layout": "would_create",
+      "publishedRevision": true,
+      "layoutId": "cmy73d7an0022jcasgy6ni3dq",
+      "importRevisionId": "cmy73d7aq0023jcasu9yf8qtv"
+    },
+    {
+      "documentId": "cmxrc3g6g004oauasufghihxb",
+      "slug": "become-a-host",
+      "publicUrl": "/become-a-host",
+      "routeOwner": "become-a-host",
+      "shadowedBy": null,
+      "kind": "LANDING",
+      "status": "PUBLISHED",
+      "approvalStatus": "APPROVED",
+      "locales": [
+        "en"
+      ],
+      "categorySlugs": [],
+      "seo": {
+        "translations": [
+          {
+            "locale": "en",
+            "title": null,
+            "description": null
+          }
+        ],
+        "pageSettings": null
+      },
+      "source": "information",
+      "layout": "would_create",
+      "publishedRevision": true,
+      "layoutId": "cmy73d6x8000ajcasn6rg43zc",
+      "importRevisionId": "cmy73d6xc000bjcaslbvg58lq"
+    },
+    {
+      "documentId": "cmxrc2a1k008g24ase81waoxs",
+      "slug": "billing-disputes-and-invoice-corrections-policy",
+      "publicUrl": "/policies/billing-disputes-and-invoice-corrections-policy",
+      "routeOwner": "billing-disputes-and-invoice-corrections-policy",
+      "shadowedBy": null,
+      "kind": "POLICY",
+      "status": "PUBLISHED",
+      "approvalStatus": "APPROVED",
+      "locales": [
+        "en"
+      ],
+      "categorySlugs": [
+        "host-earnings-and-taxes"
+      ],
+      "seo": {
+        "translations": [
+          {
+            "locale": "en",
+            "title": null,
+            "description": null
+          }
+        ],
+        "pageSettings": null
+      },
+      "source": "information",
+      "layout": "would_create",
+      "publishedRevision": true,
+      "layoutId": "cmy73d7tn0058jcasia153xxx",
+      "importRevisionId": "cmy73d7tq0059jcasa5qt7mkq"
+    },
+    {
+      "documentId": "cmxsk52hf0016qfast19oxg5i",
+      "slug": "book-a-stay-on-homyz",
+      "publicUrl": "/help/guest-planning-and-booking/book-a-stay-on-homyz",
+      "routeOwner": "book-a-stay-on-homyz",
+      "shadowedBy": null,
+      "kind": "ARTICLE",
+      "status": "PUBLISHED",
+      "approvalStatus": "APPROVED",
+      "locales": [
+        "en"
+      ],
+      "categorySlugs": [
+        "guest-planning-and-booking"
+      ],
+      "seo": {
+        "translations": [
+          {
+            "locale": "en",
+            "title": null,
+            "description": null
+          }
+        ],
+        "pageSettings": null
+      },
+      "source": "information",
+      "layout": "would_create",
+      "publishedRevision": true,
+      "layoutId": "cmy73d7aw0024jcast7jmq90a",
+      "importRevisionId": "cmy73d7az0025jcaslzsgrl3m"
+    },
+    {
+      "documentId": "cmxrc1fy4003k24ass6c0lyjt",
+      "slug": "business-travel-and-corporate-stays-policy",
+      "publicUrl": "/policies/business-travel-and-corporate-stays-policy",
+      "routeOwner": "business-travel-and-corporate-stays-policy",
+      "shadowedBy": null,
+      "kind": "POLICY",
+      "status": "PUBLISHED",
+      "approvalStatus": "APPROVED",
+      "locales": [
+        "en"
+      ],
+      "categorySlugs": [
+        "legal-privacy"
+      ],
+      "seo": {
+        "translations": [
+          {
+            "locale": "en",
+            "title": null,
+            "description": null
+          }
+        ],
+        "pageSettings": null
+      },
+      "source": "information",
+      "layout": "would_create",
+      "publishedRevision": true,
+      "layoutId": "cmy73d7tz005ajcas7muhwg8v",
+      "importRevisionId": "cmy73d7u3005bjcaswjvty0g0"
+    },
+    {
+      "documentId": "cmxrc1ukh005w24astey47aqj",
+      "slug": "calendar-accuracy-and-double-booking-prevention",
+      "publicUrl": "/policies/calendar-accuracy-and-double-booking-prevention",
+      "routeOwner": "calendar-accuracy-and-double-booking-prevention",
+      "shadowedBy": null,
+      "kind": "POLICY",
+      "status": "PUBLISHED",
+      "approvalStatus": "APPROVED",
+      "locales": [
+        "en"
+      ],
+      "categorySlugs": [
+        "host-calendar-and-reservations",
+        "host-reservation-management"
+      ],
+      "seo": {
+        "translations": [
+          {
+            "locale": "en",
+            "title": null,
+            "description": null
+          }
+        ],
+        "pageSettings": null
+      },
+      "source": "information",
+      "layout": "would_create",
+      "publishedRevision": true,
+      "layoutId": "cmy73d7ud005cjcasn7pf05vv",
+      "importRevisionId": "cmy73d7ug005djcasvo0d7d9x"
+    },
+    {
+      "documentId": "cmxwsnpjn000aj1asar4zq0ks",
+      "slug": "cancel-a-reservation",
+      "publicUrl": "/help/guest-reservation-changes/cancel-a-reservation",
+      "routeOwner": "cancel-a-reservation",
+      "shadowedBy": null,
+      "kind": "ARTICLE",
+      "status": "DRAFT",
+      "approvalStatus": "PENDING",
+      "locales": [
+        "en"
+      ],
+      "categorySlugs": [
+        "guest-reservation-changes"
+      ],
+      "seo": {
+        "translations": [
+          {
+            "locale": "en",
+            "title": null,
+            "description": null
+          }
+        ],
+        "pageSettings": null
+      },
+      "source": "information",
+      "layout": "would_create",
+      "publishedRevision": false,
+      "layoutId": "cmy73d7b40026jcasjbhwmfnx",
+      "importRevisionId": "cmy73d7b60027jcasxy3br8v6"
+    },
+    {
+      "documentId": "cmxrc3en8003iauasv2yqfzdk",
+      "slug": "cancellation-and-refunds",
+      "publicUrl": "/cancellation-policy",
+      "routeOwner": "cancellation-and-refunds",
+      "shadowedBy": null,
+      "kind": "LANDING",
+      "status": "PUBLISHED",
+      "approvalStatus": "APPROVED",
+      "locales": [
+        "en"
+      ],
+      "categorySlugs": [],
+      "seo": {
+        "translations": [
+          {
+            "locale": "en",
+            "title": "Cancellation and Refunds | Homyz",
+            "description": "Find the terms that apply to your reservation and manage a change or cancellation."
+          }
+        ],
+        "pageSettings": null
+      },
+      "source": "information",
+      "layout": "would_create",
+      "publishedRevision": true,
+      "layoutId": "cmy73d6xq000cjcas9nr6xgt0",
+      "importRevisionId": "cmy73d6xw000djcas14uxn55b"
+    },
+    {
+      "documentId": "cmy73ct8n000ggjaswuogtdvh",
+      "slug": "cancellation-policy",
+      "publicUrl": "/cancellation-policy",
+      "routeOwner": "cancellation-and-refunds",
+      "shadowedBy": "cancellation-and-refunds",
+      "kind": "LANDING",
+      "status": "DRAFT",
+      "approvalStatus": "PENDING",
+      "locales": [
+        "en"
+      ],
+      "categorySlugs": [],
+      "seo": {
+        "translations": [
+          {
+            "locale": "en",
+            "title": "Cancellation Policy & Refund Options — Homyz",
+            "description": "Understand the cancellation policies available on Homyz and how refunds are calculated."
+          }
+        ],
+        "pageSettings": {
+          "slug": "cancellation-policy",
+          "seoTitle": "Cancellation Policy & Refund Options — Homyz",
+          "metaDescription": "Understand the cancellation policies available on Homyz and how refunds are calculated.",
+          "canonicalUrl": null
+        }
+      },
+      "source": "cms_static_projection",
+      "layout": "would_create",
+      "publishedRevision": false,
+      "layoutId": "cmy73d6y9000ejcasba4vdown",
+      "importRevisionId": "cmy73d6ye000fjcasn7hoz92t"
+    },
+    {
+      "documentId": "cmxswp18b003lj3ast6vward7",
+      "slug": "careers",
+      "publicUrl": "/careers",
+      "routeOwner": "careers",
+      "shadowedBy": null,
+      "kind": "LANDING",
+      "status": "PUBLISHED",
+      "approvalStatus": "APPROVED",
+      "locales": [
+        "en"
+      ],
+      "categorySlugs": [],
+      "seo": {
+        "translations": [
+          {
+            "locale": "en",
+            "title": "Careers at Homyz | Homyz",
+            "description": "Learn about Homyz and check current career opportunities."
+          }
+        ],
+        "pageSettings": null
+      },
+      "source": "information",
+      "layout": "would_create",
+      "publishedRevision": true,
+      "layoutId": "cmy73d6yn000gjcaslpnal2s3",
+      "importRevisionId": "cmy73d6ys000hjcasjggxoesy"
+    },
+    {
+      "documentId": "cmy73ct9h000ngjas20g2ywa0",
+      "slug": "carrer",
+      "publicUrl": "/carrer",
+      "routeOwner": "carrer",
+      "shadowedBy": null,
+      "kind": "LANDING",
+      "status": "DRAFT",
+      "approvalStatus": "APPROVED",
+      "locales": [
+        "en"
+      ],
+      "categorySlugs": [],
+      "seo": {
+        "translations": [
+          {
+            "locale": "en",
+            "title": "carrer | Homyz Help",
+            "description": "Step-by-step guidance on carrer."
+          }
+        ],
+        "pageSettings": {
+          "slug": "carrer",
+          "seoTitle": "carrer | Homyz Help",
+          "metaDescription": "Step-by-step guidance on carrer.",
+          "canonicalUrl": null
+        }
+      },
+      "source": "cms_static_projection",
+      "layout": "would_create",
+      "publishedRevision": false,
+      "layoutId": "cmy73d6z5000ijcassiuq42ii",
+      "importRevisionId": "cmy73d6za000jjcasjpcjyu1g"
+    },
+    {
+      "documentId": "cmxwsnowz0000j1asiq4kp4k4",
+      "slug": "change-reservation-dates",
+      "publicUrl": "/help/guest-reservation-changes/change-reservation-dates",
+      "routeOwner": "change-reservation-dates",
+      "shadowedBy": null,
+      "kind": "ARTICLE",
+      "status": "DRAFT",
+      "approvalStatus": "PENDING",
+      "locales": [
+        "en"
+      ],
+      "categorySlugs": [
+        "guest-reservation-changes"
+      ],
+      "seo": {
+        "translations": [
+          {
+            "locale": "en",
+            "title": null,
+            "description": null
+          }
+        ],
+        "pageSettings": null
+      },
+      "source": "information",
+      "layout": "would_create",
+      "publishedRevision": false,
+      "layoutId": "cmy73d7ba0028jcas589a25j4",
+      "importRevisionId": "cmy73d7bd0029jcasys4i8ljw"
+    },
+    {
+      "documentId": "cmxrc1qb2005824astor9pk8t",
+      "slug": "channel-manager-and-api-partner-guidelines",
+      "publicUrl": "/hosting-resources/technical-help-and-support/channel-manager-and-api-partner-guidelines",
+      "routeOwner": "channel-manager-and-api-partner-guidelines",
+      "shadowedBy": null,
+      "kind": "ARTICLE",
+      "status": "PUBLISHED",
+      "approvalStatus": "APPROVED",
+      "locales": [
+        "en"
+      ],
+      "categorySlugs": [
+        "technical-help-and-support"
+      ],
+      "seo": {
+        "translations": [
+          {
+            "locale": "en",
+            "title": null,
+            "description": null
+          }
+        ],
+        "pageSettings": null
+      },
+      "source": "information",
+      "layout": "would_create",
+      "publishedRevision": true,
+      "layoutId": "cmy73d7bk002ajcasb141abg1",
+      "importRevisionId": "cmy73d7bo002bjcasbzz0nbkl"
+    },
+    {
+      "documentId": "cmxrc1gma003o24asroq152ph",
+      "slug": "checkin-smart-locks-and-access-codes-policy",
+      "publicUrl": "/policies/checkin-smart-locks-and-access-codes-policy",
+      "routeOwner": "checkin-smart-locks-and-access-codes-policy",
+      "shadowedBy": null,
+      "kind": "POLICY",
+      "status": "PUBLISHED",
+      "approvalStatus": "APPROVED",
+      "locales": [
+        "en"
+      ],
+      "categorySlugs": [
+        "guest-during-your-stay",
+        "host-guest-experience",
+        "host-reservation-management"
+      ],
+      "seo": {
+        "translations": [
+          {
+            "locale": "en",
+            "title": null,
+            "description": null
+          }
+        ],
+        "pageSettings": null
+      },
+      "source": "information",
+      "layout": "would_create",
+      "publishedRevision": true,
+      "layoutId": "cmy73d7un005ejcasvbzd5cfn",
+      "importRevisionId": "cmy73d7ur005fjcas1j6kpjz2"
+    },
+    {
+      "documentId": "cmxrc1cdk003024asqva230jr",
+      "slug": "cleaning-fees-extra-services-and-local-taxes",
+      "publicUrl": "/policies/cleaning-fees-extra-services-and-local-taxes",
+      "routeOwner": "cleaning-fees-extra-services-and-local-taxes",
+      "shadowedBy": null,
+      "kind": "POLICY",
+      "status": "PUBLISHED",
+      "approvalStatus": "APPROVED",
+      "locales": [
+        "en"
+      ],
+      "categorySlugs": [
+        "host-earnings-and-taxes"
+      ],
+      "seo": {
+        "translations": [
+          {
+            "locale": "en",
+            "title": null,
+            "description": null
+          }
+        ],
+        "pageSettings": null
+      },
+      "source": "information",
+      "layout": "would_create",
+      "publishedRevision": true,
+      "layoutId": "cmy73d7v1005gjcasct62kks3",
+      "importRevisionId": "cmy73d7v4005hjcasgead05lg"
+    },
+    {
+      "documentId": "cmxrc1v9m006024as9sbtbrtt",
+      "slug": "cleanliness-and-turnover-sanitization-standards",
+      "publicUrl": "/policies/cleanliness-and-turnover-sanitization-standards",
+      "routeOwner": "cleanliness-and-turnover-sanitization-standards",
+      "shadowedBy": null,
+      "kind": "POLICY",
+      "status": "PUBLISHED",
+      "approvalStatus": "APPROVED",
+      "locales": [
+        "en"
+      ],
+      "categorySlugs": [
+        "host-listing-operations",
+        "host-guest-experience",
+        "host-quality-and-superhost"
+      ],
+      "seo": {
+        "translations": [
+          {
+            "locale": "en",
+            "title": null,
+            "description": null
+          }
+        ],
+        "pageSettings": null
+      },
+      "source": "information",
+      "layout": "would_create",
+      "publishedRevision": true,
+      "layoutId": "cmy73d7vd005ijcasg1adbc1d",
+      "importRevisionId": "cmy73d7vf005jjcas4y5g3x6i"
+    },
+    {
+      "documentId": "cmxrc16zv002424as7ir8a7ak",
+      "slug": "cohost-and-property-manager-policy",
+      "publicUrl": "/policies/cohost-and-property-manager-policy",
+      "routeOwner": "cohost-and-property-manager-policy",
+      "shadowedBy": null,
+      "kind": "POLICY",
+      "status": "PUBLISHED",
+      "approvalStatus": "APPROVED",
+      "locales": [
+        "en"
+      ],
+      "categorySlugs": [
+        "host-listing-operations",
+        "host-business-management"
+      ],
+      "seo": {
+        "translations": [
+          {
+            "locale": "en",
+            "title": null,
+            "description": null
+          }
+        ],
+        "pageSettings": null
+      },
+      "source": "information",
+      "layout": "would_create",
+      "publishedRevision": true,
+      "layoutId": "cmy73d7vo005kjcashycwswew",
+      "importRevisionId": "cmy73d7vs005ljcaswx13j11b"
+    },
+    {
+      "documentId": "cmxrc1vy0006424asyevgkukx",
+      "slug": "complaint-handling-and-escalation-policy",
+      "publicUrl": "/policies/complaint-handling-and-escalation-policy",
+      "routeOwner": "complaint-handling-and-escalation-policy",
+      "shadowedBy": null,
+      "kind": "POLICY",
+      "status": "PUBLISHED",
+      "approvalStatus": "APPROVED",
+      "locales": [
+        "en"
+      ],
+      "categorySlugs": [
+        "trust-and-safety"
+      ],
+      "seo": {
+        "translations": [
+          {
+            "locale": "en",
+            "title": null,
+            "description": null
+          }
+        ],
+        "pageSettings": null
+      },
+      "source": "information",
+      "layout": "would_create",
+      "publishedRevision": true,
+      "layoutId": "cmy73d7w0005mjcasxipctujk",
+      "importRevisionId": "cmy73d7w4005njcas3zs95nh0"
+    },
+    {
+      "documentId": "cmxsk56cl003wqfas3q1hk01u",
+      "slug": "complete-host-verification",
+      "publicUrl": "/hosting-resources/host-getting-started/complete-host-verification",
+      "routeOwner": "complete-host-verification",
+      "shadowedBy": null,
+      "kind": "ARTICLE",
+      "status": "PUBLISHED",
+      "approvalStatus": "APPROVED",
+      "locales": [
+        "en"
+      ],
+      "categorySlugs": [
+        "host-getting-started"
+      ],
+      "seo": {
+        "translations": [
+          {
+            "locale": "en",
+            "title": null,
+            "description": null
+          }
+        ],
+        "pageSettings": null
+      },
+      "source": "information",
+      "layout": "would_create",
+      "publishedRevision": true,
+      "layoutId": "cmy73d7c0002cjcaswdrzj82t",
+      "importRevisionId": "cmy73d7c4002djcasayfks4iw"
+    },
+    {
+      "documentId": "cmxsk57xr0052qfas1t6o403c",
+      "slug": "configure-amenities-rules-and-arrival",
+      "publicUrl": "/hosting-resources/host-listing-operations/configure-amenities-rules-and-arrival",
+      "routeOwner": "configure-amenities-rules-and-arrival",
+      "shadowedBy": null,
+      "kind": "ARTICLE",
+      "status": "PUBLISHED",
+      "approvalStatus": "APPROVED",
+      "locales": [
+        "en"
+      ],
+      "categorySlugs": [
+        "host-listing-operations"
+      ],
+      "seo": {
+        "translations": [
+          {
+            "locale": "en",
+            "title": null,
+            "description": null
+          }
+        ],
+        "pageSettings": null
+      },
+      "source": "information",
+      "layout": "would_create",
+      "publishedRevision": true,
+      "layoutId": "cmy73d7cd002ejcas3lrosewn",
+      "importRevisionId": "cmy73d7ci002fjcaslzkc3ez0"
+    },
+    {
+      "documentId": "cmy73ct9z000qgjasuotbm72y",
+      "slug": "contact",
+      "publicUrl": "/contact",
+      "routeOwner": "contact",
+      "shadowedBy": null,
+      "kind": "LANDING",
+      "status": "PUBLISHED",
+      "approvalStatus": "APPROVED",
+      "locales": [
+        "en"
+      ],
+      "categorySlugs": [],
+      "seo": {
+        "translations": [
+          {
+            "locale": "en",
+            "title": "Contact Us — Homyz",
+            "description": "Get in touch with the Homyz customer service, partnership, and press teams."
+          }
+        ],
+        "pageSettings": {
+          "slug": "contact",
+          "seoTitle": "Contact Us — Homyz",
+          "metaDescription": "Get in touch with the Homyz customer service, partnership, and press teams.",
+          "canonicalUrl": null
+        }
+      },
+      "source": "cms_static_projection",
+      "layout": "would_create",
+      "publishedRevision": true,
+      "layoutId": "cmy73d706000kjcasu2yuw97w",
+      "importRevisionId": "cmy73d70h000ljcasdhapmp7k"
+    },
+    {
+      "documentId": "cmxsk55a00034qfaskyzsqfjz",
+      "slug": "contact-homyz-support",
+      "publicUrl": "/help/technical-help-and-support/contact-homyz-support",
+      "routeOwner": "contact-homyz-support",
+      "shadowedBy": null,
+      "kind": "ARTICLE",
+      "status": "PUBLISHED",
+      "approvalStatus": "APPROVED",
+      "locales": [
+        "en"
+      ],
+      "categorySlugs": [
+        "technical-help-and-support"
+      ],
+      "seo": {
+        "translations": [
+          {
+            "locale": "en",
+            "title": null,
+            "description": null
+          }
+        ],
+        "pageSettings": null
+      },
+      "source": "information",
+      "layout": "would_create",
+      "publishedRevision": true,
+      "layoutId": "cmy73d7cq002gjcas5zgeei3y",
+      "importRevisionId": "cmy73d7ct002hjcasea4f7fo1"
+    },
+    {
+      "documentId": "cmxrc3fsl004fauasv4gljqx9",
+      "slug": "contact-support",
+      "publicUrl": "/contact-support",
+      "routeOwner": "contact-support",
+      "shadowedBy": null,
+      "kind": "LANDING",
+      "status": "PUBLISHED",
+      "approvalStatus": "APPROVED",
+      "locales": [
+        "en"
+      ],
+      "categorySlugs": [],
+      "seo": {
+        "translations": [
+          {
+            "locale": "en",
+            "title": "Contact Support | Homyz",
+            "description": "Find guidance or open an account-specific support request."
+          }
+        ],
+        "pageSettings": null
+      },
+      "source": "information",
+      "layout": "would_create",
+      "publishedRevision": true,
+      "layoutId": "cmy73d70w000mjcasv47c58ke",
+      "importRevisionId": "cmy73d711000njcassebhcfxp"
+    },
+    {
+      "documentId": "cmy73ctak000xgjas8y8uqubv",
+      "slug": "cookies",
+      "publicUrl": "/cookies",
+      "routeOwner": "cookies",
+      "shadowedBy": null,
+      "kind": "LANDING",
+      "status": "PUBLISHED",
+      "approvalStatus": "APPROVED",
+      "locales": [
+        "en"
+      ],
+      "categorySlugs": [],
+      "seo": {
+        "translations": [
+          {
+            "locale": "en",
+            "title": "Cookie Policy — Homyz",
+            "description": "Learn how Homyz uses cookies and similar technologies to ensure seamless platform functionality."
+          }
+        ],
+        "pageSettings": {
+          "slug": "cookies",
+          "seoTitle": "Cookie Policy — Homyz",
+          "metaDescription": "Learn how Homyz uses cookies and similar technologies to ensure seamless platform functionality.",
+          "canonicalUrl": null
+        }
+      },
+      "source": "cms_static_projection",
+      "layout": "would_create",
+      "publishedRevision": true,
+      "layoutId": "cmy73d71g000ojcasmfiuxpo9",
+      "importRevisionId": "cmy73d71k000pjcaskk3z4r2l"
+    },
+    {
+      "documentId": "cmxsk50vj0000qfaskmp222ar",
+      "slug": "create-homyz-account",
+      "publicUrl": "/help/guest-account-security/create-homyz-account",
+      "routeOwner": "create-homyz-account",
+      "shadowedBy": null,
+      "kind": "ARTICLE",
+      "status": "PUBLISHED",
+      "approvalStatus": "APPROVED",
+      "locales": [
+        "en"
+      ],
+      "categorySlugs": [
+        "guest-account-security"
+      ],
+      "seo": {
+        "translations": [
+          {
+            "locale": "en",
+            "title": null,
+            "description": null
+          }
+        ],
+        "pageSettings": null
+      },
+      "source": "information",
+      "layout": "would_create",
+      "publishedRevision": true,
+      "layoutId": "cmy73d7d1002ijcasw6g9mvph",
+      "importRevisionId": "cmy73d7d6002jjcash2rnlfin"
+    },
+    {
+      "documentId": "cmxrc3b36001mauasdxa5mzca",
+      "slug": "create-your-first-listing",
+      "publicUrl": "/hosting-resources/host-getting-started/create-your-first-listing",
+      "routeOwner": "create-your-first-listing",
+      "shadowedBy": null,
+      "kind": "ARTICLE",
+      "status": "PUBLISHED",
+      "approvalStatus": "APPROVED",
+      "locales": [
+        "en"
+      ],
+      "categorySlugs": [
+        "host-getting-started"
+      ],
+      "seo": {
+        "translations": [
+          {
+            "locale": "en",
+            "title": null,
+            "description": null
+          }
+        ],
+        "pageSettings": null
+      },
+      "source": "information",
+      "layout": "would_create",
+      "publishedRevision": true,
+      "layoutId": "cmy73d7de002kjcasu9ayh08n",
+      "importRevisionId": "cmy73d7dh002ljcasibdf2nik"
+    },
+    {
+      "documentId": "cmxrc29dh008c24as7avm4ss9",
+      "slug": "cultural-prayer-and-modesty-etiquette-guide",
+      "publicUrl": "/help/guest-during-your-stay/cultural-prayer-and-modesty-etiquette-guide",
+      "routeOwner": "cultural-prayer-and-modesty-etiquette-guide",
+      "shadowedBy": null,
+      "kind": "ARTICLE",
+      "status": "PUBLISHED",
+      "approvalStatus": "APPROVED",
+      "locales": [
+        "en"
+      ],
+      "categorySlugs": [
+        "guest-during-your-stay"
+      ],
+      "seo": {
+        "translations": [
+          {
+            "locale": "en",
+            "title": null,
+            "description": null
+          }
+        ],
+        "pageSettings": null
+      },
+      "source": "information",
+      "layout": "would_create",
+      "publishedRevision": true,
+      "layoutId": "cmy73d7dn002mjcasa753cpme",
+      "importRevisionId": "cmy73d7dp002njcas473c0sea"
+    },
+    {
+      "documentId": "cmxrc1iqj004024ass24ew37h",
+      "slug": "currency-conversion-and-exchange-rate-policy",
+      "publicUrl": "/policies/currency-conversion-and-exchange-rate-policy",
+      "routeOwner": "currency-conversion-and-exchange-rate-policy",
+      "shadowedBy": null,
+      "kind": "POLICY",
+      "status": "PUBLISHED",
+      "approvalStatus": "APPROVED",
+      "locales": [
+        "en"
+      ],
+      "categorySlugs": [
+        "host-earnings-and-taxes"
+      ],
+      "seo": {
+        "translations": [
+          {
+            "locale": "en",
+            "title": null,
+            "description": null
+          }
+        ],
+        "pageSettings": null
+      },
+      "source": "information",
+      "layout": "would_create",
+      "publishedRevision": true,
+      "layoutId": "cmy73d7wh005ojcasawd4yj66",
+      "importRevisionId": "cmy73d7wk005pjcas38sj3ueq"
+    },
+    {
+      "documentId": "cmxrc1hcx003s24as5ukbuqpv",
+      "slug": "data-subject-requests-and-account-deletion-guide",
+      "publicUrl": "/help/legal-privacy/data-subject-requests-and-account-deletion-guide",
+      "routeOwner": "data-subject-requests-and-account-deletion-guide",
+      "shadowedBy": null,
+      "kind": "ARTICLE",
+      "status": "PUBLISHED",
+      "approvalStatus": "APPROVED",
+      "locales": [
+        "en"
+      ],
+      "categorySlugs": [
+        "legal-privacy"
+      ],
+      "seo": {
+        "translations": [
+          {
+            "locale": "en",
+            "title": null,
+            "description": null
+          }
+        ],
+        "pageSettings": null
+      },
+      "source": "information",
+      "layout": "would_create",
+      "publishedRevision": true,
+      "layoutId": "cmy73d7dw002ojcaspo51jjl7",
+      "importRevisionId": "cmy73d7e3002pjcasw9z6q3be"
+    },
+    {
+      "documentId": "cmxrc1xcl006c24asspueannw",
+      "slug": "digital-accessibility-statement",
+      "publicUrl": "/policies/digital-accessibility-statement",
+      "routeOwner": "digital-accessibility-statement",
+      "shadowedBy": null,
+      "kind": "POLICY",
+      "status": "PUBLISHED",
+      "approvalStatus": "APPROVED",
+      "locales": [
+        "en"
+      ],
+      "categorySlugs": [
+        "legal-privacy"
+      ],
+      "seo": {
+        "translations": [
+          {
+            "locale": "en",
+            "title": null,
+            "description": null
+          }
+        ],
+        "pageSettings": null
+      },
+      "source": "information",
+      "layout": "would_create",
+      "publishedRevision": true,
+      "layoutId": "cmy73d7wt005qjcas6hjee41c",
+      "importRevisionId": "cmy73d7wx005rjcasqchmly7x"
+    },
+    {
+      "documentId": "cmxsk56vt004aqfasrdz5jdrn",
+      "slug": "edit-and-submit-your-listing",
+      "publicUrl": "/hosting-resources/host-listing-operations/edit-and-submit-your-listing",
+      "routeOwner": "edit-and-submit-your-listing",
+      "shadowedBy": null,
+      "kind": "ARTICLE",
+      "status": "PUBLISHED",
+      "approvalStatus": "APPROVED",
+      "locales": [
+        "en"
+      ],
+      "categorySlugs": [
+        "host-listing-operations"
+      ],
+      "seo": {
+        "translations": [
+          {
+            "locale": "en",
+            "title": null,
+            "description": null
+          }
+        ],
+        "pageSettings": null
+      },
+      "source": "information",
+      "layout": "would_create",
+      "publishedRevision": true,
+      "layoutId": "cmy73d7e9002qjcasdr3w4wgm",
+      "importRevisionId": "cmy73d7ec002rjcast6ub98is"
+    },
+    {
+      "documentId": "cmxrc1em4003c24as9c05r7s1",
+      "slug": "experiences-and-local-tours-policy",
+      "publicUrl": "/policies/experiences-and-local-tours-policy",
+      "routeOwner": "experiences-and-local-tours-policy",
+      "shadowedBy": null,
+      "kind": "POLICY",
+      "status": "PUBLISHED",
+      "approvalStatus": "APPROVED",
+      "locales": [
+        "en"
+      ],
+      "categorySlugs": [
+        "trust-and-safety"
+      ],
+      "seo": {
+        "translations": [
+          {
+            "locale": "en",
+            "title": null,
+            "description": null
+          }
+        ],
+        "pageSettings": null
+      },
+      "source": "information",
+      "layout": "would_create",
+      "publishedRevision": true,
+      "layoutId": "cmy73d7x5005sjcaslxqxs8ll",
+      "importRevisionId": "cmy73d7x8005tjcasg0mwm9sz"
+    },
+    {
+      "documentId": "cmxrc106h001024asu815d5hq",
+      "slug": "extenuating-circumstances-policy",
+      "publicUrl": "/policies/extenuating-circumstances-policy",
+      "routeOwner": "extenuating-circumstances-policy",
+      "shadowedBy": null,
+      "kind": "POLICY",
+      "status": "PUBLISHED",
+      "approvalStatus": "APPROVED",
+      "locales": [
+        "en"
+      ],
+      "categorySlugs": [
+        "guest-reservation-changes"
+      ],
+      "seo": {
+        "translations": [
+          {
+            "locale": "en",
+            "title": null,
+            "description": null
+          }
+        ],
+        "pageSettings": null
+      },
+      "source": "information",
+      "layout": "would_create",
+      "publishedRevision": true,
+      "layoutId": "cmy73d7xe005ujcas5r77df6o",
+      "importRevisionId": "cmy73d7xh005vjcas5x5t911d"
+    },
+    {
+      "documentId": "cmxrc1yq8006k24asqnamjvst",
+      "slug": "family-child-and-infant-safety-guidelines",
+      "publicUrl": "/help/guest-during-your-stay/family-child-and-infant-safety-guidelines",
+      "routeOwner": "family-child-and-infant-safety-guidelines",
+      "shadowedBy": null,
+      "kind": "ARTICLE",
+      "status": "PUBLISHED",
+      "approvalStatus": "APPROVED",
+      "locales": [
+        "en"
+      ],
+      "categorySlugs": [
+        "guest-during-your-stay",
+        "host-guest-experience"
+      ],
+      "seo": {
+        "translations": [
+          {
+            "locale": "en",
+            "title": null,
+            "description": null
+          }
+        ],
+        "pageSettings": null
+      },
+      "source": "information",
+      "layout": "would_create",
+      "publishedRevision": true,
+      "layoutId": "cmy73d7ei002sjcas7pdm8k3c",
+      "importRevisionId": "cmy73d7el002tjcas5m7nsw0m"
+    },
+    {
+      "documentId": "cmxswbnaz001asqasic617q1y",
+      "slug": "find-a-co-host",
+      "publicUrl": "/find-a-co-host",
+      "routeOwner": "find-a-co-host",
+      "shadowedBy": null,
+      "kind": "LANDING",
+      "status": "PUBLISHED",
+      "approvalStatus": "APPROVED",
+      "locales": [
+        "en"
+      ],
+      "categorySlugs": [],
+      "seo": {
+        "translations": [
+          {
+            "locale": "en",
+            "title": "Find a Co-host | Homyz",
+            "description": "Understand co-host responsibilities and the tools available to existing listing teams."
+          }
+        ],
+        "pageSettings": null
+      },
+      "source": "information",
+      "layout": "would_create",
+      "publishedRevision": true,
+      "layoutId": "cmy73d71z000qjcaswawf02u2",
+      "importRevisionId": "cmy73d729000rjcasbdk0zuj2"
+    },
+    {
+      "documentId": "cmxwsnrlv0014j1ass17oqglf",
+      "slug": "find-a-receipt-or-invoice",
+      "publicUrl": "/help/guest-bookings-and-trips/find-a-receipt-or-invoice",
+      "routeOwner": "find-a-receipt-or-invoice",
+      "shadowedBy": null,
+      "kind": "ARTICLE",
+      "status": "DRAFT",
+      "approvalStatus": "PENDING",
+      "locales": [
+        "en"
+      ],
+      "categorySlugs": [
+        "guest-bookings-and-trips"
+      ],
+      "seo": {
+        "translations": [
+          {
+            "locale": "en",
+            "title": null,
+            "description": null
+          }
+        ],
+        "pageSettings": null
+      },
+      "source": "information",
+      "layout": "would_create",
+      "publishedRevision": false,
+      "layoutId": "cmy73d7er002ujcasbrhk9fga",
+      "importRevisionId": "cmy73d7et002vjcase557ume4"
+    },
+    {
+      "documentId": "cmxrc3and001iauas0f7tdebb",
+      "slug": "get-help-with-a-reservation",
+      "publicUrl": "/help/technical-help-and-support/get-help-with-a-reservation",
+      "routeOwner": "get-help-with-a-reservation",
+      "shadowedBy": null,
+      "kind": "ARTICLE",
+      "status": "PUBLISHED",
+      "approvalStatus": "APPROVED",
+      "locales": [
+        "en"
+      ],
+      "categorySlugs": [
+        "technical-help-and-support"
+      ],
+      "seo": {
+        "translations": [
+          {
+            "locale": "en",
+            "title": null,
+            "description": null
+          }
+        ],
+        "pageSettings": null
+      },
+      "source": "information",
+      "layout": "would_create",
+      "publishedRevision": true,
+      "layoutId": "cmy73d7ey002wjcaswm77gfxe",
+      "importRevisionId": "cmy73d7f1002xjcasuohap8oh"
+    },
+    {
+      "documentId": "cmxswbqgt003msqas0mqsrwf5",
+      "slug": "giftcards",
+      "publicUrl": "/giftcards",
+      "routeOwner": "giftcards",
+      "shadowedBy": null,
+      "kind": "LANDING",
+      "status": "PUBLISHED",
+      "approvalStatus": "APPROVED",
+      "locales": [
+        "en"
+      ],
+      "categorySlugs": [],
+      "seo": {
+        "translations": [
+          {
+            "locale": "en",
+            "title": "Gift Cards | Homyz",
+            "description": "Homyz gift card purchasing and redemption are not currently available."
+          }
+        ],
+        "pageSettings": null
+      },
+      "source": "information",
+      "layout": "would_create",
+      "publishedRevision": true,
+      "layoutId": "cmy73d72h000sjcasjqnurxbl",
+      "importRevisionId": "cmy73d72p000tjcas29285mi3"
+    },
+    {
+      "documentId": "cmxrc205c006s24asqp6n0yz7",
+      "slug": "gift-cards-and-travel-vouchers-policy",
+      "publicUrl": "/policies/gift-cards-and-travel-vouchers-policy",
+      "routeOwner": "gift-cards-and-travel-vouchers-policy",
+      "shadowedBy": null,
+      "kind": "POLICY",
+      "status": "PUBLISHED",
+      "approvalStatus": "APPROVED",
+      "locales": [
+        "en"
+      ],
+      "categorySlugs": [
+        "technical-help-and-support"
+      ],
+      "seo": {
+        "translations": [
+          {
+            "locale": "en",
+            "title": null,
+            "description": null
+          }
+        ],
+        "pageSettings": null
+      },
+      "source": "information",
+      "layout": "would_create",
+      "publishedRevision": true,
+      "layoutId": "cmy73d7xq005wjcaswlk7foep",
+      "importRevisionId": "cmy73d7xu005xjcasmjjnqb8f"
+    },
+    {
+      "documentId": "cmxrc1y1v006g24as6aheippi",
+      "slug": "group-bookings-and-multiroom-guidelines",
+      "publicUrl": "/help/guest-planning-and-booking/group-bookings-and-multiroom-guidelines",
+      "routeOwner": "group-bookings-and-multiroom-guidelines",
+      "shadowedBy": null,
+      "kind": "ARTICLE",
+      "status": "PUBLISHED",
+      "approvalStatus": "APPROVED",
+      "locales": [
+        "en"
+      ],
+      "categorySlugs": [
+        "guest-planning-and-booking"
+      ],
+      "seo": {
+        "translations": [
+          {
+            "locale": "en",
+            "title": null,
+            "description": null
+          }
+        ],
+        "pageSettings": null
+      },
+      "source": "information",
+      "layout": "would_create",
+      "publishedRevision": true,
+      "layoutId": "cmy73d7fb002yjcas37s823fw",
+      "importRevisionId": "cmy73d7ff002zjcasujezp67x"
+    },
+    {
+      "documentId": "cmxrc0zha000w24asmdtpdonv",
+      "slug": "guest-cancellation-policies",
+      "publicUrl": "/policies/guest-cancellation-policies",
+      "routeOwner": "guest-cancellation-policies",
+      "shadowedBy": null,
+      "kind": "POLICY",
+      "status": "PUBLISHED",
+      "approvalStatus": "APPROVED",
+      "locales": [
+        "en"
+      ],
+      "categorySlugs": [
+        "guest-reservation-changes"
+      ],
+      "seo": {
+        "translations": [
+          {
+            "locale": "en",
+            "title": null,
+            "description": null
+          }
+        ],
+        "pageSettings": null
+      },
+      "source": "information",
+      "layout": "would_create",
+      "publishedRevision": true,
+      "layoutId": "cmy73d7y4005yjcas4bsfk852",
+      "importRevisionId": "cmy73d7y8005zjcasxvygwfmt"
+    },
+    {
+      "documentId": "cmxrc15od001w24aslurutn66",
+      "slug": "guest-faq",
+      "publicUrl": "/help/guest-planning-and-booking/guest-faq",
+      "routeOwner": "guest-faq",
+      "shadowedBy": null,
+      "kind": "ARTICLE",
+      "status": "PUBLISHED",
+      "approvalStatus": "APPROVED",
+      "locales": [
+        "en"
+      ],
+      "categorySlugs": [
+        "guest-planning-and-booking"
+      ],
+      "seo": {
+        "translations": [
+          {
+            "locale": "en",
+            "title": null,
+            "description": null
+          }
+        ],
+        "pageSettings": null
+      },
+      "source": "information",
+      "layout": "would_create",
+      "publishedRevision": true,
+      "layoutId": "cmy73d7fs0030jcasa2dxep55",
+      "importRevisionId": "cmy73d7fx0031jcas20oqx9n2"
+    },
+    {
+      "documentId": "cmxrc1t84005o24asn1t5lx3c",
+      "slug": "guest-help-and-trip-management-guide",
+      "publicUrl": "/help/guest-planning-and-booking/guest-help-and-trip-management-guide",
+      "routeOwner": "guest-help-and-trip-management-guide",
+      "shadowedBy": null,
+      "kind": "ARTICLE",
+      "status": "PUBLISHED",
+      "approvalStatus": "APPROVED",
+      "locales": [
+        "en"
+      ],
+      "categorySlugs": [
+        "guest-planning-and-booking"
+      ],
+      "seo": {
+        "translations": [
+          {
+            "locale": "en",
+            "title": null,
+            "description": null
+          }
+        ],
+        "pageSettings": null
+      },
+      "source": "information",
+      "layout": "would_create",
+      "publishedRevision": true,
+      "layoutId": "cmy73d7g70032jcaspq507hg9",
+      "importRevisionId": "cmy73d7gb0033jcasapcp05dw"
+    },
+    {
+      "documentId": "cmxrc1lgg004g24as7lsqc3gk",
+      "slug": "guest-loyalty-and-rewards-program",
+      "publicUrl": "/policies/guest-loyalty-and-rewards-program",
+      "routeOwner": "guest-loyalty-and-rewards-program",
+      "shadowedBy": null,
+      "kind": "POLICY",
+      "status": "PUBLISHED",
+      "approvalStatus": "APPROVED",
+      "locales": [
+        "en"
+      ],
+      "categorySlugs": [
+        "guest-account-security"
+      ],
+      "seo": {
+        "translations": [
+          {
+            "locale": "en",
+            "title": null,
+            "description": null
+          }
+        ],
+        "pageSettings": null
+      },
+      "source": "information",
+      "layout": "would_create",
+      "publishedRevision": true,
+      "layoutId": "cmy73d7yh0060jcas99sm9x21",
+      "importRevisionId": "cmy73d7ym0061jcas15tor2yu"
+    },
+    {
+      "documentId": "cmxrc3dxf002wauas44nta4rx",
+      "slug": "help",
+      "publicUrl": "/help",
+      "routeOwner": "help",
+      "shadowedBy": null,
+      "kind": "LANDING",
+      "status": "PUBLISHED",
+      "approvalStatus": "APPROVED",
+      "locales": [
+        "en"
+      ],
+      "categorySlugs": [],
+      "seo": {
+        "translations": [
+          {
+            "locale": "en",
+            "title": null,
+            "description": null
+          }
+        ],
+        "pageSettings": null
+      },
+      "source": "information",
+      "layout": "would_create",
+      "publishedRevision": true,
+      "layoutId": "cmy73d72x000ujcas2g5y8qmy",
+      "importRevisionId": "cmy73d731000vjcasi5ngpdo1"
+    },
+    {
+      "documentId": "cmxx37yd200001paswrvwv2n1",
+      "slug": "help-working-7838e79c",
+      "publicUrl": "/help-working-7838e79c",
+      "routeOwner": "help-working-7838e79c",
+      "shadowedBy": null,
+      "kind": "LANDING",
+      "status": "DRAFT",
+      "approvalStatus": "PENDING",
+      "locales": [
+        "en"
+      ],
+      "categorySlugs": [],
+      "seo": {
+        "translations": [
+          {
+            "locale": "en",
+            "title": null,
+            "description": null
+          }
+        ],
+        "pageSettings": null
+      },
+      "source": "information",
+      "layout": "would_create",
+      "publishedRevision": false,
+      "layoutId": "cmy73d73j000wjcas414g6xgr",
+      "importRevisionId": "cmy73d73m000xjcasloyxlmv0"
+    },
+    {
+      "documentId": "cmxrc2611007s24askn07uowg",
+      "slug": "heritage-homes-farms-and-seasonal-cabins-policy",
+      "publicUrl": "/policies/heritage-homes-farms-and-seasonal-cabins-policy",
+      "routeOwner": "heritage-homes-farms-and-seasonal-cabins-policy",
+      "shadowedBy": null,
+      "kind": "POLICY",
+      "status": "PUBLISHED",
+      "approvalStatus": "APPROVED",
+      "locales": [
+        "en"
+      ],
+      "categorySlugs": [
+        "host-getting-started"
+      ],
+      "seo": {
+        "translations": [
+          {
+            "locale": "en",
+            "title": null,
+            "description": null
+          }
+        ],
+        "pageSettings": null
+      },
+      "source": "information",
+      "layout": "would_create",
+      "publishedRevision": true,
+      "layoutId": "cmy73d7yu0062jcasuzejjgvr",
+      "importRevisionId": "cmy73d7yy0063jcasimjtg476"
+    },
+    {
+      "documentId": "cmxrc0y3m000o24as0ejlt6yw",
+      "slug": "homyz-cookie-policy",
+      "publicUrl": "/policies/homyz-cookie-policy",
+      "routeOwner": "homyz-cookie-policy",
+      "shadowedBy": null,
+      "kind": "POLICY",
+      "status": "PUBLISHED",
+      "approvalStatus": "APPROVED",
+      "locales": [
+        "en"
+      ],
+      "categorySlugs": [
+        "legal-privacy"
+      ],
+      "seo": {
+        "translations": [
+          {
+            "locale": "en",
+            "title": null,
+            "description": null
+          }
+        ],
+        "pageSettings": null
+      },
+      "source": "information",
+      "layout": "would_create",
+      "publishedRevision": true,
+      "layoutId": "cmy73d7z70064jcasy0eps5hz",
+      "importRevisionId": "cmy73d7za0065jcasywqm0lk4"
+    },
+    {
+      "documentId": "cmxrc0ysp000s24as7xus54yg",
+      "slug": "homyz-nondiscrimination-policy",
+      "publicUrl": "/policies/homyz-nondiscrimination-policy",
+      "routeOwner": "homyz-nondiscrimination-policy",
+      "shadowedBy": null,
+      "kind": "POLICY",
+      "status": "PUBLISHED",
+      "approvalStatus": "APPROVED",
+      "locales": [
+        "en"
+      ],
+      "categorySlugs": [
+        "trust-and-safety"
+      ],
+      "seo": {
+        "translations": [
+          {
+            "locale": "en",
+            "title": null,
+            "description": null
+          }
+        ],
+        "pageSettings": null
+      },
+      "source": "information",
+      "layout": "would_create",
+      "publishedRevision": true,
+      "layoutId": "cmy73d7zk0066jcas7o5bll12",
+      "importRevisionId": "cmy73d7zn0067jcasib72ugq8"
+    },
+    {
+      "documentId": "cmxrc0xfj000k24asa83t73ee",
+      "slug": "homyz-privacy-policy",
+      "publicUrl": "/policies/homyz-privacy-policy",
+      "routeOwner": "homyz-privacy-policy",
+      "shadowedBy": null,
+      "kind": "POLICY",
+      "status": "PUBLISHED",
+      "approvalStatus": "APPROVED",
+      "locales": [
+        "en"
+      ],
+      "categorySlugs": [
+        "legal-privacy"
+      ],
+      "seo": {
+        "translations": [
+          {
+            "locale": "en",
+            "title": null,
+            "description": null
+          }
+        ],
+        "pageSettings": null
+      },
+      "source": "information",
+      "layout": "would_create",
+      "publishedRevision": true,
+      "layoutId": "cmy73d7zw0068jcaser2xvars",
+      "importRevisionId": "cmy73d8000069jcaspi0odnx0"
+    },
+    {
+      "documentId": "cmxrc0wra000g24asvan8vl83",
+      "slug": "homyz-terms-of-service",
+      "publicUrl": "/policies/homyz-terms-of-service",
+      "routeOwner": "homyz-terms-of-service",
+      "shadowedBy": null,
+      "kind": "POLICY",
+      "status": "PUBLISHED",
+      "approvalStatus": "APPROVED",
+      "locales": [
+        "en"
+      ],
+      "categorySlugs": [
+        "legal-privacy"
+      ],
+      "seo": {
+        "translations": [
+          {
+            "locale": "en",
+            "title": null,
+            "description": null
+          }
+        ],
+        "pageSettings": null
+      },
+      "source": "information",
+      "layout": "would_create",
+      "publishedRevision": true,
+      "layoutId": "cmy73d808006ajcasle7oa790",
+      "importRevisionId": "cmy73d80c006bjcas6bf5sb23"
+    },
+    {
+      "documentId": "cmxrc1m5m004k24asclelafxj",
+      "slug": "host-and-guest-referral-program",
+      "publicUrl": "/policies/host-and-guest-referral-program",
+      "routeOwner": "host-and-guest-referral-program",
+      "shadowedBy": null,
+      "kind": "POLICY",
+      "status": "PUBLISHED",
+      "approvalStatus": "APPROVED",
+      "locales": [
+        "en"
+      ],
+      "categorySlugs": [
+        "guest-account-security"
+      ],
+      "seo": {
+        "translations": [
+          {
+            "locale": "en",
+            "title": null,
+            "description": null
+          }
+        ],
+        "pageSettings": null
+      },
+      "source": "information",
+      "layout": "would_create",
+      "publishedRevision": true,
+      "layoutId": "cmy73d80k006cjcas99yyix6p",
+      "importRevisionId": "cmy73d80m006djcaso8ynytzu"
+    },
+    {
+      "documentId": "cmxwsnsyf001yj1asf4mk00zm",
+      "slug": "host-cancellation-guidance",
+      "publicUrl": "/hosting-resources/host-reservation-management/host-cancellation-guidance",
+      "routeOwner": "host-cancellation-guidance",
+      "shadowedBy": null,
+      "kind": "ARTICLE",
+      "status": "DRAFT",
+      "approvalStatus": "PENDING",
+      "locales": [
+        "en"
+      ],
+      "categorySlugs": [
+        "host-reservation-management"
+      ],
+      "seo": {
+        "translations": [
+          {
+            "locale": "en",
+            "title": null,
+            "description": null
+          }
+        ],
+        "pageSettings": null
+      },
+      "source": "information",
+      "layout": "would_create",
+      "publishedRevision": false,
+      "layoutId": "cmy73d7gm0034jcaszrkjihmw",
+      "importRevisionId": "cmy73d7gr0035jcasquyiaygi"
+    },
+    {
+      "documentId": "cmxrc1mtq004o24asyg4rg2rq",
+      "slug": "host-damage-protection-and-liability-terms",
+      "publicUrl": "/policies/host-damage-protection-and-liability-terms",
+      "routeOwner": "host-damage-protection-and-liability-terms",
+      "shadowedBy": null,
+      "kind": "POLICY",
+      "status": "PUBLISHED",
+      "approvalStatus": "APPROVED",
+      "locales": [
+        "en"
+      ],
+      "categorySlugs": [
+        "host-earnings-and-taxes"
+      ],
+      "seo": {
+        "translations": [
+          {
+            "locale": "en",
+            "title": null,
+            "description": null
+          }
+        ],
+        "pageSettings": null
+      },
+      "source": "information",
+      "layout": "would_create",
+      "publishedRevision": true,
+      "layoutId": "cmy73d80u006ejcas1kfipnwd",
+      "importRevisionId": "cmy73d80x006fjcas2r9r27vs"
+    },
+    {
+      "documentId": "cmxswbmc4000isqasg5wv9lz2",
+      "slug": "host-experiences",
+      "publicUrl": "/host-experiences",
+      "routeOwner": "host-experiences",
+      "shadowedBy": null,
+      "kind": "LANDING",
+      "status": "PUBLISHED",
+      "approvalStatus": "APPROVED",
+      "locales": [
+        "en"
+      ],
+      "categorySlugs": [],
+      "seo": {
+        "translations": [
+          {
+            "locale": "en",
+            "title": "Host an Experience | Homyz",
+            "description": "Explore what local experiences could look like on Homyz. Experience listings and bookings are not currently available."
+          }
+        ],
+        "pageSettings": null
+      },
+      "source": "information",
+      "layout": "would_create",
+      "publishedRevision": true,
+      "layoutId": "cmy73d73t000yjcas82y8meqf",
+      "importRevisionId": "cmy73d73x000zjcasgi6ficta"
+    },
+    {
+      "documentId": "cmxrc16c5002024asn929b1vw",
+      "slug": "host-faq",
+      "publicUrl": "/hosting-resources/host-getting-started/host-faq",
+      "routeOwner": "host-faq",
+      "shadowedBy": null,
+      "kind": "ARTICLE",
+      "status": "PUBLISHED",
+      "approvalStatus": "APPROVED",
+      "locales": [
+        "en"
+      ],
+      "categorySlugs": [
+        "host-getting-started"
+      ],
+      "seo": {
+        "translations": [
+          {
+            "locale": "en",
+            "title": null,
+            "description": null
+          }
+        ],
+        "pageSettings": null
+      },
+      "source": "information",
+      "layout": "would_create",
+      "publishedRevision": true,
+      "layoutId": "cmy73d7gz0036jcaspe838zpd",
+      "importRevisionId": "cmy73d7h30037jcasmz8k4948"
+    },
+    {
+      "documentId": "cmxswblmt0000sqasailu0kik",
+      "slug": "hosting",
+      "publicUrl": "/hosting",
+      "routeOwner": "hosting",
+      "shadowedBy": null,
+      "kind": "LANDING",
+      "status": "PUBLISHED",
+      "approvalStatus": "APPROVED",
+      "locales": [
+        "en"
+      ],
+      "categorySlugs": [],
+      "seo": {
+        "translations": [
+          {
+            "locale": "en",
+            "title": "Homyz for Hosts | Homyz",
+            "description": "Manage your home listing, reservations and guest experience in the Homyz host workspace."
+          }
+        ],
+        "pageSettings": null
+      },
+      "source": "information",
+      "layout": "would_create",
+      "publishedRevision": true,
+      "layoutId": "cmy73d74a0010jcasyra1b0e5",
+      "importRevisionId": "cmy73d74e0011jcas3ejwunh8"
+    },
+    {
+      "documentId": "cmxrc3e7h0033auasme9l5sgz",
+      "slug": "hosting-resources",
+      "publicUrl": "/hosting-resources",
+      "routeOwner": "hosting-resources",
+      "shadowedBy": null,
+      "kind": "LANDING",
+      "status": "PUBLISHED",
+      "approvalStatus": "APPROVED",
+      "locales": [
+        "en"
+      ],
+      "categorySlugs": [],
+      "seo": {
+        "translations": [
+          {
+            "locale": "en",
+            "title": null,
+            "description": null
+          }
+        ],
+        "pageSettings": null
+      },
+      "source": "information",
+      "layout": "would_create",
+      "publishedRevision": true,
+      "layoutId": "cmy73d74n0012jcasy9uuya9v",
+      "importRevisionId": "cmy73d74q0013jcaszwohwpkn"
+    },
+    {
+      "documentId": "cmy73ctbm0014gjasslmt7cy3",
+      "slug": "hosting-responsibly",
+      "publicUrl": "/hosting-responsibly",
+      "routeOwner": "hosting-responsibly",
+      "shadowedBy": null,
+      "kind": "LANDING",
+      "status": "PUBLISHED",
+      "approvalStatus": "APPROVED",
+      "locales": [
+        "en"
+      ],
+      "categorySlugs": [],
+      "seo": {
+        "translations": [
+          {
+            "locale": "en",
+            "title": "Hosting Responsibly — Homyz",
+            "description": "Important legal, safety, and community guidelines for hosting responsibly."
+          }
+        ],
+        "pageSettings": {
+          "slug": "hosting-responsibly",
+          "seoTitle": "Hosting Responsibly — Homyz",
+          "metaDescription": "Important legal, safety, and community guidelines for hosting responsibly.",
+          "canonicalUrl": null
+        }
+      },
+      "source": "cms_static_projection",
+      "layout": "would_create",
+      "publishedRevision": true,
+      "layoutId": "cmy73d74y0014jcas5yigjg22",
+      "importRevisionId": "cmy73d7510015jcas0tqlgagr"
+    },
+    {
+      "documentId": "cmxrc128f001c24asdbz3j1hc",
+      "slug": "hosting-standards-and-ground-rules",
+      "publicUrl": "/policies/hosting-standards-and-ground-rules",
+      "routeOwner": "hosting-standards-and-ground-rules",
+      "shadowedBy": null,
+      "kind": "POLICY",
+      "status": "PUBLISHED",
+      "approvalStatus": "APPROVED",
+      "locales": [
+        "en"
+      ],
+      "categorySlugs": [
+        "host-listing-operations",
+        "host-quality-and-superhost",
+        "host-responsible-hosting"
+      ],
+      "seo": {
+        "translations": [
+          {
+            "locale": "en",
+            "title": null,
+            "description": null
+          }
+        ],
+        "pageSettings": null
+      },
+      "source": "information",
+      "layout": "would_create",
+      "publishedRevision": true,
+      "layoutId": "cmy73d815006gjcas86rh0t47",
+      "importRevisionId": "cmy73d818006hjcas5ecxwp6j"
+    },
+    {
+      "documentId": "cmxswbmtl000wsqashoo6khbc",
+      "slug": "host-services",
+      "publicUrl": "/host-services",
+      "routeOwner": "host-services",
+      "shadowedBy": null,
+      "kind": "LANDING",
+      "status": "PUBLISHED",
+      "approvalStatus": "APPROVED",
+      "locales": [
+        "en"
+      ],
+      "categorySlugs": [],
+      "seo": {
+        "translations": [
+          {
+            "locale": "en",
+            "title": "Provide a Service | Homyz",
+            "description": "Learn about possible professional services. A Homyz service marketplace is not currently available."
+          }
+        ],
+        "pageSettings": null
+      },
+      "source": "information",
+      "layout": "would_create",
+      "publishedRevision": true,
+      "layoutId": "cmy73d75a0016jcasalp4ntmu",
+      "importRevisionId": "cmy73d75d0017jcasi15rvvkn"
+    },
+    {
+      "documentId": "cmxrc1pm7005424asft1stun2",
+      "slug": "host-tax-reporting-and-earnings-summary-guide",
+      "publicUrl": "/hosting-resources/host-earnings-and-taxes/host-tax-reporting-and-earnings-summary-guide",
+      "routeOwner": "host-tax-reporting-and-earnings-summary-guide",
+      "shadowedBy": null,
+      "kind": "ARTICLE",
+      "status": "PUBLISHED",
+      "approvalStatus": "APPROVED",
+      "locales": [
+        "en"
+      ],
+      "categorySlugs": [
+        "host-earnings-and-taxes"
+      ],
+      "seo": {
+        "translations": [
+          {
+            "locale": "en",
+            "title": null,
+            "description": null
+          }
+        ],
+        "pageSettings": null
+      },
+      "source": "information",
+      "layout": "would_create",
+      "publishedRevision": true,
+      "layoutId": "cmy73d7hf0038jcaskfutvsyc",
+      "importRevisionId": "cmy73d7hm0039jcasbaan44bl"
+    },
+    {
+      "documentId": "cmxrc228o007424as9brutl9b",
+      "slug": "hotels-and-serviced-apartments-guidelines",
+      "publicUrl": "/hosting-resources/host-getting-started/hotels-and-serviced-apartments-guidelines",
+      "routeOwner": "hotels-and-serviced-apartments-guidelines",
+      "shadowedBy": null,
+      "kind": "ARTICLE",
+      "status": "PUBLISHED",
+      "approvalStatus": "APPROVED",
+      "locales": [
+        "en"
+      ],
+      "categorySlugs": [
+        "host-getting-started"
+      ],
+      "seo": {
+        "translations": [
+          {
+            "locale": "en",
+            "title": null,
+            "description": null
+          }
+        ],
+        "pageSettings": null
+      },
+      "source": "information",
+      "layout": "would_create",
+      "publishedRevision": true,
+      "layoutId": "cmy73d7hy003ajcasucilkgb1",
+      "importRevisionId": "cmy73d7i1003bjcase7dccbm5"
+    },
+    {
+      "documentId": "cmxre4168000ypfas2syq9dcu",
+      "slug": "how-it-works",
+      "publicUrl": "/how-it-works",
+      "routeOwner": "how-it-works",
+      "shadowedBy": null,
+      "kind": "LANDING",
+      "status": "PUBLISHED",
+      "approvalStatus": "APPROVED",
+      "locales": [
+        "en",
+        "ar"
+      ],
+      "categorySlugs": [],
+      "seo": {
+        "translations": [
+          {
+            "locale": "en",
+            "title": "How Homyz Works | Homyz",
+            "description": "A clear path from discovering a stay to hosting one."
+          },
+          {
+            "locale": "ar",
+            "title": null,
+            "description": null
+          }
+        ],
+        "pageSettings": null
+      },
+      "source": "information",
+      "layout": "would_create",
+      "publishedRevision": true,
+      "layoutId": "cmy73d75q0018jcas5jw2n95c",
+      "importRevisionId": "cmy73d75v0019jcas137bz66w"
+    },
+    {
+      "documentId": "cmxrc1ace002o24as19httosw",
+      "slug": "identity-verification-and-risk-screening",
+      "publicUrl": "/policies/identity-verification-and-risk-screening",
+      "routeOwner": "identity-verification-and-risk-screening",
+      "shadowedBy": null,
+      "kind": "POLICY",
+      "status": "PUBLISHED",
+      "approvalStatus": "APPROVED",
+      "locales": [
+        "en"
+      ],
+      "categorySlugs": [
+        "guest-account-security",
+        "host-getting-started"
+      ],
+      "seo": {
+        "translations": [
+          {
+            "locale": "en",
+            "title": null,
+            "description": null
+          }
+        ],
+        "pageSettings": null
+      },
+      "source": "information",
+      "layout": "would_create",
+      "publishedRevision": true,
+      "layoutId": "cmy73d81f006ijcas28osvaog",
+      "importRevisionId": "cmy73d81i006jjcas0u2mpp3h"
+    },
+    {
+      "documentId": "cmxrc1oxc005024asgrfz1fhg",
+      "slug": "individual-emergencies-and-flexible-exceptions",
+      "publicUrl": "/policies/individual-emergencies-and-flexible-exceptions",
+      "routeOwner": "individual-emergencies-and-flexible-exceptions",
+      "shadowedBy": null,
+      "kind": "POLICY",
+      "status": "PUBLISHED",
+      "approvalStatus": "APPROVED",
+      "locales": [
+        "en"
+      ],
+      "categorySlugs": [
+        "guest-reservation-changes"
+      ],
+      "seo": {
+        "translations": [
+          {
+            "locale": "en",
+            "title": null,
+            "description": null
+          }
+        ],
+        "pageSettings": null
+      },
+      "source": "information",
+      "layout": "would_create",
+      "publishedRevision": true,
+      "layoutId": "cmy73d81w006kjcaszui7epzd",
+      "importRevisionId": "cmy73d81z006ljcasxklqg0mx"
+    },
+    {
+      "documentId": "cmxrc1rx9005g24asoo2lwdf0",
+      "slug": "instant-book-and-booking-request-guidelines",
+      "publicUrl": "/help/guest-planning-and-booking/instant-book-and-booking-request-guidelines",
+      "routeOwner": "instant-book-and-booking-request-guidelines",
+      "shadowedBy": null,
+      "kind": "ARTICLE",
+      "status": "PUBLISHED",
+      "approvalStatus": "APPROVED",
+      "locales": [
+        "en"
+      ],
+      "categorySlugs": [
+        "guest-planning-and-booking",
+        "host-reservation-management"
+      ],
+      "seo": {
+        "translations": [
+          {
+            "locale": "en",
+            "title": null,
+            "description": null
+          }
+        ],
+        "pageSettings": null
+      },
+      "source": "information",
+      "layout": "would_create",
+      "publishedRevision": true,
+      "layoutId": "cmy73d7ia003cjcas77d8l55o",
+      "importRevisionId": "cmy73d7id003djcasjanipv09"
+    },
+    {
+      "documentId": "cmxrc190a002g24asr25eeq0e",
+      "slug": "law-enforcement-and-ip-policy",
+      "publicUrl": "/policies/law-enforcement-and-ip-policy",
+      "routeOwner": "law-enforcement-and-ip-policy",
+      "shadowedBy": null,
+      "kind": "POLICY",
+      "status": "PUBLISHED",
+      "approvalStatus": "APPROVED",
+      "locales": [
+        "en"
+      ],
+      "categorySlugs": [
+        "legal-privacy"
+      ],
+      "seo": {
+        "translations": [
+          {
+            "locale": "en",
+            "title": null,
+            "description": null
+          }
+        ],
+        "pageSettings": null
+      },
+      "source": "information",
+      "layout": "would_create",
+      "publishedRevision": true,
+      "layoutId": "cmy73d827006mjcashgvkdj55",
+      "importRevisionId": "cmy73d82a006njcasc2lsau09"
+    },
+    {
+      "documentId": "cmxrc1i0z003w24ask1sx950l",
+      "slug": "listing-deactivation-appeals-and-account-suspension",
+      "publicUrl": "/policies/listing-deactivation-appeals-and-account-suspension",
+      "routeOwner": "listing-deactivation-appeals-and-account-suspension",
+      "shadowedBy": null,
+      "kind": "POLICY",
+      "status": "PUBLISHED",
+      "approvalStatus": "APPROVED",
+      "locales": [
+        "en"
+      ],
+      "categorySlugs": [
+        "host-listing-operations"
+      ],
+      "seo": {
+        "translations": [
+          {
+            "locale": "en",
+            "title": null,
+            "description": null
+          }
+        ],
+        "pageSettings": null
+      },
+      "source": "information",
+      "layout": "would_create",
+      "publishedRevision": true,
+      "layoutId": "cmy73d82i006ojcasc45tzucs",
+      "importRevisionId": "cmy73d82l006pjcassdwrxrx4"
+    },
+    {
+      "documentId": "cmxrc1bp9002w24asqn2wcz1h",
+      "slug": "listing-photography-and-content-standards",
+      "publicUrl": "/policies/listing-photography-and-content-standards",
+      "routeOwner": "listing-photography-and-content-standards",
+      "shadowedBy": null,
+      "kind": "POLICY",
+      "status": "PUBLISHED",
+      "approvalStatus": "APPROVED",
+      "locales": [
+        "en"
+      ],
+      "categorySlugs": [
+        "host-getting-started",
+        "host-listing-operations",
+        "host-quality-and-superhost"
+      ],
+      "seo": {
+        "translations": [
+          {
+            "locale": "en",
+            "title": null,
+            "description": null
+          }
+        ],
+        "pageSettings": null
+      },
+      "source": "information",
+      "layout": "would_create",
+      "publishedRevision": true,
+      "layoutId": "cmy73d82v006qjcasihjly4yt",
+      "importRevisionId": "cmy73d82x006rjcasnobx2fbt"
+    },
+    {
+      "documentId": "cmxrc1tv7005s24asks3patxp",
+      "slug": "listing-setup-pricing-and-calendar-guide",
+      "publicUrl": "/hosting-resources/host-getting-started/listing-setup-pricing-and-calendar-guide",
+      "routeOwner": "listing-setup-pricing-and-calendar-guide",
+      "shadowedBy": null,
+      "kind": "ARTICLE",
+      "status": "PUBLISHED",
+      "approvalStatus": "APPROVED",
+      "locales": [
+        "en"
+      ],
+      "categorySlugs": [
+        "host-getting-started",
+        "host-calendar-and-reservations"
+      ],
+      "seo": {
+        "translations": [
+          {
+            "locale": "en",
+            "title": null,
+            "description": null
+          }
+        ],
+        "pageSettings": null
+      },
+      "source": "information",
+      "layout": "would_create",
+      "publishedRevision": true,
+      "layoutId": "cmy73d7io003ejcas6hlrwu6z",
+      "importRevisionId": "cmy73d7it003fjcasxhj8ezm9"
+    },
+    {
+      "documentId": "cmxrc19nt002k24asc2o01d8t",
+      "slug": "long-term-stays-policy",
+      "publicUrl": "/policies/long-term-stays-policy",
+      "routeOwner": "long-term-stays-policy",
+      "shadowedBy": null,
+      "kind": "POLICY",
+      "status": "PUBLISHED",
+      "approvalStatus": "APPROVED",
+      "locales": [
+        "en"
+      ],
+      "categorySlugs": [
+        "guest-reservation-changes"
+      ],
+      "seo": {
+        "translations": [
+          {
+            "locale": "en",
+            "title": null,
+            "description": null
+          }
+        ],
+        "pageSettings": null
+      },
+      "source": "information",
+      "layout": "would_create",
+      "publishedRevision": true,
+      "layoutId": "cmy73d834006sjcasqgwojkas",
+      "importRevisionId": "cmy73d838006tjcasc1l6jvaq"
+    },
+    {
+      "documentId": "cmxrc1o93004w24asibfbuwsb",
+      "slug": "lost-and-found-policy",
+      "publicUrl": "/policies/lost-and-found-policy",
+      "routeOwner": "lost-and-found-policy",
+      "shadowedBy": null,
+      "kind": "POLICY",
+      "status": "PUBLISHED",
+      "approvalStatus": "APPROVED",
+      "locales": [
+        "en"
+      ],
+      "categorySlugs": [
+        "guest-during-your-stay"
+      ],
+      "seo": {
+        "translations": [
+          {
+            "locale": "en",
+            "title": null,
+            "description": null
+          }
+        ],
+        "pageSettings": null
+      },
+      "source": "information",
+      "layout": "would_create",
+      "publishedRevision": true,
+      "layoutId": "cmy73d83f006ujcasudp06huw",
+      "importRevisionId": "cmy73d83i006vjcasrl9v4xo2"
+    },
+    {
+      "documentId": "cmxrc1fb1003g24asfxsahlwf",
+      "slug": "luxury-and-boutique-stays-standards",
+      "publicUrl": "/policies/luxury-and-boutique-stays-standards",
+      "routeOwner": "luxury-and-boutique-stays-standards",
+      "shadowedBy": null,
+      "kind": "POLICY",
+      "status": "PUBLISHED",
+      "approvalStatus": "APPROVED",
+      "locales": [
+        "en"
+      ],
+      "categorySlugs": [
+        "host-getting-started"
+      ],
+      "seo": {
+        "translations": [
+          {
+            "locale": "en",
+            "title": null,
+            "description": null
+          }
+        ],
+        "pageSettings": null
+      },
+      "source": "information",
+      "layout": "would_create",
+      "publishedRevision": true,
+      "layoutId": "cmy73d83q006wjcasgam7rkpe",
+      "importRevisionId": "cmy73d83t006xjcas3u1m0naq"
+    },
+    {
+      "documentId": "cmxrc3bnb001wauasaf92sb22",
+      "slug": "manage-calendar-and-pricing",
+      "publicUrl": "/hosting-resources/host-calendar-and-reservations/manage-calendar-and-pricing",
+      "routeOwner": "manage-calendar-and-pricing",
+      "shadowedBy": null,
+      "kind": "ARTICLE",
+      "status": "PUBLISHED",
+      "approvalStatus": "APPROVED",
+      "locales": [
+        "en"
+      ],
+      "categorySlugs": [
+        "host-calendar-and-reservations"
+      ],
+      "seo": {
+        "translations": [
+          {
+            "locale": "en",
+            "title": null,
+            "description": null
+          }
+        ],
+        "pageSettings": null
+      },
+      "source": "information",
+      "layout": "would_create",
+      "publishedRevision": true,
+      "layoutId": "cmy73d7j3003gjcasatwg6j30",
+      "importRevisionId": "cmy73d7j7003hjcasmptrrrup"
+    },
+    {
+      "documentId": "cmxsk5a3c006mqfasj7dmwcbd",
+      "slug": "manage-host-operations",
+      "publicUrl": "/hosting-resources/host-guest-experience/manage-host-operations",
+      "routeOwner": "manage-host-operations",
+      "shadowedBy": null,
+      "kind": "ARTICLE",
+      "status": "PUBLISHED",
+      "approvalStatus": "APPROVED",
+      "locales": [
+        "en"
+      ],
+      "categorySlugs": [
+        "host-guest-experience"
+      ],
+      "seo": {
+        "translations": [
+          {
+            "locale": "en",
+            "title": null,
+            "description": null
+          }
+        ],
+        "pageSettings": null
+      },
+      "source": "information",
+      "layout": "would_create",
+      "publishedRevision": true,
+      "layoutId": "cmy73d7jg003ijcas8ekn65xu",
+      "importRevisionId": "cmy73d7jj003jjcasf4ojq24n"
+    },
+    {
+      "documentId": "cmxsk57e1004oqfas2zzm5wu9",
+      "slug": "manage-listing-photos",
+      "publicUrl": "/hosting-resources/host-listing-operations/manage-listing-photos",
+      "routeOwner": "manage-listing-photos",
+      "shadowedBy": null,
+      "kind": "ARTICLE",
+      "status": "PUBLISHED",
+      "approvalStatus": "APPROVED",
+      "locales": [
+        "en"
+      ],
+      "categorySlugs": [
+        "host-listing-operations"
+      ],
+      "seo": {
+        "translations": [
+          {
+            "locale": "en",
+            "title": null,
+            "description": null
+          }
+        ],
+        "pageSettings": null
+      },
+      "source": "information",
+      "layout": "would_create",
+      "publishedRevision": true,
+      "layoutId": "cmy73d7js003kjcasvrggupt4",
+      "importRevisionId": "cmy73d7jw003ljcasil00v9gk"
+    },
+    {
+      "documentId": "cmxsk5306001kqfas0jsnfwtu",
+      "slug": "manage-your-reservation",
+      "publicUrl": "/help/guest-reservation-changes/manage-your-reservation",
+      "routeOwner": "manage-your-reservation",
+      "shadowedBy": null,
+      "kind": "ARTICLE",
+      "status": "PUBLISHED",
+      "approvalStatus": "APPROVED",
+      "locales": [
+        "en"
+      ],
+      "categorySlugs": [
+        "guest-reservation-changes"
+      ],
+      "seo": {
+        "translations": [
+          {
+            "locale": "en",
+            "title": null,
+            "description": null
+          }
+        ],
+        "pageSettings": null
+      },
+      "source": "information",
+      "layout": "would_create",
+      "publishedRevision": true,
+      "layoutId": "cmy73d7k4003mjcasprja65ak",
+      "importRevisionId": "cmy73d7k7003njcasag0mtizq"
+    },
+    {
+      "documentId": "cmxrc25ff007o24asj6jh142w",
+      "slug": "master-sitemap-and-policy-index",
+      "publicUrl": "/help/legal-privacy/master-sitemap-and-policy-index",
+      "routeOwner": "master-sitemap-and-policy-index",
+      "shadowedBy": null,
+      "kind": "ARTICLE",
+      "status": "PUBLISHED",
+      "approvalStatus": "APPROVED",
+      "locales": [
+        "en"
+      ],
+      "categorySlugs": [
+        "legal-privacy"
+      ],
+      "seo": {
+        "translations": [
+          {
+            "locale": "en",
+            "title": null,
+            "description": null
+          }
+        ],
+        "pageSettings": null
+      },
+      "source": "information",
+      "layout": "would_create",
+      "publishedRevision": true,
+      "layoutId": "cmy73d7ki003ojcas85ccv4r4",
+      "importRevisionId": "cmy73d7ky003pjcas5b5jblgh"
+    },
+    {
+      "documentId": "cmxsk58zc005uqfasrjicok42",
+      "slug": "message-guests",
+      "publicUrl": "/hosting-resources/host-guest-experience/message-guests",
+      "routeOwner": "message-guests",
+      "shadowedBy": null,
+      "kind": "ARTICLE",
+      "status": "PUBLISHED",
+      "approvalStatus": "APPROVED",
+      "locales": [
+        "en"
+      ],
+      "categorySlugs": [
+        "host-guest-experience"
+      ],
+      "seo": {
+        "translations": [
+          {
+            "locale": "en",
+            "title": null,
+            "description": null
+          }
+        ],
+        "pageSettings": null
+      },
+      "source": "information",
+      "layout": "would_create",
+      "publishedRevision": true,
+      "layoutId": "cmy73d7l9003qjcasmh7o7o6c",
+      "importRevisionId": "cmy73d7lb003rjcass87l1xmk"
+    },
+    {
+      "documentId": "cmxsk53jg001yqfasng01e0dz",
+      "slug": "message-your-host-safely",
+      "publicUrl": "/help/guest-during-your-stay/message-your-host-safely",
+      "routeOwner": "message-your-host-safely",
+      "shadowedBy": null,
+      "kind": "ARTICLE",
+      "status": "PUBLISHED",
+      "approvalStatus": "APPROVED",
+      "locales": [
+        "en"
+      ],
+      "categorySlugs": [
+        "guest-during-your-stay"
+      ],
+      "seo": {
+        "translations": [
+          {
+            "locale": "en",
+            "title": null,
+            "description": null
+          }
+        ],
+        "pageSettings": null
+      },
+      "source": "information",
+      "layout": "would_create",
+      "publishedRevision": true,
+      "layoutId": "cmy73d7lk003sjcasotgx2rgv",
+      "importRevisionId": "cmy73d7ln003tjcas8x427jtn"
+    },
+    {
+      "documentId": "cmxrc1b0c002s24as33p8icoz",
+      "slug": "messaging-and-offplatform-contact-policy",
+      "publicUrl": "/policies/messaging-and-offplatform-contact-policy",
+      "routeOwner": "messaging-and-offplatform-contact-policy",
+      "shadowedBy": null,
+      "kind": "POLICY",
+      "status": "PUBLISHED",
+      "approvalStatus": "APPROVED",
+      "locales": [
+        "en"
+      ],
+      "categorySlugs": [
+        "trust-and-safety"
+      ],
+      "seo": {
+        "translations": [
+          {
+            "locale": "en",
+            "title": null,
+            "description": null
+          }
+        ],
+        "pageSettings": null
+      },
+      "source": "information",
+      "layout": "would_create",
+      "publishedRevision": true,
+      "layoutId": "cmy73d843006yjcaso4xs3zsd",
+      "importRevisionId": "cmy73d846006zjcasmd1xlqak"
+    },
+    {
+      "documentId": "cmxswbnsv001osqaszc0r6nf8",
+      "slug": "neighborhood-support",
+      "publicUrl": "/neighborhood-support",
+      "routeOwner": "neighborhood-support",
+      "shadowedBy": null,
+      "kind": "LANDING",
+      "status": "PUBLISHED",
+      "approvalStatus": "APPROVED",
+      "locales": [
+        "en"
+      ],
+      "categorySlugs": [],
+      "seo": {
+        "translations": [
+          {
+            "locale": "en",
+            "title": "Neighborhood Support | Homyz",
+            "description": "Find the appropriate path for concerns connected to a nearby Homyz stay."
+          }
+        ],
+        "pageSettings": null
+      },
+      "source": "information",
+      "layout": "would_create",
+      "publishedRevision": true,
+      "layoutId": "cmy73d762001ajcas0zc8on9h",
+      "importRevisionId": "cmy73d765001bjcasjcvxtqe3"
+    },
+    {
+      "documentId": "cmxswp0ua0039j3asrc10iema",
+      "slug": "newsroom",
+      "publicUrl": "/newsroom",
+      "routeOwner": "newsroom",
+      "shadowedBy": null,
+      "kind": "LANDING",
+      "status": "PUBLISHED",
+      "approvalStatus": "APPROVED",
+      "locales": [
+        "en"
+      ],
+      "categorySlugs": [],
+      "seo": {
+        "translations": [
+          {
+            "locale": "en",
+            "title": "Homyz Newsroom | Homyz",
+            "description": "Company announcements and product updates published by Homyz."
+          }
+        ],
+        "pageSettings": null
+      },
+      "source": "information",
+      "layout": "would_create",
+      "publishedRevision": true,
+      "layoutId": "cmy73d76e001cjcas1vfahdgg",
+      "importRevisionId": "cmy73d76i001djcasng40y14d"
+    },
+    {
+      "documentId": "cmxrc2aq2008k24asdilczz9b",
+      "slug": "parking-vehicle-safety-and-ev-charging-rules",
+      "publicUrl": "/policies/parking-vehicle-safety-and-ev-charging-rules",
+      "routeOwner": "parking-vehicle-safety-and-ev-charging-rules",
+      "shadowedBy": null,
+      "kind": "POLICY",
+      "status": "PUBLISHED",
+      "approvalStatus": "APPROVED",
+      "locales": [
+        "en"
+      ],
+      "categorySlugs": [
+        "guest-during-your-stay",
+        "host-responsible-hosting"
+      ],
+      "seo": {
+        "translations": [
+          {
+            "locale": "en",
+            "title": null,
+            "description": null
+          }
+        ],
+        "pageSettings": null
+      },
+      "source": "information",
+      "layout": "would_create",
+      "publishedRevision": true,
+      "layoutId": "cmy73d84e0070jcas8yqo47xw",
+      "importRevisionId": "cmy73d84h0071jcasbl5562gf"
+    },
+    {
+      "documentId": "cmxrc3f0w003tauasxgcjp6x0",
+      "slug": "payments-and-fees",
+      "publicUrl": "/payments-and-fees",
+      "routeOwner": "payments-and-fees",
+      "shadowedBy": null,
+      "kind": "LANDING",
+      "status": "PUBLISHED",
+      "approvalStatus": "APPROVED",
+      "locales": [
+        "en"
+      ],
+      "categorySlugs": [],
+      "seo": {
+        "translations": [
+          {
+            "locale": "en",
+            "title": "Payments and Fees | Homyz",
+            "description": "Understand charges, refunds and the payment records available to guests and hosts."
+          }
+        ],
+        "pageSettings": null
+      },
+      "source": "information",
+      "layout": "would_create",
+      "publishedRevision": true,
+      "layoutId": "cmy73d76q001ejcask09m8p4f",
+      "importRevisionId": "cmy73d76y001fjcass96y2h9q"
+    },
+    {
+      "documentId": "cmxrc10tu001424as4xb2n002",
+      "slug": "payments-terms-of-service",
+      "publicUrl": "/policies/payments-terms-of-service",
+      "routeOwner": "payments-terms-of-service",
+      "shadowedBy": null,
+      "kind": "POLICY",
+      "status": "PUBLISHED",
+      "approvalStatus": "APPROVED",
+      "locales": [
+        "en"
+      ],
+      "categorySlugs": [
+        "host-earnings-and-taxes"
+      ],
+      "seo": {
+        "translations": [
+          {
+            "locale": "en",
+            "title": null,
+            "description": null
+          }
+        ],
+        "pageSettings": null
+      },
+      "source": "information",
+      "layout": "would_create",
+      "publishedRevision": true,
+      "layoutId": "cmy73d84r0072jcas57rf4elo",
+      "importRevisionId": "cmy73d84t0073jcas143ub0l7"
+    },
+    {
+      "documentId": "cmxrc22v0007824asglo5oxgu",
+      "slug": "peak-seasons-and-major-events-guidelines",
+      "publicUrl": "/hosting-resources/guest-planning-and-booking/peak-seasons-and-major-events-guidelines",
+      "routeOwner": "peak-seasons-and-major-events-guidelines",
+      "shadowedBy": null,
+      "kind": "ARTICLE",
+      "status": "PUBLISHED",
+      "approvalStatus": "APPROVED",
+      "locales": [
+        "en"
+      ],
+      "categorySlugs": [
+        "guest-planning-and-booking"
+      ],
+      "seo": {
+        "translations": [
+          {
+            "locale": "en",
+            "title": null,
+            "description": null
+          }
+        ],
+        "pageSettings": null
+      },
+      "source": "information",
+      "layout": "would_create",
+      "publishedRevision": true,
+      "layoutId": "cmy73d7lv003ujcasptopke4d",
+      "importRevisionId": "cmy73d7lz003vjcaseady4uj7"
+    },
+    {
+      "documentId": "cmxrc26mw007w24ascb4scfqt",
+      "slug": "permitted-gatherings-and-special-event-rules",
+      "publicUrl": "/policies/permitted-gatherings-and-special-event-rules",
+      "routeOwner": "permitted-gatherings-and-special-event-rules",
+      "shadowedBy": null,
+      "kind": "POLICY",
+      "status": "PUBLISHED",
+      "approvalStatus": "APPROVED",
+      "locales": [
+        "en"
+      ],
+      "categorySlugs": [
+        "guest-during-your-stay",
+        "host-responsible-hosting"
+      ],
+      "seo": {
+        "translations": [
+          {
+            "locale": "en",
+            "title": null,
+            "description": null
+          }
+        ],
+        "pageSettings": null
+      },
+      "source": "information",
+      "layout": "would_create",
+      "publishedRevision": true,
+      "layoutId": "cmy73d8530074jcas9lhkt0yj",
+      "importRevisionId": "cmy73d8550075jcas4p2mhes4"
+    },
+    {
+      "documentId": "cmxrc17no002824asqt80hykx",
+      "slug": "pets-and-service-animals-policy",
+      "publicUrl": "/policies/pets-and-service-animals-policy",
+      "routeOwner": "pets-and-service-animals-policy",
+      "shadowedBy": null,
+      "kind": "POLICY",
+      "status": "PUBLISHED",
+      "approvalStatus": "APPROVED",
+      "locales": [
+        "en"
+      ],
+      "categorySlugs": [
+        "guest-during-your-stay",
+        "host-guest-experience"
+      ],
+      "seo": {
+        "translations": [
+          {
+            "locale": "en",
+            "title": null,
+            "description": null
+          }
+        ],
+        "pageSettings": null
+      },
+      "source": "information",
+      "layout": "would_create",
+      "publishedRevision": true,
+      "layoutId": "cmy73d85e0076jcasz017kxz2",
+      "importRevisionId": "cmy73d85h0077jcas8b66chmo"
+    },
+    {
+      "documentId": "cmxrc1wmz006824askthxju3d",
+      "slug": "phishing-account-takeover-and-security-alerts",
+      "publicUrl": "/help/guest-account-security/phishing-account-takeover-and-security-alerts",
+      "routeOwner": "phishing-account-takeover-and-security-alerts",
+      "shadowedBy": null,
+      "kind": "ARTICLE",
+      "status": "PUBLISHED",
+      "approvalStatus": "APPROVED",
+      "locales": [
+        "en"
+      ],
+      "categorySlugs": [
+        "guest-account-security"
+      ],
+      "seo": {
+        "translations": [
+          {
+            "locale": "en",
+            "title": null,
+            "description": null
+          }
+        ],
+        "pageSettings": null
+      },
+      "source": "information",
+      "layout": "would_create",
+      "publishedRevision": true,
+      "layoutId": "cmy73d7m8003wjcasath5w253",
+      "importRevisionId": "cmy73d7ma003xjcasiu1xmsf5"
+    },
+    {
+      "documentId": "cmxrc1k30004824asvv47lfik",
+      "slug": "policy-updates-and-notification-policy",
+      "publicUrl": "/policies/policy-updates-and-notification-policy",
+      "routeOwner": "policy-updates-and-notification-policy",
+      "shadowedBy": null,
+      "kind": "POLICY",
+      "status": "PUBLISHED",
+      "approvalStatus": "APPROVED",
+      "locales": [
+        "en"
+      ],
+      "categorySlugs": [
+        "legal-privacy"
+      ],
+      "seo": {
+        "translations": [
+          {
+            "locale": "en",
+            "title": null,
+            "description": null
+          }
+        ],
+        "pageSettings": null
+      },
+      "source": "information",
+      "layout": "would_create",
+      "publishedRevision": true,
+      "layoutId": "cmy73d85p0078jcasq45c2skm",
+      "importRevisionId": "cmy73d85r0079jcastn2yxkv5"
+    },
+    {
+      "documentId": "cmxwsns25001ej1asv2xy64fw",
+      "slug": "prepare-for-checkin-and-checkout",
+      "publicUrl": "/help/guest-during-your-stay/prepare-for-checkin-and-checkout",
+      "routeOwner": "prepare-for-checkin-and-checkout",
+      "shadowedBy": null,
+      "kind": "ARTICLE",
+      "status": "DRAFT",
+      "approvalStatus": "PENDING",
+      "locales": [
+        "en"
+      ],
+      "categorySlugs": [
+        "guest-during-your-stay"
+      ],
+      "seo": {
+        "translations": [
+          {
+            "locale": "en",
+            "title": null,
+            "description": null
+          }
+        ],
+        "pageSettings": null
+      },
+      "source": "information",
+      "layout": "would_create",
+      "publishedRevision": false,
+      "layoutId": "cmy73d7mh003yjcas4ztnais4",
+      "importRevisionId": "cmy73d7mk003zjcaswam5q8cz"
+    },
+    {
+      "documentId": "cmxrc3cbq0026auasdtmrdboo",
+      "slug": "prepare-for-guests",
+      "publicUrl": "/hosting-resources/host-guest-experience/prepare-for-guests",
+      "routeOwner": "prepare-for-guests",
+      "shadowedBy": null,
+      "kind": "ARTICLE",
+      "status": "PUBLISHED",
+      "approvalStatus": "APPROVED",
+      "locales": [
+        "en"
+      ],
+      "categorySlugs": [
+        "host-guest-experience"
+      ],
+      "seo": {
+        "translations": [
+          {
+            "locale": "en",
+            "title": null,
+            "description": null
+          }
+        ],
+        "pageSettings": null
+      },
+      "source": "information",
+      "layout": "would_create",
+      "publishedRevision": true,
+      "layoutId": "cmy73d7mq0040jcasgf7vma0i",
+      "importRevisionId": "cmy73d7mu0041jcasba21gvwt"
+    },
+    {
+      "documentId": "cmy73ctcv001dgjasbrucgrxj",
+      "slug": "privacy",
+      "publicUrl": "/privacy",
+      "routeOwner": "privacy",
+      "shadowedBy": null,
+      "kind": "LANDING",
+      "status": "PUBLISHED",
+      "approvalStatus": "APPROVED",
+      "locales": [
+        "en"
+      ],
+      "categorySlugs": [],
+      "seo": {
+        "translations": [
+          {
+            "locale": "en",
+            "title": "Privacy Policy — Homyz",
+            "description": "Understand how Homyz collects, protects, uses, and respects your personal data."
+          }
+        ],
+        "pageSettings": {
+          "slug": "privacy",
+          "seoTitle": "Privacy Policy — Homyz",
+          "metaDescription": "Understand how Homyz collects, protects, uses, and respects your personal data.",
+          "canonicalUrl": null
+        }
+      },
+      "source": "cms_static_projection",
+      "layout": "would_create",
+      "publishedRevision": true,
+      "layoutId": "cmy73d77d001gjcasiz1ev0ua",
+      "importRevisionId": "cmy73d77f001hjcasml1tyig9"
+    },
+    {
+      "documentId": "cmxrc27yi008424asxix27qj8",
+      "slug": "property-inspection-checklist-template",
+      "publicUrl": "/hosting-resources/host-listing-operations/property-inspection-checklist-template",
+      "routeOwner": "property-inspection-checklist-template",
+      "shadowedBy": null,
+      "kind": "ARTICLE",
+      "status": "PUBLISHED",
+      "approvalStatus": "APPROVED",
+      "locales": [
+        "en"
+      ],
+      "categorySlugs": [
+        "host-listing-operations",
+        "host-quality-and-superhost",
+        "host-guest-experience"
+      ],
+      "seo": {
+        "translations": [
+          {
+            "locale": "en",
+            "title": null,
+            "description": null
+          }
+        ],
+        "pageSettings": null
+      },
+      "source": "information",
+      "layout": "would_create",
+      "publishedRevision": true,
+      "layoutId": "cmy73d7n30042jcas9hjhlouy",
+      "importRevisionId": "cmy73d7n60043jcasa8rmhtb0"
+    },
+    {
+      "documentId": "cmxrc1skv005k24ast1ydgdrj",
+      "slug": "property-types-and-space-privacy-guide",
+      "publicUrl": "/help/guest-planning-and-booking/property-types-and-space-privacy-guide",
+      "routeOwner": "property-types-and-space-privacy-guide",
+      "shadowedBy": null,
+      "kind": "ARTICLE",
+      "status": "PUBLISHED",
+      "approvalStatus": "APPROVED",
+      "locales": [
+        "en"
+      ],
+      "categorySlugs": [
+        "guest-planning-and-booking",
+        "host-getting-started",
+        "host-listing-operations"
+      ],
+      "seo": {
+        "translations": [
+          {
+            "locale": "en",
+            "title": null,
+            "description": null
+          }
+        ],
+        "pageSettings": null
+      },
+      "source": "information",
+      "layout": "would_create",
+      "publishedRevision": true,
+      "layoutId": "cmy73d7nd0044jcasqgndnj6y",
+      "importRevisionId": "cmy73d7nh0045jcas06wz29ka"
+    },
+    {
+      "documentId": "cmxyjw69s0000elashsaqjnp0",
+      "slug": "puck-draft-469f5479-941c-4b41-b5bd-e415ce4e3b81",
+      "publicUrl": "/puck-draft-469f5479-941c-4b41-b5bd-e415ce4e3b81",
+      "routeOwner": "puck-draft-469f5479-941c-4b41-b5bd-e415ce4e3b81",
+      "shadowedBy": null,
+      "kind": "LANDING",
+      "status": "DRAFT",
+      "approvalStatus": "PENDING",
+      "locales": [
+        "en"
+      ],
+      "categorySlugs": [],
+      "seo": {
+        "translations": [
+          {
+            "locale": "en",
+            "title": null,
+            "description": null
+          }
+        ],
+        "pageSettings": null
+      },
+      "source": "information",
+      "layout": "preserve_existing",
+      "publishedRevision": false,
+      "layoutId": "cmxyjw6a10002elasua8uf02i"
+    },
+    {
+      "documentId": "cmxyjxlpo0000viasbxiitcp6",
+      "slug": "puck-draft-ad0b0044-31aa-45e0-b43f-a20b06a9fe81",
+      "publicUrl": "/puck-draft-ad0b0044-31aa-45e0-b43f-a20b06a9fe81",
+      "routeOwner": "puck-draft-ad0b0044-31aa-45e0-b43f-a20b06a9fe81",
+      "shadowedBy": null,
+      "kind": "LANDING",
+      "status": "PUBLISHED",
+      "approvalStatus": "APPROVED",
+      "locales": [
+        "en"
+      ],
+      "categorySlugs": [],
+      "seo": {
+        "translations": [
+          {
+            "locale": "en",
+            "title": null,
+            "description": null
+          }
+        ],
+        "pageSettings": {
+          "slug": null,
+          "seoTitle": "Updated SEO Title | Homyz",
+          "metaDescription": "Updated meta description for Phase 1.6",
+          "canonicalUrl": null
+        }
+      },
+      "source": "information",
+      "layout": "preserve_existing",
+      "publishedRevision": true,
+      "layoutId": "cmxyjxlqf0002viascz3g58y8"
+    },
+    {
+      "documentId": "cmxrc11in001824as5a7mg98l",
+      "slug": "rebooking-and-refund-policy",
+      "publicUrl": "/policies/rebooking-and-refund-policy",
+      "routeOwner": "rebooking-and-refund-policy",
+      "shadowedBy": null,
+      "kind": "POLICY",
+      "status": "PUBLISHED",
+      "approvalStatus": "APPROVED",
+      "locales": [
+        "en"
+      ],
+      "categorySlugs": [
+        "guest-reservation-changes"
+      ],
+      "seo": {
+        "translations": [
+          {
+            "locale": "en",
+            "title": null,
+            "description": null
+          }
+        ],
+        "pageSettings": null
+      },
+      "source": "information",
+      "layout": "would_create",
+      "publishedRevision": true,
+      "layoutId": "cmy73d869007ajcaspflxgw4l",
+      "importRevisionId": "cmy73d86g007bjcas0yyvce9j"
+    },
+    {
+      "documentId": "cmxre45t1002upfasjez43r74",
+      "slug": "referrals",
+      "publicUrl": "/referrals",
+      "routeOwner": "referrals",
+      "shadowedBy": null,
+      "kind": "LANDING",
+      "status": "PUBLISHED",
+      "approvalStatus": "APPROVED",
+      "locales": [
+        "ar",
+        "en"
+      ],
+      "categorySlugs": [],
+      "seo": {
+        "translations": [
+          {
+            "locale": "ar",
+            "title": null,
+            "description": null
+          },
+          {
+            "locale": "en",
+            "title": "Invite & Earn | Homyz",
+            "description": "Share Homyz with friends and follow your invitations."
+          }
+        ],
+        "pageSettings": null
+      },
+      "source": "information",
+      "layout": "would_create",
+      "publishedRevision": true,
+      "layoutId": "cmy73d77m001ijcasvh6kzwa4",
+      "importRevisionId": "cmy73d77q001jjcasqrfx0x6n"
+    },
+    {
+      "documentId": "cmxwsntdt0028j1asv75ir9xy",
+      "slug": "report-a-hosting-issue",
+      "publicUrl": "/hosting-resources/host-guest-experience/report-a-hosting-issue",
+      "routeOwner": "report-a-hosting-issue",
+      "shadowedBy": null,
+      "kind": "ARTICLE",
+      "status": "DRAFT",
+      "approvalStatus": "PENDING",
+      "locales": [
+        "en"
+      ],
+      "categorySlugs": [
+        "host-guest-experience"
+      ],
+      "seo": {
+        "translations": [
+          {
+            "locale": "en",
+            "title": null,
+            "description": null
+          }
+        ],
+        "pageSettings": null
+      },
+      "source": "information",
+      "layout": "would_create",
+      "publishedRevision": false,
+      "layoutId": "cmy73d7no0046jcasuqt0r165",
+      "importRevisionId": "cmy73d7nr0047jcastu18mlxn"
+    },
+    {
+      "documentId": "cmxwsnsor001oj1asn7f64edx",
+      "slug": "report-a-safety-or-accessibility-issue",
+      "publicUrl": "/help/trust-and-safety/report-a-safety-or-accessibility-issue",
+      "routeOwner": "report-a-safety-or-accessibility-issue",
+      "shadowedBy": null,
+      "kind": "ARTICLE",
+      "status": "DRAFT",
+      "approvalStatus": "PENDING",
+      "locales": [
+        "en"
+      ],
+      "categorySlugs": [
+        "trust-and-safety"
+      ],
+      "seo": {
+        "translations": [
+          {
+            "locale": "en",
+            "title": null,
+            "description": null
+          }
+        ],
+        "pageSettings": null
+      },
+      "source": "information",
+      "layout": "would_create",
+      "publishedRevision": false,
+      "layoutId": "cmy73d7nw0048jcasmpwq0i15",
+      "importRevisionId": "cmy73d7nz0049jcas0b4rl0ih"
+    },
+    {
+      "documentId": "cmxrc18c3002c24ast7anoxjt",
+      "slug": "reservation-modifications-credits-and-promotions",
+      "publicUrl": "/policies/reservation-modifications-credits-and-promotions",
+      "routeOwner": "reservation-modifications-credits-and-promotions",
+      "shadowedBy": null,
+      "kind": "POLICY",
+      "status": "PUBLISHED",
+      "approvalStatus": "APPROVED",
+      "locales": [
+        "en"
+      ],
+      "categorySlugs": [
+        "guest-reservation-changes"
+      ],
+      "seo": {
+        "translations": [
+          {
+            "locale": "en",
+            "title": null,
+            "description": null
+          }
+        ],
+        "pageSettings": null
+      },
+      "source": "information",
+      "layout": "would_create",
+      "publishedRevision": true,
+      "layoutId": "cmy73d86r007cjcastg7o9iv2",
+      "importRevisionId": "cmy73d86v007djcaslxq68uml"
+    },
+    {
+      "documentId": "cmxrc14zb001s24asypixizwj",
+      "slug": "resolution-center-and-damage-protection",
+      "publicUrl": "/policies/resolution-center-and-damage-protection",
+      "routeOwner": "resolution-center-and-damage-protection",
+      "shadowedBy": null,
+      "kind": "POLICY",
+      "status": "PUBLISHED",
+      "approvalStatus": "APPROVED",
+      "locales": [
+        "en"
+      ],
+      "categorySlugs": [
+        "guest-reservation-changes"
+      ],
+      "seo": {
+        "translations": [
+          {
+            "locale": "en",
+            "title": null,
+            "description": null
+          }
+        ],
+        "pageSettings": null
+      },
+      "source": "information",
+      "layout": "would_create",
+      "publishedRevision": true,
+      "layoutId": "cmy73d87a007ejcash4ft4wp6",
+      "importRevisionId": "cmy73d87d007fjcasxkm47x5w"
+    },
+    {
+      "documentId": "cmxwsnrc7000uj1as50vtsnwt",
+      "slug": "resolve-a-payment-failure",
+      "publicUrl": "/help/guest-bookings-and-trips/resolve-a-payment-failure",
+      "routeOwner": "resolve-a-payment-failure",
+      "shadowedBy": null,
+      "kind": "ARTICLE",
+      "status": "DRAFT",
+      "approvalStatus": "PENDING",
+      "locales": [
+        "en"
+      ],
+      "categorySlugs": [
+        "guest-bookings-and-trips"
+      ],
+      "seo": {
+        "translations": [
+          {
+            "locale": "en",
+            "title": null,
+            "description": null
+          }
+        ],
+        "pageSettings": null
+      },
+      "source": "information",
+      "layout": "would_create",
+      "publishedRevision": false,
+      "layoutId": "cmy73d7o2004ajcascdbu1rmc",
+      "importRevisionId": "cmy73d7o4004bjcaslpnldsr1"
+    },
+    {
+      "documentId": "cmxrc12xd001g24as499gpdm5",
+      "slug": "responsible-hosting-and-licensing",
+      "publicUrl": "/policies/responsible-hosting-and-licensing",
+      "routeOwner": "responsible-hosting-and-licensing",
+      "shadowedBy": null,
+      "kind": "POLICY",
+      "status": "PUBLISHED",
+      "approvalStatus": "APPROVED",
+      "locales": [
+        "en"
+      ],
+      "categorySlugs": [
+        "host-getting-started",
+        "host-responsible-hosting"
+      ],
+      "seo": {
+        "translations": [
+          {
+            "locale": "en",
+            "title": null,
+            "description": null
+          }
+        ],
+        "pageSettings": null
+      },
+      "source": "information",
+      "layout": "would_create",
+      "publishedRevision": true,
+      "layoutId": "cmy73d882007gjcasj6wjhldk",
+      "importRevisionId": "cmy73d88k007hjcas9595mbbg"
+    },
+    {
+      "documentId": "cmxsk58h4005gqfas3o0p1aq9",
+      "slug": "review-booking-requests",
+      "publicUrl": "/hosting-resources/host-reservation-management/review-booking-requests",
+      "routeOwner": "review-booking-requests",
+      "shadowedBy": null,
+      "kind": "ARTICLE",
+      "status": "PUBLISHED",
+      "approvalStatus": "APPROVED",
+      "locales": [
+        "en"
+      ],
+      "categorySlugs": [
+        "host-reservation-management"
+      ],
+      "seo": {
+        "translations": [
+          {
+            "locale": "en",
+            "title": null,
+            "description": null
+          }
+        ],
+        "pageSettings": null
+      },
+      "source": "information",
+      "layout": "would_create",
+      "publishedRevision": true,
+      "layoutId": "cmy73d7o8004cjcas4fwfqzg9",
+      "importRevisionId": "cmy73d7oc004djcas0rhudli0"
+    },
+    {
+      "documentId": "cmxrc13n8001k24asloxwhp04",
+      "slug": "reviews-policy",
+      "publicUrl": "/policies/reviews-policy",
+      "routeOwner": "reviews-policy",
+      "shadowedBy": null,
+      "kind": "POLICY",
+      "status": "PUBLISHED",
+      "approvalStatus": "APPROVED",
+      "locales": [
+        "en"
+      ],
+      "categorySlugs": [
+        "trust-and-safety",
+        "host-quality-and-superhost"
+      ],
+      "seo": {
+        "translations": [
+          {
+            "locale": "en",
+            "title": null,
+            "description": null
+          }
+        ],
+        "pageSettings": null
+      },
+      "source": "information",
+      "layout": "would_create",
+      "publishedRevision": true,
+      "layoutId": "cmy73d88x007ijcas468othdk",
+      "importRevisionId": "cmy73d892007jjcashlxii584"
+    },
+    {
+      "documentId": "cmy73ctep001ogjas5m7qz5rd",
+      "slug": "safety",
+      "publicUrl": "/safety",
+      "routeOwner": "trust-and-safety",
+      "shadowedBy": "trust-and-safety",
+      "kind": "LANDING",
+      "status": "DRAFT",
+      "approvalStatus": "PENDING",
+      "locales": [
+        "en"
+      ],
+      "categorySlugs": [],
+      "seo": {
+        "translations": [
+          {
+            "locale": "en",
+            "title": "Safety Information & Emergency Assistance — Homyz",
+            "description": "Comprehensive safety protocols, guidelines for guests and hosts, and 24/7 emergency support."
+          }
+        ],
+        "pageSettings": {
+          "slug": "safety",
+          "seoTitle": "Safety Information & Emergency Assistance — Homyz",
+          "metaDescription": "Comprehensive safety protocols, guidelines for guests and hosts, and 24/7 emergency support.",
+          "canonicalUrl": null
+        }
+      },
+      "source": "cms_static_projection",
+      "layout": "would_create",
+      "publishedRevision": false,
+      "layoutId": "cmy73d77x001kjcas155nxqtu",
+      "importRevisionId": "cmy73d77z001ljcas7sa1eai7"
+    },
+    {
+      "documentId": "cmxrc3abz001cauaslrvzmnq1",
+      "slug": "save-and-manage-listings",
+      "publicUrl": "/help/guest-account-security/save-and-manage-listings",
+      "routeOwner": "save-and-manage-listings",
+      "shadowedBy": null,
+      "kind": "ARTICLE",
+      "status": "PUBLISHED",
+      "approvalStatus": "APPROVED",
+      "locales": [
+        "en"
+      ],
+      "categorySlugs": [
+        "guest-account-security",
+        "guest-account-and-programs"
+      ],
+      "seo": {
+        "translations": [
+          {
+            "locale": "en",
+            "title": null,
+            "description": null
+          }
+        ],
+        "pageSettings": null
+      },
+      "source": "information",
+      "layout": "would_create",
+      "publishedRevision": true,
+      "layoutId": "cmy73d7ok004ejcas159bpyc9",
+      "importRevisionId": "cmy73d7on004fjcas0wpdqj5y"
+    },
+    {
+      "documentId": "cmxsk51fh000eqfascdhcj1p7",
+      "slug": "search-and-filter-homes",
+      "publicUrl": "/help/guest-planning-and-booking/search-and-filter-homes",
+      "routeOwner": "search-and-filter-homes",
+      "shadowedBy": null,
+      "kind": "ARTICLE",
+      "status": "PUBLISHED",
+      "approvalStatus": "APPROVED",
+      "locales": [
+        "en"
+      ],
+      "categorySlugs": [
+        "guest-planning-and-booking"
+      ],
+      "seo": {
+        "translations": [
+          {
+            "locale": "en",
+            "title": null,
+            "description": null
+          }
+        ],
+        "pageSettings": null
+      },
+      "source": "information",
+      "layout": "would_create",
+      "publishedRevision": true,
+      "layoutId": "cmy73d7oy004gjcastxvbg4s0",
+      "importRevisionId": "cmy73d7p0004hjcas4yb97548"
+    },
+    {
+      "documentId": "cmxrc1nk8004s24asf35zmtib",
+      "slug": "security-deposits-and-preauthorization-policy",
+      "publicUrl": "/policies/security-deposits-and-preauthorization-policy",
+      "routeOwner": "security-deposits-and-preauthorization-policy",
+      "shadowedBy": null,
+      "kind": "POLICY",
+      "status": "PUBLISHED",
+      "approvalStatus": "APPROVED",
+      "locales": [
+        "en"
+      ],
+      "categorySlugs": [
+        "guest-reservation-changes"
+      ],
+      "seo": {
+        "translations": [
+          {
+            "locale": "en",
+            "title": null,
+            "description": null
+          }
+        ],
+        "pageSettings": null
+      },
+      "source": "information",
+      "layout": "would_create",
+      "publishedRevision": true,
+      "layoutId": "cmy73d89e007kjcasjqrbjqd1",
+      "importRevisionId": "cmy73d89g007ljcasds6k0hoc"
+    },
+    {
+      "documentId": "cmxrc27aq008024asi8mm8tko",
+      "slug": "service-outage-and-payment-gateway-fallback-policy",
+      "publicUrl": "/policies/service-outage-and-payment-gateway-fallback-policy",
+      "routeOwner": "service-outage-and-payment-gateway-fallback-policy",
+      "shadowedBy": null,
+      "kind": "POLICY",
+      "status": "PUBLISHED",
+      "approvalStatus": "APPROVED",
+      "locales": [
+        "en"
+      ],
+      "categorySlugs": [
+        "technical-help-and-support"
+      ],
+      "seo": {
+        "translations": [
+          {
+            "locale": "en",
+            "title": null,
+            "description": null
+          }
+        ],
+        "pageSettings": null
+      },
+      "source": "information",
+      "layout": "would_create",
+      "publishedRevision": true,
+      "layoutId": "cmy73d89l007mjcas3dkya6ei",
+      "importRevisionId": "cmy73d89n007njcasx3ovycq5"
+    },
+    {
+      "documentId": "cmxrc1zge006o24asivi5r99l",
+      "slug": "shared-amenities-pools-and-facilities-policy",
+      "publicUrl": "/policies/shared-amenities-pools-and-facilities-policy",
+      "routeOwner": "shared-amenities-pools-and-facilities-policy",
+      "shadowedBy": null,
+      "kind": "POLICY",
+      "status": "PUBLISHED",
+      "approvalStatus": "APPROVED",
+      "locales": [
+        "en"
+      ],
+      "categorySlugs": [
+        "guest-during-your-stay",
+        "host-guest-experience"
+      ],
+      "seo": {
+        "translations": [
+          {
+            "locale": "en",
+            "title": null,
+            "description": null
+          }
+        ],
+        "pageSettings": null
+      },
+      "source": "information",
+      "layout": "would_create",
+      "publishedRevision": true,
+      "layoutId": "cmy73d89u007ojcasr6ewpkvo",
+      "importRevisionId": "cmy73d89x007pjcas3c6dy6h1"
+    },
+    {
+      "documentId": "cmxrc1qzq005c24as6d9inqv2",
+      "slug": "sponsored-listings-and-promoted-placement-policy",
+      "publicUrl": "/policies/sponsored-listings-and-promoted-placement-policy",
+      "routeOwner": "sponsored-listings-and-promoted-placement-policy",
+      "shadowedBy": null,
+      "kind": "POLICY",
+      "status": "PUBLISHED",
+      "approvalStatus": "APPROVED",
+      "locales": [
+        "en"
+      ],
+      "categorySlugs": [
+        "host-listing-operations"
+      ],
+      "seo": {
+        "translations": [
+          {
+            "locale": "en",
+            "title": null,
+            "description": null
+          }
+        ],
+        "pageSettings": null
+      },
+      "source": "information",
+      "layout": "would_create",
+      "publishedRevision": true,
+      "layoutId": "cmy73d8a4007qjcasosfbyddh",
+      "importRevisionId": "cmy73d8a7007rjcas5byaduns"
+    },
+    {
+      "documentId": "cmxrc23h0007c24as77v3vtje",
+      "slug": "staff-and-domestic-workers-policy",
+      "publicUrl": "/policies/staff-and-domestic-workers-policy",
+      "routeOwner": "staff-and-domestic-workers-policy",
+      "shadowedBy": null,
+      "kind": "POLICY",
+      "status": "PUBLISHED",
+      "approvalStatus": "APPROVED",
+      "locales": [
+        "en"
+      ],
+      "categorySlugs": [
+        "guest-during-your-stay",
+        "host-guest-experience"
+      ],
+      "seo": {
+        "translations": [
+          {
+            "locale": "en",
+            "title": null,
+            "description": null
+          }
+        ],
+        "pageSettings": null
+      },
+      "source": "information",
+      "layout": "would_create",
+      "publishedRevision": true,
+      "layoutId": "cmy73d8ac007sjcas6gle3fwv",
+      "importRevisionId": "cmy73d8ae007tjcas08xzca3x"
+    },
+    {
+      "documentId": "cmxre44fp002cpfassfkogm0g",
+      "slug": "stayelite",
+      "publicUrl": "/stayelite",
+      "routeOwner": "stayelite",
+      "shadowedBy": null,
+      "kind": "LANDING",
+      "status": "PUBLISHED",
+      "approvalStatus": "APPROVED",
+      "locales": [
+        "en",
+        "ar"
+      ],
+      "categorySlugs": [],
+      "seo": {
+        "translations": [
+          {
+            "locale": "en",
+            "title": "StayElite | Homyz",
+            "description": "Explore the membership experience and your activity in one place."
+          },
+          {
+            "locale": "ar",
+            "title": null,
+            "description": null
+          }
+        ],
+        "pageSettings": null
+      },
+      "source": "information",
+      "layout": "would_create",
+      "publishedRevision": true,
+      "layoutId": "cmy73d787001mjcaslf140t9y",
+      "importRevisionId": "cmy73d78f001njcasv0dtx1ch"
+    },
+    {
+      "documentId": "cmxsk54kf002qqfasyygdmman",
+      "slug": "submit-a-review",
+      "publicUrl": "/help/guest-during-your-stay/submit-a-review",
+      "routeOwner": "submit-a-review",
+      "shadowedBy": null,
+      "kind": "ARTICLE",
+      "status": "PUBLISHED",
+      "approvalStatus": "APPROVED",
+      "locales": [
+        "en"
+      ],
+      "categorySlugs": [
+        "guest-during-your-stay"
+      ],
+      "seo": {
+        "translations": [
+          {
+            "locale": "en",
+            "title": null,
+            "description": null
+          }
+        ],
+        "pageSettings": null
+      },
+      "source": "information",
+      "layout": "would_create",
+      "publishedRevision": true,
+      "layoutId": "cmy73d7p8004ijcaslgg7zwpn",
+      "importRevisionId": "cmy73d7pc004jjcasqa6bqklp"
+    },
+    {
+      "documentId": "cmxrc1ks6004c24ascy6m2xmo",
+      "slug": "superhost-program-and-assessment-rules",
+      "publicUrl": "/policies/superhost-program-and-assessment-rules",
+      "routeOwner": "superhost-program-and-assessment-rules",
+      "shadowedBy": null,
+      "kind": "POLICY",
+      "status": "PUBLISHED",
+      "approvalStatus": "APPROVED",
+      "locales": [
+        "en"
+      ],
+      "categorySlugs": [
+        "host-listing-operations",
+        "host-quality-and-superhost"
+      ],
+      "seo": {
+        "translations": [
+          {
+            "locale": "en",
+            "title": null,
+            "description": null
+          }
+        ],
+        "pageSettings": null
+      },
+      "source": "information",
+      "layout": "would_create",
+      "publishedRevision": true,
+      "layoutId": "cmy73d8aj007ujcaszhc63fte",
+      "importRevisionId": "cmy73d8al007vjcasnu1xt8zm"
+    },
+    {
+      "documentId": "cmxrc20td006w24asuqwb2h5o",
+      "slug": "technical-troubleshooting-and-platform-status-guide",
+      "publicUrl": "/help/technical-help-and-support/technical-troubleshooting-and-platform-status-guide",
+      "routeOwner": "technical-troubleshooting-and-platform-status-guide",
+      "shadowedBy": null,
+      "kind": "ARTICLE",
+      "status": "PUBLISHED",
+      "approvalStatus": "APPROVED",
+      "locales": [
+        "en"
+      ],
+      "categorySlugs": [
+        "technical-help-and-support"
+      ],
+      "seo": {
+        "translations": [
+          {
+            "locale": "en",
+            "title": null,
+            "description": null
+          }
+        ],
+        "pageSettings": null
+      },
+      "source": "information",
+      "layout": "would_create",
+      "publishedRevision": true,
+      "layoutId": "cmy73d7pk004kjcasvtem7zz5",
+      "importRevisionId": "cmy73d7po004ljcasjk5oj9h6"
+    },
+    {
+      "documentId": "cmy73ctfz001xgjasql0zqefl",
+      "slug": "terms",
+      "publicUrl": "/terms",
+      "routeOwner": "terms",
+      "shadowedBy": null,
+      "kind": "LANDING",
+      "status": "PUBLISHED",
+      "approvalStatus": "APPROVED",
+      "locales": [
+        "en"
+      ],
+      "categorySlugs": [],
+      "seo": {
+        "translations": [
+          {
+            "locale": "en",
+            "title": "Terms of Service — Homyz",
+            "description": "Read the official Terms of Service governing your use of the Homyz platform and booking services."
+          }
+        ],
+        "pageSettings": {
+          "slug": "terms",
+          "seoTitle": "Terms of Service — Homyz",
+          "metaDescription": "Read the official Terms of Service governing your use of the Homyz platform and booking services.",
+          "canonicalUrl": null
+        }
+      },
+      "source": "cms_static_projection",
+      "layout": "would_create",
+      "publishedRevision": true,
+      "layoutId": "cmy73d78o001ojcas2tnsg241",
+      "importRevisionId": "cmy73d78u001pjcasrnyv7nb7"
+    },
+    {
+      "documentId": "cmy73cth50028gjasigybwnn9",
+      "slug": "test-cms-page",
+      "publicUrl": "/test-cms-page",
+      "routeOwner": "test-cms-page",
+      "shadowedBy": null,
+      "kind": "LANDING",
+      "status": "PUBLISHED",
+      "approvalStatus": "APPROVED",
+      "locales": [
+        "en"
+      ],
+      "categorySlugs": [],
+      "seo": {
+        "translations": [
+          {
+            "locale": "en",
+            "title": "Test CMS Page",
+            "description": ""
+          }
+        ],
+        "pageSettings": {
+          "slug": "test-cms-page",
+          "seoTitle": "Test CMS Page",
+          "metaDescription": null,
+          "canonicalUrl": null
+        }
+      },
+      "source": "cms_static_projection",
+      "layout": "would_create",
+      "publishedRevision": true,
+      "layoutId": "cmy73d795001qjcaslif76sf6",
+      "importRevisionId": "cmy73d797001rjcasycwbwm8m"
+    },
+    {
+      "documentId": "cmxrc28lw008824asjjwubbkq",
+      "slug": "timeshare-and-shared-ownership-stays-policy",
+      "publicUrl": "/policies/timeshare-and-shared-ownership-stays-policy",
+      "routeOwner": "timeshare-and-shared-ownership-stays-policy",
+      "shadowedBy": null,
+      "kind": "POLICY",
+      "status": "PUBLISHED",
+      "approvalStatus": "APPROVED",
+      "locales": [
+        "en"
+      ],
+      "categorySlugs": [
+        "guest-planning-and-booking"
+      ],
+      "seo": {
+        "translations": [
+          {
+            "locale": "en",
+            "title": null,
+            "description": null
+          }
+        ],
+        "pageSettings": null
+      },
+      "source": "information",
+      "layout": "would_create",
+      "publishedRevision": true,
+      "layoutId": "cmy73d8ar007wjcasl2ogdqft",
+      "importRevisionId": "cmy73d8at007xjcas97nttoom"
+    },
+    {
+      "documentId": "cmxrc3fes0044auas9ek8n5qy",
+      "slug": "trust-and-safety",
+      "publicUrl": "/safety",
+      "routeOwner": "trust-and-safety",
+      "shadowedBy": null,
+      "kind": "LANDING",
+      "status": "PUBLISHED",
+      "approvalStatus": "APPROVED",
+      "locales": [
+        "en"
+      ],
+      "categorySlugs": [],
+      "seo": {
+        "translations": [
+          {
+            "locale": "en",
+            "title": "Safety and Security | Homyz",
+            "description": "Practical guidance for safer stays, hosting and account access."
+          }
+        ],
+        "pageSettings": null
+      },
+      "source": "information",
+      "layout": "would_create",
+      "publishedRevision": true,
+      "layoutId": "cmy73d79e001sjcasnqnolap2",
+      "importRevisionId": "cmy73d79h001tjcasq7muunll"
+    },
+    {
+      "documentId": "cmxrc14bk001o24aslvaw63az",
+      "slug": "trust-and-safety-guidelines",
+      "publicUrl": "/help/trust-and-safety/trust-and-safety-guidelines",
+      "routeOwner": "trust-and-safety-guidelines",
+      "shadowedBy": null,
+      "kind": "ARTICLE",
+      "status": "PUBLISHED",
+      "approvalStatus": "APPROVED",
+      "locales": [
+        "en"
+      ],
+      "categorySlugs": [
+        "trust-and-safety"
+      ],
+      "seo": {
+        "translations": [
+          {
+            "locale": "en",
+            "title": null,
+            "description": null
+          }
+        ],
+        "pageSettings": null
+      },
+      "source": "information",
+      "layout": "would_create",
+      "publishedRevision": true,
+      "layoutId": "cmy73d7py004mjcas7netm8ht",
+      "importRevisionId": "cmy73d7q3004njcas8huxdju6"
+    },
+    {
+      "documentId": "cmxsk51y3000sqfasase3r7m9",
+      "slug": "understand-listing-details",
+      "publicUrl": "/help/guest-planning-and-booking/understand-listing-details",
+      "routeOwner": "understand-listing-details",
+      "shadowedBy": null,
+      "kind": "ARTICLE",
+      "status": "PUBLISHED",
+      "approvalStatus": "APPROVED",
+      "locales": [
+        "en"
+      ],
+      "categorySlugs": [
+        "guest-planning-and-booking"
+      ],
+      "seo": {
+        "translations": [
+          {
+            "locale": "en",
+            "title": null,
+            "description": null
+          }
+        ],
+        "pageSettings": null
+      },
+      "source": "information",
+      "layout": "would_create",
+      "publishedRevision": true,
+      "layoutId": "cmy73d7qc004ojcaslhhf0g3e",
+      "importRevisionId": "cmy73d7qf004pjcasd2f24fj8"
+    },
+    {
+      "documentId": "cmxwsnqw8000kj1asl6atckv3",
+      "slug": "understand-your-refund",
+      "publicUrl": "/help/guest-reservation-changes/understand-your-refund",
+      "routeOwner": "understand-your-refund",
+      "shadowedBy": null,
+      "kind": "ARTICLE",
+      "status": "DRAFT",
+      "approvalStatus": "PENDING",
+      "locales": [
+        "en"
+      ],
+      "categorySlugs": [
+        "guest-reservation-changes"
+      ],
+      "seo": {
+        "translations": [
+          {
+            "locale": "en",
+            "title": null,
+            "description": null
+          }
+        ],
+        "pageSettings": null
+      },
+      "source": "information",
+      "layout": "would_create",
+      "publishedRevision": false,
+      "layoutId": "cmy73d7qv004qjcasexagtrvd",
+      "importRevisionId": "cmy73d7qz004rjcasxwto04zg"
+    },
+    {
+      "documentId": "cmxrc3cow002gauasnl5qew33",
+      "slug": "use-your-host-workspace",
+      "publicUrl": "/hosting-resources/host-business-management/use-your-host-workspace",
+      "routeOwner": "use-your-host-workspace",
+      "shadowedBy": null,
+      "kind": "ARTICLE",
+      "status": "PUBLISHED",
+      "approvalStatus": "APPROVED",
+      "locales": [
+        "en"
+      ],
+      "categorySlugs": [
+        "host-business-management",
+        "host-getting-started"
+      ],
+      "seo": {
+        "translations": [
+          {
+            "locale": "en",
+            "title": null,
+            "description": null
+          }
+        ],
+        "pageSettings": null
+      },
+      "source": "information",
+      "layout": "would_create",
+      "publishedRevision": true,
+      "layoutId": "cmy73d7r6004sjcascm4gy2f9",
+      "importRevisionId": "cmy73d7ra004tjcasiufigvjy"
+    },
+    {
+      "documentId": "cmy73ctic002dgjasy0eapx3a",
+      "slug": "vdvdvdv",
+      "publicUrl": "/vdvdvdv",
+      "routeOwner": "vdvdvdv",
+      "shadowedBy": null,
+      "kind": "LANDING",
+      "status": "PUBLISHED",
+      "approvalStatus": "APPROVED",
+      "locales": [
+        "en"
+      ],
+      "categorySlugs": [],
+      "seo": {
+        "translations": [
+          {
+            "locale": "en",
+            "title": "vdvdvdv | Homyz",
+            "description": ""
+          }
+        ],
+        "pageSettings": {
+          "slug": "vdvdvdv",
+          "seoTitle": "vdvdvdv | Homyz",
+          "metaDescription": null,
+          "canonicalUrl": null
+        }
+      },
+      "source": "cms_static_projection",
+      "layout": "would_create",
+      "publishedRevision": true,
+      "layoutId": "cmy73d79o001ujcashze9sp7g",
+      "importRevisionId": "cmy73d79q001vjcas5xo22apy"
+    },
+    {
+      "documentId": "cmy73ctj7002ggjasihk8lh6d",
+      "slug": "vfvfv",
+      "publicUrl": "/vfvfv",
+      "routeOwner": "vfvfv",
+      "shadowedBy": null,
+      "kind": "LANDING",
+      "status": "DRAFT",
+      "approvalStatus": "APPROVED",
+      "locales": [
+        "en"
+      ],
+      "categorySlugs": [],
+      "seo": {
+        "translations": [
+          {
+            "locale": "en",
+            "title": "vfvfv | Homyz",
+            "description": ""
+          }
+        ],
+        "pageSettings": {
+          "slug": "vfvfv",
+          "seoTitle": "vfvfv | Homyz",
+          "metaDescription": null,
+          "canonicalUrl": null
+        }
+      },
+      "source": "cms_static_projection",
+      "layout": "would_create",
+      "publishedRevision": false,
+      "layoutId": "cmy73d79v001wjcas4l22xsqr",
+      "importRevisionId": "cmy73d79y001xjcasd0ugkhra"
+    },
+    {
+      "documentId": "cmxsk59k60068qfash7tkh35r",
+      "slug": "view-host-earnings-and-reports",
+      "publicUrl": "/hosting-resources/host-earnings-and-taxes/view-host-earnings-and-reports",
+      "routeOwner": "view-host-earnings-and-reports",
+      "shadowedBy": null,
+      "kind": "ARTICLE",
+      "status": "PUBLISHED",
+      "approvalStatus": "APPROVED",
+      "locales": [
+        "en"
+      ],
+      "categorySlugs": [
+        "host-earnings-and-taxes"
+      ],
+      "seo": {
+        "translations": [
+          {
+            "locale": "en",
+            "title": null,
+            "description": null
+          }
+        ],
+        "pageSettings": null
+      },
+      "source": "information",
+      "layout": "would_create",
+      "publishedRevision": true,
+      "layoutId": "cmy73d7rj004ujcash6dnvacv",
+      "importRevisionId": "cmy73d7rm004vjcasicift3lf"
+    },
+    {
+      "documentId": "cmxrc24tp007k24as176yl3rs",
+      "slug": "vulnerability-disclosure-and-security-reporting",
+      "publicUrl": "/help/legal-privacy/vulnerability-disclosure-and-security-reporting",
+      "routeOwner": "vulnerability-disclosure-and-security-reporting",
+      "shadowedBy": null,
+      "kind": "ARTICLE",
+      "status": "PUBLISHED",
+      "approvalStatus": "APPROVED",
+      "locales": [
+        "en"
+      ],
+      "categorySlugs": [
+        "legal-privacy"
+      ],
+      "seo": {
+        "translations": [
+          {
+            "locale": "en",
+            "title": null,
+            "description": null
+          }
+        ],
+        "pageSettings": null
+      },
+      "source": "information",
+      "layout": "would_create",
+      "publishedRevision": true,
+      "layoutId": "cmy73d7ru004wjcas3q4n282n",
+      "importRevisionId": "cmy73d7ry004xjcasmytulhks"
+    },
+    {
+      "documentId": "cmxrc3ddq002oauasayx35yqn",
+      "slug": "work-with-cohosts",
+      "publicUrl": "/hosting-resources/host-business-management/work-with-cohosts",
+      "routeOwner": "work-with-cohosts",
+      "shadowedBy": null,
+      "kind": "ARTICLE",
+      "status": "PUBLISHED",
+      "approvalStatus": "APPROVED",
+      "locales": [
+        "en"
+      ],
+      "categorySlugs": [
+        "host-business-management",
+        "host-programs-and-partners"
+      ],
+      "seo": {
+        "translations": [
+          {
+            "locale": "en",
+            "title": null,
+            "description": null
+          }
+        ],
+        "pageSettings": null
+      },
+      "source": "information",
+      "layout": "would_create",
+      "publishedRevision": true,
+      "layoutId": "cmy73d7s5004yjcast66ay7wj",
+      "importRevisionId": "cmy73d7s8004zjcascfoiu2n1"
+    }
+  ],
+  "cms": [
+    {
+      "id": "cmvaxu7qz000o4basg1cor6n2",
+      "slug": "hosting-resources",
+      "status": "PUBLISHED",
+      "locale": "en",
+      "outcome": "overlap_skip_preserve_both",
+      "documentId": "cmxrc3e7h0033auasme9l5sgz"
+    },
+    {
+      "id": "cmvaxu9kk000r4basmwk2beqk",
+      "slug": "hosting-responsibly",
+      "status": "PUBLISHED",
+      "locale": "en",
+      "outcome": "would_project",
+      "documentId": "cmy73ctbm0014gjasslmt7cy3"
+    },
+    {
+      "id": "cmvaxubf3000u4bas4ec7i5hx",
+      "slug": "contact",
+      "status": "PUBLISHED",
+      "locale": "en",
+      "outcome": "would_project",
+      "documentId": "cmy73ct9z000qgjasuotbm72y"
+    },
+    {
+      "id": "cmvaxtsui00004basqwnsnwc5",
+      "slug": "about",
+      "status": "PUBLISHED",
+      "locale": "en",
+      "outcome": "overlap_skip_preserve_both",
+      "documentId": "cmxre3z2d0004pfasnmsyjlwf"
+    },
+    {
+      "id": "cmvaxtupk00034basiri2ytdd",
+      "slug": "terms",
+      "status": "PUBLISHED",
+      "locale": "en",
+      "outcome": "would_project",
+      "documentId": "cmy73ctfz001xgjasql0zqefl"
+    },
+    {
+      "id": "cmvaxtwle00064bassv7lnn8g",
+      "slug": "privacy",
+      "status": "PUBLISHED",
+      "locale": "en",
+      "outcome": "would_project",
+      "documentId": "cmy73ctcv001dgjasbrucgrxj"
+    },
+    {
+      "id": "cmvaxtyhz00094basdv93lzmk",
+      "slug": "cookies",
+      "status": "PUBLISHED",
+      "locale": "en",
+      "outcome": "would_project",
+      "documentId": "cmy73ctak000xgjas8y8uqubv"
+    },
+    {
+      "id": "cmvaxu0b7000c4basedvcca3y",
+      "slug": "safety",
+      "status": "PUBLISHED",
+      "locale": "en",
+      "outcome": "would_project",
+      "documentId": "cmy73ctep001ogjas5m7qz5rd"
+    },
+    {
+      "id": "cmvaxu269000f4bass0mge67h",
+      "slug": "accessibility",
+      "status": "PUBLISHED",
+      "locale": "en",
+      "outcome": "would_project",
+      "documentId": "cmy73ct6j0000gjas0exjpopp"
+    },
+    {
+      "id": "cmvaxu3z2000i4basd7x9gc5u",
+      "slug": "cancellation-policy",
+      "status": "PUBLISHED",
+      "locale": "en",
+      "outcome": "would_project",
+      "documentId": "cmy73ct8n000ggjaswuogtdvh"
+    },
+    {
+      "id": "cmvaxu5tc000l4basvo2tj4xb",
+      "slug": "anti-discrimination",
+      "status": "PUBLISHED",
+      "locale": "en",
+      "outcome": "would_project",
+      "documentId": "cmy73ct7r0009gjasqzkrpbpu"
+    },
+    {
+      "id": "cmvaxud7y000x4bas90mkp906",
+      "slug": "careers",
+      "status": "PUBLISHED",
+      "locale": "en",
+      "outcome": "overlap_skip_preserve_both",
+      "documentId": "cmxswp18b003lj3ast6vward7"
+    },
+    {
+      "id": "cmvaxuf0u00104basjddcx2m3",
+      "slug": "newsroom",
+      "status": "PUBLISHED",
+      "locale": "en",
+      "outcome": "overlap_skip_preserve_both",
+      "documentId": "cmxswp0ua0039j3asrc10iema"
+    },
+    {
+      "id": "cmvqntjvb0000rzavxgt9e55l",
+      "slug": "test-cms-page",
+      "status": "PUBLISHED",
+      "locale": "en",
+      "outcome": "would_project",
+      "documentId": "cmy73cth50028gjasigybwnn9"
+    },
+    {
+      "id": "acab3512-19e4-4c7e-a2b6-f03ab6165f32",
+      "slug": "vdvdvdv",
+      "status": "PUBLISHED",
+      "locale": "en",
+      "outcome": "would_project",
+      "documentId": "cmy73ctic002dgjasy0eapx3a"
+    },
+    {
+      "id": "7671aabb-9122-4243-9fd8-4913aa59e5b8",
+      "slug": "carrer",
+      "status": "DRAFT",
+      "locale": "en",
+      "outcome": "would_project",
+      "documentId": "cmy73ct9h000ngjas20g2ywa0"
+    },
+    {
+      "id": "c19e15ef-ba71-402b-8922-dde0a76da532",
+      "slug": "vfvfv",
+      "status": "DRAFT",
+      "locale": "en",
+      "outcome": "would_project",
+      "documentId": "cmy73ctj7002ggjasihk8lh6d"
+    }
+  ]
+}

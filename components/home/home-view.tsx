@@ -35,6 +35,7 @@ import { CampaignPlacement } from "./campaign-placement";
 import { MarketingSectionRenderer } from "@/components/cms/marketing-section-renderer";
 import { isNextImageOptimizable } from "@/lib/media/next-image-safety";
 import type { CampaignHomepagePlacement, MarketingHomepagePlacement } from "@/services/homepage.service";
+import type { HomepagePuckCompositionItem } from "@/lib/page-builder/homepage-puck";
 
 function DestinationCardImage({ src, alt }: { src: string; alt: string }) {
   const [imgSrc, setImgSrc] = useState(src || "/images/home/hero-banner.png");
@@ -80,6 +81,7 @@ export interface HomeViewProps {
   featuredDestinations?: { title: string; subtitle: string } | null;
   campaignPlacements?: CampaignHomepagePlacement[];
   marketingSections?: MarketingHomepagePlacement[];
+  puckComposition?: HomepagePuckCompositionItem[];
   canFavorite?: boolean;
   viewerId?: string | null;
   mode?: "DEFAULT" | "SEARCH";
@@ -106,6 +108,7 @@ export function HomeView({
   featuredDestinations = null,
   campaignPlacements = [],
   marketingSections = [],
+  puckComposition,
   canFavorite = false,
   viewerId = null,
   mode = "DEFAULT",
@@ -593,10 +596,20 @@ export function HomeView({
       priority: section.priority,
       section,
     }));
-    return [...collections, ...campaigns, ...marketing].sort((left, right) =>
+    const liveItems = [...collections, ...campaigns, ...marketing].sort((left, right) =>
       left.priority - right.priority || left.id.localeCompare(right.id),
     );
-  }, [propertySections, campaignPlacements, marketingSections]);
+    if (!puckComposition) return liveItems;
+    const visible = new Map(puckComposition.map((item, index) => [item.section, { item, index }]));
+    const sectionKey = (kind: string) => kind === "COLLECTION" ? "LISTINGS" : kind;
+    return liveItems
+      .filter((item) => visible.get(sectionKey(item.kind) as HomepagePuckCompositionItem["section"])?.item.visible === true)
+      .sort((left, right) => {
+        const leftOrder = visible.get(sectionKey(left.kind) as HomepagePuckCompositionItem["section"])?.index ?? 999;
+        const rightOrder = visible.get(sectionKey(right.kind) as HomepagePuckCompositionItem["section"])?.index ?? 999;
+        return leftOrder - rightOrder || left.priority - right.priority || left.id.localeCompare(right.id);
+      });
+  }, [propertySections, campaignPlacements, marketingSections, puckComposition]);
 
   const searchLocationSections = useMemo(() => {
     if (mode !== "SEARCH") return [];
@@ -712,6 +725,24 @@ export function HomeView({
   }
   const visibleFeedItems = feedItems.slice(0, Math.min(feedItems.length, readyCount + 1));
   const feedComplete = readyCount === feedItems.length;
+  const puckFeedOrder = puckComposition?.length
+    ? Math.min(...puckComposition.filter((item) => item.section !== "DESTINATIONS").map((item) => puckComposition.indexOf(item)), 4)
+    : 0;
+  const puckDestinationOrder = puckComposition?.length
+    ? puckComposition.findIndex((item) => item.section === "DESTINATIONS") >= 0
+      ? puckComposition.findIndex((item) => item.section === "DESTINATIONS")
+      : 4
+    : 1;
+  const feedSpacing = puckComposition?.find((item) => item.section !== "DESTINATIONS")?.spacing ?? "STANDARD";
+  const destinationSpacing = puckComposition?.find((item) => item.section === "DESTINATIONS")?.spacing ?? "STANDARD";
+  const puckFeedSpacingClass = !puckComposition?.length
+    ? "mt-8 sm:mt-10 lg:mt-12 space-y-8 sm:space-y-10 lg:space-y-10"
+    : feedSpacing === "COMPACT" ? "mt-5 space-y-5 sm:mt-6 sm:space-y-6"
+      : feedSpacing === "SPACIOUS" ? "mt-12 space-y-12 sm:mt-14 sm:space-y-14"
+        : "mt-8 sm:mt-10 lg:mt-12 space-y-8 sm:space-y-10 lg:space-y-10";
+  const puckDestinationSpacingClass = !puckComposition?.length
+    ? "mt-8 sm:mt-10 lg:mt-12"
+    : destinationSpacing === "COMPACT" ? "mt-5" : destinationSpacing === "SPACIOUS" ? "mt-12" : "mt-8 sm:mt-10 lg:mt-12";
   const onFeedSectionSettled = useCallback((sectionId: string) => {
     setLoadedFeed((current) => {
       const ids = current.scope === feedScope ? current.ids : new Set<string>();
@@ -773,7 +804,7 @@ export function HomeView({
 
       {/* Main Content */}
       <main className="homepage-main w-full flex-1 pb-[calc(5.75rem+env(safe-area-inset-bottom))] sm:mt-5 sm:pb-[150px] lg:pb-[150px]">
-        <Container>
+        <Container className="flex flex-col">
           {/* Hero Section */}
           <HeroSection onSearch={handleSearch} isSearching={isNavigatingSearch} />
 
@@ -805,7 +836,7 @@ export function HomeView({
           {isNavigatingSearch ? (
             <HomepageLoadingState />
           ) : (
-            <div className="mt-8 sm:mt-10 lg:mt-12 space-y-8 sm:space-y-10 lg:space-y-10">
+            <div style={{ order: puckFeedOrder }} className={puckFeedSpacingClass}>
               {feedItems.length === 0 ? (
                 <div className="py-16 text-center space-y-4 max-w-lg mx-auto bg-[#F3F4F5] shadow-[0_2px_4px_0px_#00000040] rounded-3xl border border-white p-8">
                   <div className="w-14 h-14 bg-amber-100/70 rounded-full flex items-center justify-center mx-auto text-2xl">
@@ -865,7 +896,10 @@ export function HomeView({
                       <LazySection
                         key={item.id}
                         priority={item.section.cards.length > 0}
-                        section={item.section}
+                        section={{
+                          ...item.section,
+                          title: puckComposition?.find((entry) => entry.section === "LISTINGS")?.heading || item.section.title,
+                        }}
                         initialCards={item.section.cards}
                         activeContext={activeContext}
                         canFavorite={canFavorite}
@@ -881,12 +915,12 @@ export function HomeView({
           )}
 
           {/* Trending Locations Destination Cards */}
-          {feedComplete && trendingLocations.length > 0 && (
-              <section className="mt-8 sm:mt-10 lg:mt-12">
+          {feedComplete && trendingLocations.length > 0 && (!puckComposition || puckComposition.find((item) => item.section === "DESTINATIONS")?.visible === true) && (
+              <section style={{ order: puckDestinationOrder }} className={puckDestinationSpacingClass}>
                 <div className="mb-4 flex items-center justify-between gap-3 sm:mb-6">
                   <div>
                     <h2 className="text-[20px] sm:text-[22px] font-medium leading-7 sm:leading-8 tracking-[-.35px] text-[#1f1f1f]">
-                      {featuredDestinations?.title || t("home_trending_destinations", "Trending destinations")}
+                      {puckComposition?.find((item) => item.section === "DESTINATIONS")?.heading || featuredDestinations?.title || t("home_trending_destinations", "Trending destinations")}
                     </h2>
                     {featuredDestinations?.subtitle && (
                       <p className="mt-1 text-sm text-zinc-500">{featuredDestinations.subtitle}</p>

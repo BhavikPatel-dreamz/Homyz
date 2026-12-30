@@ -7,7 +7,8 @@ import { AppHeader } from "@/components/dashboard/app-header";
 import { Footer } from "@/components/dashboard/footer";
 import { Container } from "@/components/ui/container";
 import { InformationNavigationBar } from "@/components/information/information-navigation-bar";
-import { RichText } from "@/components/information/information-pages";
+import { RichText, Cards, Faqs as InformationFaqs, InformationDocumentPage } from "@/components/information/information-pages";
+import { informationCardPath } from "@/lib/information/paths";
 import { useLocalizedInformationDiscovery, useLocalizedInformationDocument } from "@/components/information/use-localized-information";
 import { useLanguage } from "@/lib/i18n/language-context";
 import { localeDirection } from "@/lib/i18n/config";
@@ -60,7 +61,7 @@ function imageFor(config: ResourceConfig, slug: string) {
 
 function hrefFor(card: InformationCard, rootPath: string, categorySlug?: string, locale?: string) {
   const category = categorySlug ?? card.categorySlug;
-  const path = category ? `${rootPath}/${category}/${card.slug}` : rootPath;
+  const path = informationCardPath({ ...card, categorySlug: category }, rootPath);
   return locale ? `${path}?locale=${encodeURIComponent(locale)}` : path;
 }
 
@@ -96,27 +97,18 @@ function Shell({ children, reviewMode = false, previewLocale }: { children: Reac
   </div>;
 }
 
-function SearchIcon({ className = "size-5" }: { className?: string }) {
-  return <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>;
-}
-
-function ArrowRight({ className = "size-4" }: { className?: string }) {
-  return <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12h14" /><path d="m13 6 6 6-6 6" /></svg>;
-}
-
-function SearchForm({ config, action, locale, id = "resource-search" }: { config: ResourceConfig; action: string; locale?: string; id?: string }) {
+function SearchForm({ config, action, locale, query = "" }: { config: ResourceConfig; action: string; locale?: string; query?: string }) {
   const router = useRouter();
   const { language } = useLanguage();
   const activeLocale = locale ?? language;
-  return <form role="search" className="flex w-full max-w-2xl items-center gap-2 rounded-full bg-white p-2 shadow-[0_10px_35px_rgba(0,0,0,0.16)]" onSubmit={(event) => {
+  return <form role="search" className="flex w-full max-w-2xl items-center gap-2 rounded-2xl bg-white p-2 shadow-[0_18px_45px_rgba(0,0,0,0.18)]" onSubmit={(event) => {
     event.preventDefault();
     const query = String(new FormData(event.currentTarget).get("q") || "").trim();
     if (query) router.push(`${action}?q=${encodeURIComponent(query)}&locale=${encodeURIComponent(activeLocale)}`);
   }}>
-    <label className="sr-only" htmlFor={id}>{config.searchLabel}</label>
-    <span className="ps-3 text-neutral-400"><SearchIcon /></span>
-    <input id={id} name="q" minLength={2} required placeholder={config.searchPlaceholder} className="min-w-0 flex-1 rounded-full bg-transparent px-2 py-2.5 text-[15px] text-neutral-950 outline-none placeholder:text-neutral-400" />
-    <button className="inline-flex shrink-0 items-center gap-2 rounded-full bg-neutral-950 px-6 py-3 text-sm font-medium text-white transition hover:bg-neutral-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-950" type="submit"><SearchIcon className="size-4 sm:hidden" /><span className="hidden sm:inline">{config.searchButtonLabel}</span></button>
+    <label className="sr-only" htmlFor="resource-search">{config.searchLabel}</label>
+    <input id="resource-search" name="q" type="search" defaultValue={query} maxLength={100} minLength={2} required placeholder={config.searchPlaceholder} className="min-w-0 flex-1 rounded-xl px-4 py-3 text-sm text-neutral-950 outline-none focus-visible:ring-2 focus-visible:ring-neutral-950" />
+    <button className="rounded-xl bg-neutral-950 px-5 py-3 text-sm font-semibold text-white transition hover:bg-neutral-700" type="submit">{config.searchButtonLabel}</button>
   </form>;
 }
 
@@ -208,7 +200,7 @@ export function HostingResourceLandingPage({ document: initialDocument, categori
   const document = useLocalizedInformationDocument(initialDocument, reviewMode, previewLocale);
   const discovery = useLocalizedInformationDiscovery(categories, [], "HOST", false, false, reviewMode, previewLocale);
   const config = configFrom(document.metadata);
-  if (!config) return null;
+  if (!config) return <Shell reviewMode={reviewMode} previewLocale={previewLocale}><Container className="space-y-10 py-12 sm:py-20"><header className="max-w-3xl"><h1 className="text-4xl font-semibold tracking-tight">{document.heroTitle || document.title}</h1><p className="mt-4 text-lg leading-8 text-neutral-600">{document.heroDescription || document.description}</p></header><form action={searchPath} role="search" className="flex gap-2"><input aria-label="Search hosting resources" type="search" name="q" required minLength={2} maxLength={100} className="min-w-0 flex-1 rounded-xl border border-neutral-300 p-3" placeholder="Search hosting resources" /><button className="rounded-xl bg-neutral-950 px-5 text-white">Search</button></form><Cards cards={discovery.categories} basePath={rootPath} title="Browse by topic" /><Cards cards={document.related} basePath={rootPath} title="Hosting guidance" />{document.sections.map(section => <section key={section.key}>{section.heading ? <h2 className="mb-4 text-2xl font-semibold">{section.heading}</h2> : null}<RichText blocks={section.content} locale={section.locale} />{section.imageUrl ? <Image src={section.imageUrl} alt={section.heading ?? ""} width={1200} height={600} className="mt-5 h-auto w-full rounded-2xl" /> : null}</section>)}<InformationFaqs faqs={document.faqs} /><Link className="inline-block underline" href="/contact-support">Contact support</Link></Container></Shell>;
   const documents = new Map(document.related.map((card) => [card.slug, card]));
   const configuredFeatured = documents.get(config.featured.slug);
   const featured = configuredFeatured ?? document.related[0];
@@ -264,72 +256,18 @@ export function HostingResourceLandingPage({ document: initialDocument, categori
 
 export function HostingResourceCategoryPage({ category, landing, rootPath = "/hosting-resources", reviewMode = false, previewLocale }: { category: ResourceCategory; landing: InformationDocumentView; rootPath?: string; reviewMode?: boolean; previewLocale?: string }) {
   const config = configFrom(landing.metadata);
-  if (!config) return null;
+  if (!config) return <Shell reviewMode={reviewMode} previewLocale={previewLocale}><Container className="space-y-8 py-12"><Link href={rootPath} className="underline">Hosting Resources</Link><h1 className="text-4xl font-semibold">{category.title}</h1><p>{category.description}</p><Cards cards={category.children} basePath={rootPath} title="Topics" /><Cards cards={category.articles} basePath={rootPath} title="Resources" />{!category.articles.length && !category.children.length ? <p role="status">No published resources in this topic yet.</p> : null}<InformationFaqs faqs={category.faqs} /></Container></Shell>;
   const topic = config.topics.find((item) => item.slug === category.slug);
   const feature = category.articles[0];
   const remaining = category.articles.slice(1);
-  return <Shell reviewMode={reviewMode} previewLocale={previewLocale}>
-    <section className="border-b border-neutral-200 bg-neutral-50 py-12 sm:py-16">
-      <Container>
-        <Breadcrumbs homeLabel={config.breadcrumbHomeLabel} rootPath={rootPath} previewLocale={previewLocale} trail={[{ label: category.title }]} />
-        <div className="mt-6 max-w-3xl">
-          <h1 dir={localeDirection(category.locale)} lang={category.locale} className="text-4xl font-semibold leading-tight tracking-tight text-neutral-950 sm:text-5xl">{category.title}</h1>
-          {category.description ? <p className="mt-4 text-lg leading-8 text-neutral-600">{category.description}</p> : null}
-        </div>
-      </Container>
-    </section>
-    <Container className="space-y-16 py-14 sm:py-16">
-      {category.children.length ? <section>
-        <SectionHeading title={config.topicsLabel} />
-        <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {category.children.map((child) => <TopicCard key={child.slug} category={child} image={config.topics.find((item) => item.slug === child.slug)?.image} config={config} rootPath={rootPath} locale={previewLocale} />)}
-        </div>
-      </section> : null}
-      {feature ? <section>
-        <ResourceCard card={feature} config={config} rootPath={rootPath} categorySlug={category.slug} image={topic?.image ?? imageFor(config, feature.slug)} prominent locale={previewLocale} />
-      </section> : null}
-      {remaining.length ? <section>
-        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {remaining.map((card) => <ResourceCard key={card.slug} card={card} config={config} rootPath={rootPath} categorySlug={category.slug} image={imageFor(config, card.slug)} locale={previewLocale} />)}
-        </div>
-      </section> : null}
-      {category.faqs.length ? <FaqList faqs={category.faqs} label={config.faqLabel} /> : null}
-      <SupportCta config={config} />
-    </Container>
-  </Shell>;
+  return <Shell reviewMode={reviewMode} previewLocale={previewLocale}><section className="bg-[#f7f7f7] py-12 sm:py-16"><Container><nav aria-label="Breadcrumb" className="text-sm text-neutral-600"><Link href={previewLocale ? `${rootPath}?locale=${encodeURIComponent(previewLocale)}` : rootPath} className="hover:underline">{config.breadcrumbHomeLabel}</Link><span className="px-2">/</span>{category.title}</nav><div className="mt-6 max-w-3xl"><h1 className="text-4xl font-semibold tracking-tight sm:text-5xl">{category.title}</h1>{category.description ? <p className="mt-4 text-lg leading-8 text-neutral-600">{category.description}</p> : null}</div></Container></section><Container className="space-y-14 py-12 sm:py-16">{category.children.length ? <section><h2 className="text-3xl font-semibold tracking-tight">{config.topicsLabel}</h2><div className="mt-7 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{category.children.map((child) => <ChildCategoryCard key={child.slug} category={child} config={config} rootPath={rootPath} locale={previewLocale} />)}</div></section> : null}{feature ? <ResourceCard card={feature} config={config} rootPath={rootPath} categorySlug={category.slug} image={topic?.image ?? imageFor(config, feature.slug)} prominent locale={previewLocale} /> : null}{remaining.length ? <section><div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">{remaining.map((card) => <ResourceCard key={card.slug} card={card} config={config} rootPath={rootPath} categorySlug={category.slug} image={imageFor(config, card.slug)} locale={previewLocale} />)}</div></section> : null}<SupportCta config={config} /></Container></Shell>;
 }
 
 export function HostingResourceSearchPage({ query, results, landing, rootPath = "/hosting-resources", reviewMode = false, previewLocale }: { query: string; results: InformationCard[]; landing: InformationDocumentView; rootPath?: string; reviewMode?: boolean; previewLocale?: string }) {
   const { t } = useLanguage();
   const config = configFrom(landing.metadata);
-  if (!config) return null;
-  return <Shell reviewMode={reviewMode} previewLocale={previewLocale}>
-    <section className="border-b border-neutral-200 bg-neutral-50 py-12 sm:py-16">
-      <Container>
-        <Breadcrumbs homeLabel={config.breadcrumbHomeLabel} rootPath={rootPath} previewLocale={previewLocale} trail={[{ label: config.searchLabel }]} />
-        <div className="mt-6 max-w-3xl">
-          <h1 className="text-4xl font-semibold tracking-tight text-neutral-950 sm:text-5xl">{config.searchLabel}</h1>
-          <p className="mt-3 text-lg leading-8 text-neutral-600">{query ? t("hosting_resources_results_count", { count: results.length }, "{count} results") : t("hosting_resources_search_prompt", "Enter a topic, workflow or host question to search the resource center.")}</p>
-        </div>
-        <div className="mt-8"><SearchForm config={config} action={`${rootPath}/search`} locale={previewLocale} id="resource-search-page" /></div>
-      </Container>
-    </section>
-    <Container className="py-12 sm:py-16">
-      {query ? <section aria-live="polite">
-        {results.length ? <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {results.map((card) => <ResourceCard key={card.slug} card={card} config={config} rootPath={rootPath} image={imageFor(config, card.slug)} locale={previewLocale} />)}
-        </div> : <div className="rounded-2xl border border-neutral-200 bg-neutral-50 p-10 text-center">
-          <p className="text-lg font-medium text-neutral-950">{config.noResultsLabel}</p>
-          <p className="mt-2 text-neutral-600">{t("hosting_resources_search_prompt", "Enter a topic, workflow or host question to search the resource center.")}</p>
-          <Link className="mt-6 inline-flex items-center gap-2 rounded-full border border-neutral-300 px-5 py-2.5 text-sm font-medium text-neutral-950 transition hover:border-neutral-950" href={previewLocale ? `${rootPath}?locale=${encodeURIComponent(previewLocale)}` : rootPath}>
-            {t("hosting_resources_back", "Back to Hosting Resources")}
-          </Link>
-        </div>}
-      </section> : <div className="rounded-2xl border border-dashed border-neutral-300 bg-neutral-50 p-12 text-center text-neutral-600">
-        {t("hosting_resources_search_prompt", "Enter a topic, workflow or host question to search the resource center.")}
-      </div>}
-    </Container>
-  </Shell>;
+  if (!config) return <Shell reviewMode={reviewMode} previewLocale={previewLocale}><Container className="space-y-8 py-12"><Link href={rootPath} className="underline">Hosting Resources</Link><h1 className="text-4xl font-semibold">Search hosting resources</h1><form role="search" action={`${rootPath}/search`} className="flex gap-2"><input aria-label="Search hosting resources" type="search" name="q" defaultValue={query} minLength={2} maxLength={100} required className="min-w-0 flex-1 rounded-xl border p-3" /><button className="rounded-xl bg-neutral-950 px-5 text-white">Search</button></form><Cards cards={results} basePath={rootPath} />{!results.length ? <p role="status">{query ? "No matching resources found. Try a different search term." : "Enter a topic to find hosting guidance."}</p> : null}</Container></Shell>;
+  return <Shell reviewMode={reviewMode} previewLocale={previewLocale}><Container className="py-12 sm:py-16"><div className="mx-auto max-w-6xl"><nav aria-label="Breadcrumb" className="text-sm text-neutral-600"><Link href={previewLocale ? `${rootPath}?locale=${encodeURIComponent(previewLocale)}` : rootPath} className="hover:underline">{config.breadcrumbHomeLabel}</Link></nav><p className="mt-8 text-xs font-semibold uppercase tracking-[0.16em] text-neutral-500">Host resources</p><h1 className="mt-2 text-4xl font-semibold tracking-tight">{config.searchLabel}</h1><p className="mt-3 max-w-2xl text-neutral-600">Search practical guidance, verified workflows and source-backed hosting material.</p><div className="mt-7"><SearchForm config={config} action={`${rootPath}/search`} locale={previewLocale} query={query} /></div>{query ? <section className="mt-12"><div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">{results.map((card) => <ResourceCard key={card.slug} card={card} config={config} rootPath={rootPath} image={imageFor(config, card.slug)} locale={previewLocale} />)}</div>{!results.length ? <p role="status" className="mt-8 rounded-2xl border border-neutral-200 bg-neutral-50 p-6 text-neutral-600">{config.noResultsLabel}</p> : null}</section> : <p className="mt-12 rounded-2xl border border-dashed border-neutral-300 p-8 text-neutral-600">Enter a topic, workflow or host question to search the resource center.</p>}</div></Container></Shell>;
 }
 
 export function HostingResourceSearchEmptyPage({ query = "", rootPath = "/hosting-resources" }: { query?: string; rootPath?: string }) {
@@ -353,57 +291,10 @@ export function HostingResourceArticlePage({ document: initialDocument, landing,
   const { t } = useLanguage();
   const document = useLocalizedInformationDocument(initialDocument, reviewMode, previewLocale);
   const config = configFrom(landing.metadata);
-  if (!config) return null;
+  if (!config) return <InformationDocumentPage document={document} rootPath={rootPath} reviewMode={reviewMode} previewLocale={previewLocale} />;
   const image = imageFor(config, document.slug);
   const minutes = Math.max(1, Math.ceil(document.sections.reduce((total, section) => total + wordCount(section.content), 0) / 200));
   const applicationRoute = verifiedApplicationRoute(document);
   const headings = document.sections.filter((section) => Boolean(section.heading));
-  const categoryTrail = document.categories.map((category) => ({ label: category.title, href: categoryHref(rootPath, category.slug, previewLocale) }));
-  return <Shell reviewMode={reviewMode} previewLocale={previewLocale}>
-    <Container className="py-10 sm:py-14">
-      <div className="mx-auto max-w-6xl">
-        <Breadcrumbs homeLabel={config.breadcrumbHomeLabel} rootPath={rootPath} previewLocale={previewLocale} trail={categoryTrail} />
-        <div className="mt-8 grid gap-12 lg:grid-cols-[minmax(0,1fr)_240px]">
-          <article dir={localeDirection(document.locale)} lang={document.locale} className="min-w-0">
-            <header className="border-b border-neutral-200 pb-8">
-              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-neutral-500">{t("hosting_resources_eyebrow", "Hosting Resource")} · {minutes} {config.readTimeLabel}</p>
-              <h1 className="mt-3 text-4xl font-semibold leading-tight tracking-tight text-neutral-950 sm:text-5xl">{document.title}</h1>
-              {document.description ? <p className="mt-5 max-w-3xl text-lg leading-8 text-neutral-600">{document.description}</p> : null}
-              <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-neutral-500">
-                {document.lastUpdatedAt ? <span>{config.updatedLabel} {document.lastUpdatedAt}</span> : null}
-              </div>
-              {applicationRoute ? <Link className="mt-7 inline-flex items-center gap-2 rounded-full bg-neutral-950 px-6 py-3 text-sm font-medium text-white transition hover:bg-neutral-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-950" href={applicationRoute}>
-                {t("hosting_resources_open_in_homyz", "Open this in Homyz")}
-                <ArrowRight />
-              </Link> : null}
-            </header>
-            {image ? <div className="relative mt-9 aspect-[16/9] overflow-hidden rounded-3xl bg-neutral-100">
-              <Image src={image.src} alt={image.alt} fill priority sizes="(min-width: 1024px) 768px, 100vw" className="object-cover" />
-            </div> : null}
-            <div className="mt-10 space-y-10">
-              {document.sections.map((section) => <section className="scroll-mt-28" id={`resource-${section.key}`} key={section.key}>
-                {section.heading ? <h2 className="mb-4 text-2xl font-semibold tracking-tight text-neutral-950">{section.heading}</h2> : null}
-                {section.imageUrl ? <Image width={1200} height={600} loading="lazy" className="mb-5 max-h-[420px] w-full rounded-2xl object-cover" src={section.imageUrl} alt={section.heading ?? ""} /> : null}
-                <RichText blocks={section.content} locale={section.locale} />
-              </section>)}
-            </div>
-            {document.faqs.length ? <div className="mt-14"><FaqList faqs={document.faqs} label={config.faqLabel} /></div> : null}
-            {document.related.length ? <section className="mt-16 border-t border-neutral-200 pt-12">
-              <SectionHeading title={config.relatedLabel} />
-              <div className="mt-8 grid gap-5 sm:grid-cols-2">
-                {document.related.map((card) => <ResourceCard key={card.slug} card={card} config={config} rootPath={rootPath} image={imageFor(config, card.slug)} locale={previewLocale} />)}
-              </div>
-            </section> : null}
-          </article>
-          {headings.length ? <aside className="hidden lg:sticky lg:top-24 lg:block lg:self-start">
-            <p className="mb-4 text-xs font-semibold uppercase tracking-[0.14em] text-neutral-500">{t("hosting_resources_on_this_page", "On this page")}</p>
-            <ul className="space-y-3 border-s border-neutral-200 ps-5 text-sm text-neutral-600">
-              {headings.map((section) => <li key={section.key}><a className="transition hover:text-neutral-950" href={`#resource-${section.key}`}>{section.heading}</a></li>)}
-            </ul>
-          </aside> : null}
-        </div>
-        <div className="mx-auto mt-16 max-w-3xl"><SupportCta config={config} /></div>
-      </div>
-    </Container>
-  </Shell>;
+  return <Shell reviewMode={reviewMode} previewLocale={previewLocale}><Container className="py-8 sm:py-12"><div className="mx-auto max-w-6xl"><nav aria-label="Breadcrumb" className="text-sm text-neutral-600"><Link href={previewLocale ? `${rootPath}?locale=${encodeURIComponent(previewLocale)}` : rootPath} className="hover:underline">{config.breadcrumbHomeLabel}</Link>{document.categories.map((category) => <span key={category.slug}><span className="px-2">/</span><Link href={`${rootPath}/${category.slug}${previewLocale ? `?locale=${encodeURIComponent(previewLocale)}` : ""}`} className="hover:underline">{category.title}</Link></span>)}</nav><div className="mt-8 grid gap-10 lg:grid-cols-[minmax(0,1fr)_220px]"><article className="min-w-0"><header className="border-b border-neutral-200 pb-8"><p className="text-xs font-semibold uppercase tracking-[0.16em] text-neutral-500">Hosting Resource · {minutes} {config.readTimeLabel}</p><h1 className="mt-3 text-4xl font-semibold tracking-tight sm:text-5xl">{document.title}</h1>{document.description ? <p className="mt-5 text-lg leading-8 text-neutral-600">{document.description}</p> : null}<div className="mt-5 flex flex-wrap gap-x-4 gap-y-2 text-sm text-neutral-500">{document.lastUpdatedAt ? <span>{config.updatedLabel} {document.lastUpdatedAt}</span> : null}</div>{applicationRoute ? <Link className="mt-6 inline-flex rounded-full bg-neutral-950 px-5 py-3 text-sm font-semibold text-white hover:bg-neutral-700" href={applicationRoute}>Open this in Homyz</Link> : null}</header>{image ? <div className="relative mt-8 aspect-[16/9] overflow-hidden rounded-3xl bg-neutral-100"><Image src={image.src} alt={image.alt} fill priority sizes="(min-width: 1024px) 768px, 100vw" className="object-cover" /></div> : null}<div className="mt-10 space-y-9">{document.sections.map((section) => <section className="scroll-mt-28" id={`resource-${section.key}`} key={section.key}>{section.heading ? <h2 className="mb-4 text-2xl font-semibold tracking-tight">{section.heading}</h2> : null}{section.imageUrl ? <Image width={1200} height={600} className="mb-5 max-h-[420px] w-full object-cover" src={section.imageUrl} alt={section.heading ?? ""} /> : null}<RichText blocks={section.content} locale={section.locale} /></section>)}</div><InformationFaqs faqs={document.faqs} />{document.attachments.some(item => item.url) ? <section className="mt-10"><h2 className="text-2xl font-semibold">Downloads</h2><ul className="mt-4 space-y-3">{document.attachments.filter(item => item.url).map(item => <li key={item.id}><a className="underline" href={item.url!} download>{item.label}</a></li>)}</ul></section> : null}{document.related.length ? <section className="mt-14"><h2 className="text-2xl font-semibold tracking-tight">{config.relatedLabel}</h2><div className="mt-6 grid gap-4 sm:grid-cols-2">{document.related.map((card) => <ResourceCard key={card.slug} card={card} config={config} rootPath={rootPath} image={imageFor(config, card.slug)} locale={previewLocale} />)}</div></section> : null}</article>{headings.length ? <aside className="lg:sticky lg:top-24 lg:block lg:self-start"><p className="mb-3 text-sm font-semibold">On this page</p><ul className="space-y-2 border-s border-neutral-200 ps-4 text-sm text-neutral-600">{headings.map((section) => <li key={section.key}><a className="hover:text-neutral-950" href={`#resource-${section.key}`}>{section.heading}</a></li>)}</ul></aside> : null}</div><div className="mx-auto mt-14 max-w-3xl"><SupportCta config={config} /></div></div></Container></Shell>;
 }

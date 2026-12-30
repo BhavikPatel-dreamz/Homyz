@@ -135,6 +135,29 @@ export const StaticPagePayloadSchema = z.object({
   translations: z.record(z.string(), z.any()).optional(),
 });
 
+export const CmsFormPayloadSchema = z.object({
+  title: z.string().min(1).max(200),
+  description: z.string().optional().default(""),
+  category: z.string().min(1).default("GENERAL"),
+  handlerType: z.string().min(1).default("SAVE_ONLY"),
+  notifyEmail: z.string().optional().default(""),
+  requireAuth: z.boolean().default(false),
+  submitLabel: z.string().optional().default("Submit"),
+  successMessage: z.string().optional().default("Thank you."),
+  allowAttachments: z.boolean().default(false),
+  rateLimitPerHour: z.number().int().positive().default(10),
+  fields: z.array(z.object({
+    id: z.string().min(1),
+    name: z.string().min(1),
+    type: z.enum(["text", "email", "tel", "select", "textarea", "checkbox", "date", "number"]),
+    label: z.string().min(1),
+    options: z.array(z.string()).default([]),
+    helpText: z.string().default(""),
+    required: z.boolean().default(false),
+    placeholder: z.string().default(""),
+  })).default([]),
+});
+
 export const SeoLandingPagePayloadSchema = z.object({
   targetCity: z.string().min(1, "City is required"),
   targetCountry: z.string().min(1, "Country is required"),
@@ -259,6 +282,7 @@ export const GlobalSettingsPayloadSchema = z.object({
 
 export type GlobalSettingsPayload = z.infer<typeof GlobalSettingsPayloadSchema>;
 export type StaticPagePayload = z.infer<typeof StaticPagePayloadSchema>;
+export type CmsFormPayload = z.infer<typeof CmsFormPayloadSchema>;
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Content Type Registry Contract
@@ -277,6 +301,29 @@ export interface ContentTypeDefinition {
 }
 
 export const CONTENT_TYPE_REGISTRY: Record<CmsContentTypeEnum, ContentTypeDefinition> = {
+  [CmsContentTypeEnum.CMS_FORM]: {
+    type: CmsContentTypeEnum.CMS_FORM,
+    displayName: "CMS Form",
+    description: "Published contact, support, and reporting forms",
+    schema: CmsFormPayloadSchema,
+    supportsSlug: true,
+    supportsScheduling: true,
+    supportsPreview: true,
+    defaultPayload: {
+      title: "New form",
+      description: "",
+      category: "GENERAL",
+      handlerType: "SAVE_ONLY",
+      notifyEmail: "",
+      requireAuth: false,
+      submitLabel: "Submit",
+      successMessage: "Thank you.",
+      allowAttachments: false,
+      rateLimitPerHour: 10,
+      fields: [],
+    },
+    allowedPlacements: ["CONTACT_PAGE", "SUPPORT_PAGE"],
+  },
   [CmsContentTypeEnum.HERO_SECTION]: {
     type: CmsContentTypeEnum.HERO_SECTION,
     displayName: "Homepage Hero Section",

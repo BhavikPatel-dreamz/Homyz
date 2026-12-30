@@ -20,9 +20,11 @@ export const PATCH = apiHandler(async (req, { params }) => {
   const body = await req.json();
 
   const updated = await cmsMediaService.updateMediaMetadata(actor, id, {
-    title: body.title,
-    altText: body.altText,
-    altTexts: body.altTexts,
+    title: typeof body.title === "string" ? body.title : undefined,
+    altText: typeof body.altText === "string" ? body.altText : undefined,
+    caption: typeof body.caption === "string" ? body.caption : undefined,
+    altTexts: body.altTexts && typeof body.altTexts === "object" ? body.altTexts : undefined,
+    status: body.status === "READY" || body.status === "ARCHIVED" ? body.status : undefined,
   });
 
   return ok(updated);

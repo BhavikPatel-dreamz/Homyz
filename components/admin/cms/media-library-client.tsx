@@ -8,6 +8,7 @@ import { useSession } from "next-auth/react";
 import { PERMISSIONS, hasPermission } from "@/lib/permissions/permissions";
 import { ModalOverlay } from "@/components/ui/modal-overlay";
 import { toast } from "@/components/ui/toast";
+import { getPreferredVariantUrl, shouldContainThumbnail } from "@/lib/media/image-display";
 import {
   MEDIA_CANVAS_CARD_CLASS,
   MEDIA_CONTROLS_CARD_CLASS,
@@ -33,6 +34,16 @@ interface MediaAsset {
   metadata?: { altTexts?: Record<string, string> } | null;
   createdAt: string;
   uploader?: { id: string; name: string | null; email: string | null };
+  variants?: Array<{ variantName: string; url: string; width: number; height: number; size: number }>;
+  usage?: {
+    totalReferences: number;
+    activeCount: number;
+    livePublishedCount: number;
+    currentDraftCount: number;
+    historicalCount: number;
+    scheduledCount: number;
+    canPermanentlyDelete: boolean;
+  };
   _count?: { references: number };
 }
 
@@ -75,6 +86,13 @@ const FORMAT_FILTERS = [
   { id: "image/png", label: "PNG" },
   { id: "image/webp", label: "WebP" },
   { id: "image/avif", label: "AVIF" },
+  { id: "image/svg+xml", label: "SVG" },
+] as const;
+
+const STATUS_FILTERS = [
+  { id: "READY", label: "Active" },
+  { id: "ARCHIVED", label: "Archived" },
+  { id: "ALL", label: "All" },
 ] as const;
 
 const PAGE_LIMIT = 24;
@@ -136,6 +154,7 @@ export function MediaLibraryClient() {
   const [searchInput, setSearchInput] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
   const [formatFilter, setFormatFilter] = useState<string>("all");
+  const [statusFilter, setStatusFilter] = useState<"READY" | "ARCHIVED" | "ALL">("READY");
   const [error, setError] = useState<string | null>(null);
 
   // Selection & Bulk State
@@ -224,6 +243,7 @@ export function MediaLibraryClient() {
         const params = new URLSearchParams({
           page: String(page),
           limit: String(PAGE_LIMIT),
+          status: statusFilter,
         });
         if (searchQuery.trim()) params.set("search", searchQuery.trim());
         if (formatFilter !== "all") params.set("mimeType", formatFilter);
@@ -254,7 +274,7 @@ export function MediaLibraryClient() {
         }
       }
     },
-    [page, searchQuery, formatFilter],
+    [page, searchQuery, formatFilter, statusFilter],
   );
 
   useEffect(() => {
@@ -623,6 +643,18 @@ export function MediaLibraryClient() {
               <span className="inline-flex items-center rounded-full border border-[var(--border)] bg-[var(--surface-secondary)] px-2.5 py-0.5 text-xs font-medium tabular-nums text-[var(--foreground)]">
                 {total} {total === 1 ? "asset" : "assets"}
               </span>
+              <Link
+                href="/admin/information"
+                className="inline-flex items-center rounded-lg border border-[var(--border)] px-2.5 py-1 text-xs font-medium text-[var(--muted-foreground)] hover:bg-[var(--surface-secondary)] hover:text-[var(--foreground)]"
+              >
+                ← Information
+              </Link>
+              <Link
+                href="/admin/information/editor"
+                className="inline-flex items-center rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-800 hover:bg-emerald-100"
+              >
+                Visual Page Builder
+              </Link>
             </div>
             <p className="mt-1 max-w-2xl text-xs sm:text-sm font-normal text-[var(--muted-foreground)] leading-relaxed">
               Upload, organize, inspect usage references, and manage responsive imagery across Homyz storefronts.
@@ -660,7 +692,7 @@ export function MediaLibraryClient() {
                 <input
                   ref={uploadInputRef}
                   type="file"
-                  accept="image/jpeg,image/png,image/webp,image/avif"
+                  accept="image/jpeg,image/png,image/webp,image/avif,image/svg+xml"
                   disabled={uploading}
                   onChange={handleFileUpload}
                   className="sr-only"
@@ -757,6 +789,28 @@ export function MediaLibraryClient() {
                   }`}
                 >
                   {fmt.label}
+                </button>
+              );
+            })}
+            <span className="mx-1 h-5 w-px bg-[var(--border)]" aria-hidden="true" />
+            {STATUS_FILTERS.map((st) => {
+              const active = statusFilter === st.id;
+              return (
+                <button
+                  key={st.id}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => {
+                    setStatusFilter(st.id);
+                    setPage(1);
+                  }}
+                  className={`h-9 rounded-xl px-3 text-xs font-medium whitespace-nowrap transition cursor-pointer ${
+                    active
+                      ? "bg-emerald-700 text-white shadow-xs"
+                      : "border border-[var(--border)] bg-[var(--surface)] text-[var(--muted-foreground)] hover:bg-[var(--surface-secondary)] hover:text-[var(--foreground)]"
+                  }`}
+                >
+                  {st.label}
                 </button>
               );
             })}
@@ -878,8 +932,12 @@ export function MediaLibraryClient() {
             {assets.map((asset, index) => {
               const isSelected = selectedIds.has(asset.id);
               const isBroken = brokenImageIds.has(asset.id);
-              const refCount = asset._count?.references ?? 0;
+              const refCount = asset.usage?.totalReferences ?? asset._count?.references ?? 0;
+              const activeCount = asset.usage?.activeCount ?? refCount;
+              const historicalCount = asset.usage?.historicalCount ?? 0;
               const isReferenced = refCount > 0;
+              const isContainThumb = shouldContainThumbnail(asset);
+              const thumbUrl = getPreferredVariantUrl(asset, "thumbnail");
               const formatTag = asset.mimeType.split("/")[1]?.toUpperCase() || "IMG";
               const isMenuOpen = activeMenuId === asset.id;
               const displayName = asset.title || asset.originalFilename;
@@ -899,17 +957,26 @@ export function MediaLibraryClient() {
                   {/* Thumbnail Area */}
                   <div
                     onClick={() => setViewAsset(asset)}
-                    className="relative aspect-[4/3] w-full overflow-hidden rounded-t-[15px] bg-[var(--surface-secondary)] cursor-pointer"
+                    className={`relative aspect-[4/3] w-full overflow-hidden rounded-t-[15px] cursor-pointer ${
+                      isContainThumb
+                        ? "bg-[repeating-conic-gradient(#f4f4f5_0%_25%,#ffffff_0%_50%)] bg-[length:16px_16px] p-4"
+                        : "bg-[var(--surface-secondary)]"
+                    }`}
                   >
                     {!isBroken ? (
                       <img
-                        src={asset.url}
+                        src={thumbUrl}
                         alt={asset.altText || displayName}
                         loading="lazy"
+                        decoding="async"
                         onError={() => {
                           setBrokenImageIds((prev) => new Set(prev).add(asset.id));
                         }}
-                        className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]"
+                        className={`h-full w-full transition duration-300 ${
+                          isContainThumb
+                            ? "object-contain"
+                            : "object-cover group-hover:scale-[1.03]"
+                        }`}
                       />
                     ) : (
                       <div className="flex h-full w-full flex-col items-center justify-center gap-1 p-3 text-center text-[var(--muted-foreground)]">
@@ -954,11 +1021,23 @@ export function MediaLibraryClient() {
                             e.stopPropagation();
                             void openUsageModal(asset);
                           }}
-                          className="inline-flex items-center gap-1 rounded-full bg-sky-600/95 px-2 py-0.5 text-[10px] font-medium text-white shadow-xs backdrop-blur-xs transition hover:bg-sky-700 cursor-pointer"
-                          title={`Used in ${refCount} CMS reference(s)`}
+                          className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium text-white shadow-xs backdrop-blur-xs transition cursor-pointer ${
+                            activeCount > 0
+                              ? "bg-sky-600/95 hover:bg-sky-700"
+                              : "bg-amber-600/95 hover:bg-amber-700"
+                          }`}
+                          title={
+                            activeCount > 0
+                              ? `${activeCount} active reference(s)${historicalCount > 0 ? ` · ${historicalCount} historical revision(s)` : ""}`
+                              : `Referenced by ${historicalCount} historical revision(s)`
+                          }
                         >
                           <span className="size-1.5 rounded-full bg-white/90" aria-hidden="true" />
-                          <span>{refCount} in use</span>
+                          <span>
+                            {activeCount > 0
+                              ? `${activeCount} active${historicalCount > 0 ? ` · ${historicalCount} rev` : ""}`
+                              : `${historicalCount} rev`}
+                          </span>
                         </button>
                       ) : (
                         <span className="inline-flex items-center gap-1 rounded-full bg-emerald-600/95 px-2 py-0.5 text-[10px] font-medium text-white shadow-xs backdrop-blur-xs">

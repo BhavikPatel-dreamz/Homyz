@@ -1,0 +1,886 @@
+{
+  "status": "PASS",
+  "inspected": 146,
+  "passed": 146,
+  "published": 130,
+  "draftPreserved": 16,
+  "failures": [],
+  "results": [
+    {
+      "slug": "about",
+      "route": "/about",
+      "status": "PUBLISHED",
+      "result": "PASS"
+    },
+    {
+      "slug": "about-us-and-brand-mission",
+      "route": "/help/legal-privacy/about-us-and-brand-mission",
+      "status": "PUBLISHED",
+      "result": "PASS"
+    },
+    {
+      "slug": "about-working-f9d0f6c5",
+      "route": "/about-working-f9d0f6c5",
+      "status": "DRAFT",
+      "result": "PASS"
+    },
+    {
+      "slug": "access-shared-guidebooks",
+      "route": "/help/guest-during-your-stay/access-shared-guidebooks",
+      "status": "PUBLISHED",
+      "result": "PASS"
+    },
+    {
+      "slug": "accessibility",
+      "route": "/accessibility",
+      "status": "PUBLISHED",
+      "result": "PASS"
+    },
+    {
+      "slug": "accessibility-and-accessible-stays-policy",
+      "route": "/policies/accessibility-and-accessible-stays-policy",
+      "status": "PUBLISHED",
+      "result": "PASS"
+    },
+    {
+      "slug": "accessibility-support",
+      "route": "/accessibility-support",
+      "status": "PUBLISHED",
+      "result": "PASS"
+    },
+    {
+      "slug": "account-integrity-fraud-and-abuse-policy",
+      "route": "/policies/account-integrity-fraud-and-abuse-policy",
+      "status": "PUBLISHED",
+      "result": "PASS"
+    },
+    {
+      "slug": "ai-assistance-and-automated-translation-policy",
+      "route": "/policies/ai-assistance-and-automated-translation-policy",
+      "status": "PUBLISHED",
+      "result": "PASS"
+    },
+    {
+      "slug": "anti-discrimination",
+      "route": "/anti-discrimination",
+      "status": "PUBLISHED",
+      "result": "PASS"
+    },
+    {
+      "slug": "anti-trafficking-and-community-safety-report",
+      "route": "/policies/anti-trafficking-and-community-safety-report",
+      "status": "PUBLISHED",
+      "result": "PASS"
+    },
+    {
+      "slug": "apply-to-become-a-host",
+      "route": "/hosting-resources/host-getting-started/apply-to-become-a-host",
+      "status": "PUBLISHED",
+      "result": "PASS"
+    },
+    {
+      "slug": "become-a-host",
+      "route": "/become-a-host",
+      "status": "PUBLISHED",
+      "result": "PASS"
+    },
+    {
+      "slug": "billing-disputes-and-invoice-corrections-policy",
+      "route": "/policies/billing-disputes-and-invoice-corrections-policy",
+      "status": "PUBLISHED",
+      "result": "PASS"
+    },
+    {
+      "slug": "book-a-stay-on-homyz",
+      "route": "/help/guest-planning-and-booking/book-a-stay-on-homyz",
+      "status": "PUBLISHED",
+      "result": "PASS"
+    },
+    {
+      "slug": "business-travel-and-corporate-stays-policy",
+      "route": "/policies/business-travel-and-corporate-stays-policy",
+      "status": "PUBLISHED",
+      "result": "PASS"
+    },
+    {
+      "slug": "calendar-accuracy-and-double-booking-prevention",
+      "route": "/policies/calendar-accuracy-and-double-booking-prevention",
+      "status": "PUBLISHED",
+      "result": "PASS"
+    },
+    {
+      "slug": "cancel-a-reservation",
+      "route": "/help/guest-reservation-changes/cancel-a-reservation",
+      "status": "DRAFT",
+      "result": "PASS"
+    },
+    {
+      "slug": "cancellation-and-refunds",
+      "route": "/cancellation-policy",
+      "status": "PUBLISHED",
+      "result": "PASS"
+    },
+    {
+      "slug": "cancellation-policy",
+      "route": "/cancellation-policy",
+      "status": "DRAFT",
+      "result": "PASS"
+    },
+    {
+      "slug": "careers",
+      "route": "/careers",
+      "status": "PUBLISHED",
+      "result": "PASS"
+    },
+    {
+      "slug": "carrer",
+      "route": "/carrer",
+      "status": "DRAFT",
+      "result": "PASS"
+    },
+    {
+      "slug": "change-reservation-dates",
+      "route": "/help/guest-reservation-changes/change-reservation-dates",
+      "status": "DRAFT",
+      "result": "PASS"
+    },
+    {
+      "slug": "channel-manager-and-api-partner-guidelines",
+      "route": "/hosting-resources/technical-help-and-support/channel-manager-and-api-partner-guidelines",
+      "status": "PUBLISHED",
+      "result": "PASS"
+    },
+    {
+      "slug": "checkin-smart-locks-and-access-codes-policy",
+      "route": "/policies/checkin-smart-locks-and-access-codes-policy",
+      "status": "PUBLISHED",
+      "result": "PASS"
+    },
+    {
+      "slug": "cleaning-fees-extra-services-and-local-taxes",
+      "route": "/policies/cleaning-fees-extra-services-and-local-taxes",
+      "status": "PUBLISHED",
+      "result": "PASS"
+    },
+    {
+      "slug": "cleanliness-and-turnover-sanitization-standards",
+      "route": "/policies/cleanliness-and-turnover-sanitization-standards",
+      "status": "PUBLISHED",
+      "result": "PASS"
+    },
+    {
+      "slug": "cohost-and-property-manager-policy",
+      "route": "/policies/cohost-and-property-manager-policy",
+      "status": "PUBLISHED",
+      "result": "PASS"
+    },
+    {
+      "slug": "complaint-handling-and-escalation-policy",
+      "route": "/policies/complaint-handling-and-escalation-policy",
+      "status": "PUBLISHED",
+      "result": "PASS"
+    },
+    {
+      "slug": "complete-host-verification",
+      "route": "/hosting-resources/host-getting-started/complete-host-verification",
+      "status": "PUBLISHED",
+      "result": "PASS"
+    },
+    {
+      "slug": "configure-amenities-rules-and-arrival",
+      "route": "/hosting-resources/host-listing-operations/configure-amenities-rules-and-arrival",
+      "status": "PUBLISHED",
+      "result": "PASS"
+    },
+    {
+      "slug": "contact",
+      "route": "/contact",
+      "status": "PUBLISHED",
+      "result": "PASS"
+    },
+    {
+      "slug": "contact-homyz-support",
+      "route": "/help/technical-help-and-support/contact-homyz-support",
+      "status": "PUBLISHED",
+      "result": "PASS"
+    },
+    {
+      "slug": "contact-support",
+      "route": "/contact-support",
+      "status": "PUBLISHED",
+      "result": "PASS"
+    },
+    {
+      "slug": "cookies",
+      "route": "/cookies",
+      "status": "PUBLISHED",
+      "result": "PASS"
+    },
+    {
+      "slug": "create-homyz-account",
+      "route": "/help/guest-account-security/create-homyz-account",
+      "status": "PUBLISHED",
+      "result": "PASS"
+    },
+    {
+      "slug": "create-your-first-listing",
+      "route": "/hosting-resources/host-getting-started/create-your-first-listing",
+      "status": "PUBLISHED",
+      "result": "PASS"
+    },
+    {
+      "slug": "cultural-prayer-and-modesty-etiquette-guide",
+      "route": "/help/guest-during-your-stay/cultural-prayer-and-modesty-etiquette-guide",
+      "status": "PUBLISHED",
+      "result": "PASS"
+    },
+    {
+      "slug": "currency-conversion-and-exchange-rate-policy",
+      "route": "/policies/currency-conversion-and-exchange-rate-policy",
+      "status": "PUBLISHED",
+      "result": "PASS"
+    },
+    {
+      "slug": "data-subject-requests-and-account-deletion-guide",
+      "route": "/help/legal-privacy/data-subject-requests-and-account-deletion-guide",
+      "status": "PUBLISHED",
+      "result": "PASS"
+    },
+    {
+      "slug": "digital-accessibility-statement",
+      "route": "/policies/digital-accessibility-statement",
+      "status": "PUBLISHED",
+      "result": "PASS"
+    },
+    {
+      "slug": "edit-and-submit-your-listing",
+      "route": "/hosting-resources/host-listing-operations/edit-and-submit-your-listing",
+      "status": "PUBLISHED",
+      "result": "PASS"
+    },
+    {
+      "slug": "experiences-and-local-tours-policy",
+      "route": "/policies/experiences-and-local-tours-policy",
+      "status": "PUBLISHED",
+      "result": "PASS"
+    },
+    {
+      "slug": "extenuating-circumstances-policy",
+      "route": "/policies/extenuating-circumstances-policy",
+      "status": "PUBLISHED",
+      "result": "PASS"
+    },
+    {
+      "slug": "family-child-and-infant-safety-guidelines",
+      "route": "/help/guest-during-your-stay/family-child-and-infant-safety-guidelines",
+      "status": "PUBLISHED",
+      "result": "PASS"
+    },
+    {
+      "slug": "find-a-co-host",
+      "route": "/find-a-co-host",
+      "status": "PUBLISHED",
+      "result": "PASS"
+    },
+    {
+      "slug": "find-a-receipt-or-invoice",
+      "route": "/help/guest-bookings-and-trips/find-a-receipt-or-invoice",
+      "status": "DRAFT",
+      "result": "PASS"
+    },
+    {
+      "slug": "get-help-with-a-reservation",
+      "route": "/help/technical-help-and-support/get-help-with-a-reservation",
+      "status": "PUBLISHED",
+      "result": "PASS"
+    },
+    {
+      "slug": "gift-cards-and-travel-vouchers-policy",
+      "route": "/policies/gift-cards-and-travel-vouchers-policy",
+      "status": "PUBLISHED",
+      "result": "PASS"
+    },
+    {
+      "slug": "giftcards",
+      "route": "/giftcards",
+      "status": "PUBLISHED",
+      "result": "PASS"
+    },
+    {
+      "slug": "group-bookings-and-multiroom-guidelines",
+      "route": "/help/guest-planning-and-booking/group-bookings-and-multiroom-guidelines",
+      "status": "PUBLISHED",
+      "result": "PASS"
+    },
+    {
+      "slug": "guest-cancellation-policies",
+      "route": "/policies/guest-cancellation-policies",
+      "status": "PUBLISHED",
+      "result": "PASS"
+    },
+    {
+      "slug": "guest-faq",
+      "route": "/help/guest-planning-and-booking/guest-faq",
+      "status": "PUBLISHED",
+      "result": "PASS"
+    },
+    {
+      "slug": "guest-help-and-trip-management-guide",
+      "route": "/help/guest-planning-and-booking/guest-help-and-trip-management-guide",
+      "status": "PUBLISHED",
+      "result": "PASS"
+    },
+    {
+      "slug": "guest-loyalty-and-rewards-program",
+      "route": "/policies/guest-loyalty-and-rewards-program",
+      "status": "PUBLISHED",
+      "result": "PASS"
+    },
+    {
+      "slug": "help",
+      "route": "/help",
+      "status": "PUBLISHED",
+      "result": "PASS"
+    },
+    {
+      "slug": "help-working-7838e79c",
+      "route": "/help-working-7838e79c",
+      "status": "DRAFT",
+      "result": "PASS"
+    },
+    {
+      "slug": "heritage-homes-farms-and-seasonal-cabins-policy",
+      "route": "/policies/heritage-homes-farms-and-seasonal-cabins-policy",
+      "status": "PUBLISHED",
+      "result": "PASS"
+    },
+    {
+      "slug": "homyz-cookie-policy",
+      "route": "/policies/homyz-cookie-policy",
+      "status": "PUBLISHED",
+      "result": "PASS"
+    },
+    {
+      "slug": "homyz-nondiscrimination-policy",
+      "route": "/policies/homyz-nondiscrimination-policy",
+      "status": "PUBLISHED",
+      "result": "PASS"
+    },
+    {
+      "slug": "homyz-privacy-policy",
+      "route": "/policies/homyz-privacy-policy",
+      "status": "PUBLISHED",
+      "result": "PASS"
+    },
+    {
+      "slug": "homyz-terms-of-service",
+      "route": "/policies/homyz-terms-of-service",
+      "status": "PUBLISHED",
+      "result": "PASS"
+    },
+    {
+      "slug": "host-and-guest-referral-program",
+      "route": "/policies/host-and-guest-referral-program",
+      "status": "PUBLISHED",
+      "result": "PASS"
+    },
+    {
+      "slug": "host-cancellation-guidance",
+      "route": "/hosting-resources/host-reservation-management/host-cancellation-guidance",
+      "status": "DRAFT",
+      "result": "PASS"
+    },
+    {
+      "slug": "host-damage-protection-and-liability-terms",
+      "route": "/policies/host-damage-protection-and-liability-terms",
+      "status": "PUBLISHED",
+      "result": "PASS"
+    },
+    {
+      "slug": "host-experiences",
+      "route": "/host-experiences",
+      "status": "PUBLISHED",
+      "result": "PASS"
+    },
+    {
+      "slug": "host-faq",
+      "route": "/hosting-resources/host-getting-started/host-faq",
+      "status": "PUBLISHED",
+      "result": "PASS"
+    },
+    {
+      "slug": "host-services",
+      "route": "/host-services",
+      "status": "PUBLISHED",
+      "result": "PASS"
+    },
+    {
+      "slug": "host-tax-reporting-and-earnings-summary-guide",
+      "route": "/hosting-resources/host-earnings-and-taxes/host-tax-reporting-and-earnings-summary-guide",
+      "status": "PUBLISHED",
+      "result": "PASS"
+    },
+    {
+      "slug": "hosting",
+      "route": "/hosting",
+      "status": "PUBLISHED",
+      "result": "PASS"
+    },
+    {
+      "slug": "hosting-resources",
+      "route": "/hosting-resources",
+      "status": "PUBLISHED",
+      "result": "PASS"
+    },
+    {
+      "slug": "hosting-responsibly",
+      "route": "/hosting-responsibly",
+      "status": "PUBLISHED",
+      "result": "PASS"
+    },
+    {
+      "slug": "hosting-standards-and-ground-rules",
+      "route": "/policies/hosting-standards-and-ground-rules",
+      "status": "PUBLISHED",
+      "result": "PASS"
+    },
+    {
+      "slug": "hotels-and-serviced-apartments-guidelines",
+      "route": "/hosting-resources/host-getting-started/hotels-and-serviced-apartments-guidelines",
+      "status": "PUBLISHED",
+      "result": "PASS"
+    },
+    {
+      "slug": "how-it-works",
+      "route": "/how-it-works",
+      "status": "PUBLISHED",
+      "result": "PASS"
+    },
+    {
+      "slug": "identity-verification-and-risk-screening",
+      "route": "/policies/identity-verification-and-risk-screening",
+      "status": "PUBLISHED",
+      "result": "PASS"
+    },
+    {
+      "slug": "individual-emergencies-and-flexible-exceptions",
+      "route": "/policies/individual-emergencies-and-flexible-exceptions",
+      "status": "PUBLISHED",
+      "result": "PASS"
+    },
+    {
+      "slug": "instant-book-and-booking-request-guidelines",
+      "route": "/help/guest-planning-and-booking/instant-book-and-booking-request-guidelines",
+      "status": "PUBLISHED",
+      "result": "PASS"
+    },
+    {
+      "slug": "law-enforcement-and-ip-policy",
+      "route": "/policies/law-enforcement-and-ip-policy",
+      "status": "PUBLISHED",
+      "result": "PASS"
+    },
+    {
+      "slug": "listing-deactivation-appeals-and-account-suspension",
+      "route": "/policies/listing-deactivation-appeals-and-account-suspension",
+      "status": "PUBLISHED",
+      "result": "PASS"
+    },
+    {
+      "slug": "listing-photography-and-content-standards",
+      "route": "/policies/listing-photography-and-content-standards",
+      "status": "PUBLISHED",
+      "result": "PASS"
+    },
+    {
+      "slug": "listing-setup-pricing-and-calendar-guide",
+      "route": "/hosting-resources/host-getting-started/listing-setup-pricing-and-calendar-guide",
+      "status": "PUBLISHED",
+      "result": "PASS"
+    },
+    {
+      "slug": "long-term-stays-policy",
+      "route": "/policies/long-term-stays-policy",
+      "status": "PUBLISHED",
+      "result": "PASS"
+    },
+    {
+      "slug": "lost-and-found-policy",
+      "route": "/policies/lost-and-found-policy",
+      "status": "PUBLISHED",
+      "result": "PASS"
+    },
+    {
+      "slug": "luxury-and-boutique-stays-standards",
+      "route": "/policies/luxury-and-boutique-stays-standards",
+      "status": "PUBLISHED",
+      "result": "PASS"
+    },
+    {
+      "slug": "manage-calendar-and-pricing",
+      "route": "/hosting-resources/host-calendar-and-reservations/manage-calendar-and-pricing",
+      "status": "PUBLISHED",
+      "result": "PASS"
+    },
+    {
+      "slug": "manage-host-operations",
+      "route": "/hosting-resources/host-guest-experience/manage-host-operations",
+      "status": "PUBLISHED",
+      "result": "PASS"
+    },
+    {
+      "slug": "manage-listing-photos",
+      "route": "/hosting-resources/host-listing-operations/manage-listing-photos",
+      "status": "PUBLISHED",
+      "result": "PASS"
+    },
+    {
+      "slug": "manage-your-reservation",
+      "route": "/help/guest-reservation-changes/manage-your-reservation",
+      "status": "PUBLISHED",
+      "result": "PASS"
+    },
+    {
+      "slug": "master-sitemap-and-policy-index",
+      "route": "/help/legal-privacy/master-sitemap-and-policy-index",
+      "status": "PUBLISHED",
+      "result": "PASS"
+    },
+    {
+      "slug": "message-guests",
+      "route": "/hosting-resources/host-guest-experience/message-guests",
+      "status": "PUBLISHED",
+      "result": "PASS"
+    },
+    {
+      "slug": "message-your-host-safely",
+      "route": "/help/guest-during-your-stay/message-your-host-safely",
+      "status": "PUBLISHED",
+      "result": "PASS"
+    },
+    {
+      "slug": "messaging-and-offplatform-contact-policy",
+      "route": "/policies/messaging-and-offplatform-contact-policy",
+      "status": "PUBLISHED",
+      "result": "PASS"
+    },
+    {
+      "slug": "neighborhood-support",
+      "route": "/neighborhood-support",
+      "status": "PUBLISHED",
+      "result": "PASS"
+    },
+    {
+      "slug": "newsroom",
+      "route": "/newsroom",
+      "status": "PUBLISHED",
+      "result": "PASS"
+    },
+    {
+      "slug": "parking-vehicle-safety-and-ev-charging-rules",
+      "route": "/policies/parking-vehicle-safety-and-ev-charging-rules",
+      "status": "PUBLISHED",
+      "result": "PASS"
+    },
+    {
+      "slug": "payments-and-fees",
+      "route": "/payments-and-fees",
+      "status": "PUBLISHED",
+      "result": "PASS"
+    },
+    {
+      "slug": "payments-terms-of-service",
+      "route": "/policies/payments-terms-of-service",
+      "status": "PUBLISHED",
+      "result": "PASS"
+    },
+    {
+      "slug": "peak-seasons-and-major-events-guidelines",
+      "route": "/hosting-resources/guest-planning-and-booking/peak-seasons-and-major-events-guidelines",
+      "status": "PUBLISHED",
+      "result": "PASS"
+    },
+    {
+      "slug": "permitted-gatherings-and-special-event-rules",
+      "route": "/policies/permitted-gatherings-and-special-event-rules",
+      "status": "PUBLISHED",
+      "result": "PASS"
+    },
+    {
+      "slug": "pets-and-service-animals-policy",
+      "route": "/policies/pets-and-service-animals-policy",
+      "status": "PUBLISHED",
+      "result": "PASS"
+    },
+    {
+      "slug": "phishing-account-takeover-and-security-alerts",
+      "route": "/help/guest-account-security/phishing-account-takeover-and-security-alerts",
+      "status": "PUBLISHED",
+      "result": "PASS"
+    },
+    {
+      "slug": "policy-updates-and-notification-policy",
+      "route": "/policies/policy-updates-and-notification-policy",
+      "status": "PUBLISHED",
+      "result": "PASS"
+    },
+    {
+      "slug": "prepare-for-checkin-and-checkout",
+      "route": "/help/guest-during-your-stay/prepare-for-checkin-and-checkout",
+      "status": "DRAFT",
+      "result": "PASS"
+    },
+    {
+      "slug": "prepare-for-guests",
+      "route": "/hosting-resources/host-guest-experience/prepare-for-guests",
+      "status": "PUBLISHED",
+      "result": "PASS"
+    },
+    {
+      "slug": "privacy",
+      "route": "/privacy",
+      "status": "PUBLISHED",
+      "result": "PASS"
+    },
+    {
+      "slug": "property-inspection-checklist-template",
+      "route": "/hosting-resources/host-listing-operations/property-inspection-checklist-template",
+      "status": "PUBLISHED",
+      "result": "PASS"
+    },
+    {
+      "slug": "property-types-and-space-privacy-guide",
+      "route": "/help/guest-planning-and-booking/property-types-and-space-privacy-guide",
+      "status": "PUBLISHED",
+      "result": "PASS"
+    },
+    {
+      "slug": "puck-draft-469f5479-941c-4b41-b5bd-e415ce4e3b81",
+      "route": "/puck-draft-469f5479-941c-4b41-b5bd-e415ce4e3b81",
+      "status": "DRAFT",
+      "result": "PASS"
+    },
+    {
+      "slug": "puck-draft-ad0b0044-31aa-45e0-b43f-a20b06a9fe81",
+      "route": "/puck-draft-ad0b0044-31aa-45e0-b43f-a20b06a9fe81",
+      "status": "PUBLISHED",
+      "result": "PASS"
+    },
+    {
+      "slug": "rebooking-and-refund-policy",
+      "route": "/policies/rebooking-and-refund-policy",
+      "status": "PUBLISHED",
+      "result": "PASS"
+    },
+    {
+      "slug": "referrals",
+      "route": "/referrals",
+      "status": "PUBLISHED",
+      "result": "PASS"
+    },
+    {
+      "slug": "report-a-hosting-issue",
+      "route": "/hosting-resources/host-guest-experience/report-a-hosting-issue",
+      "status": "DRAFT",
+      "result": "PASS"
+    },
+    {
+      "slug": "report-a-safety-or-accessibility-issue",
+      "route": "/help/trust-and-safety/report-a-safety-or-accessibility-issue",
+      "status": "DRAFT",
+      "result": "PASS"
+    },
+    {
+      "slug": "reservation-modifications-credits-and-promotions",
+      "route": "/policies/reservation-modifications-credits-and-promotions",
+      "status": "PUBLISHED",
+      "result": "PASS"
+    },
+    {
+      "slug": "resolution-center-and-damage-protection",
+      "route": "/policies/resolution-center-and-damage-protection",
+      "status": "PUBLISHED",
+      "result": "PASS"
+    },
+    {
+      "slug": "resolve-a-payment-failure",
+      "route": "/help/guest-bookings-and-trips/resolve-a-payment-failure",
+      "status": "DRAFT",
+      "result": "PASS"
+    },
+    {
+      "slug": "responsible-hosting-and-licensing",
+      "route": "/policies/responsible-hosting-and-licensing",
+      "status": "PUBLISHED",
+      "result": "PASS"
+    },
+    {
+      "slug": "review-booking-requests",
+      "route": "/hosting-resources/host-reservation-management/review-booking-requests",
+      "status": "PUBLISHED",
+      "result": "PASS"
+    },
+    {
+      "slug": "reviews-policy",
+      "route": "/policies/reviews-policy",
+      "status": "PUBLISHED",
+      "result": "PASS"
+    },
+    {
+      "slug": "safety",
+      "route": "/safety",
+      "status": "DRAFT",
+      "result": "PASS"
+    },
+    {
+      "slug": "save-and-manage-listings",
+      "route": "/help/guest-account-security/save-and-manage-listings",
+      "status": "PUBLISHED",
+      "result": "PASS"
+    },
+    {
+      "slug": "search-and-filter-homes",
+      "route": "/help/guest-planning-and-booking/search-and-filter-homes",
+      "status": "PUBLISHED",
+      "result": "PASS"
+    },
+    {
+      "slug": "security-deposits-and-preauthorization-policy",
+      "route": "/policies/security-deposits-and-preauthorization-policy",
+      "status": "PUBLISHED",
+      "result": "PASS"
+    },
+    {
+      "slug": "service-outage-and-payment-gateway-fallback-policy",
+      "route": "/policies/service-outage-and-payment-gateway-fallback-policy",
+      "status": "PUBLISHED",
+      "result": "PASS"
+    },
+    {
+      "slug": "shared-amenities-pools-and-facilities-policy",
+      "route": "/policies/shared-amenities-pools-and-facilities-policy",
+      "status": "PUBLISHED",
+      "result": "PASS"
+    },
+    {
+      "slug": "sponsored-listings-and-promoted-placement-policy",
+      "route": "/policies/sponsored-listings-and-promoted-placement-policy",
+      "status": "PUBLISHED",
+      "result": "PASS"
+    },
+    {
+      "slug": "staff-and-domestic-workers-policy",
+      "route": "/policies/staff-and-domestic-workers-policy",
+      "status": "PUBLISHED",
+      "result": "PASS"
+    },
+    {
+      "slug": "stayelite",
+      "route": "/stayelite",
+      "status": "PUBLISHED",
+      "result": "PASS"
+    },
+    {
+      "slug": "submit-a-review",
+      "route": "/help/guest-during-your-stay/submit-a-review",
+      "status": "PUBLISHED",
+      "result": "PASS"
+    },
+    {
+      "slug": "superhost-program-and-assessment-rules",
+      "route": "/policies/superhost-program-and-assessment-rules",
+      "status": "PUBLISHED",
+      "result": "PASS"
+    },
+    {
+      "slug": "task30-legacy-my8bqrhp",
+      "route": "/task30-legacy-my8bqrhp",
+      "status": "PUBLISHED",
+      "result": "PASS"
+    },
+    {
+      "slug": "technical-troubleshooting-and-platform-status-guide",
+      "route": "/help/technical-help-and-support/technical-troubleshooting-and-platform-status-guide",
+      "status": "PUBLISHED",
+      "result": "PASS"
+    },
+    {
+      "slug": "terms",
+      "route": "/terms",
+      "status": "PUBLISHED",
+      "result": "PASS"
+    },
+    {
+      "slug": "test-cms-page",
+      "route": "/test-cms-page",
+      "status": "PUBLISHED",
+      "result": "PASS"
+    },
+    {
+      "slug": "timeshare-and-shared-ownership-stays-policy",
+      "route": "/policies/timeshare-and-shared-ownership-stays-policy",
+      "status": "PUBLISHED",
+      "result": "PASS"
+    },
+    {
+      "slug": "trust-and-safety",
+      "route": "/safety",
+      "status": "PUBLISHED",
+      "result": "PASS"
+    },
+    {
+      "slug": "trust-and-safety-guidelines",
+      "route": "/help/trust-and-safety/trust-and-safety-guidelines",
+      "status": "PUBLISHED",
+      "result": "PASS"
+    },
+    {
+      "slug": "understand-listing-details",
+      "route": "/help/guest-planning-and-booking/understand-listing-details",
+      "status": "PUBLISHED",
+      "result": "PASS"
+    },
+    {
+      "slug": "understand-your-refund",
+      "route": "/help/guest-reservation-changes/understand-your-refund",
+      "status": "DRAFT",
+      "result": "PASS"
+    },
+    {
+      "slug": "use-your-host-workspace",
+      "route": "/hosting-resources/host-business-management/use-your-host-workspace",
+      "status": "PUBLISHED",
+      "result": "PASS"
+    },
+    {
+      "slug": "vdvdvdv",
+      "route": "/vdvdvdv",
+      "status": "PUBLISHED",
+      "result": "PASS"
+    },
+    {
+      "slug": "vfvfv",
+      "route": "/vfvfv",
+      "status": "DRAFT",
+      "result": "PASS"
+    },
+    {
+      "slug": "view-host-earnings-and-reports",
+      "route": "/hosting-resources/host-earnings-and-taxes/view-host-earnings-and-reports",
+      "status": "PUBLISHED",
+      "result": "PASS"
+    },
+    {
+      "slug": "vulnerability-disclosure-and-security-reporting",
+      "route": "/help/legal-privacy/vulnerability-disclosure-and-security-reporting",
+      "status": "PUBLISHED",
+      "result": "PASS"
+    },
+    {
+      "slug": "work-with-cohosts",
+      "route": "/hosting-resources/host-business-management/work-with-cohosts",
+      "status": "PUBLISHED",
+      "result": "PASS"
+    }
+  ]
+}

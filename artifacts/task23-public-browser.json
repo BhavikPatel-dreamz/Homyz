@@ -1,0 +1,289 @@
+{
+  "status": "PASS",
+  "locales": [
+    "en",
+    "es",
+    "fr",
+    "de",
+    "hi",
+    "ar"
+  ],
+  "routeCount": 54,
+  "responsiveWidths": [
+    390,
+    768,
+    1440
+  ],
+  "results": [
+    {
+      "locale": "en",
+      "route": "/help",
+      "status": "PASS"
+    },
+    {
+      "locale": "en",
+      "route": "/hosting-resources",
+      "status": "PASS"
+    },
+    {
+      "locale": "en",
+      "route": "/policies/homyz-privacy-policy",
+      "status": "PASS"
+    },
+    {
+      "locale": "en",
+      "route": "/terms",
+      "status": "PASS"
+    },
+    {
+      "locale": "en",
+      "route": "/cancellation-policy",
+      "status": "PASS"
+    },
+    {
+      "locale": "en",
+      "route": "/about",
+      "status": "PASS"
+    },
+    {
+      "locale": "en",
+      "route": "/hosting",
+      "status": "PASS"
+    },
+    {
+      "locale": "en",
+      "route": "/referrals",
+      "status": "PASS"
+    },
+    {
+      "locale": "en",
+      "route": "/accessibility",
+      "status": "PASS"
+    },
+    {
+      "locale": "es",
+      "route": "/help",
+      "status": "PASS"
+    },
+    {
+      "locale": "es",
+      "route": "/hosting-resources",
+      "status": "PASS"
+    },
+    {
+      "locale": "es",
+      "route": "/policies/homyz-privacy-policy",
+      "status": "PASS"
+    },
+    {
+      "locale": "es",
+      "route": "/terms",
+      "status": "PASS"
+    },
+    {
+      "locale": "es",
+      "route": "/cancellation-policy",
+      "status": "PASS"
+    },
+    {
+      "locale": "es",
+      "route": "/about",
+      "status": "PASS"
+    },
+    {
+      "locale": "es",
+      "route": "/hosting",
+      "status": "PASS"
+    },
+    {
+      "locale": "es",
+      "route": "/referrals",
+      "status": "PASS"
+    },
+    {
+      "locale": "es",
+      "route": "/accessibility",
+      "status": "PASS"
+    },
+    {
+      "locale": "fr",
+      "route": "/help",
+      "status": "PASS"
+    },
+    {
+      "locale": "fr",
+      "route": "/hosting-resources",
+      "status": "PASS"
+    },
+    {
+      "locale": "fr",
+      "route": "/policies/homyz-privacy-policy",
+      "status": "PASS"
+    },
+    {
+      "locale": "fr",
+      "route": "/terms",
+      "status": "PASS"
+    },
+    {
+      "locale": "fr",
+      "route": "/cancellation-policy",
+      "status": "PASS"
+    },
+    {
+      "locale": "fr",
+      "route": "/about",
+      "status": "PASS"
+    },
+    {
+      "locale": "fr",
+      "route": "/hosting",
+      "status": "PASS"
+    },
+    {
+      "locale": "fr",
+      "route": "/referrals",
+      "status": "PASS"
+    },
+    {
+      "locale": "fr",
+      "route": "/accessibility",
+      "status": "PASS"
+    },
+    {
+      "locale": "de",
+      "route": "/help",
+      "status": "PASS"
+    },
+    {
+      "locale": "de",
+      "route": "/hosting-resources",
+      "status": "PASS"
+    },
+    {
+      "locale": "de",
+      "route": "/policies/homyz-privacy-policy",
+      "status": "PASS"
+    },
+    {
+      "locale": "de",
+      "route": "/terms",
+      "status": "PASS"
+    },
+    {
+      "locale": "de",
+      "route": "/cancellation-policy",
+      "status": "PASS"
+    },
+    {
+      "locale": "de",
+      "route": "/about",
+      "status": "PASS"
+    },
+    {
+      "locale": "de",
+      "route": "/hosting",
+      "status": "PASS"
+    },
+    {
+      "locale": "de",
+      "route": "/referrals",
+      "status": "PASS"
+    },
+    {
+      "locale": "de",
+      "route": "/accessibility",
+      "status": "PASS"
+    },
+    {
+      "locale": "hi",
+      "route": "/help",
+      "status": "PASS"
+    },
+    {
+      "locale": "hi",
+      "route": "/hosting-resources",
+      "status": "PASS"
+    },
+    {
+      "locale": "hi",
+      "route": "/policies/homyz-privacy-policy",
+      "status": "PASS"
+    },
+    {
+      "locale": "hi",
+      "route": "/terms",
+      "status": "PASS"
+    },
+    {
+      "locale": "hi",
+      "route": "/cancellation-policy",
+      "status": "PASS"
+    },
+    {
+      "locale": "hi",
+      "route": "/about",
+      "status": "PASS"
+    },
+    {
+      "locale": "hi",
+      "route": "/hosting",
+      "status": "PASS"
+    },
+    {
+      "locale": "hi",
+      "route": "/referrals",
+      "status": "PASS"
+    },
+    {
+      "locale": "hi",
+      "route": "/accessibility",
+      "status": "PASS"
+    },
+    {
+      "locale": "ar",
+      "route": "/help",
+      "status": "PASS"
+    },
+    {
+      "locale": "ar",
+      "route": "/hosting-resources",
+      "status": "PASS"
+    },
+    {
+      "locale": "ar",
+      "route": "/policies/homyz-privacy-policy",
+      "status": "PASS"
+    },
+    {
+      "locale": "ar",
+      "route": "/terms",
+      "status": "PASS"
+    },
+    {
+      "locale": "ar",
+      "route": "/cancellation-policy",
+      "status": "PASS"
+    },
+    {
+      "locale": "ar",
+      "route": "/about",
+      "status": "PASS"
+    },
+    {
+      "locale": "ar",
+      "route": "/hosting",
+      "status": "PASS"
+    },
+    {
+      "locale": "ar",
+      "route": "/referrals",
+      "status": "PASS"
+    },
+    {
+      "locale": "ar",
+      "route": "/accessibility",
+      "status": "PASS"
+    }
+  ]
+}

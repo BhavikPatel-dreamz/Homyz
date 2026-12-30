@@ -151,13 +151,13 @@ export function MainHeader() {
                         <i className="fa-solid fa-globe w-3.5 text-center text-[13px]" aria-hidden="true" />
                         {t("header_languages_currency", "Languages & currency")}
                       </button>
-                      <GuestMenuLink href="/help" icon="fa-circle-question" label={t("header_help_centre", "Help Centre")} onClick={() => setMenuOpen(false)} />
+                      <GuestMenuLink href="/help" icon="fa-circle-question" label={t("header_help_centre", "Help Center")} onClick={() => setMenuOpen(false)} />
                     </div>
 
                     <div className="border-b border-zinc-200 py-2">
                       <Link href="/host/onboarding" onClick={() => setMenuOpen(false)} className="block px-1 py-1.5 transition-colors hover:text-zinc-500">
                         <p className="text-xs font-medium">{t("header_become_a_host", "Become a host")}</p>
-                        <p className="mt-0.5 max-w-[155px] text-[10px] leading-3 text-zinc-500">{t("header_become_a_host_subtitle", "It's easy to start hosting and earn extra income.")}</p>
+                        <p className="mt-0.5 max-w-[165px] text-xs leading-4 text-zinc-500">{t("header_become_a_host_subtitle", "It's easy to start hosting and earn extra income.")}</p>
                       </Link>
                     </div>
 
@@ -189,7 +189,7 @@ export function MainHeader() {
                   </Link>
                   <div className="my-1 border-t border-gray-100" />
                   <Link
-                    href="/host/onboarding"
+                    href="/become-a-host"
                     onClick={() => setMenuOpen(false)}
                     className="block px-3 py-2.5 text-xs font-medium text-gray-700 hover:bg-gray-50 rounded-xl transition"
                   >

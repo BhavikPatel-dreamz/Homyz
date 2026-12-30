@@ -1,6 +1,12 @@
 import { nanoid } from "nanoid";
 import type { Metadata } from "next";
-import { CmsContentStatus, CmsContentTypeEnum } from "@/generated/prisma/enums";
+import {
+  CmsContentStatus,
+  CmsContentTypeEnum,
+  InformationDocumentKind,
+  InformationPublicationStatus,
+} from "@/generated/prisma/enums";
+import { informationCardPath } from "@/lib/information/paths";
 import type { AuthUser } from "@/lib/auth/types";
 import { AppError } from "@/lib/api/errors";
 import { invalidateSeoCache } from "@/lib/cms/cache";
@@ -44,11 +50,8 @@ import {
 
 const SEO_BUNDLE_CACHE_TTL_SECONDS = 300;
 const LISTING_SEO_PREFIX = "LISTING_SEO:";
-// These paths are not managed by the Page SEO screen. Gift cards is managed
-// with its commerce content, and the CMS test page must never be exposed as a
-// production SEO target.
+// The CMS test page must never be exposed as a production SEO target.
 const SEO_MANAGEMENT_EXCLUDED_PATHS = new Set([
-  "/giftcards",
   "/test-cms-page",
 ]);
 
@@ -127,7 +130,126 @@ async function assertValidMediaReference(assetId?: string | null): Promise<strin
   return asset.id;
 }
 
-async function listPublishedStaticRoutes(): Promise<PublicSeoRouteDescriptor[]> {
+async function listPublishedInformationRoutes(
+  alreadySeen: Set<string>,
+): Promise<{
+  descriptors: PublicSeoRouteDescriptor[];
+  lastModifiedByPath: Map<string, Date>;
+  noIndexByPath: Set<string>;
+}> {
+  const descriptors: PublicSeoRouteDescriptor[] = [];
+  const lastModifiedByPath = new Map<string, Date>();
+  const noIndexByPath = new Set<string>();
+
+  try {
+    const [documents, categories] = await Promise.all([
+      prisma.informationDocument.findMany({
+        where: { status: InformationPublicationStatus.PUBLISHED },
+        include: {
+          translations: { where: { locale: "en" } },
+          categories: {
+            include: { category: { select: { slug: true, audience: true, status: true } } },
+            orderBy: { displayOrder: "asc" },
+          },
+          pageSettings: {
+            select: {
+              seoTitle: true,
+              metaDescription: true,
+              robotsIndex: true,
+              searchVisibility: true,
+              noindex: true,
+            },
+          },
+        },
+        orderBy: [{ kind: "asc" }, { displayOrder: "asc" }, { slug: "asc" }],
+      }),
+      prisma.informationCategory.findMany({
+        where: { status: InformationPublicationStatus.PUBLISHED },
+        include: {
+          translations: { where: { locale: "en" } },
+        },
+        orderBy: [{ audience: "asc" }, { displayOrder: "asc" }, { slug: "asc" }],
+      }),
+    ]);
+
+    for (const doc of documents) {
+      const en = doc.translations[0];
+      const primaryCategory = doc.categories.find((c) => c.category.status === InformationPublicationStatus.PUBLISHED)?.category;
+      const rawPath = informationCardPath({
+        slug: doc.slug,
+        kind: doc.kind,
+        audience: doc.audience,
+        categorySlug: primaryCategory?.slug,
+      });
+      const path = normalizeSeoRoutePath(rawPath);
+      if (isPrivateOrSensitiveRoute(path) || SEO_MANAGEMENT_EXCLUDED_PATHS.has(path) || alreadySeen.has(path)) {
+        continue;
+      }
+      alreadySeen.add(path);
+      lastModifiedByPath.set(path, doc.updatedAt);
+
+      const ps = doc.pageSettings;
+      const defaultIndexable = ps
+        ? ps.robotsIndex !== false && ps.searchVisibility !== false && ps.noindex !== true
+        : true;
+      if (!defaultIndexable) noIndexByPath.add(path);
+
+      const category: PublicSeoRouteDescriptor["category"] =
+        doc.kind === InformationDocumentKind.POLICY
+          ? "Policies"
+          : doc.audience === "HOST"
+          ? "Hosting Resources"
+          : doc.kind === InformationDocumentKind.ARTICLE
+          ? "Help Center"
+          : "Information Pages";
+
+      const title = en?.title || doc.slug;
+      descriptors.push({
+        path,
+        label: title,
+        category,
+        description:
+          doc.kind === InformationDocumentKind.POLICY
+            ? `Published policy document (${path}).`
+            : doc.kind === InformationDocumentKind.ARTICLE
+            ? `Published ${doc.audience === "HOST" ? "Hosting Resources" : "Help Center"} article (${path}).`
+            : `Published Homyz landing page (${path}).`,
+        defaultTitle: summarizeTitle(ps?.seoTitle || en?.metaTitle || title),
+        defaultDescription: summarizeDescription(
+          ps?.metaDescription || en?.metaDescription || en?.heroDescription || en?.excerpt || `${title} on Homyz.`,
+        ),
+        defaultIndexable,
+      });
+    }
+
+    for (const cat of categories) {
+      const en = cat.translations[0];
+      const title = en?.title || cat.slug;
+      const basePath = cat.audience === "HOST" ? "/hosting-resources" : "/help";
+      const path = normalizeSeoRoutePath(`${basePath}/${cat.slug}`);
+      if (isPrivateOrSensitiveRoute(path) || SEO_MANAGEMENT_EXCLUDED_PATHS.has(path) || alreadySeen.has(path)) {
+        continue;
+      }
+      alreadySeen.add(path);
+      lastModifiedByPath.set(path, cat.updatedAt);
+      descriptors.push({
+        path,
+        label: title,
+        category: cat.audience === "HOST" ? "Hosting Resources" : "Help Center",
+        description: `Published ${cat.audience === "HOST" ? "Hosting Resources" : "Help Center"} category (${path}).`,
+        defaultTitle: summarizeTitle(title),
+        defaultDescription: summarizeDescription(en?.description || `Browse ${title} articles and guides on Homyz.`),
+        defaultIndexable: true,
+      });
+    }
+  } catch (err) {
+    console.warn("[seo-service] Failed to enumerate Information routes:", err);
+  }
+
+  return { descriptors, lastModifiedByPath, noIndexByPath };
+}
+
+async function listPublishedStaticRoutes(alreadySeen?: Set<string>): Promise<PublicSeoRouteDescriptor[]> {
   try {
     const pages = await prisma.cmsContent.findMany({
       where: {
@@ -147,7 +269,7 @@ async function listPublishedStaticRoutes(): Promise<PublicSeoRouteDescriptor[]> 
     });
 
     const items: PublicSeoRouteDescriptor[] = [];
-    const seen = new Set<string>(PUBLIC_SEO_ROUTES.map((r) => r.path));
+    const seen = alreadySeen ?? new Set<string>(PUBLIC_SEO_ROUTES.map((r) => r.path));
     for (const page of pages) {
       const cleanSlug = page.slug?.trim().replace(/^\/+/, "").toLowerCase();
       if (!cleanSlug) continue;
@@ -181,15 +303,32 @@ async function listPublishedStaticRoutes(): Promise<PublicSeoRouteDescriptor[]> 
 }
 
 async function loadSeoHomepageRecord() {
-  return prisma.cmsHomepage.findUnique({
+  const record = await prisma.cmsHomepage.findUnique({
     where: { key: SEO_CONFIG_HOMEPAGE_KEY },
     include: {
       CmsHomepageRevision: {
         orderBy: { revisionNumber: "desc" },
-        take: 25,
+        take: 1,
       },
     },
   });
+  if (!record) return null;
+
+  const explicitIds = [record.draftRevisionId, record.publishedRevisionId].filter(
+    (id): id is string => Boolean(id),
+  );
+  const explicitRevs = explicitIds.length
+    ? await prisma.cmsHomepageRevision.findMany({ where: { id: { in: explicitIds } } })
+    : [];
+
+  const revMap = new Map<string, (typeof record.CmsHomepageRevision)[number]>();
+  for (const rev of [...record.CmsHomepageRevision, ...explicitRevs]) {
+    revMap.set(rev.id, rev);
+  }
+  return {
+    ...record,
+    CmsHomepageRevision: [...revMap.values()].sort((a, b) => b.revisionNumber - a.revisionNumber),
+  };
 }
 
 async function assertSupportedPublicRoute(path: string): Promise<string> {
@@ -203,6 +342,11 @@ async function assertSupportedPublicRoute(path: string): Promise<string> {
     );
   }
   if (PUBLIC_SEO_ROUTES.some((route) => route.path === normalized)) {
+    return normalized;
+  }
+  const seen = new Set<string>(PUBLIC_SEO_ROUTES.map((r) => r.path));
+  const info = await listPublishedInformationRoutes(seen);
+  if (info.descriptors.some((r) => r.path === normalized)) {
     return normalized;
   }
   const slug = extractCmsStaticPageSlug(normalized);
@@ -285,12 +429,27 @@ class SeoService {
     }
   }
 
+  async listSitemapInformationEntries(): Promise<
+    Array<{ path: string; lastModified: Date | null; noIndex: boolean; category: PublicSeoRouteDescriptor["category"] }>
+  > {
+    const seen = new Set<string>(PUBLIC_SEO_ROUTES.map((r) => r.path));
+    const { descriptors, lastModifiedByPath, noIndexByPath } = await listPublishedInformationRoutes(seen);
+    return descriptors.map((d) => ({
+      path: d.path,
+      lastModified: lastModifiedByPath.get(d.path) ?? null,
+      noIndex: noIndexByPath.has(d.path),
+      category: d.category,
+    }));
+  }
+
   async getAdminSeoState(): Promise<AdminSeoState> {
-    const [generalSettings, staticRoutes, seoRecord] = await Promise.all([
+    const seen = new Set<string>(PUBLIC_SEO_ROUTES.map((r) => r.path));
+    const [generalSettings, infoRoutes, seoRecord] = await Promise.all([
       cmsSettingsService.getGlobalSettings(),
-      listPublishedStaticRoutes(),
+      listPublishedInformationRoutes(seen),
       loadSeoHomepageRecord(),
     ]);
+    const staticRoutes = await listPublishedStaticRoutes(seen);
 
     const draftRev = seoRecord?.draftRevisionId
       ? seoRecord.CmsHomepageRevision.find((r) => r.id === seoRecord.draftRevisionId)
@@ -302,7 +461,7 @@ class SeoService {
     const draftPages = draftRev ? parsePageSeoConfiguration(draftRev.configuration).pages : {};
     const publishedPages = publishedRev ? parsePageSeoConfiguration(publishedRev.configuration).pages : {};
 
-    const allDescriptors = [...PUBLIC_SEO_ROUTES, ...staticRoutes];
+    const allDescriptors = [...PUBLIC_SEO_ROUTES, ...infoRoutes.descriptors, ...staticRoutes];
     const routes: ManagedSeoRouteItem[] = allDescriptors.map((route) => {
       const draftOverride = draftPages[route.path] ?? null;
       const publishedOverride = publishedPages[route.path] ?? null;
@@ -799,6 +958,112 @@ class SeoService {
       generatedOgDescription: pageOverride?.ogDescription || (normalized === "/" ? bundle.socialDescription : undefined),
       useAbsoluteTitle: true,
     });
+  }
+
+  /**
+   * Canonical SEO resolver for all Information, Help Center, Hosting Resources,
+   * Policy, Company, Program, Editorial, and Puck-rendered pages.
+   * Precedence: /admin/cms/seo published override -> Puck PageSettings -> doc/category defaults -> global defaults.
+   */
+  async resolveInformationPageMetadata(params: {
+    canonicalPath: string;
+    title?: string | null;
+    description?: string | null;
+    imageUrl?: string | null;
+    ogType?: "website" | "article";
+    pageSettings?: {
+      effectiveSeoTitle?: string | null;
+      effectivePublicTitle?: string | null;
+      effectiveMetaDescription?: string | null;
+      effectiveOgTitle?: string | null;
+      effectiveOgDescription?: string | null;
+      effectiveSlug?: string | null;
+      canonicalUrl?: string | null;
+      ogUrl?: string | null;
+      twitterCard?: string | null;
+      robotsIndex?: boolean | null;
+      robotsFollow?: boolean | null;
+      searchVisibility?: boolean | null;
+      noindex?: boolean | null;
+      nofollow?: boolean | null;
+      localizedSlugs?: Record<string, string> | null;
+    } | null;
+    forceNoIndex?: boolean;
+  }): Promise<Metadata> {
+    const bundle = await this.getPublishedBundle();
+    const normalizedPath = normalizeSeoRoutePath(params.canonicalPath);
+    const pageOverride = bundle.pageOverrides[normalizedPath] ?? null;
+    const ps = params.pageSettings;
+
+    const psNoIndex = ps
+      ? ps.robotsIndex === false || ps.searchVisibility === false || ps.noindex === true
+      : false;
+    const psNoFollow = ps
+      ? ps.robotsFollow === false || ps.nofollow === true
+      : false;
+
+    const routeNoSlash = normalizedPath.replace(/^\/+/, "");
+    const effectiveSlug = ps?.effectiveSlug?.trim();
+    const resolvedPath =
+      effectiveSlug && !effectiveSlug.includes("/") && routeNoSlash.includes("/")
+        ? `/${routeNoSlash.slice(0, routeNoSlash.lastIndexOf("/"))}/${effectiveSlug}`
+        : effectiveSlug
+        ? `/${effectiveSlug.replace(/^\/+/, "")}`
+        : normalizedPath;
+
+    const generatedTitle =
+      sanitizeSeoText(ps?.effectiveSeoTitle) ||
+      sanitizeSeoText(ps?.effectivePublicTitle) ||
+      sanitizeSeoText(params.title) ||
+      bundle.defaultMetaTitle;
+    const generatedDescription =
+      sanitizeSeoText(ps?.effectiveMetaDescription) ||
+      sanitizeSeoText(params.description) ||
+      bundle.defaultMetaDescription;
+
+    const baseMeta = this.buildMetadataObject({
+      bundle,
+      canonicalPath: resolvedPath,
+      pageOverride,
+      generatedTitle,
+      generatedDescription,
+      generatedOgTitle: ps?.effectiveOgTitle || undefined,
+      generatedOgDescription: ps?.effectiveOgDescription || undefined,
+      generatedImageUrl: params.imageUrl || null,
+      forceNoIndex: params.forceNoIndex || psNoIndex,
+      allowFollowOnNoIndex: !psNoFollow,
+      useAbsoluteTitle: true,
+      ogType: params.ogType ?? "website",
+    });
+
+    // Honor explicit PageSettings canonical URL & hreflang when no /admin/cms/seo override replaced it.
+    const absoluteCanonical =
+      ps?.canonicalUrl && !pageOverride
+        ? toAbsoluteSeoUrl(ps.canonicalUrl, bundle.siteUrl) || baseMeta.alternates?.canonical
+        : baseMeta.alternates?.canonical;
+    const languages = ps?.localizedSlugs
+      ? Object.fromEntries(
+          Object.entries(ps.localizedSlugs).map(([locale, slug]) => [
+            locale,
+            `${bundle.siteUrl}/${slug.replace(/^\/+/, "")}`,
+          ]),
+        )
+      : undefined;
+
+    return {
+      ...baseMeta,
+      alternates: {
+        ...(baseMeta.alternates || {}),
+        ...(absoluteCanonical ? { canonical: absoluteCanonical } : {}),
+        ...(languages ? { languages } : {}),
+      },
+      ...(ps?.twitterCard === "SUMMARY"
+        ? { twitter: { ...baseMeta.twitter, card: "summary" } }
+        : {}),
+      ...(ps?.ogUrl && !pageOverride
+        ? { openGraph: { ...baseMeta.openGraph, url: ps.ogUrl } }
+        : {}),
+    };
   }
 
   async resolveStaticCmsPageMetadata(params: {

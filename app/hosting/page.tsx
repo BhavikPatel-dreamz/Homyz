@@ -2,16 +2,31 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { EditorialLandingPage } from "@/components/information/editorial-landing-page";
 import { informationPublicService } from "@/services/information-public.service";
+import { PublishedInformationPage } from "@/components/page-builder/renderer/published-information-page";
+import { resolvePublishedPuckPage } from "@/services/information-puck-public.service";
+import { puckPageMetadata } from "@/components/page-builder/renderer/puck-metadata";
+
+import { seoService } from "@/services/seo.service";
 
 export const dynamic = "force-dynamic";
 
 export async function generateMetadata(): Promise<Metadata> {
   const document = await informationPublicService.getPublishedLanding("hosting");
-  return { title: document?.title ?? "Information | Homyz", description: document?.description ?? undefined };
+  if (document) {
+    const puck = await resolvePublishedPuckPage(document.id);
+    if (puck) return puckPageMetadata(puck, "/hosting");
+  }
+  return seoService.resolveInformationPageMetadata({
+    canonicalPath: "/hosting",
+    title: document?.title ?? "Homyz for Hosts",
+    description: document?.description,
+  });
 }
 
 export default async function HostingLandingPage() {
   const document = await informationPublicService.getPublishedLanding("hosting");
   if (!document) notFound();
+  const puckPage = await PublishedInformationPage({ documentId: document.id });
+  if (puckPage) return puckPage;
   return <EditorialLandingPage document={document} />;
 }

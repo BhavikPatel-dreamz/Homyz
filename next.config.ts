@@ -197,7 +197,7 @@ const nextConfig: NextConfig = {
     ],
   },
   // Native / Node-only packages stay out of the RSC bundle.
-  serverExternalPackages: ["ioredis", "@aws-sdk/client-s3", "@prisma/adapter-pg"],
+  serverExternalPackages: ["ioredis", "@aws-sdk/client-s3", "@prisma/adapter-pg", "sharp"],
   outputFileTracingIncludes: {
     "/*": ["./generated/prisma/**/*"],
   },
@@ -214,6 +214,20 @@ const nextConfig: NextConfig = {
       allowedOrigins: actionOrigins,
       bodySizeLimit: "200mb",
     },
+  },
+  async redirects() {
+    return [
+      {
+        source: "/trips",
+        destination: "/bookings",
+        permanent: true,
+      },
+      {
+        source: "/host/referrals",
+        destination: "/host/refer",
+        permanent: true,
+      },
+    ];
   },
   async rewrites() {
     return [

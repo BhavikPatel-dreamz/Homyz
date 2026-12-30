@@ -8,7 +8,17 @@ export type TwitterCardType = (typeof TWITTER_CARD_TYPES)[number];
 export interface PublicSeoRouteDescriptor {
   path: string;
   label: string;
-  category: "Core Pages" | "Discovery" | "Growth" | "Support" | "Commerce" | "CMS Static Pages";
+  category:
+    | "Core Pages"
+    | "Discovery"
+    | "Growth"
+    | "Support"
+    | "Commerce"
+    | "Information Pages"
+    | "Help Center"
+    | "Hosting Resources"
+    | "Policies"
+    | "CMS Static Pages";
   description: string;
   defaultTitle: string;
   defaultDescription: string;
@@ -44,10 +54,20 @@ export const PUBLIC_SEO_ROUTES: readonly PublicSeoRouteDescriptor[] = [
     path: "/help",
     label: "Help & Support",
     category: "Support",
-    description: "Guest and host Help Centre, FAQs, and support guides.",
-    defaultTitle: "Help Centre",
+    description: "Guest and host Help Center, FAQs, and support guides.",
+    defaultTitle: "Help Center",
     defaultDescription:
       "Find help, guides, and answers to common questions about booking and hosting on Homyz.",
+    defaultIndexable: true,
+  },
+  {
+    path: "/policies",
+    label: "Policy Center",
+    category: "Policies",
+    description: "Central index of all published Homyz terms, legal notices, and platform policies.",
+    defaultTitle: "Policy Center",
+    defaultDescription:
+      "Review Homyz legal terms, guest and host policies, safety guidelines, and privacy notices.",
     defaultIndexable: true,
   },
 ];
@@ -55,7 +75,6 @@ export const PUBLIC_SEO_ROUTES: readonly PublicSeoRouteDescriptor[] = [
 const PRIVATE_OR_SENSITIVE_PREFIXES = [
   "/admin",
   "/host",
-  "/become-a-host",
   "/dashboard",
   "/bookings",
   "/messages",

@@ -107,7 +107,7 @@ class SitemapService {
   }
 
   async collectStaticEntries(siteUrl: string): Promise<SitemapUrlItem[]> {
-    const [bundle, staticContents, latestListing] = await Promise.all([
+    const [bundle, staticContents, infoEntries, latestListing] = await Promise.all([
       seoService.getPublishedBundle(),
       prisma.cmsContent.findMany({
         where: {
@@ -118,6 +118,7 @@ class SitemapService {
         select: { slug: true, updatedAt: true },
         orderBy: { slug: "asc" },
       }),
+      seoService.listSitemapInformationEntries(),
       prisma.listing.findFirst({
         where: ACTIVE_LISTING_WHERE,
         orderBy: { updatedAt: "desc" },
@@ -126,12 +127,14 @@ class SitemapService {
     ]);
 
     const items: SitemapUrlItem[] = [];
+    const seenPaths = new Set<string>();
     const baselineUpdatedAt = latestListing?.updatedAt ?? null;
 
     for (const route of PUBLIC_SEO_ROUTES) {
       const override = bundle.pageOverrides[route.path];
       if (override && override.indexable === false) continue;
       if (isPrivateOrSensitiveRoute(route.path)) continue;
+      seenPaths.add(route.path);
 
       const overrideDate = override?.updatedAt ? new Date(override.updatedAt) : null;
       const lastModified =
@@ -149,13 +152,36 @@ class SitemapService {
       });
     }
 
+    for (const info of infoEntries) {
+      if (seenPaths.has(info.path) || isPrivateOrSensitiveRoute(info.path)) continue;
+      const override = bundle.pageOverrides[info.path];
+      const isNoIndex = override ? override.indexable === false : info.noIndex;
+      if (isNoIndex) continue;
+      seenPaths.add(info.path);
+
+      items.push({
+        loc: `${siteUrl}${info.path}`,
+        lastModified: info.lastModified,
+        changeFrequency: info.category === "Information Pages" ? "weekly" : "monthly",
+        priority: info.category === "Information Pages" ? 0.7 : 0.6,
+      });
+    }
+
     for (const page of staticContents) {
       const cleanSlug = page.slug?.trim().replace(/^\/+/, "").toLowerCase();
       if (!cleanSlug) continue;
       const path = normalizeSeoRoutePath(`/${cleanSlug}`);
-      if (!extractCmsStaticPageSlug(path) || isPrivateOrSensitiveRoute(path)) continue;
+      if (
+        seenPaths.has(path) ||
+        path === "/test-cms-page" ||
+        !extractCmsStaticPageSlug(path) ||
+        isPrivateOrSensitiveRoute(path)
+      ) {
+        continue;
+      }
       const override = bundle.pageOverrides[path];
       if (override && override.indexable === false) continue;
+      seenPaths.add(path);
 
       items.push({
         loc: `${siteUrl}${path}`,

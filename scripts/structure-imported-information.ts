@@ -15,7 +15,7 @@ async function main() {
     const blocks = parseInformationBlocks(english.content);
     const groups: { heading: string | null; blocks: InformationBlock[] }[] = [];
     for (const block of blocks) {
-      if (block.type === "heading") groups.push({ heading: block.content.map((item) => item.text).join(""), blocks: [block] });
+      if (block.type === "heading") groups.push({ heading: block.content.map((item) => item.text).join(""), blocks: [] });
       else {
         if (!groups.length) groups.push({ heading: null, blocks: [] });
         groups[groups.length - 1].blocks.push(block);

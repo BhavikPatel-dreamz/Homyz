@@ -29,9 +29,9 @@ test("1. Default footer configuration preserves all production sections, links, 
     parsed.columns.map((c) => c.title),
     ["Support", "Hosting", "Homyz"]
   );
-  assert.equal(parsed.columns[0].links.length, 5);
+  assert.equal(parsed.columns[0].links.length, 7);
   assert.equal(parsed.columns[1].links.length, 7);
-  assert.equal(parsed.columns[2].links.length, 5);
+  assert.equal(parsed.columns[2].links.length, 8);
 
   assert.deepEqual(
     parsed.socialLinks.map((s) => s.platform),

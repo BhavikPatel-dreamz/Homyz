@@ -1,0 +1,2358 @@
+{
+  "generatedAt": "2026-12-29T09:26:32.089Z",
+  "totalDocuments": 132,
+  "byKind": {
+    "LANDING": 24,
+    "ARTICLE": 55,
+    "POLICY": 53
+  },
+  "documentsWithSourceSectionDup": 0,
+  "documentsWithLeadingContentHeadingDup": 74,
+  "documentsWithInnerConsecutiveHeadingDup": 0,
+  "documentsWithDuplicateTitleInFirstSection": 0,
+  "documentsWithDuplicateSectionHeadingAcrossSections": 2,
+  "documentsWithPuckLayout": 2,
+  "documentsWithPuckLayoutDup": 0,
+  "totalLeadingContentHeadingDupSections": 197,
+  "totalInnerConsecutiveHeadingDupPairs": 0,
+  "affectedDocuments": [
+    {
+      "id": "cmxswboc20022sqaskuu54wg5",
+      "slug": "accessibility-support",
+      "kind": "LANDING",
+      "status": "PUBLISHED",
+      "sourceDocumentNumber": null,
+      "title": "Accessibility Support",
+      "hasPuckLayout": false,
+      "leadingHeadingDups": [],
+      "innerConsecutiveDups": [],
+      "titleInFirstSection": [],
+      "duplicateSectionHeadings": [
+        {
+          "locale": "en",
+          "heading": "service animals",
+          "keys": [
+            "phase2-3",
+            "editorial-3"
+          ]
+        }
+      ],
+      "puckConsecutiveDups": []
+    },
+    {
+      "id": "cmxswbnsv001osqaszc0r6nf8",
+      "slug": "neighborhood-support",
+      "kind": "LANDING",
+      "status": "PUBLISHED",
+      "sourceDocumentNumber": null,
+      "title": "Neighborhood Support",
+      "hasPuckLayout": false,
+      "leadingHeadingDups": [],
+      "innerConsecutiveDups": [],
+      "titleInFirstSection": [],
+      "duplicateSectionHeadings": [
+        {
+          "locale": "en",
+          "heading": "immediate danger",
+          "keys": [
+            "phase2-1",
+            "editorial-2"
+          ]
+        }
+      ],
+      "puckConsecutiveDups": []
+    },
+    {
+      "id": "cmxrc243y007g24as5fbr3yil",
+      "slug": "about-us-and-brand-mission",
+      "kind": "ARTICLE",
+      "status": "PUBLISHED",
+      "sourceDocumentNumber": "64",
+      "title": "About Homyz: Vision, Mission & Hospitality Standards",
+      "hasPuckLayout": false,
+      "leadingHeadingDups": [
+        {
+          "sectionKey": "source-section-2",
+          "locale": "en",
+          "heading": "1. Who We Are",
+          "contentHeading": "1. Who We Are"
+        },
+        {
+          "sectionKey": "source-section-3",
+          "locale": "en",
+          "heading": "2. Our Core Values",
+          "contentHeading": "2. Our Core Values"
+        }
+      ],
+      "innerConsecutiveDups": [],
+      "titleInFirstSection": [],
+      "duplicateSectionHeadings": [],
+      "puckConsecutiveDups": []
+    },
+    {
+      "id": "cmxrc1qb2005824astor9pk8t",
+      "slug": "channel-manager-and-api-partner-guidelines",
+      "kind": "ARTICLE",
+      "status": "PUBLISHED",
+      "sourceDocumentNumber": "44",
+      "title": "Homyz Channel Manager & API Partner Guidelines",
+      "hasPuckLayout": false,
+      "leadingHeadingDups": [
+        {
+          "sectionKey": "source-section-2",
+          "locale": "en",
+          "heading": "1. Authorized API Integration & Data Sync",
+          "contentHeading": "1. Authorized API Integration & Data Sync"
+        },
+        {
+          "sectionKey": "source-section-3",
+          "locale": "en",
+          "heading": "2. Security, Rate Limits & Partner Conduct",
+          "contentHeading": "2. Security, Rate Limits & Partner Conduct"
+        }
+      ],
+      "innerConsecutiveDups": [],
+      "titleInFirstSection": [],
+      "duplicateSectionHeadings": [],
+      "puckConsecutiveDups": []
+    },
+    {
+      "id": "cmxrc29dh008c24as7avm4ss9",
+      "slug": "cultural-prayer-and-modesty-etiquette-guide",
+      "kind": "ARTICLE",
+      "status": "PUBLISHED",
+      "sourceDocumentNumber": "72",
+      "title": "Homyz Cultural, Prayer & Local Hospitality Etiquette Guide",
+      "hasPuckLayout": false,
+      "leadingHeadingDups": [
+        {
+          "sectionKey": "source-section-2",
+          "locale": "en",
+          "heading": "1. Embracing Authentic Saudi Hospitality",
+          "contentHeading": "1. Embracing Authentic Saudi Hospitality"
+        },
+        {
+          "sectionKey": "source-section-3",
+          "locale": "en",
+          "heading": "2. Prayer Amenities & Majlis Hospitality",
+          "contentHeading": "2. Prayer Amenities & Majlis Hospitality"
+        }
+      ],
+      "innerConsecutiveDups": [],
+      "titleInFirstSection": [],
+      "duplicateSectionHeadings": [],
+      "puckConsecutiveDups": []
+    },
+    {
+      "id": "cmxrc1hcx003s24as5ukbuqpv",
+      "slug": "data-subject-requests-and-account-deletion-guide",
+      "kind": "ARTICLE",
+      "status": "PUBLISHED",
+      "sourceDocumentNumber": "31",
+      "title": "Homyz Data Subject Rights & Account Deletion Guide",
+      "hasPuckLayout": false,
+      "leadingHeadingDups": [
+        {
+          "sectionKey": "source-section-2",
+          "locale": "en",
+          "heading": "1. Exercising Your Personal Data Rights (PDPL)",
+          "contentHeading": "1. Exercising Your Personal Data Rights (PDPL)"
+        },
+        {
+          "sectionKey": "source-section-3",
+          "locale": "en",
+          "heading": "2. Account Deactivation vs. Permanent Deletion",
+          "contentHeading": "2. Account Deactivation vs. Permanent Deletion"
+        },
+        {
+          "sectionKey": "source-section-4",
+          "locale": "en",
+          "heading": "3. Mandatory Statutory Data Retention Exceptions",
+          "contentHeading": "3. Mandatory Statutory Data Retention Exceptions"
+        }
+      ],
+      "innerConsecutiveDups": [],
+      "titleInFirstSection": [],
+      "duplicateSectionHeadings": [],
+      "puckConsecutiveDups": []
+    },
+    {
+      "id": "cmxrc1yq8006k24asqnamjvst",
+      "slug": "family-child-and-infant-safety-guidelines",
+      "kind": "ARTICLE",
+      "status": "PUBLISHED",
+      "sourceDocumentNumber": "56",
+      "title": "Homyz Family, Child & Infant Safety Guidelines",
+      "hasPuckLayout": false,
+      "leadingHeadingDups": [
+        {
+          "sectionKey": "source-section-2",
+          "locale": "en",
+          "heading": "1. Guest Age Classifications & Pricing",
+          "contentHeading": "1. Guest Age Classifications & Pricing"
+        },
+        {
+          "sectionKey": "source-section-3",
+          "locale": "en",
+          "heading": "2. Child Safety Disclosures & Pool Protection",
+          "contentHeading": "2. Child Safety Disclosures & Pool Protection"
+        }
+      ],
+      "innerConsecutiveDups": [],
+      "titleInFirstSection": [],
+      "duplicateSectionHeadings": [],
+      "puckConsecutiveDups": []
+    },
+    {
+      "id": "cmxrc1y1v006g24as6aheippi",
+      "slug": "group-bookings-and-multiroom-guidelines",
+      "kind": "ARTICLE",
+      "status": "PUBLISHED",
+      "sourceDocumentNumber": "55",
+      "title": "Homyz Group Bookings, Families & Multi-Room Guidelines",
+      "hasPuckLayout": false,
+      "leadingHeadingDups": [
+        {
+          "sectionKey": "source-section-2",
+          "locale": "en",
+          "heading": "1. Primary Organizer Responsibility & Guest Roster",
+          "contentHeading": "1. Primary Organizer Responsibility & Guest Roster"
+        },
+        {
+          "sectionKey": "source-section-3",
+          "locale": "en",
+          "heading": "2. Multi-Unit & Compound Event Restrictions",
+          "contentHeading": "2. Multi-Unit & Compound Event Restrictions"
+        }
+      ],
+      "innerConsecutiveDups": [],
+      "titleInFirstSection": [],
+      "duplicateSectionHeadings": [],
+      "puckConsecutiveDups": []
+    },
+    {
+      "id": "cmxrc15od001w24aslurutn66",
+      "slug": "guest-faq",
+      "kind": "ARTICLE",
+      "status": "PUBLISHED",
+      "sourceDocumentNumber": "14",
+      "title": "Homyz Guest Frequently Asked Questions (FAQ)",
+      "hasPuckLayout": false,
+      "leadingHeadingDups": [
+        {
+          "sectionKey": "source-section-2",
+          "locale": "en",
+          "heading": "1. Searching & Booking Accommodations",
+          "contentHeading": "1. Searching & Booking Accommodations"
+        },
+        {
+          "sectionKey": "source-section-3",
+          "locale": "en",
+          "heading": "2. Check-In, Access & During Your Stay",
+          "contentHeading": "2. Check-In, Access & During Your Stay"
+        },
+        {
+          "sectionKey": "source-section-4",
+          "locale": "en",
+          "heading": "3. Payments, Cancellations & Refunds",
+          "contentHeading": "3. Payments, Cancellations & Refunds"
+        }
+      ],
+      "innerConsecutiveDups": [],
+      "titleInFirstSection": [],
+      "duplicateSectionHeadings": [],
+      "puckConsecutiveDups": []
+    },
+    {
+      "id": "cmxrc1t84005o24asn1t5lx3c",
+      "slug": "guest-help-and-trip-management-guide",
+      "kind": "ARTICLE",
+      "status": "PUBLISHED",
+      "sourceDocumentNumber": "48",
+      "title": "Homyz Guest Help & Trip Management Guide",
+      "hasPuckLayout": false,
+      "leadingHeadingDups": [
+        {
+          "sectionKey": "source-section-2",
+          "locale": "en",
+          "heading": "1. Managing Your Upcoming & Active Trips",
+          "contentHeading": "1. Managing Your Upcoming & Active Trips"
+        },
+        {
+          "sectionKey": "source-section-3",
+          "locale": "en",
+          "heading": "2. Reaching Homyz Customer Support",
+          "contentHeading": "2. Reaching Homyz Customer Support"
+        }
+      ],
+      "innerConsecutiveDups": [],
+      "titleInFirstSection": [],
+      "duplicateSectionHeadings": [],
+      "puckConsecutiveDups": []
+    },
+    {
+      "id": "cmxrc16c5002024asn929b1vw",
+      "slug": "host-faq",
+      "kind": "ARTICLE",
+      "status": "PUBLISHED",
+      "sourceDocumentNumber": "15",
+      "title": "Homyz Host Frequently Asked Questions (FAQ)",
+      "hasPuckLayout": false,
+      "leadingHeadingDups": [
+        {
+          "sectionKey": "source-section-2",
+          "locale": "en",
+          "heading": "1. Getting Started & Licensing",
+          "contentHeading": "1. Getting Started & Licensing"
+        },
+        {
+          "sectionKey": "source-section-3",
+          "locale": "en",
+          "heading": "2. Pricing, Calendar & Reservations",
+          "contentHeading": "2. Pricing, Calendar & Reservations"
+        },
+        {
+          "sectionKey": "source-section-4",
+          "locale": "en",
+          "heading": "3. Payouts, Taxes & Property Protection",
+          "contentHeading": "3. Payouts, Taxes & Property Protection"
+        }
+      ],
+      "innerConsecutiveDups": [],
+      "titleInFirstSection": [],
+      "duplicateSectionHeadings": [],
+      "puckConsecutiveDups": []
+    },
+    {
+      "id": "cmxrc1pm7005424asft1stun2",
+      "slug": "host-tax-reporting-and-earnings-summary-guide",
+      "kind": "ARTICLE",
+      "status": "PUBLISHED",
+      "sourceDocumentNumber": "43",
+      "title": "Homyz Host Earnings Statements & Tax Reporting Guide",
+      "hasPuckLayout": false,
+      "leadingHeadingDups": [
+        {
+          "sectionKey": "source-section-2",
+          "locale": "en",
+          "heading": "1. Accessing Earnings & Payout Reports",
+          "contentHeading": "1. Accessing Earnings & Payout Reports"
+        },
+        {
+          "sectionKey": "source-section-3",
+          "locale": "en",
+          "heading": "2. Host Tax & ZATCA Compliance Responsibilities",
+          "contentHeading": "2. Host Tax & ZATCA Compliance Responsibilities"
+        }
+      ],
+      "innerConsecutiveDups": [],
+      "titleInFirstSection": [],
+      "duplicateSectionHeadings": [],
+      "puckConsecutiveDups": []
+    },
+    {
+      "id": "cmxrc228o007424as9brutl9b",
+      "slug": "hotels-and-serviced-apartments-guidelines",
+      "kind": "ARTICLE",
+      "status": "PUBLISHED",
+      "sourceDocumentNumber": "61",
+      "title": "Homyz Hotels, Serviced Apartments & Aparthotels Guidelines",
+      "hasPuckLayout": false,
+      "leadingHeadingDups": [
+        {
+          "sectionKey": "source-section-2",
+          "locale": "en",
+          "heading": "1. Eligibility & Commercial Hospitality Licensing",
+          "contentHeading": "1. Eligibility & Commercial Hospitality Licensing"
+        },
+        {
+          "sectionKey": "source-section-3",
+          "locale": "en",
+          "heading": "2. Room Inventory, Taxes & Cancellation Alignment",
+          "contentHeading": "2. Room Inventory, Taxes & Cancellation Alignment"
+        }
+      ],
+      "innerConsecutiveDups": [],
+      "titleInFirstSection": [],
+      "duplicateSectionHeadings": [],
+      "puckConsecutiveDups": []
+    },
+    {
+      "id": "cmxrc1rx9005g24asoo2lwdf0",
+      "slug": "instant-book-and-booking-request-guidelines",
+      "kind": "ARTICLE",
+      "status": "PUBLISHED",
+      "sourceDocumentNumber": "46",
+      "title": "Homyz Instant Book & Booking Request Guidelines",
+      "hasPuckLayout": false,
+      "leadingHeadingDups": [
+        {
+          "sectionKey": "source-section-2",
+          "locale": "en",
+          "heading": "1. Instant Book vs. Request to Book",
+          "contentHeading": "1. Instant Book vs. Request to Book"
+        },
+        {
+          "sectionKey": "source-section-3",
+          "locale": "en",
+          "heading": "2. Permissible Instant Book Guest Requirements",
+          "contentHeading": "2. Permissible Instant Book Guest Requirements"
+        },
+        {
+          "sectionKey": "source-section-4",
+          "locale": "en",
+          "heading": "3. Proper Handling of Booking Requests",
+          "contentHeading": "3. Proper Handling of Booking Requests"
+        }
+      ],
+      "innerConsecutiveDups": [],
+      "titleInFirstSection": [],
+      "duplicateSectionHeadings": [],
+      "puckConsecutiveDups": []
+    },
+    {
+      "id": "cmxrc1tv7005s24asks3patxp",
+      "slug": "listing-setup-pricing-and-calendar-guide",
+      "kind": "ARTICLE",
+      "status": "PUBLISHED",
+      "sourceDocumentNumber": "49",
+      "title": "Homyz Listing Setup, Pricing & Calendar Management Guide",
+      "hasPuckLayout": false,
+      "leadingHeadingDups": [
+        {
+          "sectionKey": "source-section-2",
+          "locale": "en",
+          "heading": "1. Optimizing Your Listing Profile",
+          "contentHeading": "1. Optimizing Your Listing Profile"
+        },
+        {
+          "sectionKey": "source-section-3",
+          "locale": "en",
+          "heading": "2. Dynamic Pricing & Discount Strategies",
+          "contentHeading": "2. Dynamic Pricing & Discount Strategies"
+        },
+        {
+          "sectionKey": "source-section-4",
+          "locale": "en",
+          "heading": "3. Availability Windows & Preparation Time",
+          "contentHeading": "3. Availability Windows & Preparation Time"
+        }
+      ],
+      "innerConsecutiveDups": [],
+      "titleInFirstSection": [],
+      "duplicateSectionHeadings": [],
+      "puckConsecutiveDups": []
+    },
+    {
+      "id": "cmxrc25ff007o24asj6jh142w",
+      "slug": "master-sitemap-and-policy-index",
+      "kind": "ARTICLE",
+      "status": "PUBLISHED",
+      "sourceDocumentNumber": "66",
+      "title": "Homyz Master Sitemap & Complete Policy Index",
+      "hasPuckLayout": false,
+      "leadingHeadingDups": [
+        {
+          "sectionKey": "source-section-2",
+          "locale": "en",
+          "heading": "1. How to Navigate the Homyz Policy Center",
+          "contentHeading": "1. How to Navigate the Homyz Policy Center"
+        }
+      ],
+      "innerConsecutiveDups": [],
+      "titleInFirstSection": [],
+      "duplicateSectionHeadings": [],
+      "puckConsecutiveDups": []
+    },
+    {
+      "id": "cmxrc22v0007824asglo5oxgu",
+      "slug": "peak-seasons-and-major-events-guidelines",
+      "kind": "ARTICLE",
+      "status": "PUBLISHED",
+      "sourceDocumentNumber": "62",
+      "title": "Homyz Peak Seasons, Major Events & High-Demand Guidelines",
+      "hasPuckLayout": false,
+      "leadingHeadingDups": [
+        {
+          "sectionKey": "source-section-2",
+          "locale": "en",
+          "heading": "1. Honoring Confirmed Bookings During Peak Demand",
+          "contentHeading": "1. Honoring Confirmed Bookings During Peak Demand"
+        },
+        {
+          "sectionKey": "source-section-3",
+          "locale": "en",
+          "heading": "2. Traffic, Access & Check-In Coordination",
+          "contentHeading": "2. Traffic, Access & Check-In Coordination"
+        }
+      ],
+      "innerConsecutiveDups": [],
+      "titleInFirstSection": [],
+      "duplicateSectionHeadings": [],
+      "puckConsecutiveDups": []
+    },
+    {
+      "id": "cmxrc1wmz006824askthxju3d",
+      "slug": "phishing-account-takeover-and-security-alerts",
+      "kind": "ARTICLE",
+      "status": "PUBLISHED",
+      "sourceDocumentNumber": "53",
+      "title": "Homyz Phishing, Account Takeover & Security Alerts Policy",
+      "hasPuckLayout": false,
+      "leadingHeadingDups": [
+        {
+          "sectionKey": "source-section-2",
+          "locale": "en",
+          "heading": "1. Account Security & Two-Factor Authentication (2FA)",
+          "contentHeading": "1. Account Security & Two-Factor Authentication (2FA)"
+        },
+        {
+          "sectionKey": "source-section-3",
+          "locale": "en",
+          "heading": "2. Recognizing & Reporting Phishing Attempts",
+          "contentHeading": "2. Recognizing & Reporting Phishing Attempts"
+        }
+      ],
+      "innerConsecutiveDups": [],
+      "titleInFirstSection": [],
+      "duplicateSectionHeadings": [],
+      "puckConsecutiveDups": []
+    },
+    {
+      "id": "cmxrc27yi008424asxix27qj8",
+      "slug": "property-inspection-checklist-template",
+      "kind": "ARTICLE",
+      "status": "PUBLISHED",
+      "sourceDocumentNumber": "70",
+      "title": "Homyz Check-In & Check-Out Property Inspection Checklist",
+      "hasPuckLayout": false,
+      "leadingHeadingDups": [
+        {
+          "sectionKey": "source-section-2",
+          "locale": "en",
+          "heading": "1. Pre-Arrival Readiness Verification",
+          "contentHeading": "1. Pre-Arrival Readiness Verification"
+        }
+      ],
+      "innerConsecutiveDups": [],
+      "titleInFirstSection": [],
+      "duplicateSectionHeadings": [],
+      "puckConsecutiveDups": []
+    },
+    {
+      "id": "cmxrc1skv005k24ast1ydgdrj",
+      "slug": "property-types-and-space-privacy-guide",
+      "kind": "ARTICLE",
+      "status": "PUBLISHED",
+      "sourceDocumentNumber": "47",
+      "title": "Homyz Property Types & Space Privacy Classification Guide",
+      "hasPuckLayout": false,
+      "leadingHeadingDups": [
+        {
+          "sectionKey": "source-section-2",
+          "locale": "en",
+          "heading": "1. Standardized Space Classifications",
+          "contentHeading": "1. Standardized Space Classifications"
+        },
+        {
+          "sectionKey": "source-section-3",
+          "locale": "en",
+          "heading": "2. Mandatory Privacy & Access Disclosures",
+          "contentHeading": "2. Mandatory Privacy & Access Disclosures"
+        }
+      ],
+      "innerConsecutiveDups": [],
+      "titleInFirstSection": [],
+      "duplicateSectionHeadings": [],
+      "puckConsecutiveDups": []
+    },
+    {
+      "id": "cmxrc20td006w24asuqwb2h5o",
+      "slug": "technical-troubleshooting-and-platform-status-guide",
+      "kind": "ARTICLE",
+      "status": "PUBLISHED",
+      "sourceDocumentNumber": "59",
+      "title": "Homyz Technical Troubleshooting & Platform Status Guide",
+      "hasPuckLayout": false,
+      "leadingHeadingDups": [
+        {
+          "sectionKey": "source-section-2",
+          "locale": "en",
+          "heading": "1. Quick Self-Service Troubleshooting Steps",
+          "contentHeading": "1. Quick Self-Service Troubleshooting Steps"
+        },
+        {
+          "sectionKey": "source-section-3",
+          "locale": "en",
+          "heading": "2. Platform Uptime & Scheduled Maintenance",
+          "contentHeading": "2. Platform Uptime & Scheduled Maintenance"
+        }
+      ],
+      "innerConsecutiveDups": [],
+      "titleInFirstSection": [],
+      "duplicateSectionHeadings": [],
+      "puckConsecutiveDups": []
+    },
+    {
+      "id": "cmxrc14bk001o24aslvaw63az",
+      "slug": "trust-and-safety-guidelines",
+      "kind": "ARTICLE",
+      "status": "PUBLISHED",
+      "sourceDocumentNumber": "12",
+      "title": "Homyz Trust & Safety Guidelines",
+      "hasPuckLayout": false,
+      "leadingHeadingDups": [
+        {
+          "sectionKey": "source-section-2",
+          "locale": "en",
+          "heading": "1. Home Safety & Fire Prevention Standards",
+          "contentHeading": "1. Home Safety & Fire Prevention Standards"
+        },
+        {
+          "sectionKey": "source-section-3",
+          "locale": "en",
+          "heading": "2. Security Cameras, Noise Monitors, and Smart Devices",
+          "contentHeading": "2. Security Cameras, Noise Monitors, and Smart Devices"
+        },
+        {
+          "sectionKey": "source-section-4",
+          "locale": "en",
+          "heading": "3. Account Protection & Off-Platform Scam Prevention",
+          "contentHeading": "3. Account Protection & Off-Platform Scam Prevention"
+        }
+      ],
+      "innerConsecutiveDups": [],
+      "titleInFirstSection": [],
+      "duplicateSectionHeadings": [],
+      "puckConsecutiveDups": []
+    },
+    {
+      "id": "cmxrc24tp007k24as176yl3rs",
+      "slug": "vulnerability-disclosure-and-security-reporting",
+      "kind": "ARTICLE",
+      "status": "PUBLISHED",
+      "sourceDocumentNumber": "65",
+      "title": "Homyz Vulnerability Disclosure & Responsible Security Reporting Policy",
+      "hasPuckLayout": false,
+      "leadingHeadingDups": [
+        {
+          "sectionKey": "source-section-2",
+          "locale": "en",
+          "heading": "1. Coordinated Vulnerability Disclosure",
+          "contentHeading": "1. Coordinated Vulnerability Disclosure"
+        },
+        {
+          "sectionKey": "source-section-3",
+          "locale": "en",
+          "heading": "2. Rules of Engagement & Safe Harbor",
+          "contentHeading": "2. Rules of Engagement & Safe Harbor"
+        }
+      ],
+      "innerConsecutiveDups": [],
+      "titleInFirstSection": [],
+      "duplicateSectionHeadings": [],
+      "puckConsecutiveDups": []
+    },
+    {
+      "id": "cmxrc1dwn003824as2s6hzcu0",
+      "slug": "accessibility-and-accessible-stays-policy",
+      "kind": "POLICY",
+      "status": "PUBLISHED",
+      "sourceDocumentNumber": "26",
+      "title": "Homyz Accessibility & Accessible Stays Policy",
+      "hasPuckLayout": false,
+      "leadingHeadingDups": [
+        {
+          "sectionKey": "source-section-2",
+          "locale": "en",
+          "heading": "1. Commitment to Accessible Hospitality",
+          "contentHeading": "1. Commitment to Accessible Hospitality"
+        },
+        {
+          "sectionKey": "source-section-3",
+          "locale": "en",
+          "heading": "2. Verified Accessibility Feature Guidelines",
+          "contentHeading": "2. Verified Accessibility Feature Guidelines"
+        },
+        {
+          "sectionKey": "source-section-4",
+          "locale": "en",
+          "heading": "3. Accuracy Verification & Guest Support",
+          "contentHeading": "3. Accuracy Verification & Guest Support"
+        }
+      ],
+      "innerConsecutiveDups": [],
+      "titleInFirstSection": [],
+      "duplicateSectionHeadings": [],
+      "puckConsecutiveDups": []
+    },
+    {
+      "id": "cmxrc1d1u003424askmc40deu",
+      "slug": "account-integrity-fraud-and-abuse-policy",
+      "kind": "POLICY",
+      "status": "PUBLISHED",
+      "sourceDocumentNumber": "25",
+      "title": "Homyz Account Integrity, Fraud & Platform Abuse Policy",
+      "hasPuckLayout": false,
+      "leadingHeadingDups": [
+        {
+          "sectionKey": "source-section-2",
+          "locale": "en",
+          "heading": "1. One-User, One-Account Standard",
+          "contentHeading": "1. One-User, One-Account Standard"
+        },
+        {
+          "sectionKey": "source-section-3",
+          "locale": "en",
+          "heading": "2. Prohibited Fraudulent & Manipulative Activities",
+          "contentHeading": "2. Prohibited Fraudulent & Manipulative Activities"
+        },
+        {
+          "sectionKey": "source-section-4",
+          "locale": "en",
+          "heading": "3. Investigation and Remedies",
+          "contentHeading": "3. Investigation and Remedies"
+        }
+      ],
+      "innerConsecutiveDups": [],
+      "titleInFirstSection": [],
+      "duplicateSectionHeadings": [],
+      "puckConsecutiveDups": []
+    },
+    {
+      "id": "cmxrc21k2007024as13xn87z3",
+      "slug": "ai-assistance-and-automated-translation-policy",
+      "kind": "POLICY",
+      "status": "PUBLISHED",
+      "sourceDocumentNumber": "60",
+      "title": "Homyz AI Assistance & Automated Translation Policy",
+      "hasPuckLayout": false,
+      "leadingHeadingDups": [
+        {
+          "sectionKey": "source-section-2",
+          "locale": "en",
+          "heading": "1. Automated Translation of Listings, Reviews & Messages",
+          "contentHeading": "1. Automated Translation of Listings, Reviews & Messages"
+        },
+        {
+          "sectionKey": "source-section-3",
+          "locale": "en",
+          "heading": "2. AI-Powered Search, Pricing & Support Tools",
+          "contentHeading": "2. AI-Powered Search, Pricing & Support Tools"
+        }
+      ],
+      "innerConsecutiveDups": [],
+      "titleInFirstSection": [],
+      "duplicateSectionHeadings": [],
+      "puckConsecutiveDups": []
+    },
+    {
+      "id": "cmxrc1jet004424as9axa0dld",
+      "slug": "anti-trafficking-and-community-safety-report",
+      "kind": "POLICY",
+      "status": "PUBLISHED",
+      "sourceDocumentNumber": "34",
+      "title": "Homyz Anti-Trafficking & Community Safety Commitment",
+      "hasPuckLayout": false,
+      "leadingHeadingDups": [
+        {
+          "sectionKey": "source-section-2",
+          "locale": "en",
+          "heading": "1. Proactive Prevention & Detection Controls",
+          "contentHeading": "1. Proactive Prevention & Detection Controls"
+        },
+        {
+          "sectionKey": "source-section-3",
+          "locale": "en",
+          "heading": "2. Rapid Escalation & Law Enforcement Cooperation",
+          "contentHeading": "2. Rapid Escalation & Law Enforcement Cooperation"
+        }
+      ],
+      "innerConsecutiveDups": [],
+      "titleInFirstSection": [],
+      "duplicateSectionHeadings": [],
+      "puckConsecutiveDups": []
+    },
+    {
+      "id": "cmxrc2a1k008g24ase81waoxs",
+      "slug": "billing-disputes-and-invoice-corrections-policy",
+      "kind": "POLICY",
+      "status": "PUBLISHED",
+      "sourceDocumentNumber": "73",
+      "title": "Homyz Billing Disputes, Invoice Corrections & Fee Inquiries Policy",
+      "hasPuckLayout": false,
+      "leadingHeadingDups": [
+        {
+          "sectionKey": "source-section-2",
+          "locale": "en",
+          "heading": "1. Reviewing Itemized Receipts & ZATCA Tax Invoices",
+          "contentHeading": "1. Reviewing Itemized Receipts & ZATCA Tax Invoices"
+        },
+        {
+          "sectionKey": "source-section-3",
+          "locale": "en",
+          "heading": "2. Resolving Billing Discrepancies Prior to Bank Chargebacks",
+          "contentHeading": "2. Resolving Billing Discrepancies Prior to Bank Chargebacks"
+        }
+      ],
+      "innerConsecutiveDups": [],
+      "titleInFirstSection": [],
+      "duplicateSectionHeadings": [],
+      "puckConsecutiveDups": []
+    },
+    {
+      "id": "cmxrc1fy4003k24ass6c0lyjt",
+      "slug": "business-travel-and-corporate-stays-policy",
+      "kind": "POLICY",
+      "status": "PUBLISHED",
+      "sourceDocumentNumber": "29",
+      "title": "Homyz for Work: Business Travel & Corporate Stays Policy",
+      "hasPuckLayout": false,
+      "leadingHeadingDups": [
+        {
+          "sectionKey": "source-section-2",
+          "locale": "en",
+          "heading": "1. Corporate Account Setup & Authorized Travelers",
+          "contentHeading": "1. Corporate Account Setup & Authorized Travelers"
+        },
+        {
+          "sectionKey": "source-section-3",
+          "locale": "en",
+          "heading": "2. Centralized Billing & ZATCA Compliant Tax Invoices",
+          "contentHeading": "2. Centralized Billing & ZATCA Compliant Tax Invoices"
+        },
+        {
+          "sectionKey": "source-section-4",
+          "locale": "en",
+          "heading": "3. Work-Ready Listing Standards",
+          "contentHeading": "3. Work-Ready Listing Standards"
+        }
+      ],
+      "innerConsecutiveDups": [],
+      "titleInFirstSection": [],
+      "duplicateSectionHeadings": [],
+      "puckConsecutiveDups": []
+    },
+    {
+      "id": "cmxrc1ukh005w24astey47aqj",
+      "slug": "calendar-accuracy-and-double-booking-prevention",
+      "kind": "POLICY",
+      "status": "PUBLISHED",
+      "sourceDocumentNumber": "50",
+      "title": "Homyz Calendar Accuracy & Double-Booking Prevention Policy",
+      "hasPuckLayout": false,
+      "leadingHeadingDups": [
+        {
+          "sectionKey": "source-section-2",
+          "locale": "en",
+          "heading": "1. Real-Time Calendar Accuracy Mandate",
+          "contentHeading": "1. Real-Time Calendar Accuracy Mandate"
+        },
+        {
+          "sectionKey": "source-section-3",
+          "locale": "en",
+          "heading": "2. Multi-Platform Calendar Synchronization",
+          "contentHeading": "2. Multi-Platform Calendar Synchronization"
+        },
+        {
+          "sectionKey": "source-section-4",
+          "locale": "en",
+          "heading": "3. Consequences of Double-Booking & Unavailability Cancellations",
+          "contentHeading": "3. Consequences of Double-Booking & Unavailability Cancellations"
+        }
+      ],
+      "innerConsecutiveDups": [],
+      "titleInFirstSection": [],
+      "duplicateSectionHeadings": [],
+      "puckConsecutiveDups": []
+    },
+    {
+      "id": "cmxrc1gma003o24asroq152ph",
+      "slug": "checkin-smart-locks-and-access-codes-policy",
+      "kind": "POLICY",
+      "status": "PUBLISHED",
+      "sourceDocumentNumber": "30",
+      "title": "Homyz Check-In, Smart Locks & Access Codes Policy",
+      "hasPuckLayout": false,
+      "leadingHeadingDups": [
+        {
+          "sectionKey": "source-section-2",
+          "locale": "en",
+          "heading": "1. Self-Check-In & Smart Lock Security Standards",
+          "contentHeading": "1. Self-Check-In & Smart Lock Security Standards"
+        },
+        {
+          "sectionKey": "source-section-3",
+          "locale": "en",
+          "heading": "2. In-Person Key Handover & Building Security",
+          "contentHeading": "2. In-Person Key Handover & Building Security"
+        },
+        {
+          "sectionKey": "source-section-4",
+          "locale": "en",
+          "heading": "3. Lockout & Access Failure Protocol",
+          "contentHeading": "3. Lockout & Access Failure Protocol"
+        }
+      ],
+      "innerConsecutiveDups": [],
+      "titleInFirstSection": [],
+      "duplicateSectionHeadings": [],
+      "puckConsecutiveDups": []
+    },
+    {
+      "id": "cmxrc1cdk003024asqva230jr",
+      "slug": "cleaning-fees-extra-services-and-local-taxes",
+      "kind": "POLICY",
+      "status": "PUBLISHED",
+      "sourceDocumentNumber": "24",
+      "title": "Homyz Cleaning Fees, Extra Services & Local Taxes Policy",
+      "hasPuckLayout": false,
+      "leadingHeadingDups": [
+        {
+          "sectionKey": "source-section-2",
+          "locale": "en",
+          "heading": "1. Cleaning Fees and Checkout Expectations",
+          "contentHeading": "1. Cleaning Fees and Checkout Expectations"
+        },
+        {
+          "sectionKey": "source-section-3",
+          "locale": "en",
+          "heading": "2. Extra Guest Fees & Optional Add-On Services",
+          "contentHeading": "2. Extra Guest Fees & Optional Add-On Services"
+        },
+        {
+          "sectionKey": "source-section-4",
+          "locale": "en",
+          "heading": "3. Saudi Value Added Tax (VAT) & Regulatory Fees",
+          "contentHeading": "3. Saudi Value Added Tax (VAT) & Regulatory Fees"
+        }
+      ],
+      "innerConsecutiveDups": [],
+      "titleInFirstSection": [],
+      "duplicateSectionHeadings": [],
+      "puckConsecutiveDups": []
+    },
+    {
+      "id": "cmxrc1v9m006024as9sbtbrtt",
+      "slug": "cleanliness-and-turnover-sanitization-standards",
+      "kind": "POLICY",
+      "status": "PUBLISHED",
+      "sourceDocumentNumber": "51",
+      "title": "Homyz Cleanliness & Turnover Sanitization Standards",
+      "hasPuckLayout": false,
+      "leadingHeadingDups": [
+        {
+          "sectionKey": "source-section-2",
+          "locale": "en",
+          "heading": "1. Five-Step Turnover Sanitization Protocol",
+          "contentHeading": "1. Five-Step Turnover Sanitization Protocol"
+        },
+        {
+          "sectionKey": "source-section-3",
+          "locale": "en",
+          "heading": "2. Cleanliness Enforcement & Quality Reviews",
+          "contentHeading": "2. Cleanliness Enforcement & Quality Reviews"
+        }
+      ],
+      "innerConsecutiveDups": [],
+      "titleInFirstSection": [],
+      "duplicateSectionHeadings": [],
+      "puckConsecutiveDups": []
+    },
+    {
+      "id": "cmxrc16zv002424as7ir8a7ak",
+      "slug": "cohost-and-property-manager-policy",
+      "kind": "POLICY",
+      "status": "PUBLISHED",
+      "sourceDocumentNumber": "16",
+      "title": "Homyz Co-Host & Property Manager Policy",
+      "hasPuckLayout": false,
+      "leadingHeadingDups": [
+        {
+          "sectionKey": "source-section-2",
+          "locale": "en",
+          "heading": "1. Roles and Permission Tiers",
+          "contentHeading": "1. Roles and Permission Tiers"
+        },
+        {
+          "sectionKey": "source-section-3",
+          "locale": "en",
+          "heading": "2. Payout Splits and Financial Arrangements",
+          "contentHeading": "2. Payout Splits and Financial Arrangements"
+        },
+        {
+          "sectionKey": "source-section-4",
+          "locale": "en",
+          "heading": "3. Regulatory & Commercial Operator Compliance",
+          "contentHeading": "3. Regulatory & Commercial Operator Compliance"
+        }
+      ],
+      "innerConsecutiveDups": [],
+      "titleInFirstSection": [],
+      "duplicateSectionHeadings": [],
+      "puckConsecutiveDups": []
+    },
+    {
+      "id": "cmxrc1vy0006424asyevgkukx",
+      "slug": "complaint-handling-and-escalation-policy",
+      "kind": "POLICY",
+      "status": "PUBLISHED",
+      "sourceDocumentNumber": "52",
+      "title": "Homyz Complaint Handling & Dispute Escalation Policy",
+      "hasPuckLayout": false,
+      "leadingHeadingDups": [
+        {
+          "sectionKey": "source-section-2",
+          "locale": "en",
+          "heading": "1. Three-Tier Complaint Resolution Framework",
+          "contentHeading": "1. Three-Tier Complaint Resolution Framework"
+        },
+        {
+          "sectionKey": "source-section-3",
+          "locale": "en",
+          "heading": "2. External Consumer & Judicial Recourse",
+          "contentHeading": "2. External Consumer & Judicial Recourse"
+        }
+      ],
+      "innerConsecutiveDups": [],
+      "titleInFirstSection": [],
+      "duplicateSectionHeadings": [],
+      "puckConsecutiveDups": []
+    },
+    {
+      "id": "cmxrc1iqj004024ass24ew37h",
+      "slug": "currency-conversion-and-exchange-rate-policy",
+      "kind": "POLICY",
+      "status": "PUBLISHED",
+      "sourceDocumentNumber": "33",
+      "title": "Homyz Currency Conversion & Exchange Rate Policy",
+      "hasPuckLayout": false,
+      "leadingHeadingDups": [
+        {
+          "sectionKey": "source-section-2",
+          "locale": "en",
+          "heading": "1. Base Settlement Currency (SAR) & Display Currencies",
+          "contentHeading": "1. Base Settlement Currency (SAR) & Display Currencies"
+        },
+        {
+          "sectionKey": "source-section-3",
+          "locale": "en",
+          "heading": "2. Host Payout Currency",
+          "contentHeading": "2. Host Payout Currency"
+        },
+        {
+          "sectionKey": "source-section-4",
+          "locale": "en",
+          "heading": "3. Exchange Rates on Cancellations & Refunds",
+          "contentHeading": "3. Exchange Rates on Cancellations & Refunds"
+        }
+      ],
+      "innerConsecutiveDups": [],
+      "titleInFirstSection": [],
+      "duplicateSectionHeadings": [],
+      "puckConsecutiveDups": []
+    },
+    {
+      "id": "cmxrc1xcl006c24asspueannw",
+      "slug": "digital-accessibility-statement",
+      "kind": "POLICY",
+      "status": "PUBLISHED",
+      "sourceDocumentNumber": "54",
+      "title": "Homyz Digital Accessibility Statement",
+      "hasPuckLayout": false,
+      "leadingHeadingDups": [
+        {
+          "sectionKey": "source-section-2",
+          "locale": "en",
+          "heading": "1. Commitment to Digital Inclusion",
+          "contentHeading": "1. Commitment to Digital Inclusion"
+        },
+        {
+          "sectionKey": "source-section-3",
+          "locale": "en",
+          "heading": "2. Implemented Accessibility Features",
+          "contentHeading": "2. Implemented Accessibility Features"
+        },
+        {
+          "sectionKey": "source-section-4",
+          "locale": "en",
+          "heading": "3. Accessibility Feedback & Assistance",
+          "contentHeading": "3. Accessibility Feedback & Assistance"
+        }
+      ],
+      "innerConsecutiveDups": [],
+      "titleInFirstSection": [],
+      "duplicateSectionHeadings": [],
+      "puckConsecutiveDups": []
+    },
+    {
+      "id": "cmxrc1em4003c24as9c05r7s1",
+      "slug": "experiences-and-local-tours-policy",
+      "kind": "POLICY",
+      "status": "PUBLISHED",
+      "sourceDocumentNumber": "27",
+      "title": "Homyz Experiences & Local Tours Policy",
+      "hasPuckLayout": false,
+      "leadingHeadingDups": [
+        {
+          "sectionKey": "source-section-2",
+          "locale": "en",
+          "heading": "1. Scope & Quality Standards for Homyz Experiences",
+          "contentHeading": "1. Scope & Quality Standards for Homyz Experiences"
+        },
+        {
+          "sectionKey": "source-section-3",
+          "locale": "en",
+          "heading": "2. Safety, Insurance & High-Risk Activity Rules",
+          "contentHeading": "2. Safety, Insurance & High-Risk Activity Rules"
+        },
+        {
+          "sectionKey": "source-section-4",
+          "locale": "en",
+          "heading": "3. Experience Cancellation & Weather Policy",
+          "contentHeading": "3. Experience Cancellation & Weather Policy"
+        }
+      ],
+      "innerConsecutiveDups": [],
+      "titleInFirstSection": [],
+      "duplicateSectionHeadings": [],
+      "puckConsecutiveDups": []
+    },
+    {
+      "id": "cmxrc106h001024asu815d5hq",
+      "slug": "extenuating-circumstances-policy",
+      "kind": "POLICY",
+      "status": "PUBLISHED",
+      "sourceDocumentNumber": "06",
+      "title": "Homyz Major Disruptive Events & Extenuating Circumstances Policy",
+      "hasPuckLayout": false,
+      "leadingHeadingDups": [
+        {
+          "sectionKey": "source-section-2",
+          "locale": "en",
+          "heading": "1. Covered Major Disruptive Events",
+          "contentHeading": "1. Covered Major Disruptive Events"
+        },
+        {
+          "sectionKey": "source-section-3",
+          "locale": "en",
+          "heading": "2. Events Not Covered Under This Policy",
+          "contentHeading": "2. Events Not Covered Under This Policy"
+        },
+        {
+          "sectionKey": "source-section-4",
+          "locale": "en",
+          "heading": "3. Documentation and Verification Process",
+          "contentHeading": "3. Documentation and Verification Process"
+        }
+      ],
+      "innerConsecutiveDups": [],
+      "titleInFirstSection": [],
+      "duplicateSectionHeadings": [],
+      "puckConsecutiveDups": []
+    },
+    {
+      "id": "cmxrc205c006s24asqp6n0yz7",
+      "slug": "gift-cards-and-travel-vouchers-policy",
+      "kind": "POLICY",
+      "status": "PUBLISHED",
+      "sourceDocumentNumber": "58",
+      "title": "Homyz Gift Cards & Travel Vouchers Policy",
+      "hasPuckLayout": false,
+      "leadingHeadingDups": [
+        {
+          "sectionKey": "source-section-2",
+          "locale": "en",
+          "heading": "1. Purchasing & Redeeming Homyz Gift Cards",
+          "contentHeading": "1. Purchasing & Redeeming Homyz Gift Cards"
+        },
+        {
+          "sectionKey": "source-section-3",
+          "locale": "en",
+          "heading": "2. Validity Period & Lost Cards",
+          "contentHeading": "2. Validity Period & Lost Cards"
+        }
+      ],
+      "innerConsecutiveDups": [],
+      "titleInFirstSection": [],
+      "duplicateSectionHeadings": [],
+      "puckConsecutiveDups": []
+    },
+    {
+      "id": "cmxrc0zha000w24asmdtpdonv",
+      "slug": "guest-cancellation-policies",
+      "kind": "POLICY",
+      "status": "PUBLISHED",
+      "sourceDocumentNumber": "05",
+      "title": "Homyz Guest Cancellation Policies",
+      "hasPuckLayout": false,
+      "leadingHeadingDups": [
+        {
+          "sectionKey": "source-section-2",
+          "locale": "en",
+          "heading": "1. Overview of Cancellation Tiers",
+          "contentHeading": "1. Overview of Cancellation Tiers"
+        },
+        {
+          "sectionKey": "source-section-3",
+          "locale": "en",
+          "heading": "2. Standard Short-Term Cancellation Policies",
+          "contentHeading": "2. Standard Short-Term Cancellation Policies"
+        },
+        {
+          "sectionKey": "source-section-4",
+          "locale": "en",
+          "heading": "3. Long-Term Cancellation Policy (28+ Nights)",
+          "contentHeading": "3. Long-Term Cancellation Policy (28+ Nights)"
+        },
+        {
+          "sectionKey": "source-section-5",
+          "locale": "en",
+          "heading": "4. Cleaning Fees, Service Fees, and Host Cancellations",
+          "contentHeading": "4. Cleaning Fees, Service Fees, and Host Cancellations"
+        }
+      ],
+      "innerConsecutiveDups": [],
+      "titleInFirstSection": [],
+      "duplicateSectionHeadings": [],
+      "puckConsecutiveDups": []
+    },
+    {
+      "id": "cmxrc1lgg004g24as7lsqc3gk",
+      "slug": "guest-loyalty-and-rewards-program",
+      "kind": "POLICY",
+      "status": "PUBLISHED",
+      "sourceDocumentNumber": "37",
+      "title": "Homyz Rewards: Guest Loyalty & Membership Program",
+      "hasPuckLayout": false,
+      "leadingHeadingDups": [
+        {
+          "sectionKey": "source-section-2",
+          "locale": "en",
+          "heading": "1. Membership Tiers & Progression",
+          "contentHeading": "1. Membership Tiers & Progression"
+        },
+        {
+          "sectionKey": "source-section-3",
+          "locale": "en",
+          "heading": "2. Earning & Redeeming Homyz Points",
+          "contentHeading": "2. Earning & Redeeming Homyz Points"
+        }
+      ],
+      "innerConsecutiveDups": [],
+      "titleInFirstSection": [],
+      "duplicateSectionHeadings": [],
+      "puckConsecutiveDups": []
+    },
+    {
+      "id": "cmxrc2611007s24askn07uowg",
+      "slug": "heritage-homes-farms-and-seasonal-cabins-policy",
+      "kind": "POLICY",
+      "status": "PUBLISHED",
+      "sourceDocumentNumber": "67",
+      "title": "Homyz Heritage Homes, Farms & Seasonal Cabins Policy",
+      "hasPuckLayout": false,
+      "leadingHeadingDups": [
+        {
+          "sectionKey": "source-section-2",
+          "locale": "en",
+          "heading": "1. Heritage & Historic District Properties",
+          "contentHeading": "1. Heritage & Historic District Properties"
+        },
+        {
+          "sectionKey": "source-section-3",
+          "locale": "en",
+          "heading": "2. Rural Farms (Mazar'e), Ranches & Seasonal Desert Camps",
+          "contentHeading": "2. Rural Farms (Mazar'e), Ranches & Seasonal Desert Camps"
+        }
+      ],
+      "innerConsecutiveDups": [],
+      "titleInFirstSection": [],
+      "duplicateSectionHeadings": [],
+      "puckConsecutiveDups": []
+    },
+    {
+      "id": "cmxrc0y3m000o24as0ejlt6yw",
+      "slug": "homyz-cookie-policy",
+      "kind": "POLICY",
+      "status": "PUBLISHED",
+      "sourceDocumentNumber": "03",
+      "title": "Homyz Cookie Policy",
+      "hasPuckLayout": false,
+      "leadingHeadingDups": [
+        {
+          "sectionKey": "source-section-2",
+          "locale": "en",
+          "heading": "1. What Are Cookies and Tracking Technologies?",
+          "contentHeading": "1. What Are Cookies and Tracking Technologies?"
+        },
+        {
+          "sectionKey": "source-section-3",
+          "locale": "en",
+          "heading": "2. Categories of Cookies Used by Homyz",
+          "contentHeading": "2. Categories of Cookies Used by Homyz"
+        },
+        {
+          "sectionKey": "source-section-4",
+          "locale": "en",
+          "heading": "3. Managing Your Cookie Preferences",
+          "contentHeading": "3. Managing Your Cookie Preferences"
+        }
+      ],
+      "innerConsecutiveDups": [],
+      "titleInFirstSection": [],
+      "duplicateSectionHeadings": [],
+      "puckConsecutiveDups": []
+    },
+    {
+      "id": "cmxrc0ysp000s24as7xus54yg",
+      "slug": "homyz-nondiscrimination-policy",
+      "kind": "POLICY",
+      "status": "PUBLISHED",
+      "sourceDocumentNumber": "04",
+      "title": "Homyz Nondiscrimination & Inclusion Policy",
+      "hasPuckLayout": false,
+      "leadingHeadingDups": [
+        {
+          "sectionKey": "source-section-2",
+          "locale": "en",
+          "heading": "1. Commitment to Equitable Access",
+          "contentHeading": "1. Commitment to Equitable Access"
+        },
+        {
+          "sectionKey": "source-section-3",
+          "locale": "en",
+          "heading": "2. Specific Guidelines for Hosts",
+          "contentHeading": "2. Specific Guidelines for Hosts"
+        },
+        {
+          "sectionKey": "source-section-4",
+          "locale": "en",
+          "heading": "3. Specific Guidelines for Guests",
+          "contentHeading": "3. Specific Guidelines for Guests"
+        },
+        {
+          "sectionKey": "source-section-5",
+          "locale": "en",
+          "heading": "4. Reporting Violations and Enforcement",
+          "contentHeading": "4. Reporting Violations and Enforcement"
+        }
+      ],
+      "innerConsecutiveDups": [],
+      "titleInFirstSection": [],
+      "duplicateSectionHeadings": [],
+      "puckConsecutiveDups": []
+    },
+    {
+      "id": "cmxrc0xfj000k24asa83t73ee",
+      "slug": "homyz-privacy-policy",
+      "kind": "POLICY",
+      "status": "PUBLISHED",
+      "sourceDocumentNumber": "02",
+      "title": "Homyz Privacy Policy",
+      "hasPuckLayout": false,
+      "leadingHeadingDups": [
+        {
+          "sectionKey": "source-section-2",
+          "locale": "en",
+          "heading": "1. Personal Data We Collect",
+          "contentHeading": "1. Personal Data We Collect"
+        },
+        {
+          "sectionKey": "source-section-3",
+          "locale": "en",
+          "heading": "2. Legal Basis and Purposes of Processing",
+          "contentHeading": "2. Legal Basis and Purposes of Processing"
+        },
+        {
+          "sectionKey": "source-section-4",
+          "locale": "en",
+          "heading": "3. Sharing and Disclosure of Personal Data",
+          "contentHeading": "3. Sharing and Disclosure of Personal Data"
+        },
+        {
+          "sectionKey": "source-section-5",
+          "locale": "en",
+          "heading": "4. Data Retention and Security Safeguards",
+          "contentHeading": "4. Data Retention and Security Safeguards"
+        },
+        {
+          "sectionKey": "source-section-6",
+          "locale": "en",
+          "heading": "5. Your Rights as a Data Subject",
+          "contentHeading": "5. Your Rights as a Data Subject"
+        },
+        {
+          "sectionKey": "source-section-7",
+          "locale": "en",
+          "heading": "6. Contacting Our Data Protection Officer",
+          "contentHeading": "6. Contacting Our Data Protection Officer"
+        }
+      ],
+      "innerConsecutiveDups": [],
+      "titleInFirstSection": [],
+      "duplicateSectionHeadings": [],
+      "puckConsecutiveDups": []
+    },
+    {
+      "id": "cmxrc0wra000g24asvan8vl83",
+      "slug": "homyz-terms-of-service",
+      "kind": "POLICY",
+      "status": "PUBLISHED",
+      "sourceDocumentNumber": "01",
+      "title": "Homyz Terms of Service",
+      "hasPuckLayout": false,
+      "leadingHeadingDups": [
+        {
+          "sectionKey": "source-section-2",
+          "locale": "en",
+          "heading": "1. Scope of Homyz Services",
+          "contentHeading": "1. Scope of Homyz Services"
+        },
+        {
+          "sectionKey": "source-section-3",
+          "locale": "en",
+          "heading": "2. Eligibility, Account Registration, and Verification",
+          "contentHeading": "2. Eligibility, Account Registration, and Verification"
+        },
+        {
+          "sectionKey": "source-section-4",
+          "locale": "en",
+          "heading": "3. Terms Specific to Guests",
+          "contentHeading": "3. Terms Specific to Guests"
+        },
+        {
+          "sectionKey": "source-section-5",
+          "locale": "en",
+          "heading": "4. Terms Specific to Hosts",
+          "contentHeading": "4. Terms Specific to Hosts"
+        },
+        {
+          "sectionKey": "source-section-6",
+          "locale": "en",
+          "heading": "5. Content, Intellectual Property, and Platform Integrity",
+          "contentHeading": "5. Content, Intellectual Property, and Platform Integrity"
+        },
+        {
+          "sectionKey": "source-section-7",
+          "locale": "en",
+          "heading": "6. Suspension, Termination, and Limitation of Liability",
+          "contentHeading": "6. Suspension, Termination, and Limitation of Liability"
+        },
+        {
+          "sectionKey": "source-section-8",
+          "locale": "en",
+          "heading": "7. Governing Law and Dispute Resolution",
+          "contentHeading": "7. Governing Law and Dispute Resolution"
+        }
+      ],
+      "innerConsecutiveDups": [],
+      "titleInFirstSection": [],
+      "duplicateSectionHeadings": [],
+      "puckConsecutiveDups": []
+    },
+    {
+      "id": "cmxrc1m5m004k24asclelafxj",
+      "slug": "host-and-guest-referral-program",
+      "kind": "POLICY",
+      "status": "PUBLISHED",
+      "sourceDocumentNumber": "38",
+      "title": "Homyz Host & Guest Referral Program Terms",
+      "hasPuckLayout": false,
+      "leadingHeadingDups": [
+        {
+          "sectionKey": "source-section-2",
+          "locale": "en",
+          "heading": "1. How the Referral Program Works",
+          "contentHeading": "1. How the Referral Program Works"
+        },
+        {
+          "sectionKey": "source-section-3",
+          "locale": "en",
+          "heading": "2. Eligibility Restrictions & Anti-Abuse Rules",
+          "contentHeading": "2. Eligibility Restrictions & Anti-Abuse Rules"
+        }
+      ],
+      "innerConsecutiveDups": [],
+      "titleInFirstSection": [],
+      "duplicateSectionHeadings": [],
+      "puckConsecutiveDups": []
+    },
+    {
+      "id": "cmxrc1mtq004o24asyg4rg2rq",
+      "slug": "host-damage-protection-and-liability-terms",
+      "kind": "POLICY",
+      "status": "PUBLISHED",
+      "sourceDocumentNumber": "39",
+      "title": "Homyz Host Damage Protection & Liability Coverage Terms",
+      "hasPuckLayout": false,
+      "leadingHeadingDups": [
+        {
+          "sectionKey": "source-section-2",
+          "locale": "en",
+          "heading": "1. Scope of Protection & Covered Losses",
+          "contentHeading": "1. Scope of Protection & Covered Losses"
+        },
+        {
+          "sectionKey": "source-section-3",
+          "locale": "en",
+          "heading": "2. Key Exclusions & Limitations",
+          "contentHeading": "2. Key Exclusions & Limitations"
+        }
+      ],
+      "innerConsecutiveDups": [],
+      "titleInFirstSection": [],
+      "duplicateSectionHeadings": [],
+      "puckConsecutiveDups": []
+    },
+    {
+      "id": "cmxrc128f001c24asdbz3j1hc",
+      "slug": "hosting-standards-and-ground-rules",
+      "kind": "POLICY",
+      "status": "PUBLISHED",
+      "sourceDocumentNumber": "09",
+      "title": "Homyz Hosting Standards & Ground Rules",
+      "hasPuckLayout": false,
+      "leadingHeadingDups": [
+        {
+          "sectionKey": "source-section-2",
+          "locale": "en",
+          "heading": "1. Four Pillars of Homyz Hosting",
+          "contentHeading": "1. Four Pillars of Homyz Hosting"
+        },
+        {
+          "sectionKey": "source-section-3",
+          "locale": "en",
+          "heading": "2. Essential Amenities Checklist",
+          "contentHeading": "2. Essential Amenities Checklist"
+        },
+        {
+          "sectionKey": "source-section-4",
+          "locale": "en",
+          "heading": "3. Ground Rules for Guests",
+          "contentHeading": "3. Ground Rules for Guests"
+        },
+        {
+          "sectionKey": "source-section-5",
+          "locale": "en",
+          "heading": "4. Superhost Recognition & Quality Enforcement",
+          "contentHeading": "4. Superhost Recognition & Quality Enforcement"
+        }
+      ],
+      "innerConsecutiveDups": [],
+      "titleInFirstSection": [],
+      "duplicateSectionHeadings": [],
+      "puckConsecutiveDups": []
+    },
+    {
+      "id": "cmxrc1ace002o24as19httosw",
+      "slug": "identity-verification-and-risk-screening",
+      "kind": "POLICY",
+      "status": "PUBLISHED",
+      "sourceDocumentNumber": "21",
+      "title": "Homyz Identity Verification & Risk Screening Policy",
+      "hasPuckLayout": false,
+      "leadingHeadingDups": [
+        {
+          "sectionKey": "source-section-2",
+          "locale": "en",
+          "heading": "1. Mandatory Identity Verification Standards",
+          "contentHeading": "1. Mandatory Identity Verification Standards"
+        },
+        {
+          "sectionKey": "source-section-3",
+          "locale": "en",
+          "heading": "2. Automated Risk Screening & Party Prevention",
+          "contentHeading": "2. Automated Risk Screening & Party Prevention"
+        },
+        {
+          "sectionKey": "source-section-4",
+          "locale": "en",
+          "heading": "3. Data Privacy & Verification Disclaimer",
+          "contentHeading": "3. Data Privacy & Verification Disclaimer"
+        }
+      ],
+      "innerConsecutiveDups": [],
+      "titleInFirstSection": [],
+      "duplicateSectionHeadings": [],
+      "puckConsecutiveDups": []
+    },
+    {
+      "id": "cmxrc1oxc005024asgrfz1fhg",
+      "slug": "individual-emergencies-and-flexible-exceptions",
+      "kind": "POLICY",
+      "status": "PUBLISHED",
+      "sourceDocumentNumber": "42",
+      "title": "Homyz Individual Emergencies & Flexible Exceptions Policy",
+      "hasPuckLayout": false,
+      "leadingHeadingDups": [
+        {
+          "sectionKey": "source-section-2",
+          "locale": "en",
+          "heading": "1. Individual Emergencies vs. Major Disruptive Events",
+          "contentHeading": "1. Individual Emergencies vs. Major Disruptive Events"
+        },
+        {
+          "sectionKey": "source-section-3",
+          "locale": "en",
+          "heading": "2. Travel Insurance Recommendation",
+          "contentHeading": "2. Travel Insurance Recommendation"
+        }
+      ],
+      "innerConsecutiveDups": [],
+      "titleInFirstSection": [],
+      "duplicateSectionHeadings": [],
+      "puckConsecutiveDups": []
+    },
+    {
+      "id": "cmxrc190a002g24asr25eeq0e",
+      "slug": "law-enforcement-and-ip-policy",
+      "kind": "POLICY",
+      "status": "PUBLISHED",
+      "sourceDocumentNumber": "19",
+      "title": "Homyz Law Enforcement Guidelines & Intellectual Property Policy",
+      "hasPuckLayout": false,
+      "leadingHeadingDups": [
+        {
+          "sectionKey": "source-section-2",
+          "locale": "en",
+          "heading": "1. Law Enforcement & Regulatory Data Requests",
+          "contentHeading": "1. Law Enforcement & Regulatory Data Requests"
+        },
+        {
+          "sectionKey": "source-section-3",
+          "locale": "en",
+          "heading": "2. Intellectual Property, Copyright & Trademarks",
+          "contentHeading": "2. Intellectual Property, Copyright & Trademarks"
+        }
+      ],
+      "innerConsecutiveDups": [],
+      "titleInFirstSection": [],
+      "duplicateSectionHeadings": [],
+      "puckConsecutiveDups": []
+    },
+    {
+      "id": "cmxrc1i0z003w24ask1sx950l",
+      "slug": "listing-deactivation-appeals-and-account-suspension",
+      "kind": "POLICY",
+      "status": "PUBLISHED",
+      "sourceDocumentNumber": "32",
+      "title": "Homyz Listing Deactivation, Appeals & Account Suspension Policy",
+      "hasPuckLayout": false,
+      "leadingHeadingDups": [
+        {
+          "sectionKey": "source-section-2",
+          "locale": "en",
+          "heading": "1. Voluntary Listing Status Controls for Hosts",
+          "contentHeading": "1. Voluntary Listing Status Controls for Hosts"
+        },
+        {
+          "sectionKey": "source-section-3",
+          "locale": "en",
+          "heading": "2. Administrative Suspension & Removal by Homyz",
+          "contentHeading": "2. Administrative Suspension & Removal by Homyz"
+        },
+        {
+          "sectionKey": "source-section-4",
+          "locale": "en",
+          "heading": "3. Formal Appeals & Reinstatement Process",
+          "contentHeading": "3. Formal Appeals & Reinstatement Process"
+        }
+      ],
+      "innerConsecutiveDups": [],
+      "titleInFirstSection": [],
+      "duplicateSectionHeadings": [],
+      "puckConsecutiveDups": []
+    },
+    {
+      "id": "cmxrc1bp9002w24asqn2wcz1h",
+      "slug": "listing-photography-and-content-standards",
+      "kind": "POLICY",
+      "status": "PUBLISHED",
+      "sourceDocumentNumber": "23",
+      "title": "Homyz Listing Photography, Accuracy & Content Standards",
+      "hasPuckLayout": false,
+      "leadingHeadingDups": [
+        {
+          "sectionKey": "source-section-2",
+          "locale": "en",
+          "heading": "1. Visual & Photography Standards",
+          "contentHeading": "1. Visual & Photography Standards"
+        },
+        {
+          "sectionKey": "source-section-3",
+          "locale": "en",
+          "heading": "2. Accurate Descriptions & Mandatory Disclosures",
+          "contentHeading": "2. Accurate Descriptions & Mandatory Disclosures"
+        },
+        {
+          "sectionKey": "source-section-4",
+          "locale": "en",
+          "heading": "3. Prohibited Listing Content",
+          "contentHeading": "3. Prohibited Listing Content"
+        }
+      ],
+      "innerConsecutiveDups": [],
+      "titleInFirstSection": [],
+      "duplicateSectionHeadings": [],
+      "puckConsecutiveDups": []
+    },
+    {
+      "id": "cmxrc19nt002k24asc2o01d8t",
+      "slug": "long-term-stays-policy",
+      "kind": "POLICY",
+      "status": "PUBLISHED",
+      "sourceDocumentNumber": "20",
+      "title": "Homyz Long-Term Stays & Hospitality License Policy",
+      "hasPuckLayout": false,
+      "leadingHeadingDups": [
+        {
+          "sectionKey": "source-section-2",
+          "locale": "en",
+          "heading": "1. Scope of Long-Term Stays (28+ Nights)",
+          "contentHeading": "1. Scope of Long-Term Stays (28+ Nights)"
+        },
+        {
+          "sectionKey": "source-section-3",
+          "locale": "en",
+          "heading": "2. Utilities, Housekeeping & Maintenance During Extended Stays",
+          "contentHeading": "2. Utilities, Housekeeping & Maintenance During Extended Stays"
+        },
+        {
+          "sectionKey": "source-section-4",
+          "locale": "en",
+          "heading": "3. Early Termination & Overstay Enforcement",
+          "contentHeading": "3. Early Termination & Overstay Enforcement"
+        }
+      ],
+      "innerConsecutiveDups": [],
+      "titleInFirstSection": [],
+      "duplicateSectionHeadings": [],
+      "puckConsecutiveDups": []
+    },
+    {
+      "id": "cmxrc1o93004w24asibfbuwsb",
+      "slug": "lost-and-found-policy",
+      "kind": "POLICY",
+      "status": "PUBLISHED",
+      "sourceDocumentNumber": "41",
+      "title": "Homyz Lost & Found Policy",
+      "hasPuckLayout": false,
+      "leadingHeadingDups": [
+        {
+          "sectionKey": "source-section-2",
+          "locale": "en",
+          "heading": "1. Reporting & Locating Left-Behind Items",
+          "contentHeading": "1. Reporting & Locating Left-Behind Items"
+        },
+        {
+          "sectionKey": "source-section-3",
+          "locale": "en",
+          "heading": "2. Return Shipping & Handling Fees",
+          "contentHeading": "2. Return Shipping & Handling Fees"
+        }
+      ],
+      "innerConsecutiveDups": [],
+      "titleInFirstSection": [],
+      "duplicateSectionHeadings": [],
+      "puckConsecutiveDups": []
+    },
+    {
+      "id": "cmxrc1fb1003g24asfxsahlwf",
+      "slug": "luxury-and-boutique-stays-standards",
+      "kind": "POLICY",
+      "status": "PUBLISHED",
+      "sourceDocumentNumber": "28",
+      "title": "Homyz Luxe, Villas & Boutique Stays Standards",
+      "hasPuckLayout": false,
+      "leadingHeadingDups": [
+        {
+          "sectionKey": "source-section-2",
+          "locale": "en",
+          "heading": "1. Eligibility for Homyz Luxe & Boutique Tier",
+          "contentHeading": "1. Eligibility for Homyz Luxe & Boutique Tier"
+        },
+        {
+          "sectionKey": "source-section-3",
+          "locale": "en",
+          "heading": "2. Mandatory Luxury Amenities & Concierge Readiness",
+          "contentHeading": "2. Mandatory Luxury Amenities & Concierge Readiness"
+        },
+        {
+          "sectionKey": "source-section-4",
+          "locale": "en",
+          "heading": "3. Seasonal Chalets, Farms & Desert Camps",
+          "contentHeading": "3. Seasonal Chalets, Farms & Desert Camps"
+        }
+      ],
+      "innerConsecutiveDups": [],
+      "titleInFirstSection": [],
+      "duplicateSectionHeadings": [],
+      "puckConsecutiveDups": []
+    },
+    {
+      "id": "cmxrc1b0c002s24as33p8icoz",
+      "slug": "messaging-and-offplatform-contact-policy",
+      "kind": "POLICY",
+      "status": "PUBLISHED",
+      "sourceDocumentNumber": "22",
+      "title": "Homyz Messaging & Off-Platform Contact Policy",
+      "hasPuckLayout": false,
+      "leadingHeadingDups": [
+        {
+          "sectionKey": "source-section-2",
+          "locale": "en",
+          "heading": "1. Keeping Communications Inside Homyz",
+          "contentHeading": "1. Keeping Communications Inside Homyz"
+        },
+        {
+          "sectionKey": "source-section-3",
+          "locale": "en",
+          "heading": "2. Prohibition of Fee Circumvention & Off-Platform Solicitations",
+          "contentHeading": "2. Prohibition of Fee Circumvention & Off-Platform Solicitations"
+        },
+        {
+          "sectionKey": "source-section-4",
+          "locale": "en",
+          "heading": "3. Communication Conduct & Anti-Spam Rules",
+          "contentHeading": "3. Communication Conduct & Anti-Spam Rules"
+        }
+      ],
+      "innerConsecutiveDups": [],
+      "titleInFirstSection": [],
+      "duplicateSectionHeadings": [],
+      "puckConsecutiveDups": []
+    },
+    {
+      "id": "cmxrc2aq2008k24asdilczz9b",
+      "slug": "parking-vehicle-safety-and-ev-charging-rules",
+      "kind": "POLICY",
+      "status": "PUBLISHED",
+      "sourceDocumentNumber": "74",
+      "title": "Homyz Parking, Vehicle Safety & EV Charging Rules",
+      "hasPuckLayout": false,
+      "leadingHeadingDups": [
+        {
+          "sectionKey": "source-section-2",
+          "locale": "en",
+          "heading": "1. Designated Parking Disclosures & Access Rules",
+          "contentHeading": "1. Designated Parking Disclosures & Access Rules"
+        },
+        {
+          "sectionKey": "source-section-3",
+          "locale": "en",
+          "heading": "2. Electric Vehicle (EV) Charging Policy",
+          "contentHeading": "2. Electric Vehicle (EV) Charging Policy"
+        }
+      ],
+      "innerConsecutiveDups": [],
+      "titleInFirstSection": [],
+      "duplicateSectionHeadings": [],
+      "puckConsecutiveDups": []
+    },
+    {
+      "id": "cmxrc10tu001424as4xb2n002",
+      "slug": "payments-terms-of-service",
+      "kind": "POLICY",
+      "status": "PUBLISHED",
+      "sourceDocumentNumber": "07",
+      "title": "Homyz Payments Terms of Service",
+      "hasPuckLayout": false,
+      "leadingHeadingDups": [
+        {
+          "sectionKey": "source-section-2",
+          "locale": "en",
+          "heading": "1. Scope of Payment Services",
+          "contentHeading": "1. Scope of Payment Services"
+        },
+        {
+          "sectionKey": "source-section-3",
+          "locale": "en",
+          "heading": "2. Guest Payment Methods and Authorization",
+          "contentHeading": "2. Guest Payment Methods and Authorization"
+        },
+        {
+          "sectionKey": "source-section-4",
+          "locale": "en",
+          "heading": "3. Host Payouts and Disbursement Schedule",
+          "contentHeading": "3. Host Payouts and Disbursement Schedule"
+        },
+        {
+          "sectionKey": "source-section-5",
+          "locale": "en",
+          "heading": "4. Service Fees and Value Added Tax (VAT)",
+          "contentHeading": "4. Service Fees and Value Added Tax (VAT)"
+        },
+        {
+          "sectionKey": "source-section-6",
+          "locale": "en",
+          "heading": "5. Chargebacks, Currency Conversion, and Set-Off Rights",
+          "contentHeading": "5. Chargebacks, Currency Conversion, and Set-Off Rights"
+        }
+      ],
+      "innerConsecutiveDups": [],
+      "titleInFirstSection": [],
+      "duplicateSectionHeadings": [],
+      "puckConsecutiveDups": []
+    },
+    {
+      "id": "cmxrc26mw007w24ascb4scfqt",
+      "slug": "permitted-gatherings-and-special-event-rules",
+      "kind": "POLICY",
+      "status": "PUBLISHED",
+      "sourceDocumentNumber": "68",
+      "title": "Homyz Permitted Gatherings & Special Event Rules",
+      "hasPuckLayout": false,
+      "leadingHeadingDups": [
+        {
+          "sectionKey": "source-section-2",
+          "locale": "en",
+          "heading": "1. Prohibition of Unauthorized Parties vs. Pre-Approved Gatherings",
+          "contentHeading": "1. Prohibition of Unauthorized Parties vs. Pre-Approved Gatherings"
+        },
+        {
+          "sectionKey": "source-section-3",
+          "locale": "en",
+          "heading": "2. Event Cleaning Fees & Deposit Requirements",
+          "contentHeading": "2. Event Cleaning Fees & Deposit Requirements"
+        }
+      ],
+      "innerConsecutiveDups": [],
+      "titleInFirstSection": [],
+      "duplicateSectionHeadings": [],
+      "puckConsecutiveDups": []
+    },
+    {
+      "id": "cmxrc17no002824asqt80hykx",
+      "slug": "pets-and-service-animals-policy",
+      "kind": "POLICY",
+      "status": "PUBLISHED",
+      "sourceDocumentNumber": "17",
+      "title": "Homyz Pets & Service Animals Policy",
+      "hasPuckLayout": false,
+      "leadingHeadingDups": [
+        {
+          "sectionKey": "source-section-2",
+          "locale": "en",
+          "heading": "1. Pet-Friendly Listings vs. No-Pet Listings",
+          "contentHeading": "1. Pet-Friendly Listings vs. No-Pet Listings"
+        },
+        {
+          "sectionKey": "source-section-3",
+          "locale": "en",
+          "heading": "2. Pet Fees and Damage Responsibility",
+          "contentHeading": "2. Pet Fees and Damage Responsibility"
+        },
+        {
+          "sectionKey": "source-section-4",
+          "locale": "en",
+          "heading": "3. Certified Service Animals",
+          "contentHeading": "3. Certified Service Animals"
+        }
+      ],
+      "innerConsecutiveDups": [],
+      "titleInFirstSection": [],
+      "duplicateSectionHeadings": [],
+      "puckConsecutiveDups": []
+    },
+    {
+      "id": "cmxrc1k30004824asvv47lfik",
+      "slug": "policy-updates-and-notification-policy",
+      "kind": "POLICY",
+      "status": "PUBLISHED",
+      "sourceDocumentNumber": "35",
+      "title": "Homyz Policy Updates & User Notification Policy",
+      "hasPuckLayout": false,
+      "leadingHeadingDups": [
+        {
+          "sectionKey": "source-section-2",
+          "locale": "en",
+          "heading": "1. Right to Update Terms and Policies",
+          "contentHeading": "1. Right to Update Terms and Policies"
+        },
+        {
+          "sectionKey": "source-section-3",
+          "locale": "en",
+          "heading": "2. Advance Notice & Communication Channels",
+          "contentHeading": "2. Advance Notice & Communication Channels"
+        },
+        {
+          "sectionKey": "source-section-4",
+          "locale": "en",
+          "heading": "3. User Options Upon Policy Revision",
+          "contentHeading": "3. User Options Upon Policy Revision"
+        }
+      ],
+      "innerConsecutiveDups": [],
+      "titleInFirstSection": [],
+      "duplicateSectionHeadings": [],
+      "puckConsecutiveDups": []
+    },
+    {
+      "id": "cmxrc11in001824as5a7mg98l",
+      "slug": "rebooking-and-refund-policy",
+      "kind": "POLICY",
+      "status": "PUBLISHED",
+      "sourceDocumentNumber": "08",
+      "title": "Homyz Guest Rebooking and Refund Policy",
+      "hasPuckLayout": false,
+      "leadingHeadingDups": [
+        {
+          "sectionKey": "source-section-2",
+          "locale": "en",
+          "heading": "1. Qualifying Reservation Issues",
+          "contentHeading": "1. Qualifying Reservation Issues"
+        },
+        {
+          "sectionKey": "source-section-3",
+          "locale": "en",
+          "heading": "2. Step-by-Step Claim Requirements for Guests",
+          "contentHeading": "2. Step-by-Step Claim Requirements for Guests"
+        },
+        {
+          "sectionKey": "source-section-4",
+          "locale": "en",
+          "heading": "3. Remedies and Financial Resolution",
+          "contentHeading": "3. Remedies and Financial Resolution"
+        }
+      ],
+      "innerConsecutiveDups": [],
+      "titleInFirstSection": [],
+      "duplicateSectionHeadings": [],
+      "puckConsecutiveDups": []
+    },
+    {
+      "id": "cmxrc18c3002c24ast7anoxjt",
+      "slug": "reservation-modifications-credits-and-promotions",
+      "kind": "POLICY",
+      "status": "PUBLISHED",
+      "sourceDocumentNumber": "18",
+      "title": "Homyz Reservation Modifications, Travel Credits & Promotions Policy",
+      "hasPuckLayout": false,
+      "leadingHeadingDups": [
+        {
+          "sectionKey": "source-section-2",
+          "locale": "en",
+          "heading": "1. Modifying a Confirmed Reservation",
+          "contentHeading": "1. Modifying a Confirmed Reservation"
+        },
+        {
+          "sectionKey": "source-section-3",
+          "locale": "en",
+          "heading": "2. Homyz Travel Credits",
+          "contentHeading": "2. Homyz Travel Credits"
+        },
+        {
+          "sectionKey": "source-section-4",
+          "locale": "en",
+          "heading": "3. Promotional Coupons, Discounts & Referral Rewards",
+          "contentHeading": "3. Promotional Coupons, Discounts & Referral Rewards"
+        }
+      ],
+      "innerConsecutiveDups": [],
+      "titleInFirstSection": [],
+      "duplicateSectionHeadings": [],
+      "puckConsecutiveDups": []
+    },
+    {
+      "id": "cmxrc14zb001s24asypixizwj",
+      "slug": "resolution-center-and-damage-protection",
+      "kind": "POLICY",
+      "status": "PUBLISHED",
+      "sourceDocumentNumber": "13",
+      "title": "Homyz Resolution Center & Host Damage Protection",
+      "hasPuckLayout": false,
+      "leadingHeadingDups": [
+        {
+          "sectionKey": "source-section-2",
+          "locale": "en",
+          "heading": "1. Purpose of the Homyz Resolution Center",
+          "contentHeading": "1. Purpose of the Homyz Resolution Center"
+        },
+        {
+          "sectionKey": "source-section-3",
+          "locale": "en",
+          "heading": "2. Covered Host Damage Claims",
+          "contentHeading": "2. Covered Host Damage Claims"
+        },
+        {
+          "sectionKey": "source-section-4",
+          "locale": "en",
+          "heading": "3. Mandatory Evidence & Step-by-Step Claims Process",
+          "contentHeading": "3. Mandatory Evidence & Step-by-Step Claims Process"
+        }
+      ],
+      "innerConsecutiveDups": [],
+      "titleInFirstSection": [],
+      "duplicateSectionHeadings": [],
+      "puckConsecutiveDups": []
+    },
+    {
+      "id": "cmxrc12xd001g24as499gpdm5",
+      "slug": "responsible-hosting-and-licensing",
+      "kind": "POLICY",
+      "status": "PUBLISHED",
+      "sourceDocumentNumber": "10",
+      "title": "Homyz Responsible Hosting & Licensing Guidelines",
+      "hasPuckLayout": false,
+      "leadingHeadingDups": [
+        {
+          "sectionKey": "source-section-2",
+          "locale": "en",
+          "heading": "1. Saudi Ministry of Tourism Permit Requirements",
+          "contentHeading": "1. Saudi Ministry of Tourism Permit Requirements"
+        },
+        {
+          "sectionKey": "source-section-3",
+          "locale": "en",
+          "heading": "2. Guest Registration & Security Compliance",
+          "contentHeading": "2. Guest Registration & Security Compliance"
+        },
+        {
+          "sectionKey": "source-section-4",
+          "locale": "en",
+          "heading": "3. Building Bylaws, Neighbors, and Municipal Rules",
+          "contentHeading": "3. Building Bylaws, Neighbors, and Municipal Rules"
+        }
+      ],
+      "innerConsecutiveDups": [],
+      "titleInFirstSection": [],
+      "duplicateSectionHeadings": [],
+      "puckConsecutiveDups": []
+    },
+    {
+      "id": "cmxrc13n8001k24asloxwhp04",
+      "slug": "reviews-policy",
+      "kind": "POLICY",
+      "status": "PUBLISHED",
+      "sourceDocumentNumber": "11",
+      "title": "Homyz Reviews & Ratings Policy",
+      "hasPuckLayout": false,
+      "leadingHeadingDups": [
+        {
+          "sectionKey": "source-section-2",
+          "locale": "en",
+          "heading": "1. How the Homyz Review System Works",
+          "contentHeading": "1. How the Homyz Review System Works"
+        },
+        {
+          "sectionKey": "source-section-3",
+          "locale": "en",
+          "heading": "2. Prohibited Review Content & Grounds for Removal",
+          "contentHeading": "2. Prohibited Review Content & Grounds for Removal"
+        },
+        {
+          "sectionKey": "source-section-4",
+          "locale": "en",
+          "heading": "3. Submitting a Review Dispute & Public Responses",
+          "contentHeading": "3. Submitting a Review Dispute & Public Responses"
+        }
+      ],
+      "innerConsecutiveDups": [],
+      "titleInFirstSection": [],
+      "duplicateSectionHeadings": [],
+      "puckConsecutiveDups": []
+    },
+    {
+      "id": "cmxrc1nk8004s24asf35zmtib",
+      "slug": "security-deposits-and-preauthorization-policy",
+      "kind": "POLICY",
+      "status": "PUBLISHED",
+      "sourceDocumentNumber": "40",
+      "title": "Homyz Security Deposits & Card Pre-Authorization Policy",
+      "hasPuckLayout": false,
+      "leadingHeadingDups": [
+        {
+          "sectionKey": "source-section-2",
+          "locale": "en",
+          "heading": "1. How Homyz Security Deposits Work",
+          "contentHeading": "1. How Homyz Security Deposits Work"
+        },
+        {
+          "sectionKey": "source-section-3",
+          "locale": "en",
+          "heading": "2. Pre-Authorization Hold & Release Timeline",
+          "contentHeading": "2. Pre-Authorization Hold & Release Timeline"
+        },
+        {
+          "sectionKey": "source-section-4",
+          "locale": "en",
+          "heading": "48 Hours Before Check-In: Homyz places a temporary authorization hold (not an actual charge) for the specified deposit amount on the Guest's payment method 48 hours prior to scheduled arrival.",
+          "contentHeading": "48 Hours Before Check-In: Homyz places a temporary authorization hold (not an actual charge) for the specified deposit amount on the Guest's payment method 48 hours prior to scheduled arrival."
+        }
+      ],
+      "innerConsecutiveDups": [],
+      "titleInFirstSection": [],
+      "duplicateSectionHeadings": [],
+      "puckConsecutiveDups": []
+    },
+    {
+      "id": "cmxrc27aq008024asi8mm8tko",
+      "slug": "service-outage-and-payment-gateway-fallback-policy",
+      "kind": "POLICY",
+      "status": "PUBLISHED",
+      "sourceDocumentNumber": "69",
+      "title": "Homyz Service Outage & Payment Gateway Fallback Policy",
+      "hasPuckLayout": false,
+      "leadingHeadingDups": [
+        {
+          "sectionKey": "source-section-2",
+          "locale": "en",
+          "heading": "1. Payment Gateway & Banking Network Disruptions",
+          "contentHeading": "1. Payment Gateway & Banking Network Disruptions"
+        },
+        {
+          "sectionKey": "source-section-3",
+          "locale": "en",
+          "heading": "2. Host Payout Delays & Platform Outage Continuity",
+          "contentHeading": "2. Host Payout Delays & Platform Outage Continuity"
+        }
+      ],
+      "innerConsecutiveDups": [],
+      "titleInFirstSection": [],
+      "duplicateSectionHeadings": [],
+      "puckConsecutiveDups": []
+    },
+    {
+      "id": "cmxrc1zge006o24asivi5r99l",
+      "slug": "shared-amenities-pools-and-facilities-policy",
+      "kind": "POLICY",
+      "status": "PUBLISHED",
+      "sourceDocumentNumber": "57",
+      "title": "Homyz Shared Amenities, Pools & Compound Facilities Policy",
+      "hasPuckLayout": false,
+      "leadingHeadingDups": [
+        {
+          "sectionKey": "source-section-2",
+          "locale": "en",
+          "heading": "1. Accurate Disclosure of Shared vs. Private Facilities",
+          "contentHeading": "1. Accurate Disclosure of Shared vs. Private Facilities"
+        },
+        {
+          "sectionKey": "source-section-3",
+          "locale": "en",
+          "heading": "2. Guest Conduct in Shared Compound Spaces",
+          "contentHeading": "2. Guest Conduct in Shared Compound Spaces"
+        }
+      ],
+      "innerConsecutiveDups": [],
+      "titleInFirstSection": [],
+      "duplicateSectionHeadings": [],
+      "puckConsecutiveDups": []
+    },
+    {
+      "id": "cmxrc1qzq005c24as6d9inqv2",
+      "slug": "sponsored-listings-and-promoted-placement-policy",
+      "kind": "POLICY",
+      "status": "PUBLISHED",
+      "sourceDocumentNumber": "45",
+      "title": "Homyz Sponsored Listings & Promoted Placement Policy",
+      "hasPuckLayout": false,
+      "leadingHeadingDups": [
+        {
+          "sectionKey": "source-section-2",
+          "locale": "en",
+          "heading": "1. How Sponsored Placements Work",
+          "contentHeading": "1. How Sponsored Placements Work"
+        },
+        {
+          "sectionKey": "source-section-3",
+          "locale": "en",
+          "heading": "2. Organic Search Relevance Remains Primary",
+          "contentHeading": "2. Organic Search Relevance Remains Primary"
+        }
+      ],
+      "innerConsecutiveDups": [],
+      "titleInFirstSection": [],
+      "duplicateSectionHeadings": [],
+      "puckConsecutiveDups": []
+    },
+    {
+      "id": "cmxrc23h0007c24as77v3vtje",
+      "slug": "staff-and-domestic-workers-policy",
+      "kind": "POLICY",
+      "status": "PUBLISHED",
+      "sourceDocumentNumber": "63",
+      "title": "Homyz Staff, Domestic Workers & On-Site Helpers Policy",
+      "hasPuckLayout": false,
+      "leadingHeadingDups": [
+        {
+          "sectionKey": "source-section-2",
+          "locale": "en",
+          "heading": "1. Guests Traveling with Domestic Helpers or Drivers",
+          "contentHeading": "1. Guests Traveling with Domestic Helpers or Drivers"
+        },
+        {
+          "sectionKey": "source-section-3",
+          "locale": "en",
+          "heading": "2. Host On-Site Caretakers & Maintenance Staff",
+          "contentHeading": "2. Host On-Site Caretakers & Maintenance Staff"
+        }
+      ],
+      "innerConsecutiveDups": [],
+      "titleInFirstSection": [],
+      "duplicateSectionHeadings": [],
+      "puckConsecutiveDups": []
+    },
+    {
+      "id": "cmxrc1ks6004c24ascy6m2xmo",
+      "slug": "superhost-program-and-assessment-rules",
+      "kind": "POLICY",
+      "status": "PUBLISHED",
+      "sourceDocumentNumber": "36",
+      "title": "Homyz Superhost Program & Quarterly Assessment Rules",
+      "hasPuckLayout": false,
+      "leadingHeadingDups": [
+        {
+          "sectionKey": "source-section-2",
+          "locale": "en",
+          "heading": "1. Superhost Qualification Criteria",
+          "contentHeading": "1. Superhost Qualification Criteria"
+        },
+        {
+          "sectionKey": "source-section-3",
+          "locale": "en",
+          "heading": "2. Quarterly Assessment Schedule",
+          "contentHeading": "2. Quarterly Assessment Schedule"
+        },
+        {
+          "sectionKey": "source-section-4",
+          "locale": "en",
+          "heading": "3. Superhost Benefits & Badge Revocation",
+          "contentHeading": "3. Superhost Benefits & Badge Revocation"
+        }
+      ],
+      "innerConsecutiveDups": [],
+      "titleInFirstSection": [],
+      "duplicateSectionHeadings": [],
+      "puckConsecutiveDups": []
+    },
+    {
+      "id": "cmxrc28lw008824asjjwubbkq",
+      "slug": "timeshare-and-shared-ownership-stays-policy",
+      "kind": "POLICY",
+      "status": "PUBLISHED",
+      "sourceDocumentNumber": "71",
+      "title": "Homyz Timeshare, Fractional & Shared-Ownership Stays Policy",
+      "hasPuckLayout": false,
+      "leadingHeadingDups": [
+        {
+          "sectionKey": "source-section-2",
+          "locale": "en",
+          "heading": "1. Eligibility & Co-Owner Authorization",
+          "contentHeading": "1. Eligibility & Co-Owner Authorization"
+        },
+        {
+          "sectionKey": "source-section-3",
+          "locale": "en",
+          "heading": "2. Licensing & Resort Check-In Disclosures",
+          "contentHeading": "2. Licensing & Resort Check-In Disclosures"
+        }
+      ],
+      "innerConsecutiveDups": [],
+      "titleInFirstSection": [],
+      "duplicateSectionHeadings": [],
+      "puckConsecutiveDups": []
+    }
+  ]
+}

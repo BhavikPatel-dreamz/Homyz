@@ -86,7 +86,7 @@ export async function POST(req: Request) {
 
   // 2. Process batch of due jobs, CMS actions, and Saudi licence expiry.
   // Expiry is independently safe to re-run and has a distributed lease.
-  const [batchResult, cmsScheduleResult, licenseExpiryResult, slaNotificationResult, notificationOutboxResult] = await Promise.all([
+  const [batchResult, cmsScheduleResult, puckScheduleResult, licenseExpiryResult, slaNotificationResult, notificationOutboxResult] = await Promise.all([
     jobQueueService.runBatch({ batchSize: 20 }),
     (async () => {
       try {
@@ -95,6 +95,22 @@ export async function POST(req: Request) {
       } catch (err) {
         console.warn("[cron] CMS scheduler execution warning:", err);
         return { totalProcessed: 0, succeeded: 0, failed: 0, actions: [] };
+      }
+    })(),
+    (async () => {
+      try {
+        const [{ informationPageLifecycleService }, { puckReusableService }] = await Promise.all([
+          import("@/services/information-page-lifecycle.service"),
+          import("@/services/puck-reusable.service"),
+        ]);
+        const [pages, globals] = await Promise.all([
+          informationPageLifecycleService.executeDueScheduledPublications(),
+          puckReusableService.executeDueScheduledGlobalPublications(),
+        ]);
+        return { ...pages, globalSections: globals };
+      } catch (err) {
+        console.warn("[cron] Puck scheduler execution warning:", err);
+        return { totalProcessed: 0, succeeded: 0, failed: 0, details: [] };
       }
     })(),
     saudiLicenseService.enforceExpiry().catch((err) => {
@@ -122,6 +138,9 @@ export async function POST(req: Request) {
     durationMs: batchResult.durationMs,
     cmsScheduledProcessed: cmsScheduleResult.totalProcessed,
     cmsScheduledSucceeded: cmsScheduleResult.succeeded,
+    puckScheduledProcessed: puckScheduleResult.totalProcessed,
+    puckScheduledSucceeded: puckScheduleResult.succeeded,
+    puckScheduledFailed: puckScheduleResult.failed,
     saudiLicensesChecked: licenseExpiryResult.checked,
     saudiListingsUnlisted: licenseExpiryResult.unlisted,
     supportSlaNotifications: slaNotificationResult,

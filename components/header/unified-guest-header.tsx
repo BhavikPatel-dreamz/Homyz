@@ -479,7 +479,7 @@ export function UnifiedGuestHeader({ showBottomBorder }: UnifiedGuestHeaderProps
               </button>
             ) : (
               <Link
-                href="/login?callbackUrl=/host/onboarding"
+                href="/become-a-host"
                 className={`hidden sm:inline-flex shrink-0 whitespace-nowrap min-h-9 items-center justify-center rounded-full bg-[#FCDF9C] hover:bg-[#1F1F1F] px-4 text-sm font-medium text-[#1F1F1F] hover:text-white transition-colors duration-200 ${primaryButtonInteractionClass}`}
               >
                 {t("header_become_a_host", "Become a host")}
@@ -638,7 +638,7 @@ export function UnifiedGuestHeader({ showBottomBorder }: UnifiedGuestHeaderProps
                         className="flex items-center gap-3 px-3 py-2 text-sm font-medium hover:bg-zinc-50 rounded-xl transition-colors"
                       >
                         <Image src="/images/icons/help.svg" alt="" width={16} height={16} className="size-4 object-contain" />
-                        <span>{t("header_help_centre", "Help Centre")}</span>
+                        <span>{t("header_help_centre", "Help Center")}</span>
                       </Link>
                       {!isSupportPage && informationLinks.map((item) => (
                         <Link
@@ -710,16 +710,13 @@ export function UnifiedGuestHeader({ showBottomBorder }: UnifiedGuestHeaderProps
                       {t("header_sign_up", "Sign up")}
                     </Link>
                     <div className="my-1 border-t border-zinc-100" />
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setMenuOpen(false);
-                        setBecomeHostModalOpen(true);
-                      }}
-                      className="block w-full px-3.5 py-2 text-left text-sm font-medium text-zinc-700 hover:bg-zinc-50 rounded-xl transition-colors cursor-pointer"
+                    <Link
+                      href="/become-a-host"
+                      onClick={() => setMenuOpen(false)}
+                      className="block w-full px-3.5 py-2 text-left text-sm font-medium text-zinc-700 hover:bg-zinc-50 rounded-xl transition-colors"
                     >
                       {t("header_become_a_host", "Become a host")}
-                    </button>
+                    </Link>
                     <button
                       type="button"
                       onClick={() => {
@@ -735,7 +732,7 @@ export function UnifiedGuestHeader({ showBottomBorder }: UnifiedGuestHeaderProps
                       onClick={() => setMenuOpen(false)}
                       className="block px-3.5 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-50 rounded-xl transition-colors"
                     >
-                      {t("header_help_centre", "Help Centre")}
+                      {t("header_help_centre", "Help Center")}
                     </Link>
                   </div>
                 )}
