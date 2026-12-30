@@ -17,9 +17,14 @@ export default async function HelpCategoryPage({ params }: { params: Promise<{ c
   return <InformationCategoryPage category={category} />;
 }
 
+import { seoService } from "@/services/seo.service";
+
 export async function generateMetadata({ params }: { params: Promise<{ category: string }> }): Promise<Metadata> {
   const { category: slug } = await params;
   const category = await informationPublicService.getPublishedCategory(slug);
-  return { title: category?.title ?? "Help Center", description: category?.description ?? undefined,
-    alternates: { canonical: `${process.env.NEXT_PUBLIC_APP_URL ?? "https://homyz.com"}/help/${slug}` } };
+  return seoService.resolveInformationPageMetadata({
+    canonicalPath: `/help/${slug}`,
+    title: category?.title ?? "Help Center",
+    description: category?.description,
+  });
 }

@@ -1,6 +1,7 @@
 import type { PageBuilderData } from "@/components/page-builder/types/data";
 import { isSafeInformationHref, stripDuplicateLeadingHeading, type InformationBlock, type InformationInline } from "@/lib/information/content";
 import { informationCardPath } from "@/lib/information/paths";
+import { buildHomyzRewardsPuckData, HOMYZ_REWARDS_SLUG } from "./homyz-rewards";
 import type { PuckNode } from "./reusable-utils";
 
 export type LegacyDocumentInput = {
@@ -280,6 +281,19 @@ function pickTranslation<T extends { locale: string }>(list: T[], locale = "en")
 }
 
 export function convertInformationDocumentToPuck(doc: LegacyDocumentInput, locale = "en"): MigrationConversionResult {
+  if (doc.slug === HOMYZ_REWARDS_SLUG) {
+    const data = buildHomyzRewardsPuckData();
+    return {
+      data,
+      templateId: "homyz-rewards",
+      unsupportedBlocks: [],
+      originalTextLength: JSON.stringify(data).length,
+      convertedBlockCount: data.content.length,
+      tocCount: 0,
+      faqCount: 0,
+      tableCount: 1,
+    };
+  }
   const localizedDocument = pickTranslation(doc.translations, locale);
   const title = localizedDocument?.title?.trim() || doc.slug;
   const description = (localizedDocument?.heroDescription || localizedDocument?.excerpt || localizedDocument?.metaDescription || "").slice(0, 1900);

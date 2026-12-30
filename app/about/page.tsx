@@ -10,13 +10,23 @@ import type { Metadata } from "next";
 import { resolvePublishedPuckPage } from "@/services/information-puck-public.service";
 import { puckPageMetadata } from "@/components/page-builder/renderer/puck-metadata";
 
+import { seoService } from "@/services/seo.service";
+
 export const dynamic = "force-dynamic";
 
 export async function generateMetadata(): Promise<Metadata> {
   const document = await informationPublicService.getPublishedLanding("about");
-  if (!document) return { title: "About Homyz" };
+  if (!document) {
+    return seoService.resolveInformationPageMetadata({ canonicalPath: "/about", title: "About Homyz" });
+  }
   const puck = await resolvePublishedPuckPage(document.id);
-  return puck ? puckPageMetadata(puck, "/about") : { title: document.title, description: document.description ?? undefined };
+  return puck
+    ? puckPageMetadata(puck, "/about")
+    : seoService.resolveInformationPageMetadata({
+        canonicalPath: "/about",
+        title: document.title,
+        description: document.description,
+      });
 }
 
 export default async function AboutPage() {

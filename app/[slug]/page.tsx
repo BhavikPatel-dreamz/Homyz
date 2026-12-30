@@ -31,7 +31,12 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
       const puck = await resolvePublishedPuckPage(document.id);
       if (puck) return puckPageMetadata(puck, `/${slug}`);
     }
-    return { title: document?.title ?? "Information | Homyz", description: document?.description ?? undefined };
+    return seoService.resolveInformationPageMetadata({
+      canonicalPath: `/${slug}`,
+      title: document?.title ?? slug,
+      description: document?.description,
+      forceNoIndex: !document,
+    });
   }
   const informationDocument = await prisma.informationDocument.findUnique({ where: { slug: slug.toLowerCase() }, select: { id: true } });
   if (informationDocument) {

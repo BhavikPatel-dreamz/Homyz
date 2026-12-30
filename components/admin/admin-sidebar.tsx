@@ -136,7 +136,7 @@ export function AdminSidebar({
     WORKSPACE: true,
     "FINANCIAL MANAGEMENT": true,
     "USER MANAGEMENT": true,
-    "LOYALTY & REWARDS": true,
+    "HOMYZ REWARDS": true,
     "SUPPORT & OPERATIONS": true,
     CMS: true,
     "SYSTEM MANAGEMENT": true,
@@ -354,42 +354,16 @@ export function AdminSidebar({
       ],
     },
     {
-      name: "LOYALTY & REWARDS",
+      name: "HOMYZ REWARDS",
       items: [
         {
-          key: "loyalty",
-          label: "StayElite",
-          href: "/admin/loyalty",
+          key: "homyz-rewards",
+          label: "Homyz Rewards",
+          href: "/admin/rewards",
           requiredPermission: PERMISSIONS.LOYALTY_OVERVIEW_VIEW,
           icon: (
             <svg className="size-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24">
               <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
-            </svg>
-          ),
-        },
-        {
-          key: "referrals",
-          label: "Referral Credits",
-          href: "/admin/referrals",
-          requiredPermission: PERMISSIONS.REFERRALS_VIEW,
-          icon: (
-            <svg className="size-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24">
-              <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
-              <circle cx="9" cy="7" r="4" />
-              <line x1="19" y1="8" x2="19" y2="14" />
-              <line x1="22" y1="11" x2="16" y2="11" />
-            </svg>
-          ),
-        },
-        {
-          key: "travel-stamps",
-          label: "Travel Stamps",
-          href: "/admin/travel-stamps",
-          requiredPermission: PERMISSIONS.DASHBOARD_VIEW,
-          icon: (
-            <svg className="size-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24">
-              <circle cx="12" cy="12" r="10" />
-              <polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76" />
             </svg>
           ),
         },

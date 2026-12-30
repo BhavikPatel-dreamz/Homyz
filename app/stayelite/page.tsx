@@ -7,13 +7,23 @@ import type { Metadata } from "next";
 import { resolvePublishedPuckPage } from "@/services/information-puck-public.service";
 import { puckPageMetadata } from "@/components/page-builder/renderer/puck-metadata";
 
+import { seoService } from "@/services/seo.service";
+
 export const dynamic = "force-dynamic";
 
 export async function generateMetadata(): Promise<Metadata> {
   const document = await informationPublicService.getPublishedLanding("stayelite");
-  if (!document) return { title: "StayElite | Homyz" };
+  if (!document) {
+    return seoService.resolveInformationPageMetadata({ canonicalPath: "/stayelite", title: "StayElite" });
+  }
   const puck = await resolvePublishedPuckPage(document.id);
-  return puck ? puckPageMetadata(puck, "/stayelite") : { title: document.title, description: document.description ?? undefined };
+  return puck
+    ? puckPageMetadata(puck, "/stayelite")
+    : seoService.resolveInformationPageMetadata({
+        canonicalPath: "/stayelite",
+        title: document.title,
+        description: document.description,
+      });
 }
 
 export default async function StayElitePage() {

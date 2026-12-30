@@ -15,6 +15,11 @@ export async function generateMetadata(): Promise<Metadata> {
   if (landing) {
     const puck = await resolvePublishedPuckPage(landing.id);
     if (puck) return puckPageMetadata(puck, "/help");
+    return seoService.resolveInformationPageMetadata({
+      canonicalPath: "/help",
+      title: landing.title,
+      description: landing.description,
+    });
   }
   return seoService.resolveStaticPublicRouteMetadata("/help");
 }

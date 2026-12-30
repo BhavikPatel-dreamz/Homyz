@@ -7,18 +7,35 @@ import type { Metadata } from "next";
 import { resolvePublishedPuckPage } from "@/services/information-puck-public.service";
 import { puckPageMetadata } from "@/components/page-builder/renderer/puck-metadata";
 
+import { seoService } from "@/services/seo.service";
+
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
   const document = await informationPublicService.getPublishedDocument(slug, "en", InformationDocumentKind.POLICY);
   if (document) {
     const puck = await resolvePublishedPuckPage(document.id);
-    return puck ? puckPageMetadata(puck, `/policies/${slug}`) : { title: document.title, description: document.description ?? undefined };
+    return puck
+      ? puckPageMetadata(puck, `/policies/${slug}`)
+      : seoService.resolveInformationPageMetadata({
+          canonicalPath: `/policies/${slug}`,
+          title: document.title,
+          description: document.description,
+          ogType: "article",
+        });
   }
   const category = await informationPublicService.getPublishedCategory(slug, "en");
   if (category) {
-    return { title: `${category.title} | Homyz Policies`, description: category.description ?? undefined };
+    return seoService.resolveInformationPageMetadata({
+      canonicalPath: `/policies/${slug}`,
+      title: category.title,
+      description: category.description,
+    });
   }
-  return { title: "Policies | Homyz" };
+  return seoService.resolveInformationPageMetadata({
+    canonicalPath: `/policies/${slug}`,
+    title: "Policies",
+    forceNoIndex: true,
+  });
 }
 
 export default async function PolicyDetailPage({ params }: { params: Promise<{ slug: string }> }) {

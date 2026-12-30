@@ -6,6 +6,8 @@ import { PublishedInformationPage } from "@/components/page-builder/renderer/pub
 import { resolvePublishedPuckPage } from "@/services/information-puck-public.service";
 import { puckPageMetadata } from "@/components/page-builder/renderer/puck-metadata";
 
+import { seoService } from "@/services/seo.service";
+
 export const dynamic = "force-dynamic";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -14,7 +16,11 @@ export async function generateMetadata(): Promise<Metadata> {
     const puck = await resolvePublishedPuckPage(document.id);
     if (puck) return puckPageMetadata(puck, "/contact-support");
   }
-  return { title: document?.title ?? "Information | Homyz", description: document?.description ?? undefined };
+  return seoService.resolveInformationPageMetadata({
+    canonicalPath: "/contact-support",
+    title: document?.title ?? "Contact Support",
+    description: document?.description,
+  });
 }
 
 export default async function ContactSupportRoute() {

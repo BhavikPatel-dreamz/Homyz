@@ -7,13 +7,23 @@ import type { Metadata } from "next";
 import { resolvePublishedPuckPage } from "@/services/information-puck-public.service";
 import { puckPageMetadata } from "@/components/page-builder/renderer/puck-metadata";
 
+import { seoService } from "@/services/seo.service";
+
 export const dynamic = "force-dynamic";
 
 export async function generateMetadata(): Promise<Metadata> {
   const document = await informationPublicService.getPublishedLanding("referrals");
-  if (!document) return { title: "Referrals | Homyz" };
+  if (!document) {
+    return seoService.resolveInformationPageMetadata({ canonicalPath: "/referrals", title: "Referrals" });
+  }
   const puck = await resolvePublishedPuckPage(document.id);
-  return puck ? puckPageMetadata(puck, "/referrals") : { title: document.title, description: document.description ?? undefined };
+  return puck
+    ? puckPageMetadata(puck, "/referrals")
+    : seoService.resolveInformationPageMetadata({
+        canonicalPath: "/referrals",
+        title: document.title,
+        description: document.description,
+      });
 }
 
 export default async function ReferralsPage() {

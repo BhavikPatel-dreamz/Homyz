@@ -20,9 +20,14 @@ export default async function HostingResourceCategoryRoute({ params }: { params:
   return <HostingResourceCategoryPage category={category} landing={landing} />;
 }
 
+import { seoService } from "@/services/seo.service";
+
 export async function generateMetadata({ params }: { params: Promise<{ category: string }> }): Promise<Metadata> {
   const { category: slug } = await params;
   const category = await informationPublicService.getPublishedCategory(slug);
-  return { title: category?.title ?? "Hosting Resources", description: category?.description ?? undefined,
-    alternates: { canonical: `${process.env.NEXT_PUBLIC_APP_URL ?? "https://homyz.com"}/hosting-resources/${slug}` } };
+  return seoService.resolveInformationPageMetadata({
+    canonicalPath: `/hosting-resources/${slug}`,
+    title: category?.title ?? "Hosting Resources",
+    description: category?.description,
+  });
 }

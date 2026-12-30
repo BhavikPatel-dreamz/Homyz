@@ -6,13 +6,27 @@ import { PublishedInformationPage } from "@/components/page-builder/renderer/pub
 import { resolvePublishedPuckPage } from "@/services/information-puck-public.service";
 import { puckPageMetadata } from "@/components/page-builder/renderer/puck-metadata";
 
+import { seoService } from "@/services/seo.service";
+
 export const dynamic = "force-dynamic";
 
 export async function generateMetadata(): Promise<Metadata> {
   const document = await informationPublicService.getPublishedLanding("become-a-host");
-  if (!document) return { title: "Become a Homyz host", description: "Learn how to prepare a home listing and start the Homyz host application." };
+  if (!document) {
+    return seoService.resolveInformationPageMetadata({
+      canonicalPath: "/become-a-host",
+      title: "Become a Homyz host",
+      description: "Learn how to prepare a home listing and start the Homyz host application.",
+    });
+  }
   const puck = await resolvePublishedPuckPage(document.id);
-  return puck ? puckPageMetadata(puck, "/become-a-host") : { title: document.title, description: document.description ?? undefined };
+  return puck
+    ? puckPageMetadata(puck, "/become-a-host")
+    : seoService.resolveInformationPageMetadata({
+        canonicalPath: "/become-a-host",
+        title: document.title,
+        description: document.description,
+      });
 }
 
 export default async function BecomeAHostInformationPage({ searchParams }: { searchParams: Promise<{ hostRef?: string }> }) {

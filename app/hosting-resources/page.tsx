@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { CmsContentTypeEnum } from "@/generated/prisma/enums";
 import { HostingResourceLandingPage } from "@/components/information/hosting-resource-pages";
@@ -8,14 +9,26 @@ import { informationPublicService } from "@/services/information-public.service"
 import { PublishedInformationPage } from "@/components/page-builder/renderer/published-information-page";
 import { resolvePublishedPuckPage } from "@/services/information-puck-public.service";
 import { puckPageMetadata } from "@/components/page-builder/renderer/puck-metadata";
+import { seoService } from "@/services/seo.service";
 
 export const dynamic = "force-dynamic";
 
 export async function generateMetadata(): Promise<Metadata> {
   const landing = await informationPublicService.getPublishedLanding("hosting-resources");
-  if (!landing) return { title: "Hosting Resources | Homyz" };
+  if (!landing) {
+    return seoService.resolveInformationPageMetadata({
+      canonicalPath: "/hosting-resources",
+      title: "Hosting Resources",
+    });
+  }
   const puck = await resolvePublishedPuckPage(landing.id);
-  return puck ? puckPageMetadata(puck, "/hosting-resources") : { title: landing.title, description: landing.description ?? undefined };
+  return puck
+    ? puckPageMetadata(puck, "/hosting-resources")
+    : seoService.resolveInformationPageMetadata({
+        canonicalPath: "/hosting-resources",
+        title: landing.title,
+        description: landing.description,
+      });
 }
 
 // This literal route safely supersedes the root catch-all only when its
@@ -32,4 +45,3 @@ export default async function HostingResourcesPage() {
   if (!legacy) notFound();
   return <StaticPageClient slug={legacy.slug || "hosting-resources"} title={legacy.title} payload={legacy.payload} publishedAt={legacy.publishedAt?.toISOString()} isPreview={false} />;
 }
-import type { Metadata } from "next";
