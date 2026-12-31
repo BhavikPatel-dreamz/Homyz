@@ -33,10 +33,6 @@ import { PersistentFooterPreviewPanel } from "./footer/persistent-preview-panel"
 const LOCALE_OPTIONS = [
   { code: "en", label: "English (en)" },
   { code: "ar", label: "العربية (ar)" },
-  { code: "es", label: "Español (es)" },
-  { code: "fr", label: "Français (fr)" },
-  { code: "de", label: "Deutsch (de)" },
-  { code: "hi", label: "हिन्दी (hi)" },
 ];
 
 const TABS: Array<{ id: FooterAdminTab; label: string }> = [

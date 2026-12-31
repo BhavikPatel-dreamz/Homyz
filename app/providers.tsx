@@ -20,17 +20,19 @@ export function Providers({
   session,
   branding,
   footerConfig,
+  initialLocale,
 }: {
   children: ReactNode;
   session: Session | null;
   branding: PublicBrandingConfig;
   footerConfig?: FooterConfigPayload | null;
+  initialLocale: "en" | "ar";
 }) {
   return (
     <BrandingProvider branding={branding}>
       <ThemeProvider>
         <CurrencyProvider>
-          <LanguageProvider>
+          <LanguageProvider initialLocale={initialLocale}>
             <FooterProvider initialFooter={footerConfig}>
               <SessionProvider
                 session={session}

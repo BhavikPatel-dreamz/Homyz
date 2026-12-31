@@ -7,12 +7,14 @@ import {
 } from "@/generated/prisma/enums";
 import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/db/prisma";
+import { headers } from "next/headers";
+import { normalizeSupportedLocale } from "@/lib/i18n/config";
 import { isSafeInformationHref, parseInformationBlocks, type InformationBlock } from "@/lib/information/content";
 import { resolvePublicMediaUrl } from "@/lib/storage/media";
 
 export type InformationLocale = string;
 
-type Translation = { locale: string; title: string; description?: string | null; excerpt?: string | null; heroTitle?: string | null; heroDescription?: string | null; metaTitle?: string | null; metaDescription?: string | null; metadata?: unknown };
+type Translation = { locale: string; title: string; description?: string | null; excerpt?: string | null; heroTitle?: string | null; heroDescription?: string | null; metaTitle?: string | null; metaDescription?: string | null; metadata?: unknown; puckStatus?: string };
 
 export type InformationCard = {
   slug: string;
@@ -84,6 +86,26 @@ function documentPublicationFilter() {
   } as const;
 }
 
+async function publicLocale(locale: string): Promise<string> {
+  const fromPath = (await headers()).get("x-homyz-locale");
+  return normalizeSupportedLocale(fromPath ?? locale);
+}
+
+async function canonicalInformationSlug(slug: string, locale: string): Promise<string> {
+  if (locale !== "ar") return slug.toLowerCase();
+  const localized = await prisma.pageSettings.findFirst({
+    where: { localizedSlugs: { path: ["ar"], equals: slug.toLowerCase() } },
+    select: { document: { select: { slug: true } } },
+  });
+  return localized?.document.slug ?? slug.toLowerCase();
+}
+
+function documentFilterForLocale(locale: string) {
+  return locale !== "en"
+    ? { OR: [documentPublicationFilter(), { status: { not: InformationPublicationStatus.ARCHIVED }, translations: { some: { locale, puckStatus: "PUBLISHED" } } }] }
+    : documentPublicationFilter();
+}
+
 // Publication status is evaluated by the repository for each server render.
 
 /**
@@ -114,7 +136,7 @@ function translationFor<T extends { locale: string }>(items: T[], locale: Inform
   const metadata = exact && "metadata" in exact && exact.metadata && typeof exact.metadata === "object" && !Array.isArray(exact.metadata)
     ? exact.metadata as { translationStatus?: unknown }
     : null;
-  const exactIsPublic = allowUnpublished || normal === "en" || metadata?.translationStatus === "APPROVED" || metadata?.translationStatus === "PUBLISHED";
+  const exactIsPublic = allowUnpublished || normal === "en" || (exact && "puckStatus" in exact && exact.puckStatus === "PUBLISHED") || metadata?.translationStatus === "APPROVED" || metadata?.translationStatus === "PUBLISHED";
   return (exact && exactIsPublic ? exact : undefined) ?? items.find((item) => item.locale.toLowerCase() === "en");
 }
 
@@ -263,15 +285,19 @@ const reviewDocumentInclude = {
 export const informationPublicService = {
   getPublishedLanding: async (slug: string, locale = "en") => {
     return publishedRead(async () => {
-      const document = await prisma.informationDocument.findFirst({ where: { slug: slug.toLowerCase(), kind: InformationDocumentKind.LANDING, ...documentPublicationFilter() }, include: documentInclude() });
-      return documentView(document, locale);
+      const selectedLocale = await publicLocale(locale);
+      const canonicalSlug = await canonicalInformationSlug(slug, selectedLocale);
+      const document = await prisma.informationDocument.findFirst({ where: { slug: canonicalSlug, kind: InformationDocumentKind.LANDING, ...documentFilterForLocale(selectedLocale) }, include: documentInclude() });
+      return documentView(document, selectedLocale);
     }, null);
   },
 
   getPublishedDocument: async (slug: string, locale = "en", kind?: InformationDocumentKind) => {
     return publishedRead(async () => {
-      const document = await prisma.informationDocument.findFirst({ where: { slug: slug.toLowerCase(), ...(kind ? { kind } : {}), ...documentPublicationFilter() }, include: documentInclude() });
-      return documentView(document, locale);
+      const selectedLocale = await publicLocale(locale);
+      const canonicalSlug = await canonicalInformationSlug(slug, selectedLocale);
+      const document = await prisma.informationDocument.findFirst({ where: { slug: canonicalSlug, ...(kind ? { kind } : {}), ...documentFilterForLocale(selectedLocale) }, include: documentInclude() });
+      return documentView(document, selectedLocale);
     }, null);
   },
 
@@ -317,15 +343,17 @@ export const informationPublicService = {
 
   listPublishedPolicies: async (locale = "en", group?: "community" | "legal") => {
     return publishedRead(async () => {
-    const documents = await prisma.informationDocument.findMany({ where: { kind: InformationDocumentKind.POLICY, ...documentPublicationFilter() }, orderBy: [{ displayOrder: "asc" }, { lastUpdatedAt: "desc" }], include: { translations: true } });
-    return documents.filter((document) => !group || (document.metadata && typeof document.metadata === "object" && !Array.isArray(document.metadata) && (document.metadata as Record<string, unknown>).phase2ContentGroup === (group === "legal" ? "LEGAL_TERMS" : "COMMUNITY_POLICIES"))).map((document) => cardFromDocument(document, locale));
+    const selectedLocale = await publicLocale(locale);
+    const documents = await prisma.informationDocument.findMany({ where: { kind: InformationDocumentKind.POLICY, ...documentFilterForLocale(selectedLocale) }, orderBy: [{ displayOrder: "asc" }, { lastUpdatedAt: "desc" }], include: { translations: true } });
+    return documents.filter((document) => !group || (document.metadata && typeof document.metadata === "object" && !Array.isArray(document.metadata) && (document.metadata as Record<string, unknown>).phase2ContentGroup === (group === "legal" ? "LEGAL_TERMS" : "COMMUNITY_POLICIES"))).map((document) => cardFromDocument(document, selectedLocale));
     }, []);
   },
 
   listPublishedPoliciesDirectory: async (locale = "en"): Promise<PolicyDirectory> => {
     return publishedRead(async () => {
+      locale = await publicLocale(locale);
       const documents = await prisma.informationDocument.findMany({
-        where: { kind: InformationDocumentKind.POLICY, ...documentPublicationFilter() },
+        where: { kind: InformationDocumentKind.POLICY, ...documentFilterForLocale(locale) },
         orderBy: [{ displayOrder: "asc" }, { lastUpdatedAt: "desc" }],
         include: {
           translations: true,
@@ -392,8 +420,9 @@ export const informationPublicService = {
 
   listPublishedArticles: async (locale = "en", audience?: InformationAudience) => {
     return publishedRead(async () => {
+      locale = await publicLocale(locale);
       const documents = await prisma.informationDocument.findMany({
-        where: { kind: InformationDocumentKind.ARTICLE, ...documentPublicationFilter(), ...(audience ? { audience: { in: ["PUBLIC", audience] } } : {}) },
+        where: { kind: InformationDocumentKind.ARTICLE, ...documentFilterForLocale(locale), ...(audience ? { audience: { in: ["PUBLIC", audience] } } : {}) },
         orderBy: [{ featured: "desc" }, { displayOrder: "asc" }, { lastUpdatedAt: "desc" }],
         take: 8,
         include: { translations: true, categories: { orderBy: { displayOrder: "asc" }, include: { category: { select: { slug: true } } } } },

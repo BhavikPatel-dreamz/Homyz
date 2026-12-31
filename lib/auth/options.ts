@@ -13,6 +13,17 @@ import { auditService } from "@/services/audit.service";
 import type { Role } from "@/generated/prisma/enums";
 import { normalizePhone } from "@/lib/auth/normalization";
 import { getMissingProfileFields } from "@/lib/auth/profile-completion";
+import {
+  extractApproxLocation,
+  extractRequestIp,
+  extractUserAgent,
+} from "@/lib/auth/device-info";
+import {
+  checkRepeatedFailedLoginsAlert,
+  createTrackedWebSession,
+  recordAdminLoginSuccessAlerts,
+  verifyAdminSecondFactor,
+} from "@/services/admin-security.service";
 
 // Build the provider list from whatever credentials are present in the
 // environment. OAuth providers are only added when their keys are set, so the
@@ -24,6 +35,8 @@ function buildProviders(): NextAuthOptions["providers"] {
       credentials: {
         email: { label: "Email", type: "email" },
         password: { label: "Password", type: "password" },
+        totpCode: { label: "Authenticator Code", type: "text" },
+        recoveryCode: { label: "Recovery Code", type: "text" },
         phone: { label: "Phone", type: "text" },
         otpCode: { label: "OTP Code", type: "text" },
         verifiedAuthToken: { label: "Verified Auth Token", type: "text" },
@@ -165,6 +178,9 @@ function buildProviders(): NextAuthOptions["providers"] {
         const parsed = loginSchema.safeParse(credentials);
         if (!parsed.success) return null;
         const { email, password } = parsed.data;
+        const location = extractApproxLocation(headers);
+        const clientIp = extractRequestIp(headers) ?? (typeof ip === "string" ? ip : null);
+        const clientUa = extractUserAgent(headers) ?? (typeof userAgent === "string" ? userAgent : null);
 
         // Throttle before touching the password hash.
         assertLoginRateLimit(email.toLowerCase());
@@ -177,14 +193,66 @@ function buildProviders(): NextAuthOptions["providers"] {
             actorEmail: email.toLowerCase(),
             description: `Failed login attempt for ${email.toLowerCase()}`,
             status: "FAILURE",
-            ip: typeof ip === "string" ? ip : null,
-            userAgent: typeof userAgent === "string" ? userAgent : null,
+            ip: clientIp,
+            userAgent: clientUa,
+            metadata: { method: "password", reason: "invalid_credentials", ...(location ? { location } : {}) },
+          });
+          void checkRepeatedFailedLoginsAlert({
+            email: email.toLowerCase(),
+            meta: { ip: clientIp, userAgent: clientUa, location },
           });
           return null;
         }
 
+        // Enforce TOTP two-factor authentication before issuing any session/JWT.
+        let authMethod: "password" | "password+totp" | "password+recovery_code" = "password";
+        if (user.twoFactorEnabled) {
+          const totpCode = typeof credentials?.totpCode === "string" ? credentials.totpCode.trim() : "";
+          const recoveryCode = typeof credentials?.recoveryCode === "string" ? credentials.recoveryCode.trim() : "";
+          if (!totpCode && !recoveryCode) {
+            throw new Error("TWO_FACTOR_REQUIRED");
+          }
+          try {
+            const secondFactor = await verifyAdminSecondFactor(
+              user.id,
+              { totpCode, recoveryCode },
+              { rateLimitPrefix: "login-2fa" },
+            );
+            authMethod =
+              secondFactor.method === "recovery_code"
+                ? "password+recovery_code"
+                : "password+totp";
+          } catch (err) {
+            await auditService.record({
+              actorId: user.id,
+              actorEmail: user.email,
+              action: "LOGIN_FAILED",
+              resourceType: "Auth",
+              resourceId: user.id,
+              description: `Failed 2FA verification during login for ${user.email}`,
+              status: "FAILURE",
+              ip: clientIp,
+              userAgent: clientUa,
+              metadata: { method: recoveryCode ? "password+recovery_code" : "password+totp", reason: "invalid_2fa", ...(location ? { location } : {}) },
+            });
+            void checkRepeatedFailedLoginsAlert({
+              email: user.email ?? email.toLowerCase(),
+              meta: { ip: clientIp, userAgent: clientUa, location },
+            });
+            throw new Error(
+              err instanceof Error ? err.message : "INVALID_TWO_FACTOR_CODE",
+            );
+          }
+        }
+
         const { getEffectivePermissionsForUser } = await import("@/lib/permissions/admin-permission-service");
         const effectivePermissions = await getEffectivePermissionsForUser(user.id, user.role, user.adminRole?.slug);
+
+        const trackedSession = await createTrackedWebSession(user.id, {
+          ip: clientIp,
+          userAgent: clientUa,
+          location,
+        }).catch(() => null);
 
         await auditService.record({
           actorId: user.id,
@@ -193,11 +261,24 @@ function buildProviders(): NextAuthOptions["providers"] {
           resourceType: "Auth",
           resourceId: user.id,
           description: `Successful login for ${user.email} (${user.adminRole?.name ?? user.role})`,
-          ip: typeof ip === "string" ? ip : null,
-          userAgent: typeof userAgent === "string" ? userAgent : null,
+          ip: clientIp,
+          userAgent: clientUa,
+          metadata: {
+            method: authMethod,
+            ...(location ? { location } : {}),
+            ...(trackedSession ? { sessionId: trackedSession.sessionId } : {}),
+          },
         });
 
-        // Non-secret fields + role & permissions flow into JWT.
+        if (user.role === "ADMIN" || user.adminRole) {
+          void recordAdminLoginSuccessAlerts({
+            userId: user.id,
+            email: user.email,
+            meta: { ip: clientIp, userAgent: clientUa, location },
+          });
+        }
+
+        // Non-secret fields + role, permissions & tracked sessionId flow into JWT.
         return {
           id: user.id,
           email: user.email,
@@ -207,6 +288,8 @@ function buildProviders(): NextAuthOptions["providers"] {
           status: user.status,
           adminRoleSlug: user.adminRole?.slug ?? null,
           permissions: effectivePermissions,
+          tokenVersion: user.tokenVersion,
+          ...(trackedSession ? { sessionId: trackedSession.sessionId } : {}),
         };
       },
     }),
@@ -347,6 +430,31 @@ export const authOptions: NextAuthOptions = {
         token.adminRoleSlug = (user as { adminRoleSlug?: string | null }).adminRoleSlug;
         token.permissions = (user as { permissions?: string[] }).permissions;
         token.tokenVersion = (user as { tokenVersion?: number }).tokenVersion ?? 0;
+        const newSessionId = (user as { sessionId?: string }).sessionId;
+        if (newSessionId) {
+          token.sessionId = newSessionId;
+        }
+      }
+
+      // Check per-device session revocation on JWT refresh
+      if (token.sessionId && !token.isRevoked) {
+        try {
+          const dbSession = await prisma.session.findUnique({
+            where: { id: token.sessionId as string },
+            select: { userId: true, isRevoked: true, expires: true },
+          });
+          if (
+            !dbSession ||
+            dbSession.userId !== token.id ||
+            dbSession.isRevoked ||
+            dbSession.expires <= new Date()
+          ) {
+            token.isRevoked = true;
+            token.status = "REVOKED";
+          }
+        } catch {
+          // Preserve current state on transient DB glitch
+        }
       }
 
       // Sync session-critical claims from the database. This runs for the initial
@@ -398,11 +506,14 @@ export const authOptions: NextAuthOptions = {
         session.user.adminRoleSlug = token.adminRoleSlug as string | null | undefined;
         session.user.permissions = token.permissions as string[] | undefined;
         session.user.tokenVersion = token.tokenVersion as number | undefined;
+        session.user.sessionId = typeof token.sessionId === "string" ? token.sessionId : undefined;
         session.user.profileComplete = token.profileComplete as boolean | undefined;
         session.user.missingProfileFields = token.missingProfileFields;
         session.user.name = typeof token.name === "string" ? token.name : null;
         session.user.email = typeof token.email === "string" ? token.email : null;
-        session.user.image = ((token as { picture?: string | null }).picture ?? session.user.image) as string | undefined;
+        const tokenPicture = (token as { picture?: string | null }).picture;
+        session.user.image =
+          tokenPicture === undefined ? session.user.image : (tokenPicture ?? undefined);
       }
       return session;
     },

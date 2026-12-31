@@ -908,7 +908,7 @@ export function AppHeader({ showBottomBorder, showSearchBar, user: initialUser }
               <div>
                 <label className="block text-xs font-medium text-zinc-700 uppercase tracking-wider mb-2">{t("header_language")}</label>
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                  {["English (US)", "English (UK)", "Español", "Français", "Deutsch", "Hindi", "العربية"].map((lang) => (
+                  {["English", "العربية"].map((lang) => (
                     <button
                       key={lang}
                       type="button"

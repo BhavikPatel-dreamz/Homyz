@@ -88,6 +88,10 @@ export function HomyzAuthForm({
   const [usePasswordLogin, setUsePasswordLogin] = useState(false);
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [twoFactorRequired, setTwoFactorRequired] = useState(false);
+  const [twoFactorCode, setTwoFactorCode] = useState("");
+  const [useRecoveryCode, setUseRecoveryCode] = useState(false);
+  const [recoveryCode, setRecoveryCode] = useState("");
 
   // Shared OTP code & resend cooldown
   const [otpCode, setOtpCode] = useState("");
@@ -350,14 +354,32 @@ export function HomyzAuthForm({
         return;
       }
 
+      if (twoFactorRequired) {
+        if (useRecoveryCode && !recoveryCode.trim()) {
+          setError(t("auth_err_recovery_required", "Enter one of your single-use recovery codes."));
+          return;
+        }
+        if (!useRecoveryCode && twoFactorCode.replace(/\s+/g, "").length !== 6) {
+          setError(t("auth_err_2fa_code_invalid", "Enter the 6-digit code from your authenticator app."));
+          return;
+        }
+      }
+
       startTransition(async () => {
         const res = await signIn("credentials", {
           email: trimmedEmail,
           password,
+          ...(twoFactorRequired && !useRecoveryCode ? { totpCode: twoFactorCode.trim() } : {}),
+          ...(twoFactorRequired && useRecoveryCode ? { recoveryCode: recoveryCode.trim() } : {}),
           redirect: false,
         });
 
         if (!res || res.error) {
+          if (res?.error === "TWO_FACTOR_REQUIRED") {
+            setTwoFactorRequired(true);
+            setError(null);
+            return;
+          }
           const msg =
             res?.error && res.error !== "CredentialsSignin" && res.error !== "Error"
               ? res.error
@@ -366,9 +388,11 @@ export function HomyzAuthForm({
                   "Incorrect email or password. Please check your credentials and try again.",
                 );
           setError(msg);
-          setFieldErrors({
-            password: t("auth_err_invalid_credentials_short", "Incorrect email or password"),
-          });
+          if (!twoFactorRequired) {
+            setFieldErrors({
+              password: t("auth_err_invalid_credentials_short", "Incorrect email or password"),
+            });
+          }
           return;
         }
 
@@ -650,6 +674,10 @@ export function HomyzAuthForm({
                             onClick={() => {
                               setEmailOtpSent(false);
                               setUsePasswordLogin(false);
+                              setTwoFactorRequired(false);
+                              setTwoFactorCode("");
+                              setRecoveryCode("");
+                              setUseRecoveryCode(false);
                               setOtpCode("");
                               setPassword("");
                               setError(null);
@@ -736,7 +764,82 @@ export function HomyzAuthForm({
                     </div>
                   )}
 
-                  {usePasswordLogin && (
+                  {usePasswordLogin && twoFactorRequired && (
+                    <div className="flex flex-col gap-3 rounded-xl border border-amber-200 bg-amber-50/70 p-4">
+                      <div>
+                        <p className="text-sm font-medium text-zinc-900">
+                          {t("auth_2fa_title", "Two-factor verification")}
+                        </p>
+                        <p className="mt-0.5 text-xs text-zinc-600">
+                          {useRecoveryCode
+                            ? t("auth_2fa_recovery_hint", "Enter one of your single-use recovery codes (e.g. XXXX-XXXX).")
+                            : t("auth_2fa_totp_hint", "Enter the 6-digit code from your authenticator app.")}
+                        </p>
+                      </div>
+
+                      {useRecoveryCode ? (
+                        <input
+                          type="text"
+                          value={recoveryCode}
+                          onChange={(e) => {
+                            setRecoveryCode(e.target.value.toUpperCase());
+                            if (error) setError(null);
+                          }}
+                          placeholder="XXXX-XXXX"
+                          autoComplete="one-time-code"
+                          autoFocus
+                          className="h-12 w-full rounded-[8px] border border-[#727272] bg-white px-4 text-center font-mono text-base tracking-widest text-[#1F1F1F] outline-none focus:border-[#1F1F1F]"
+                        />
+                      ) : (
+                        <input
+                          type="text"
+                          inputMode="numeric"
+                          maxLength={6}
+                          value={twoFactorCode}
+                          onChange={(e) => {
+                            setTwoFactorCode(e.target.value.replace(/\D/g, "").slice(0, 6));
+                            if (error) setError(null);
+                          }}
+                          placeholder="000000"
+                          autoComplete="one-time-code"
+                          autoFocus
+                          className="h-12 w-full rounded-[8px] border border-[#727272] bg-white px-4 text-center font-mono text-xl tracking-[0.4em] text-[#1F1F1F] outline-none focus:border-[#1F1F1F]"
+                        />
+                      )}
+
+                      <div className="flex items-center justify-between text-xs">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setUseRecoveryCode((prev) => !prev);
+                            setTwoFactorCode("");
+                            setRecoveryCode("");
+                            setError(null);
+                          }}
+                          className="font-medium text-[#1F1F1F] underline cursor-pointer"
+                        >
+                          {useRecoveryCode
+                            ? t("auth_2fa_use_app_code", "Use authenticator code instead")
+                            : t("auth_2fa_use_recovery_code", "Use a recovery code")}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setTwoFactorRequired(false);
+                            setTwoFactorCode("");
+                            setRecoveryCode("");
+                            setUseRecoveryCode(false);
+                            setError(null);
+                          }}
+                          className="text-zinc-600 hover:text-zinc-900 underline cursor-pointer"
+                        >
+                          {t("auth_2fa_back", "Back")}
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {usePasswordLogin && !twoFactorRequired && (
                     <div className="flex flex-col gap-2" suppressHydrationWarning>
                       <label className={authLabelClass}>
                         {t("auth_password")} *

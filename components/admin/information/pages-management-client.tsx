@@ -22,6 +22,9 @@ type PageRow = {
   locales: string[];
   editorHref: string;
   previewHref: string;
+  publicHref: string | null;
+  enStatus: string;
+  arStatus: string;
 };
 
 type TemplateOption = {
@@ -46,6 +49,8 @@ function contentTypeLabel(row: PageRow): string {
 }
 
 function statusPill(status: string): { label: string; className: string } {
+  if (status === "MISSING") return { label: "Missing", className: "bg-zinc-100 text-zinc-600 border-zinc-200" };
+  if (status === "NEEDS_REVIEW") return { label: "Needs review", className: "bg-sky-50 text-sky-800 border-sky-200" };
   if (status === "PUBLISHED") return { label: "Published", className: "bg-emerald-50 text-emerald-800 border-emerald-200" };
   if (status === "IN_REVIEW") return { label: "In review", className: "bg-sky-50 text-sky-800 border-sky-200" };
   if (status === "ARCHIVED") return { label: "Archived", className: "bg-zinc-100 text-zinc-600 border-zinc-200" };
@@ -57,6 +62,7 @@ export function PagesManagementClient() {
   const { data: session } = useSession();
   const user = session?.user;
   const canEdit = hasPermission(user, PERMISSIONS.CMS_EDIT);
+  const canPreview = hasPermission(user, PERMISSIONS.CMS_PREVIEW);
   const canCreate = hasPermission(user, PERMISSIONS.CMS_CREATE) && canEdit;
   const canArchive = hasPermission(user, PERMISSIONS.CMS_UNPUBLISH);
   const canDelete = hasPermission(user, PERMISSIONS.CMS_MANAGE);
@@ -345,12 +351,6 @@ export function PagesManagementClient() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
-          <Link
-            href="/admin/information/reusable"
-            className="rounded-xl border border-zinc-300 bg-white px-3.5 py-2 text-sm font-medium text-zinc-700 transition hover:bg-zinc-50"
-          >
-            Templates &amp; Sections
-          </Link>
           {canCreate && (
             <button
               type="button"
@@ -439,7 +439,8 @@ export function PagesManagementClient() {
                 <th className="px-4 py-3 text-start">Title</th>
                 <th className="px-4 py-3 text-start">Slug</th>
                 <th className="px-4 py-3 text-start">Type</th>
-                <th className="px-4 py-3 text-start">Status</th>
+                <th className="px-4 py-3 text-start">English</th>
+                <th className="px-4 py-3 text-start">Arabic</th>
                 <th className="px-4 py-3 text-start">Last updated</th>
                 <th className="px-4 py-3 text-end">Actions</th>
               </tr>
@@ -448,14 +449,14 @@ export function PagesManagementClient() {
               {loading ? (
                 Array.from({ length: 6 }).map((_, idx) => (
                   <tr key={idx}>
-                    <td colSpan={6} className="px-4 py-4">
+                    <td colSpan={7} className="px-4 py-4">
                       <div className="h-4 w-full animate-pulse rounded bg-zinc-100" />
                     </td>
                   </tr>
                 ))
               ) : items.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="px-4 py-14 text-center text-sm text-zinc-500">
+                  <td colSpan={7} className="px-4 py-14 text-center text-sm text-zinc-500">
                     {query.trim() || typeFilter !== "ALL" || statusFilter !== "ALL"
                       ? "No pages match your current search or filters."
                       : "No pages found."}
@@ -463,17 +464,13 @@ export function PagesManagementClient() {
                 </tr>
               ) : (
                 items.map((row) => {
-                  const pill = statusPill(row.status);
+                  const enPill = statusPill(row.enStatus);
+                  const arPill = statusPill(row.arStatus);
                   return (
                     <tr key={row.id} className="transition hover:bg-zinc-50/70">
                       <td className="px-4 py-3.5">
                         <div className="flex flex-col gap-0.5">
-                          <Link
-                            href={row.editorHref}
-                            className="font-medium text-zinc-950 hover:text-emerald-700 hover:underline"
-                          >
-                            {row.title}
-                          </Link>
+                          {canEdit ? <Link href={row.editorHref} className="font-medium text-zinc-950 hover:text-emerald-700 hover:underline">{row.title}</Link> : <span className="font-medium text-zinc-950">{row.title}</span>}
                           <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-zinc-500">
                             {row.sourceDocumentNumber !== null && (
                               <span className="rounded bg-zinc-100 px-1.5 py-0.5 font-medium text-zinc-600">
@@ -495,33 +492,29 @@ export function PagesManagementClient() {
                         </div>
                       </td>
                       <td className="px-4 py-3.5 font-mono text-xs text-zinc-600">
-                        {row.slug === "home" ? "/" : `/${row.slug}`}
+                        {row.publicHref ?? "Route not assigned"}
                       </td>
                       <td className="px-4 py-3.5 text-zinc-700">
                         {contentTypeLabel(row)}
                       </td>
                       <td className="px-4 py-3.5">
-                        <span className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium ${pill.className}`}>
-                          {pill.label}
+                        <span className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium ${enPill.className}`}>
+                          {enPill.label}
                         </span>
                       </td>
+                      <td className="px-4 py-3.5"><span className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium ${arPill.className}`}>{arPill.label}</span></td>
                       <td className="px-4 py-3.5 text-xs text-zinc-500">
                         {formatDate(row.updatedAt)}
                       </td>
                       <td className="relative px-4 py-3.5 text-end">
                         <div className="inline-flex items-center gap-1.5">
-                          <Link
-                            href={row.editorHref}
-                            className="whitespace-nowrap rounded-lg border border-zinc-300 bg-white px-2.5 py-1 text-xs font-medium text-zinc-800 hover:bg-zinc-50"
-                          >
-                            {canEdit ? "Edit" : "Open"}
-                          </Link>
-                          <Link
+                          {canEdit && <Link href={row.editorHref} className="whitespace-nowrap rounded-lg border border-zinc-300 bg-white px-2.5 py-1 text-xs font-medium text-zinc-800 hover:bg-zinc-50">Edit</Link>}
+                          {canPreview && <Link
                             href={row.previewHref}
                             className="whitespace-nowrap rounded-lg border border-zinc-200 bg-white px-2.5 py-1 text-xs font-medium text-zinc-600 hover:bg-zinc-50"
                           >
                             Preview
-                          </Link>
+                          </Link>}
                           {(canCreate || canArchive || canDelete || canEdit) && (
                             <button
                               type="button"

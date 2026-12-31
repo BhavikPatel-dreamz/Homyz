@@ -49,11 +49,6 @@ export function AdminNav() {
       permission: PERMISSIONS.ACTIVITY_LOGS_VIEW,
     },
     {
-      href: "/admin/security",
-      label: "Security",
-      permission: PERMISSIONS.SECURITY_LOGS_VIEW,
-    },
-    {
       href: "/admin/sessions",
       label: "Sessions",
       permission: PERMISSIONS.SESSIONS_VIEW,

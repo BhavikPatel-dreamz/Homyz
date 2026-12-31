@@ -39,7 +39,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
       forceNoIndex: !document,
     });
   }
-  const informationDocument = await prisma.informationDocument.findUnique({ where: { slug: slug.toLowerCase() }, select: { id: true } });
+  const informationDocument = await informationPublicService.getPublishedLanding(slug);
   if (informationDocument) {
     const puck = await resolvePublishedPuckPage(informationDocument.id);
     if (puck) return puckPageMetadata(puck, `/${slug}`);
@@ -62,10 +62,7 @@ export default async function StaticPageRoute({ params, searchParams }: PageProp
     if (puckPage) return puckPage;
     return <EditorialLandingPage document={document} />;
   }
-  const informationDocument = await prisma.informationDocument.findUnique({
-    where: { slug: slug.toLowerCase() },
-    select: { id: true },
-  });
+  const informationDocument = await informationPublicService.getPublishedLanding(slug);
   if (informationDocument) {
     const puckPage = await PublishedInformationPage({ documentId: informationDocument.id });
     if (puckPage) return puckPage;

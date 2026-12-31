@@ -4,7 +4,10 @@ import { getToken } from "next-auth/jwt";
 import type { AuthUser } from "./types";
 import { verifyAccessToken } from "./tokens";
 import { authService } from "@/services/auth.service";
+import { prisma } from "@/lib/db/prisma";
 import type { Role } from "@/generated/prisma/enums";
+
+const SESSION_TOUCH_INTERVAL_MS = 5 * 60 * 1000;
 
 /**
  * A JWT proves who signed in, but is not authoritative for the current role,
@@ -20,6 +23,32 @@ async function resolveLiveAuthUser(candidate: AuthUser): Promise<AuthUser | null
     candidate.tokenVersion < liveUser.tokenVersion
   ) {
     return null;
+  }
+
+  // Enforce server-side per-device revocation even for unexpired JWT cookies.
+  if (candidate.sessionId) {
+    const dbSession = await prisma.session
+      .findUnique({
+        where: { id: candidate.sessionId },
+        select: { userId: true, isRevoked: true, expires: true, lastActiveAt: true },
+      })
+      .catch(() => null);
+    if (
+      !dbSession ||
+      dbSession.userId !== candidate.id ||
+      dbSession.isRevoked ||
+      dbSession.expires <= new Date()
+    ) {
+      return null;
+    }
+    if (Date.now() - dbSession.lastActiveAt.getTime() > SESSION_TOUCH_INTERVAL_MS) {
+      void prisma.session
+        .update({
+          where: { id: candidate.sessionId },
+          data: { lastActiveAt: new Date() },
+        })
+        .catch(() => undefined);
+    }
   }
 
   const permissions =
@@ -42,6 +71,7 @@ async function resolveLiveAuthUser(candidate: AuthUser): Promise<AuthUser | null
     adminRoleSlug: liveUser.adminRole?.slug ?? null,
     permissions,
     tokenVersion: liveUser.tokenVersion,
+    sessionId: candidate.sessionId,
   };
 }
 
@@ -79,6 +109,7 @@ export async function getAuthContext(
             adminRoleSlug: decoded.adminRoleSlug as string | null | undefined,
             permissions: (decoded.permissions as string[]) || [],
             tokenVersion: decoded.tokenVersion as number | undefined,
+            sessionId: typeof decoded.sessionId === "string" ? decoded.sessionId : undefined,
           });
         }
       } catch {}
@@ -107,6 +138,7 @@ export async function getAuthContext(
       adminRoleSlug: token.adminRoleSlug,
       permissions: token.permissions || [],
       tokenVersion: token.tokenVersion as number | undefined,
+      sessionId: typeof token.sessionId === "string" ? token.sessionId : undefined,
     });
   }
 

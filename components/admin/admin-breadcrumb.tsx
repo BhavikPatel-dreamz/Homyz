@@ -2,15 +2,27 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useLanguage } from "@/lib/i18n/language-context";
 
 export function AdminBreadcrumb() {
   const pathname = usePathname();
+  const { t } = useLanguage();
 
   const getBreadcrumbs = (path: string) => {
-    const items = [{ label: "Admin", href: "/admin" }];
+    const items = [{ label: t("admin_breadcrumb_root", "Admin"), href: "/admin" }];
 
     if (path === "/admin" || path === "/admin/") {
-      items.push({ label: "Overview", href: "/admin" });
+      items.push({ label: t("admin_breadcrumb_overview", "Overview"), href: "/admin" });
+      return items;
+    }
+
+    if (path === "/admin/profile" || path.startsWith("/admin/profile/")) {
+      items.push({ label: t("admin_profile_nav_label", "My Profile"), href: "/admin/profile" });
+      return items;
+    }
+
+    if (path === "/admin/security-access" || path.startsWith("/admin/security-access/")) {
+      items.push({ label: t("header_security_access", "Security & Access"), href: "/admin/security-access" });
       return items;
     }
 
@@ -50,12 +62,6 @@ export function AdminBreadcrumb() {
       return items;
     }
 
-    if (path.startsWith("/admin/security")) {
-      items.push({ label: "System", href: "/admin/security" });
-      items.push({ label: "Security", href: "/admin/security" });
-      return items;
-    }
-
     const parts = path.split("/").filter(Boolean);
     parts.forEach((part, idx) => {
       if (part === "admin") return;
@@ -77,7 +83,7 @@ export function AdminBreadcrumb() {
         return (
           <div key={`${item.href}-${index}`} className="flex items-center gap-1.5 whitespace-nowrap">
             {index > 0 && (
-              <svg className="w-3 h-3 text-[var(--muted-foreground)] opacity-60 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
+              <svg aria-hidden="true" className="w-3 h-3 text-[var(--muted-foreground)] opacity-60 shrink-0 rtl:rotate-180" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
               </svg>
             )}

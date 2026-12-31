@@ -20,10 +20,13 @@ import {
 } from "@/services/search-analytics.service";
 import { resolvePublishedPuckPage } from "@/services/information-puck-public.service";
 import { readHomepagePuckComposition, HOMEPAGE_PUCK_DOCUMENT_ID } from "@/lib/page-builder/homepage-puck";
+import { puckPageMetadata } from "@/components/page-builder/renderer/puck-metadata";
 
 export const dynamic = "force-dynamic";
 
 export async function generateMetadata(): Promise<Metadata> {
+  const puck = await resolvePublishedPuckPage(HOMEPAGE_PUCK_DOCUMENT_ID).catch(() => null);
+  if (puck) return puckPageMetadata(puck, "/");
   return seoService.resolveStaticPublicRouteMetadata("/");
 }
 

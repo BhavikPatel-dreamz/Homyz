@@ -13,6 +13,7 @@ export interface AuthUser {
   adminRoleSlug?: string | null;
   permissions?: string[];
   tokenVersion?: number;
+  sessionId?: string;
   profileComplete?: boolean;
   missingProfileFields?: RequiredProfileField[];
 }

@@ -33,9 +33,9 @@ interface LanguageContextType {
 
 const LanguageContext = createContext<LanguageContextType | undefined>(undefined);
 
-export function LanguageProvider({ children }: { children: ReactNode }) {
-  const [language, setLanguageState] = useState<SupportedLanguage>(DEFAULT_LOCALE);
-  const [selectedLangLabel, setSelectedLangLabel] = useState<string>("English (US)");
+export function LanguageProvider({ children, initialLocale = "en" }: { children: ReactNode; initialLocale?: SupportedLocale }) {
+  const [language, setLanguageState] = useState<SupportedLanguage>(initialLocale);
+  const [selectedLangLabel, setSelectedLangLabel] = useState<string>(SUPPORTED_LOCALES.find((item) => item.code === initialLocale)?.nativeLabel ?? "English");
 
   const applyLanguage = useCallback((langInput: SupportedLanguage | string) => {
     const normalized = langInput.trim().toLowerCase();
@@ -43,31 +43,37 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
       entry.code === normalized || entry.label.toLowerCase() === normalized || entry.nativeLabel.toLowerCase() === normalized,
     );
     const code: SupportedLanguage = match?.code ?? DEFAULT_LOCALE;
-    const label = langInput === "English (UK)" ? "English (UK)" : match?.label ?? "English (US)";
+    const label = match?.nativeLabel ?? "English";
 
     setLanguageState(code);
     setSelectedLangLabel(label);
     if (typeof window !== "undefined") {
-      const currentCookieLocale = document.cookie.match(/(?:^|; )homyz_locale=([^;]*)/)?.[1];
       localStorage.setItem("homyz_selected_language", label);
       document.cookie = `homyz_locale=${code}; path=/; max-age=31536000; SameSite=Lax`;
       document.documentElement.lang = code;
-      // Keep website layout LTR to prevent full site flipping on RTL languages
-      document.documentElement.dir = "ltr";
-      if (currentCookieLocale !== code) window.location.reload();
+      document.documentElement.dir = code === "ar" ? "rtl" : "ltr";
+      const currentPath = window.location.pathname;
+      const localePrefix = new RegExp(`^/(${SUPPORTED_LOCALES.map((item) => item.code).join("|")})(?=/|$)`);
+      const withoutLocale = currentPath.replace(localePrefix, "") || "/";
+      const targetPath = code === "en" ? withoutLocale : `/${code}${withoutLocale === "/" ? "" : withoutLocale}`;
+      if (targetPath !== currentPath) {
+        void fetch(`/api/v1/cms/locale-path?locale=${code}&path=${encodeURIComponent(currentPath)}`)
+          .then((response) => response.ok ? response.json() : null)
+          .then((payload) => {
+            const href = payload?.data?.href;
+            window.location.assign(`${typeof href === "string" && href.startsWith("/") ? href : targetPath}${window.location.search}${window.location.hash}`);
+          })
+          .catch(() => window.location.assign(`${targetPath}${window.location.search}${window.location.hash}`));
+      }
     }
   }, []);
 
   useEffect(() => {
     if (typeof window !== "undefined") {
-      document.documentElement.dir = "ltr";
-      const saved = localStorage.getItem("homyz_selected_language");
-      if (saved) {
-        // eslint-disable-next-line react-hooks/set-state-in-effect
-        applyLanguage(saved);
-      }
+      document.documentElement.lang = initialLocale;
+      document.documentElement.dir = initialLocale === "ar" ? "rtl" : "ltr";
     }
-  }, [applyLanguage]);
+  }, [initialLocale]);
 
   const messages = MESSAGES[language] || MESSAGES.en;
 
@@ -105,7 +111,7 @@ export function useLanguage() {
   if (!context) {
     return {
       language: DEFAULT_LOCALE,
-      selectedLangLabel: "English (US)",
+      selectedLangLabel: "English",
       setLanguage: () => {},
       t: (
         key: TranslationKey,

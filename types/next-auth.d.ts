@@ -15,6 +15,7 @@ declare module "next-auth" {
       adminRoleSlug?: string | null;
       permissions?: string[];
       tokenVersion?: number;
+      sessionId?: string;
       profileComplete?: boolean;
       missingProfileFields?: RequiredProfileField[];
     } & DefaultSession["user"];
@@ -27,6 +28,7 @@ declare module "next-auth" {
     adminRoleSlug?: string | null;
     permissions?: string[];
     tokenVersion?: number;
+    sessionId?: string;
   }
 }
 
@@ -38,6 +40,7 @@ declare module "next-auth/jwt" {
     adminRoleSlug?: string | null;
     permissions?: string[];
     tokenVersion?: number;
+    sessionId?: string;
     isRevoked?: boolean;
     profileComplete?: boolean;
     missingProfileFields?: RequiredProfileField[];

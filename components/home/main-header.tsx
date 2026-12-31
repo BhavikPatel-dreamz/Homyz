@@ -224,7 +224,7 @@ export function MainHeader() {
                   {t("header_language") || "Select Language"}
                 </label>
                 <div className="grid grid-cols-2 gap-2">
-                  {["English (US)", "English (UK)", "Español", "Français", "Deutsch", "Hindi", "العربية"].map(
+                  {["English", "العربية"].map(
                     (lang) => (
                       <button
                         key={lang}

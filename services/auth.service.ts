@@ -1429,6 +1429,9 @@ async function mobileLogin(
   assertLoginRateLimit(emailAddr.toLowerCase());
   const user = await verifyCredentials(emailAddr, password);
   if (!user) throw AppError.unauthorized("Invalid email or password");
+  if (user.twoFactorEnabled) {
+    throw AppError.forbidden("Two-factor authentication is required. Please sign in through the web admin portal.");
+  }
   const tokens = await issueTokens(user.id, user.role, meta);
   return { user: toPublicUser(user), ...tokens };
 }

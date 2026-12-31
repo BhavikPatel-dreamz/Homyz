@@ -725,3 +725,46 @@ export async function sendHostApplicationSubmittedEmail(params: {
 
   await deliver({ to, subject: `[Homyz] Host Application Received (${applicationId})`, text, html });
 }
+
+export async function sendAdminSecurityAlertEmail(params: {
+  to: string;
+  title: string;
+  message: string;
+  details?: Array<{ label: string; value: string }>;
+  actionLabel?: string;
+  actionPath?: string;
+}): Promise<void> {
+  const { to, title, message, details = [], actionLabel, actionPath } = params;
+  const actionUrl = actionPath ? `${appUrl()}${actionPath}` : `${appUrl()}/admin/security-access`;
+  const safeTitle = escapeHtml(title);
+  const safeMessage = escapeHtml(message);
+  const safeActionUrl = escapeHtml(actionUrl);
+  const safeActionLabel = escapeHtml(actionLabel || "Review Security & Access");
+
+  const detailText = details.length
+    ? `\n\n${details.map((d) => `${d.label}: ${d.value}`).join("\n")}`
+    : "";
+  const text = `${title}\n\n${message}${detailText}\n\nReview your account security: ${actionUrl}\n\nIf you did not perform this action, please change your password immediately and contact a Super Administrator.`;
+
+  const detailRowsHtml = details.length
+    ? `<table style="width:100%;border-collapse:collapse;margin:16px 0;background:#fafaf9;border:1px solid #e4e4e7;border-radius:10px;overflow:hidden;">${details
+        .map(
+          (d) =>
+            `<tr><td style="padding:8px 12px;font-size:12px;color:#71717a;border-bottom:1px solid #e4e4e7;width:38%;">${escapeHtml(d.label)}</td><td style="padding:8px 12px;font-size:12px;color:#18181b;font-weight:500;border-bottom:1px solid #e4e4e7;">${escapeHtml(d.value)}</td></tr>`,
+        )
+        .join("")}</table>`
+    : "";
+
+  const html = wrapBasicEmailHtml(
+    safeTitle,
+    `<p style="margin:0 0 12px;">${safeMessage}</p>${detailRowsHtml}<p style="margin:18px 0 16px;"><a href="${safeActionUrl}" style="display:inline-block;background:#18181b;color:#ffffff;font-weight:500;font-size:13px;text-decoration:none;padding:11px 22px;border-radius:9999px;">${safeActionLabel}</a></p><p style="margin:0;font-size:12px;color:#71717a;">If you did not perform this action, please update your password immediately and review your active sessions.</p>`,
+    "© 2026 Homyz, Inc. • Administrator Security Alert",
+  );
+
+  await deliver({
+    to,
+    subject: `[Homyz Security] ${title}`,
+    text,
+    html,
+  });
+}

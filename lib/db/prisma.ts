@@ -152,8 +152,18 @@ const globalForPrisma = globalThis as typeof globalThis & {
 };
 
 // Reuse one Prisma client and its pool across every Turbopack hot reload.
+// If `prisma generate` added a new model while the dev server was running,
+// replace the stale singleton so the new delegate is available immediately.
+const cachedPrisma = globalForPrisma.prisma;
+const hasCurrentModels =
+  cachedPrisma !== undefined && "adminRecoveryCode" in cachedPrisma;
+
+if (cachedPrisma && !hasCurrentModels && process.env.NODE_ENV !== "production") {
+  void cachedPrisma.$disconnect().catch(() => undefined);
+}
+
 export const prisma =
-  (globalForPrisma.prisma ?? createPrismaClient()) as PrismaClient;
+  (hasCurrentModels ? cachedPrisma : createPrismaClient()) as PrismaClient;
 
 if (process.env.NODE_ENV !== "production") {
   globalForPrisma.prisma = prisma;

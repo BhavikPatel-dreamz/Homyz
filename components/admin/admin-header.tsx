@@ -34,8 +34,85 @@ export function AdminHeader({
   const [menuOpen, setMenuOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const [quickSearch, setQuickSearch] = useState("");
+  const [profileOverride, setProfileOverride] = useState<{
+    name?: string | null;
+    email?: string | null;
+    image?: string | null;
+    assignedRoleName?: string | null;
+  } | null>(null);
+  const [failedAvatarUrl, setFailedAvatarUrl] = useState<string | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const notifRef = useRef<HTMLDivElement>(null);
+
+  const displayName = profileOverride?.name ?? user?.name ?? null;
+  const displayEmail = profileOverride?.email ?? user?.email ?? null;
+  const displayImage =
+    profileOverride && "image" in profileOverride
+      ? profileOverride.image ?? null
+      : user?.image ?? null;
+  const displayRoleLabel =
+    profileOverride?.assignedRoleName ||
+    user?.adminRoleSlug?.replace(/[_-]+/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()) ||
+    role ||
+    "ADMIN";
+  const showAvatarImage = Boolean(displayImage && displayImage !== failedAvatarUrl);
+  const avatarInitials = (() => {
+    const source = (displayName || displayEmail || "A").trim();
+    const parts = source.split(/\s+/).filter(Boolean);
+    if (parts.length >= 2) {
+      return `${parts[0].charAt(0)}${parts[1].charAt(0)}`.toUpperCase();
+    }
+    return source.charAt(0).toUpperCase();
+  })();
+
+  useEffect(() => {
+    const handleProfileUpdated = (event: Event) => {
+      const detail = (
+        event as CustomEvent<{
+          name?: string | null;
+          email?: string | null;
+          image?: string | null;
+          assignedRoleName?: string | null;
+        }>
+      ).detail;
+      if (!detail) return;
+      setFailedAvatarUrl(null);
+      setProfileOverride((prev) => ({
+        ...prev,
+        ...detail,
+      }));
+    };
+    window.addEventListener("homyz:admin-profile-updated", handleProfileUpdated);
+    return () => window.removeEventListener("homyz:admin-profile-updated", handleProfileUpdated);
+  }, []);
+
+  useEffect(() => {
+    if (!hasUser) return;
+    let active = true;
+    fetch("/api/v1/admin/profile", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((payload) => {
+        const data = payload?.data as
+          | {
+              fullName?: string;
+              email?: string;
+              image?: string | null;
+              assignedRoleName?: string;
+            }
+          | undefined;
+        if (!active || !data) return;
+        setProfileOverride({
+          name: data.fullName ?? null,
+          email: data.email ?? null,
+          image: data.image ?? null,
+          assignedRoleName: data.assignedRoleName ?? null,
+        });
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [hasUser, user?.id]);
 
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
@@ -247,28 +324,29 @@ export function AdminHeader({
                 setNotifOpen(false);
                 setMenuOpen(!menuOpen);
               }}
-              className="flex items-center gap-2 rounded-full border border-zinc-200 bg-white p-1 pr-3 hover:border-zinc-300 transition-all shadow-2xs cursor-pointer"
+              aria-expanded={menuOpen}
+              aria-haspopup="menu"
+              aria-label={t("admin_profile_menu_aria", "Open profile menu")}
+              className="motion-press flex items-center gap-2 rounded-full border border-zinc-200 bg-white p-1 pe-3 hover:border-zinc-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 cursor-pointer shadow-2xs"
             >
               <div className="flex size-7 items-center justify-center rounded-full bg-amber-100 text-amber-900 font-medium text-xs overflow-hidden border border-amber-200/50">
-                {user?.image ? (
+                {showAvatarImage && displayImage ? (
                   <img
-                    src={user.image}
-                    alt={user.name || "User"}
+                    src={displayImage}
+                    alt={displayName || t("admin_profile_photo_alt", "Profile photo")}
                     className="size-full object-cover"
+                    onError={() => setFailedAvatarUrl(displayImage)}
                   />
                 ) : (
-                  <span>
-                    {user?.name?.charAt(0).toUpperCase() ||
-                      user?.email?.charAt(0).toUpperCase() ||
-                      "A"}
-                  </span>
+                  <span>{avatarInitials}</span>
                 )}
               </div>
               <span className="hidden sm:inline-block text-xs font-medium text-zinc-800 truncate max-w-[100px]">
-                {user?.name?.split(" ")[0] || "Admin"}
+                {displayName?.split(" ")[0] || t("admin_profile_fallback_name", "Admin")}
               </span>
               <svg
-                className="size-3.5 text-zinc-400"
+                aria-hidden="true"
+                className={`size-3.5 text-zinc-400 transition-transform duration-150 ${menuOpen ? "rotate-180" : ""}`}
                 fill="none"
                 viewBox="0 0 24 24"
                 stroke="currentColor"
@@ -280,33 +358,33 @@ export function AdminHeader({
 
             {/* Profile Dropdown Card */}
             {menuOpen && (
-              <div className="absolute right-0 mt-2 w-64 rounded-2xl border border-zinc-200/90 bg-white p-3.5 shadow-xl z-50 animate-in fade-in zoom-in-95">
+              <div
+                role="menu"
+                className="motion-popover absolute end-0 mt-2 w-64 rounded-2xl border border-zinc-200/90 bg-white p-3.5 shadow-xl z-50"
+              >
                 {/* User Info Header */}
                 <div className="flex items-center gap-3 border-b border-zinc-100 pb-3 mb-2.5 px-1">
                   <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-amber-100 text-amber-900 font-medium text-sm overflow-hidden border border-amber-200/60">
-                    {user?.image ? (
+                    {showAvatarImage && displayImage ? (
                       <img
-                        src={user.image}
-                        alt={user.name || "User"}
+                        src={displayImage}
+                        alt={displayName || t("admin_profile_photo_alt", "Profile photo")}
                         className="size-full object-cover"
+                        onError={() => setFailedAvatarUrl(displayImage)}
                       />
                     ) : (
-                      <span>
-                        {user?.name?.charAt(0).toUpperCase() ||
-                          user?.email?.charAt(0).toUpperCase() ||
-                          "A"}
-                      </span>
+                      <span>{avatarInitials}</span>
                     )}
                   </div>
                   <div className="flex flex-col min-w-0">
                     <p className="text-xs font-medium text-zinc-900 truncate">
-                      {user?.name || "Homyz Admin"}
+                      {displayName || t("admin_profile_fallback_name", "Administrator")}
                     </p>
-                    <p className="text-[11px] text-zinc-500 truncate font-normal">
-                      {user?.email || "admin@homyz.local"}
+                    <p className="text-[11px] text-zinc-500 truncate font-normal" dir="ltr">
+                      {displayEmail || ""}
                     </p>
                     <span className="mt-1 inline-block rounded-full bg-amber-50 border border-amber-200/60 text-amber-800 px-2 py-0.5 text-[10px] font-medium w-fit">
-                      {role || "ADMIN"}
+                      {displayRoleLabel}
                     </span>
                   </div>
                 </div>
@@ -314,39 +392,41 @@ export function AdminHeader({
                 {/* Dropdown Menu Links */}
                 <div className="flex flex-col gap-0.5">
                   <Link
-                    href="/admin/admins"
+                    role="menuitem"
+                    href="/admin/profile"
                     prefetch={false}
                     onClick={() => setMenuOpen(false)}
-                    className="flex items-center gap-2.5 px-3 py-2 text-xs font-medium rounded-xl text-zinc-700 hover:bg-zinc-50 transition-colors"
+                    className="flex items-center gap-2.5 px-3 py-2 text-xs font-medium rounded-xl text-zinc-700 hover:bg-zinc-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 transition-colors"
                   >
                     <svg
-                      className="size-4 text-zinc-400"
+                      aria-hidden="true"
+                      className="size-4 text-zinc-400 shrink-0"
                       fill="none"
                       stroke="currentColor"
                       strokeWidth="2"
                       viewBox="0 0 24 24"
                     >
-                      <path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
-                      <circle cx="9" cy="7" r="4" />
+                      <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                      <circle cx="12" cy="7" r="4" />
                     </svg>
-                    <span>Admin Accounts</span>
+                    <span>{t("admin_profile_nav_label", "My Profile")}</span>
                   </Link>
-
                   <Link
-                    href="/admin/security"
+                    role="menuitem"
+                    href="/admin/security-access"
                     prefetch={false}
                     onClick={() => setMenuOpen(false)}
-                    className="flex items-center gap-2.5 px-3 py-2 text-xs font-medium rounded-xl text-zinc-700 hover:bg-zinc-50 transition-colors"
+                    className="flex items-center gap-2.5 px-3 py-2 text-xs font-medium rounded-xl text-zinc-700 hover:bg-zinc-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 transition-colors"
                   >
                     <svg
-                      className="size-4 text-zinc-400"
+                      aria-hidden="true"
+                      className="size-4 text-zinc-400 shrink-0"
                       fill="none"
                       stroke="currentColor"
                       strokeWidth="2"
                       viewBox="0 0 24 24"
                     >
-                      <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
-                      <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
                     </svg>
                     <span>{t("header_security_access", "Security & Access")}</span>
                   </Link>

@@ -57,7 +57,7 @@ export function PuckPreviewClient({ draftId }: { draftId: string }) {
           return;
         }
 
-        const response = await fetch(`/api/v1/admin/information/page-layouts/${encodeURIComponent(draftId)}/locales?locale=${initialLocale}`, {
+        const response = await fetch(`/api/v1/admin/information/page-layouts/${encodeURIComponent(draftId)}/locales?locale=${locale}`, {
           cache: "no-store",
         });
         if (!response.ok) {
@@ -111,7 +111,7 @@ export function PuckPreviewClient({ draftId }: { draftId: string }) {
     return () => {
       cancelled = true;
     };
-  }, [draftId, revisionId, mode, reloadNonce, initialLocale]);
+  }, [draftId, revisionId, mode, reloadNonce, locale]);
 
   if (state.status === "loading") {
     return (
@@ -209,6 +209,7 @@ export function PuckPreviewClient({ draftId }: { draftId: string }) {
         )}
         <div
           className="homyz-puck-preview__canvas"
+          lang={locale}
           dir={locale === "ar" ? "rtl" : "ltr"}
           style={viewportWidth ? { maxWidth: viewportWidth, marginInline: "auto", borderInline: "1px solid #e2e8f0" } : undefined}
         >

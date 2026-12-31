@@ -805,7 +805,7 @@ export function UnifiedGuestHeader({ showBottomBorder }: UnifiedGuestHeaderProps
                   {t("header_language", "Select Language")}
                 </label>
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                  {["English (US)", "English (UK)", "Español", "Français", "Deutsch", "Hindi", "العربية"].map((lang) => (
+                  {["English", "العربية"].map((lang) => (
                     <button
                       key={lang}
                       type="button"

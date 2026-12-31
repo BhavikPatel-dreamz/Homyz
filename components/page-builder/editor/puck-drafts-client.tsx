@@ -178,12 +178,6 @@ export function PuckDraftsClient() {
           {canCreate && (
             <>
               <Link
-                href="/admin/information/reusable"
-                className="rounded-xl border border-zinc-300 bg-white px-3.5 py-2 text-sm font-medium text-zinc-800 transition hover:bg-zinc-50"
-              >
-                Templates &amp; Global Sections
-              </Link>
-              <Link
                 href="/admin/information/editor/new?template=sample"
                 className="rounded-xl border border-zinc-300 bg-white px-3.5 py-2 text-sm font-medium text-zinc-800 transition hover:bg-zinc-50"
               >

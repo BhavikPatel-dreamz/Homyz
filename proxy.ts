@@ -15,7 +15,17 @@ export function proxy(request: NextRequest, event: NextFetchEvent) {
     event.waitUntil(recordPublicRequest(request.method, pathname));
   }
 
-  return NextResponse.next();
+  const localeMatch = pathname.match(/^\/(en|es|fr|de|hi|ar)(?=\/|$)/);
+  const selectedLocale = localeMatch?.[1] ?? "en";
+  const publicPath = localeMatch ? pathname.slice(localeMatch[0].length) || "/" : pathname;
+  const requestHeaders = new Headers(request.headers);
+  requestHeaders.set("x-homyz-locale", selectedLocale);
+  if (localeMatch && selectedLocale !== "en") {
+    const destination = request.nextUrl.clone();
+    destination.pathname = publicPath;
+    return NextResponse.rewrite(destination, { request: { headers: requestHeaders } });
+  }
+  return NextResponse.next({ request: { headers: requestHeaders } });
 }
 
 export const config = {

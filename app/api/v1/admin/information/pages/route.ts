@@ -62,7 +62,7 @@ export const GET = apiHandler(async (req) => {
         publishedAt: true,
         updatedAt: true,
         translations: {
-          select: { locale: true, title: true },
+          select: { locale: true, title: true, puckStatus: true, puckDraft: true, puckPublished: true },
           orderBy: { locale: "asc" },
         },
         categories: {
@@ -104,6 +104,8 @@ export const GET = apiHandler(async (req) => {
     const hasPuckLayout = Boolean(layout);
     const primaryCatSlug = doc.categories[0]?.category.slug ?? null;
     const latestUpdated = layout && layout.updatedAt > doc.updatedAt ? layout.updatedAt : doc.updatedAt;
+    const publicHref = doc.slug === "home" ? "/" : informationDocumentHref({ ...doc, categories: primaryCatSlug ? [{ category: { slug: primaryCatSlug } }] : [] });
+    const arabic = doc.translations.find((translation) => translation.locale === "ar");
 
     return {
       id: doc.id,
@@ -117,11 +119,12 @@ export const GET = apiHandler(async (req) => {
       updatedAt: latestUpdated.toISOString(),
       hasPuckLayout,
       hasUnpublishedChanges: Boolean(layout?.hasUnpublishedChanges),
+      publicHref,
+      enStatus: doc.status,
+      arStatus: arabic?.puckPublished ? "PUBLISHED" : arabic?.puckDraft ? arabic.puckStatus : "MISSING",
       locales: doc.translations.map((t) => t.locale),
       editorHref: `/admin/information/editor/${doc.id}`,
-      previewHref: hasPuckLayout
-        ? `/admin/information/editor/${doc.id}/preview`
-        : informationDocumentHref({ ...doc, categories: primaryCatSlug ? [{ category: { slug: primaryCatSlug } }] : [] }) ?? "/admin/information",
+      previewHref: `/admin/information/editor/${doc.id}/preview`,
     };
   });
 
@@ -163,9 +166,22 @@ export const GET = apiHandler(async (req) => {
       updatedAt: updatedAt.toISOString(),
       hasPuckLayout: false,
       hasUnpublishedChanges: false,
+      publicHref: `/${slug}`,
+      enStatus: status,
+      arStatus: "MISSING",
       locales: sources.map((source) => source.locale).sort(),
       editorHref: `/admin/information/editor/${primary.id}`,
-      previewHref: `/${slug}`,
+      previewHref: `/admin/information/editor/${primary.id}/preview`,
+    });
+  }
+
+  if (!docs.some((doc) => doc.slug === "home")) {
+    items.push({
+      id: "homepage", slug: "home", title: "Home", kind: "LANDING", audience: "PUBLIC",
+      status: "DRAFT", approvalStatus: "PENDING", sourceDocumentNumber: null,
+      updatedAt: new Date(0).toISOString(), hasPuckLayout: false, hasUnpublishedChanges: false,
+      publicHref: "/", enStatus: "DRAFT", arStatus: "MISSING", locales: ["en"],
+      editorHref: "/admin/information/editor/homepage", previewHref: "/admin/information/editor/homepage/preview",
     });
   }
 

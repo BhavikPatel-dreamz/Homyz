@@ -258,7 +258,7 @@ export function LifecyclePublishModal({ documentId, version, onClose, onUpdated,
               <section className="hpb-lc-section">
                 <h3>Approval &amp; Publish</h3>
                 <div className="hpb-lc-btn-row">
-                  {canEdit && summary.effectiveState === "DRAFT" && (
+                  {canEdit && !canPublish && summary.effectiveState === "DRAFT" && (
                     <button
                       type="button"
                       className="hpb-lc-btn"

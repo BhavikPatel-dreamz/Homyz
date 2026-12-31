@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/db/prisma";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { DEFAULT_LOCALE, normalizeSupportedLocale } from "@/lib/i18n/config";
 import type { PageBuilderData } from "@/components/page-builder/types/data";
 import { isCmsSource, type CmsSource } from "@/components/page-builder/types/cms-source";
@@ -8,40 +8,38 @@ import { pageSettingsPublicService, type EffectivePageSettings } from "@/service
 import { extractGlobalSectionIds } from "@/lib/page-builder/reusable-utils";
 import { puckReusableService, type ResolvedGlobalSection } from "@/services/puck-reusable.service";
 import { selectLocalizedPuckData } from "@/lib/page-builder/localized-puck-data";
+import { isValidPageBuilderData } from "@/components/page-builder/adapters/local-draft-adapter";
+import { informationDocumentHref } from "@/services/information-public.service";
 
 export interface PublishedPuckPage {
   data: PageBuilderData;
   resolution: { mode: "public"; sources: Record<string, unknown[]> };
   globalSections: Record<string, ResolvedGlobalSection>;
   pageSettings: EffectivePageSettings | null;
+  locale: import("@/lib/i18n/config").SupportedLocale;
+  isFallback: boolean;
+  canonicalPath: string;
+  localizedPaths: Record<string, string>;
 }
 
 /** Reads a pinned published revision only. WorkingData is never exposed to public callers. */
 export async function resolvePublishedPuckPage(documentId: string, requestedLocale?: string): Promise<PublishedPuckPage | null> {
-  const locale = normalizeSupportedLocale(requestedLocale ?? (await cookies()).get("homyz_locale")?.value ?? DEFAULT_LOCALE);
+  const locale = normalizeSupportedLocale(requestedLocale ?? (await headers()).get("x-homyz-locale") ?? (await cookies()).get("homyz_locale")?.value ?? DEFAULT_LOCALE);
   const layout = await prisma.informationPageLayout.findFirst({
-    where: { documentId, publishedRevisionId: { not: null }, document: { status: "PUBLISHED", approvalStatus: "APPROVED", publishedAt: { lte: new Date() } } },
-    select: { id: true, publishedRevisionId: true },
+    where: { documentId, document: locale === "en" ? { status: "PUBLISHED", approvalStatus: "APPROVED", publishedAt: { lte: new Date() } } : { status: { not: "ARCHIVED" } } },
+    select: { id: true, publishedRevisionId: true, document: { select: { slug: true, kind: true, audience: true, categories: { take: 1, select: { category: { select: { slug: true } } } } } } },
   });
-  if (!layout?.publishedRevisionId) return null;
-  const revision = await prisma.informationPageRevision.findFirst({ where: { id: layout.publishedRevisionId, layoutId: layout.id }, select: { data: true, translationsSnapshot: true } });
-  if (!revision) return null;
-  const defaultData = revision.data as PageBuilderData;
-  const snapshots = (Array.isArray(revision.translationsSnapshot) ? revision.translationsSnapshot : []) as unknown[];
-  const translationSnapshot = snapshots.find((value) => {
-    if (!value || typeof value !== "object" || Array.isArray(value)) return false;
-    return (value as Record<string, unknown>).locale === locale;
-  }) as Record<string, unknown> | undefined;
-  const translationMetadata = translationSnapshot?.metadata && typeof translationSnapshot.metadata === "object" && !Array.isArray(translationSnapshot.metadata)
-    ? translationSnapshot.metadata as Record<string, unknown>
-    : {};
-  const currentTranslation = locale === DEFAULT_LOCALE ? null : await prisma.informationDocumentTranslation.findUnique({ where: { documentId_locale: { documentId, locale } }, select: { metadata: true } });
-  const currentMetadata = currentTranslation?.metadata && typeof currentTranslation.metadata === "object" && !Array.isArray(currentTranslation.metadata)
-    ? currentTranslation.metadata as Record<string, unknown>
-    : {};
-  const status = currentMetadata.translationStatus ?? translationMetadata.translationStatus;
-  const localizedDraft = translationMetadata.puckDraft;
-  const { data } = selectLocalizedPuckData({ defaultData, localizedData: localizedDraft, locale, translationStatus: status });
+  if (!layout) return null;
+  const revision = layout.publishedRevisionId ? await prisma.informationPageRevision.findFirst({ where: { id: layout.publishedRevisionId, layoutId: layout.id }, select: { data: true } }) : null;
+  const translations = locale === "en" ? [] : await prisma.informationDocumentTranslation.findMany({ where: { documentId }, select: { locale: true, puckPublished: true, puckStatus: true } });
+  const translation = translations.find((item) => item.locale === locale);
+  const arabicData = translation?.puckStatus === "PUBLISHED" && isValidPageBuilderData(translation.puckPublished) ? translation.puckPublished as PageBuilderData : null;
+  if (!revision && !arabicData) return null;
+  const defaultData = revision?.data as PageBuilderData | undefined;
+  const { data, isFallback } = arabicData
+    ? { data: arabicData, isFallback: false }
+    : defaultData ? selectLocalizedPuckData({ defaultData, localizedData: null, locale, translationStatus: "MISSING" }) : { data: null, isFallback: false };
+  if (!data) return null;
   const collected = new Map<string, CmsSource>();
   function walk(value: unknown, depth = 0): void {
     if (depth > 20 || !value || typeof value !== "object") return;
@@ -60,10 +58,26 @@ export async function resolvePublishedPuckPage(documentId: string, requestedLoca
     pageSettingsPublicService.getForPuckData(documentId, data, locale),
   ]);
 
+  const canonicalPath = documentId === "homepage" ? "/" : informationDocumentHref(layout.document) ?? `/${layout.document.slug}`;
+  const localizedSlug = pageSettings?.localizedSlugs[locale];
+  const localizedPaths = Object.fromEntries(translations
+    .filter((item) => item.puckStatus === "PUBLISHED" && isValidPageBuilderData(item.puckPublished))
+    .map((item) => [item.locale, `/${item.locale}${canonicalPath === "/" ? "" : pageSettings?.localizedSlugs[item.locale] ? canonicalPath.replace(/[^/]+$/, pageSettings.localizedSlugs[item.locale]) : canonicalPath}`]));
+  const root = data.root.props;
   return {
     data,
     resolution: { mode: "public" as const, sources: Object.fromEntries(entries.map(([key], index) => [key, resolved[index]?.items ?? []])) },
     globalSections,
-    pageSettings,
+    pageSettings: pageSettings ? {
+      ...pageSettings, effectiveLocale: isFallback ? "en" : locale, isFallback,
+      effectiveSeoTitle: locale !== "en" && !isFallback ? root?.seoTitle ?? root?.title ?? null : pageSettings.effectiveSeoTitle,
+      effectiveMetaDescription: locale !== "en" && !isFallback ? root?.metaDescription ?? root?.description ?? null : pageSettings.effectiveMetaDescription,
+      effectiveOgTitle: locale !== "en" && !isFallback ? root?.ogTitle ?? root?.title ?? null : pageSettings.effectiveOgTitle,
+      effectiveOgDescription: locale !== "en" && !isFallback ? root?.ogDescription ?? root?.description ?? null : pageSettings.effectiveOgDescription,
+    } : null,
+    locale,
+    isFallback,
+    canonicalPath,
+    localizedPaths,
   };
 }

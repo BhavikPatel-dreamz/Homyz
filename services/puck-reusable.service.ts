@@ -330,6 +330,18 @@ export const puckReusableService = {
     documentId: string,
     input: { title: string; description?: string; category?: string; tags?: string[]; thumbnailUrl?: string },
   ) {
+    // Some CMS pages are rendered in Puck from a virtual legacy conversion and
+    // do not have a persisted InformationPageLayout until the first save.
+    const { informationPageLayoutService } = await import("@/services/information-page-layout.service");
+    const source = await informationPageLayoutService.get(documentId);
+    if (source.version === 0) {
+      await informationPageLayoutService.save(actor.id, documentId, {
+        version: 0,
+        data: source.data,
+        checkpoint: true,
+      });
+    }
+
     const layout = await prisma.informationPageLayout.findUnique({
       where: { documentId },
       select: { workingData: true },

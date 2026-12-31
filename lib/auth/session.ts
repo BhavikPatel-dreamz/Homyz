@@ -3,6 +3,7 @@ import type { Session } from "next-auth";
 import { cache } from "react";
 import { authOptions } from "./options";
 import { authService } from "@/services/auth.service";
+import { prisma } from "@/lib/db/prisma";
 import type { AuthUser } from "./types";
 import type { Role } from "@/generated/prisma/enums";
 import { getMissingProfileFields } from "./profile-completion";
@@ -68,6 +69,7 @@ export const getAuthSession = cache(async (): Promise<Session | null> => {
         adminRoleSlug: dbUser?.adminRole?.slug ?? (decoded.adminRoleSlug as string | null | undefined),
         permissions: (decoded.permissions as string[]) ?? [],
         tokenVersion: dbUser?.tokenVersion ?? (decoded.tokenVersion as number | undefined),
+        sessionId: typeof decoded.sessionId === "string" ? decoded.sessionId : undefined,
         profileComplete: missingProfileFields.length === 0,
         missingProfileFields,
       },
@@ -102,6 +104,24 @@ export const getSessionUser = cache(async (): Promise<AuthUser | null> => {
       return null;
     }
 
+    // Enforce per-device session revocation for server-rendered pages too.
+    if (session.user.sessionId) {
+      const dbSession = await prisma.session
+        .findUnique({
+          where: { id: session.user.sessionId },
+          select: { userId: true, isRevoked: true, expires: true },
+        })
+        .catch(() => null);
+      if (
+        !dbSession ||
+        dbSession.userId !== session.user.id ||
+        dbSession.isRevoked ||
+        dbSession.expires <= new Date()
+      ) {
+        return null;
+      }
+    }
+
     const permissions =
       liveUser.role === "ADMIN" || liveUser.adminRole
         ? await import("@/lib/permissions/admin-permission-service")
@@ -122,6 +142,7 @@ export const getSessionUser = cache(async (): Promise<AuthUser | null> => {
       adminRoleSlug: liveUser.adminRole?.slug ?? session.user.adminRoleSlug,
       permissions,
       tokenVersion: liveUser.tokenVersion,
+      sessionId: session.user.sessionId,
       profileComplete: session.user.profileComplete,
       missingProfileFields: session.user.missingProfileFields,
     };

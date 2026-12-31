@@ -19,10 +19,6 @@ const DEFAULT_FAVICON = "/favicon.ico";
 const ALL_LOCALES = [
   { code: "en", label: "English (en)" },
   { code: "ar", label: "العربية (ar)" },
-  { code: "es", label: "Español (es)" },
-  { code: "fr", label: "Français (fr)" },
-  { code: "de", label: "Deutsch (de)" },
-  { code: "hi", label: "हिन्दी (hi)" },
 ];
 
 const CURRENCIES = ["SAR", "USD", "EUR", "AED", "GBP", "QAR", "KWD"];

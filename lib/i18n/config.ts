@@ -4,7 +4,7 @@
  * translation editor, direction handling, and locale-aware content APIs.
  */
 export const SUPPORTED_LOCALES = [
-  { code: "en", label: "English (US)", nativeLabel: "English", direction: "ltr" },
+  { code: "en", label: "English", nativeLabel: "English", direction: "ltr" },
   { code: "es", label: "Español", nativeLabel: "Español", direction: "ltr" },
   { code: "fr", label: "Français", nativeLabel: "Français", direction: "ltr" },
   { code: "de", label: "Deutsch", nativeLabel: "Deutsch", direction: "ltr" },
