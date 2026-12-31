@@ -73,7 +73,7 @@
     "prisma": "7.10.1",
     "tailwindcss": "^4",
     "tsx": "^4.23.12",
-    "typescript": "^5"
+    "typescript": "^6"
   },
   "optionalDependencies": {
     "ioredis": "^6.0.0"
