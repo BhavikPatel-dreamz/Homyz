@@ -49,6 +49,7 @@ import {
 } from "@/lib/booking/host-message";
 import { createReviewRequestData } from "@/lib/booking/review-request";
 import { readBookingQuote } from "@/lib/booking/quote-cache";
+import { isNextImageOptimizable } from "@/lib/media/next-image-safety";
 import type { PublicCampaignContext } from "@/services/campaign-public.service";
 
 interface BookingCheckoutClientProps {
@@ -552,12 +553,16 @@ export function BookingCheckoutClient({
           return data.data;
         });
         setAuthoritativeBookingMode(data.data.bookingMode);
-        setCouponError(data.data.couponError || null);
-        if (data.data.couponError && appliedCouponCode) {
-          // A changed booking selection can invalidate a previously valid
-          // coupon. Clear it so the displayed state never claims it is still
-          // applied, while preserving the authoritative reason from the API.
-          setAppliedCouponCode(null);
+        if (appliedCouponCode) {
+          setCouponError(data.data.couponError || null);
+          if (data.data.couponError) {
+            // A changed booking selection can invalidate a previously valid
+            // coupon. Clear it so the displayed state never claims it is still
+            // applied, while preserving the authoritative reason from the API.
+            setAppliedCouponCode(null);
+          }
+        } else {
+          setCouponError(null);
         }
         setQuoteError(null);
       })
@@ -714,7 +719,7 @@ export function BookingCheckoutClient({
       window.requestAnimationFrame(() => paymentTimingGroupRef.current?.focus());
       return;
     }
-    if (isQuoteLoading || quoteError || couponError || !quote) {
+    if (isQuoteLoading || quoteError || !quote) {
       window.requestAnimationFrame(() => quoteErrorRef.current?.focus());
       return;
     }
@@ -935,6 +940,7 @@ export function BookingCheckoutClient({
     property: {
       title: listing.title,
       imageUrl: listing.photos?.[0] || null,
+      fallbackImages: listing.photos?.slice(1) || [],
       rating: typeof listing.rating === "number" && listing.rating > 0 ? listing.rating : null,
       reviewsCount: Math.max(0, listing.reviewsCount || 0),
       isGuestFavorite: listing.isGuestFavorite === true,
@@ -1015,105 +1021,123 @@ export function BookingCheckoutClient({
         <AppHeader showBottomBorder={true} />
       </div>
 
-      <main className="w-full flex-1 pt-4 pb-20 sm:py-8 lg:py-24">
+      <main className="w-full flex-1 bg-zinc-50/40 pt-6 pb-20 sm:py-10 lg:py-12">
         <Container>
-          <div className="mx-auto max-w-[1263px]">
+          <div className="mx-auto max-w-[1160px]">
             {/* Top Navigation Bar: Back Button & Page Title */}
-            <div className="mb-6 flex items-center gap-4 sm:gap-6 lg:mb-15 lg:-ml-15">
+            <div className="mb-8 flex items-center gap-4">
               <button
                 type="button"
                 onClick={() => router.back()}
-                className="flex h-10 w-10 items-center justify-center rounded-full border border-zinc-200 bg-white hover:bg-zinc-100 transition-colors cursor-pointer text-zinc-700 shadow-2xs"
+                className="motion-press flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-zinc-200 bg-white hover:border-[#1F1F1F] hover:bg-zinc-50 cursor-pointer text-[#1F1F1F] shadow-2xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F1F1F]"
                 aria-label={t("book_back_button", "Back")}
               >
-                <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-                  <path d="M15 19l-7-7 7-7" />
+                <svg aria-hidden="true" className="w-4 h-4 rtl:rotate-180" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
                 </svg>
               </button>
-              <h1>
+              <h1 className="text-2xl sm:text-[28px] font-medium tracking-tight text-[#1F1F1F]">
                 {isInstantBook ? t("book_title_instant", "Confirm booking") : t("book_title_request", "Request to book")}
               </h1>
             </div>
 
             {/* Main Content Layout: 2 Columns */}
-            <div className="grid grid-cols-1 items-start gap-14 lg:grid-cols-[minmax(0,1.08fr)_minmax(340px,0.92fr)] lg:gap-8 xl:grid-cols-[618px_571px] xl:gap-[74px]">
+            <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-[minmax(0,1.2fr)_minmax(360px,0.8fr)] lg:gap-12">
               {/* ======================================================== */}
-              {/* LEFT COLUMN: 4 PROGRESSIVE ACCORDION STEPS (lg:col-span-7) */}
+              {/* LEFT COLUMN: 4 PROGRESSIVE ACCORDION STEPS */}
               {/* ======================================================== */}
-              <div className="order-1 space-y-12">
+              <div className="order-1 space-y-4">
                 {/* ────────────────────────────────────────────────────────── */}
                 {/* STEP 1: Choose when to pay */}
                 {/* ────────────────────────────────────────────────────────── */}
                 <section
-                  className="relative isolate"
+                  className={`rounded-2xl border bg-white transition-shadow duration-200 ${
+                    activeStep === 1
+                      ? "border-zinc-300 shadow-[0_6px_20px_rgba(0,0,0,0.06)]"
+                      : "border-zinc-200/90 shadow-2xs"
+                  }`}
                   data-step-status={stepStatus(1)}
                   aria-labelledby="checkout-step-1-title"
                 >
-                  <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-0 overflow-visible [filter:drop-shadow(0_2px_4px_rgb(0_0_0_/_20%))_drop-shadow(1px_0_3px_rgb(0_0_0_/_14%))]">
-                    <div className="size-full rounded-[10px] bg-white [-webkit-mask-image:radial-gradient(circle_30px_at_50%_0,transparent_29px,#000_30px)] [-webkit-mask-position:center] [-webkit-mask-repeat:no-repeat] [-webkit-mask-size:100%_100%] [mask-image:radial-gradient(circle_30px_at_50%_0,transparent_29px,#000_30px)] [mask-position:center] [mask-repeat:no-repeat] [mask-size:100%_100%] sm:rounded-[30px] sm:[-webkit-mask-image:radial-gradient(circle_30px_at_50%_0,transparent_29px,#000_30px)] sm:[mask-image:radial-gradient(circle_30px_at_50%_0,transparent_29px,#000_30px)]" />
-                  </div>
-                  {/* Step Number Badge */}
-                  <div aria-current={activeStep === 1 ? "step" : undefined} className={activeStep === 1 ? "absolute -top-5 left-1/2 z-20 flex size-10 -translate-x-1/2 items-center justify-center rounded-full bg-[#E9EBFF] text-base font-medium text-[#1F1F1F] shadow-[0_2px_6px_rgba(0,0,0,0.25)] sm:-top-6 sm:size-12 sm:text-lg lg:text-sm lg:font-medium" : "absolute -top-5 left-1/2 z-20 flex size-10 -translate-x-1/2 items-center justify-center rounded-full bg-white text-base font-medium text-[#1F1F1F] shadow-[0_2px_6px_rgba(0,0,0,0.25)] sm:-top-6 sm:size-12 sm:text-lg lg:text-sm lg:font-medium"}>
-                    1
-                    <span className="sr-only">, {stepStatus(1)}</span>
-                  </div>
-
                   {activeStep === 1 ? (
                     // OPEN / ACTIVE STATE
-                    <div id="checkout-step-1-panel" className="relative z-10 px-4 sm:pb-8 pb-6 pt-10 sm:px-10">
-                      <h2
-                        id="checkout-step-1-title"
-                        ref={(element) => { stepHeadingRefs.current[1] = element; }}
-                        tabIndex={-1}
-                        className="mb-5 text-center font-medium text-[#1f1f1f] text-lg focus:outline-none"
-                      >
-                        {t("book_step_1_title", REQUEST_BOOK_STEPS[0].title)}
-                      </h2>
+                    <div id="checkout-step-1-panel" className="p-5 sm:p-7">
+                      <div className="mb-5 flex items-center gap-3">
+                        <span
+                          aria-current="step"
+                          className="flex size-8 shrink-0 items-center justify-center rounded-full bg-[#1F1F1F] text-xs font-medium text-white"
+                        >
+                          1
+                          <span className="sr-only">, {stepStatus(1)}</span>
+                        </span>
+                        <h2
+                          id="checkout-step-1-title"
+                          ref={(element) => { stepHeadingRefs.current[1] = element; }}
+                          tabIndex={-1}
+                          className="text-lg font-medium text-[#1f1f1f] focus:outline-none"
+                        >
+                          {t("book_step_1_title", REQUEST_BOOK_STEPS[0].title)}
+                        </h2>
+                      </div>
 
                       <fieldset
                         ref={paymentTimingGroupRef}
                         tabIndex={-1}
                         aria-describedby={paymentTimingError ? "payment-timing-error" : undefined}
-                        className="focus:outline-none"
+                        className="space-y-2.5 focus:outline-none"
                       >
                         <legend className="sr-only">{t("book_step_1_title", "Choose when to pay")}</legend>
-                        {paymentTimingOptions.map((option) => (
-                          <label
-                            key={option.type}
-                            className="flex cursor-pointer items-start gap-5 border-b border-[#727272] py-5 first:pt-2 last:border-b-0 last:pb-3"
-                          >
-                            <input
-                              type="radio"
-                              name="paymentTiming"
-                              value={option.type}
-                              checked={paymentPlan === option.type}
-                              onChange={() => handlePaymentTimingChange(option.type)}
-                              className="mt-0.5 size-6 shrink-0 cursor-pointer appearance-none rounded-full border border-[#1F1F1F] bg-white checked:border-[7px] checked:border-[#1F1F1F] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1F1F1F]"
-                            />
-                            <span className="min-w-0 flex-1">
-                              <span className="block text-sm font-normal text-zinc-900">
-                                {option.type === FULL_PAYMENT_TIMING ? (
-                                  <>{t("book_pay_in_full", "Pay in full")} (<span className="font-medium">{checkoutTotalLabel}</span>)</>
-                                ) : option.type === PARTIAL_PAYMENT_TIMING ? (
-                                  <>{t("book_pay_part_now", "Pay part now, part later")}</>
-                                ) : (
-                                  <>{t("book_pay_over_time", "Pay over time")}</>
-                                )}
+                        {paymentTimingOptions.map((option) => {
+                          const isSelected = paymentPlan === option.type;
+                          return (
+                            <label
+                              key={option.type}
+                              className={`motion-press flex cursor-pointer items-start gap-3.5 rounded-xl border p-4 transition-colors ${
+                                isSelected
+                                  ? "border-[#1F1F1F] bg-amber-50/40 ring-1 ring-[#1F1F1F]"
+                                  : "border-zinc-200 bg-white hover:border-zinc-300 hover:bg-zinc-50/50"
+                              }`}
+                            >
+                              <input
+                                type="radio"
+                                name="paymentTiming"
+                                value={option.type}
+                                checked={isSelected}
+                                onChange={() => handlePaymentTimingChange(option.type)}
+                                className="mt-0.5 size-5 shrink-0 cursor-pointer appearance-none rounded-full border-2 border-zinc-400 bg-white checked:border-[6px] checked:border-[#1F1F1F] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F1F1F] focus-visible:ring-offset-1"
+                              />
+                              <span className="min-w-0 flex-1">
+                                <span className="flex flex-wrap items-baseline justify-between gap-2 text-sm font-medium text-[#1F1F1F]">
+                                  <span>
+                                    {option.type === FULL_PAYMENT_TIMING
+                                      ? t("book_pay_in_full", "Pay in full")
+                                      : option.type === PARTIAL_PAYMENT_TIMING
+                                        ? t("book_pay_part_now", "Pay part now, part later")
+                                        : t("book_pay_over_time", "Pay over time")}
+                                  </span>
+                                  {option.type === FULL_PAYMENT_TIMING && (
+                                    <span className="tabular-nums text-sm font-medium text-[#1F1F1F]">{checkoutTotalLabel}</span>
+                                  )}
+                                  {option.type === PARTIAL_PAYMENT_TIMING && quote && (
+                                    <span className="tabular-nums text-xs font-medium text-zinc-700">{formatMoney(partNowAmount, 2)} {t("book_now", "now")}</span>
+                                  )}
+                                </span>
+                                <span className="mt-1 block text-xs leading-relaxed text-zinc-500" aria-live="polite">
+                                  {option.type === PARTIAL_PAYMENT_TIMING
+                                    ? t("book_pay_part_now_desc", { initialAmount: formatMoney(partNowAmount, 2), remainingAmount: formatMoney(partLaterAmount, 2) }, `${formatMoney(partNowAmount, 2)} now, ${formatMoney(partLaterAmount, 2)} later.`)
+                                    : option.type === PAY_OVER_TIME_PAYMENT_TIMING
+                                      ? t("book_pay_over_time_desc", "Split into interest-free monthly payments. Option available at checkout.")
+                                      : t("book_pay_in_full_desc", { amount: checkoutTotalLabel }, `Pay the total now (${checkoutTotalLabel}).`)}
+                                </span>
                               </span>
-                              <span className="mt-1 block text-xs text-zinc-500" aria-live="polite">
-                                {option.type === PARTIAL_PAYMENT_TIMING
-                                  ? t("book_pay_part_now_desc", { initialAmount: formatMoney(partNowAmount, 2), remainingAmount: formatMoney(partLaterAmount, 2) }, `${formatMoney(partNowAmount, 2)} now, ${formatMoney(partLaterAmount, 2)} later.`)
-                                  : option.type === PAY_OVER_TIME_PAYMENT_TIMING
-                                    ? t("book_pay_over_time_desc", "Split into interest-free monthly payments. Option available at checkout.")
-                                    : t("book_pay_in_full_desc", { amount: checkoutTotalLabel }, `Pay the total now (${checkoutTotalLabel}).`)}
-                              </span>
-                            </span>
-                          </label>
-                        ))}
+                            </label>
+                          );
+                        })}
                       </fieldset>
 
+                      {/* Show compact price summary inside Step 1 on mobile/tablet only (desktop has sticky summary card right beside it) */}
                       {quote && !isQuoteLoading && !quoteError && (
-                        <section className="mt-5 border-t border-[#727272] pt-4" aria-labelledby="payment-price-details-heading">
+                        <section className="mt-5 border-t border-zinc-200 pt-4 lg:hidden" aria-labelledby="payment-price-details-heading">
                           <h3 id="payment-price-details-heading" className="text-sm font-medium text-[#1f1f1f]">
                             {t("book_price_details", "Price details")}
                           </h3>
@@ -1121,44 +1145,44 @@ export function BookingCheckoutClient({
                             {getCheckoutPriceRows(quote, { itemizeTaxes: true }).map((row) => (
                               <div key={row.id} className="flex items-start justify-between gap-4">
                                 <dt className="min-w-0 text-zinc-600">{row.label}</dt>
-                                <dd className="shrink-0 font-medium text-zinc-900">
+                                <dd className={`shrink-0 font-medium tabular-nums ${row.subtract ? "text-emerald-700" : "text-zinc-900"}`}>
                                   {row.subtract ? "−" : ""}{formatMoney(row.amount, 2)}
                                 </dd>
                               </div>
                             ))}
-                            <div className="flex items-center justify-between gap-4 border-t border-zinc-300 pt-3 font-medium text-zinc-950">
+                            <div className="flex items-center justify-between gap-4 border-t border-zinc-200 pt-3 font-medium text-zinc-950">
                               <dt>{t("book_total", { currency: displayCurrency }, `Total (${displayCurrency})`)}</dt>
-                              <dd>{formatMoney(quote.guestTotal, 2)}</dd>
+                              <dd className="tabular-nums">{formatMoney(quote.guestTotal, 2)}</dd>
                             </div>
                           </dl>
                         </section>
                       )}
 
                       {paymentTimingError && (
-                        <p id="payment-timing-error" role="alert" className="mb-4 text-center text-xs font-medium text-rose-700">
+                        <p id="payment-timing-error" role="alert" className="mt-4 text-xs font-medium text-rose-700">
                           {paymentTimingError}
                         </p>
                       )}
 
                       {quoteError && (
-                        <div ref={quoteErrorRef} tabIndex={-1} role="alert" className="mb-4 p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-xs font-medium text-rose-700 text-center focus:outline-none">
+                        <div ref={quoteErrorRef} tabIndex={-1} role="alert" className="mt-4 p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-xs font-medium text-rose-700 focus:outline-none">
                           {quoteError}
                         </div>
                       )}
 
                       {quoteNotice && (
-                        <div role="status" className="mb-4 rounded-xl border border-amber-300 bg-amber-50 p-3.5 text-center text-xs font-medium text-amber-900">
+                        <div role="status" className="mt-4 rounded-xl border border-amber-300 bg-amber-50 p-3.5 text-xs font-medium text-amber-900">
                           {quoteNotice}
                         </div>
                       )}
 
                       {/* Next Button */}
-                      <div className="mt-4 flex justify-end">
+                      <div className="mt-6 flex justify-end">
                         <button
                           type="button"
                           onClick={handleStep1Next}
                           disabled={isQuoteLoading || isStep1Finalizing || Boolean(quoteError) || !quote}
-                          className="min-h-[45px] min-w-[136px] cursor-pointer rounded-full border border-[#1f1f1f] bg-[#FCDF9C] px-8 py-2.5 text-base font-medium text-[#1f1f1f] transition-all duration-300 hover:bg-[#1f1f1f] hover:text-white disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-[56px] sm:text-lg"
+                          className="motion-press inline-flex h-12 min-w-[160px] cursor-pointer items-center justify-center rounded-full border border-[#1f1f1f] bg-[#FCDF9C] px-7 text-sm font-medium text-[#1f1f1f] hover:bg-[#1f1f1f] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F1F1F] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
                         >
                           {isStep1Finalizing ? t("book_btn_confirming", "Continuing…") : t("book_next_add_payment", "Next")}
                         </button>
@@ -1166,31 +1190,41 @@ export function BookingCheckoutClient({
                     </div>
                   ) : completedSteps.has(1) ? (
                     // COMPLETED / COLLAPSED STATE
-                    <div className="relative z-10 flex sm:flex-nowrap flex-wrap sm:gap-0 gap-5 items-center justify-between px-6 pb-7.5 sm:pt-15 pt-10 min-h-[143px]">
-                      <div>
-                        <h3 id="checkout-step-1-title" className="text-lg sm:text-xl font-medium text-[#1f1f1f]">
-                          {t("book_step_1_title", REQUEST_BOOK_STEPS[0].title)}
-                        </h3>
-                        <p className="mt-1 text-base font-normal text-[#1F1F1F]">
-                          {paymentPlan
-                            ? getPaymentTimingSummary(paymentPlan, checkoutTotalLabel)
-                            : t("book_payment_timing_required", "Payment timing required")}
-                        </p>
+                    <div className="flex flex-wrap sm:flex-nowrap gap-4 items-center justify-between p-5 sm:p-6">
+                      <div className="flex items-start gap-3 min-w-0">
+                        <span className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-white">
+                          <svg aria-hidden="true" className="size-3.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2.5">
+                            <path strokeLinecap="round" strokeLinejoin="round" d="m3.25 8.25 2.8 2.8 6.7-6.7" />
+                          </svg>
+                        </span>
+                        <div className="min-w-0">
+                          <h3 id="checkout-step-1-title" className="text-base font-medium text-[#1f1f1f]">
+                            {t("book_step_1_title", REQUEST_BOOK_STEPS[0].title)}
+                          </h3>
+                          <p className="mt-0.5 text-sm text-zinc-600">
+                            {paymentPlan
+                              ? getPaymentTimingSummary(paymentPlan, checkoutTotalLabel)
+                              : t("book_payment_timing_required", "Payment timing required")}
+                          </p>
+                        </div>
                       </div>
                       <button
                         type="button"
                         onClick={() => openCompletedStep(1)}
                         aria-controls="checkout-step-1-panel"
                         aria-expanded="false"
-                        className="rounded-full border border-[#1F1F1F] bg-[#F3F4F5] px-4 py-1.5 sm:text-lg text-base font-medium text-[#1f1f1f] hover:text-white hover:bg-[#1f1f1f] transition-colors duration-300 cursor-pointer min-w-[121px] min-h-[48px] ml-auto"
+                        className="motion-press inline-flex h-9 shrink-0 items-center justify-center rounded-full border border-zinc-300 bg-white px-4 text-xs font-medium text-[#1f1f1f] hover:border-[#1f1f1f] hover:bg-[#1f1f1f] hover:text-white cursor-pointer ms-auto"
                       >
                         {t("book_change", "Change")}
                       </button>
                     </div>
                   ) : (
                     // INACTIVE COLLAPSED PILL
-                    <div className="relative z-10 px-6 py-6 text-center">
-                      <span id="checkout-step-1-title" className="text-lg sm:text-base sm:font-medium font-normal text-[#1F1F1F]">
+                    <div className="flex items-center gap-3 p-5 sm:p-6 text-zinc-500">
+                      <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-zinc-100 text-xs font-medium text-zinc-500">
+                        1
+                      </span>
+                      <span id="checkout-step-1-title" className="text-base font-medium text-zinc-500">
                         {t("book_step_1_title", REQUEST_BOOK_STEPS[0].title)}
                       </span>
                     </div>
@@ -1201,27 +1235,34 @@ export function BookingCheckoutClient({
                 {/* STEP 2: Payment method */}
                 {/* ────────────────────────────────────────────────────────── */}
                 <section
-                  className="relative isolate"
+                  className={`rounded-2xl border bg-white transition-shadow duration-200 ${
+                    activeStep === 2
+                      ? "border-zinc-300 shadow-[0_6px_20px_rgba(0,0,0,0.06)]"
+                      : "border-zinc-200/90 shadow-2xs"
+                  }`}
                   data-step-status={stepStatus(2)}
                   aria-labelledby="checkout-step-2-title"
                 >
-                  <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-0 overflow-visible [filter:drop-shadow(0_2px_4px_rgb(0_0_0_/_20%))_drop-shadow(1px_0_3px_rgb(0_0_0_/_14%))]"><div className="size-full rounded-[10px] bg-white [-webkit-mask-image:radial-gradient(circle_30px_at_50%_0,transparent_29px,#000_30px)] [-webkit-mask-position:center] [-webkit-mask-repeat:no-repeat] [-webkit-mask-size:100%_100%] [mask-image:radial-gradient(circle_30px_at_50%_0,transparent_29px,#000_30px)] [mask-position:center] [mask-repeat:no-repeat] [mask-size:100%_100%] sm:rounded-[30px] sm:[-webkit-mask-image:radial-gradient(circle_30px_at_50%_0,transparent_29px,#000_30px)] sm:[mask-image:radial-gradient(circle_30px_at_50%_0,transparent_29px,#000_30px)]" /></div>
-                  <div aria-current={activeStep === 2 ? "step" : undefined} className={activeStep === 2 ? "absolute -top-5 left-1/2 z-20 flex size-10 -translate-x-1/2 items-center justify-center rounded-full bg-[#E9EBFF] text-base font-medium text-[#1F1F1F] shadow-[0_2px_6px_rgba(0,0,0,0.25)] sm:-top-6 sm:size-12 sm:text-lg lg:text-sm lg:font-medium" : "absolute -top-5 left-1/2 z-20 flex size-10 -translate-x-1/2 items-center justify-center rounded-full bg-white text-base font-medium text-[#1F1F1F] shadow-[0_2px_6px_rgba(0,0,0,0.25)] sm:-top-6 sm:size-12 sm:text-lg lg:text-sm lg:font-medium"}>
-                    2
-                    <span className="sr-only">, {stepStatus(2)}</span>
-                  </div>
-
                   {activeStep === 2 ? (
                     // OPEN / ACTIVE STATE
-                    <div id="checkout-step-2-panel" className="relative z-10 px-4 sm:pb-8 pb-6 pt-10 sm:px-10">
-                      <h2
-                        id="checkout-step-2-title"
-                        ref={(element) => { stepHeadingRefs.current[2] = element; }}
-                        tabIndex={-1}
-                        className="text-lg sm:text-xl sm:font-medium font-normal text-[#1f1f1f] mb-4 text-center focus:outline-none"
-                      >
-                        {t("book_step_2_title", REQUEST_BOOK_STEPS[1].title)}
-                      </h2>
+                    <div id="checkout-step-2-panel" className="p-5 sm:p-7">
+                      <div className="mb-5 flex items-center gap-3">
+                        <span
+                          aria-current="step"
+                          className="flex size-8 shrink-0 items-center justify-center rounded-full bg-[#1F1F1F] text-xs font-medium text-white"
+                        >
+                          2
+                          <span className="sr-only">, {stepStatus(2)}</span>
+                        </span>
+                        <h2
+                          id="checkout-step-2-title"
+                          ref={(element) => { stepHeadingRefs.current[2] = element; }}
+                          tabIndex={-1}
+                          className="text-lg font-medium text-[#1f1f1f] focus:outline-none"
+                        >
+                          {t("book_step_2_title", REQUEST_BOOK_STEPS[1].title)}
+                        </h2>
+                      </div>
 
                       {/* Development / Test Mode Banner */}
                       <div role="status" className="mb-6 rounded-2xl border border-amber-200 bg-amber-50/80 p-4 text-xs sm:text-sm text-amber-900 shadow-2xs">
@@ -1392,30 +1433,40 @@ export function BookingCheckoutClient({
                     </div>
                   ) : completedSteps.has(2) ? (
                     // COMPLETED / COLLAPSED STATE
-                    <div className="relative z-10 flex sm:flex-nowrap flex-wrap sm:gap-0 gap-5 items-center justify-between px-6 pb-7.5 sm:pt-15 pt-10 min-h-[143px]">
-                      <div>
-                        <h3 id="checkout-step-2-title" className="text-lg sm:text-xl font-medium text-[#1f1f1f]">
-                          {t("book_step_2_title", REQUEST_BOOK_STEPS[1].title)}
-                        </h3>
-                        <p className="mt-1 text-base font-normal text-[#1f1f1f]">
-                          {checkoutDraft.paymentMethod ? checkoutDraft.paymentMethod.displayLabel : t("book_credit_or_debit_card", "Credit or debit card")}
-                        </p>
-                        <p className="text-sm text-[#727272] font-medium mt-0.5">{t("book_payment_status_pending", "Payment status: Pending / Deferred")}</p>
+                    <div className="flex flex-wrap sm:flex-nowrap gap-4 items-center justify-between p-5 sm:p-6">
+                      <div className="flex items-start gap-3 min-w-0">
+                        <span className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-white">
+                          <svg aria-hidden="true" className="size-3.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2.5">
+                            <path strokeLinecap="round" strokeLinejoin="round" d="m3.25 8.25 2.8 2.8 6.7-6.7" />
+                          </svg>
+                        </span>
+                        <div className="min-w-0">
+                          <h3 id="checkout-step-2-title" className="text-base font-medium text-[#1f1f1f]">
+                            {t("book_step_2_title", REQUEST_BOOK_STEPS[1].title)}
+                          </h3>
+                          <p className="mt-0.5 text-sm text-zinc-600">
+                            {checkoutDraft.paymentMethod ? checkoutDraft.paymentMethod.displayLabel : t("book_credit_or_debit_card", "Credit or debit card")}
+                          </p>
+                          <p className="text-xs text-zinc-500 mt-0.5">{t("book_payment_status_pending", "Payment status: Pending / Deferred")}</p>
+                        </div>
                       </div>
                       <button
                         type="button"
                         onClick={() => openCompletedStep(2)}
                         aria-controls="checkout-step-2-panel"
                         aria-expanded="false"
-                        className="rounded-full border border-[#1F1F1F] bg-[#F3F4F5] px-4 py-1.5 sm:text-lg text-base font-medium text-[#1f1f1f] hover:text-white hover:bg-[#1f1f1f] transition-colors duration-300 cursor-pointer min-w-[121px] min-h-[48px] ml-auto"
+                        className="motion-press inline-flex h-9 shrink-0 items-center justify-center rounded-full border border-zinc-300 bg-white px-4 text-xs font-medium text-[#1f1f1f] hover:border-[#1f1f1f] hover:bg-[#1f1f1f] hover:text-white cursor-pointer ms-auto"
                       >
                         {t("book_change", "Change")}
                       </button>
                     </div>
                   ) : (
                     // INACTIVE COLLAPSED PILL
-                    <div className="relative z-10 flex min-h-[91px] items-center justify-center px-6 pt-10 pb-6 text-center sm:min-h-[108px]">
-                      <span id="checkout-step-2-title" className="text-lg sm:text-base sm:font-medium font-normal text-[#1F1F1F]">
+                    <div className="flex items-center gap-3 p-5 sm:p-6">
+                      <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-zinc-100 text-xs font-medium text-zinc-500">
+                        2
+                      </span>
+                      <span id="checkout-step-2-title" className="text-base font-medium text-zinc-500">
                         {t("book_step_2_title", REQUEST_BOOK_STEPS[1].title)}
                       </span>
                     </div>
@@ -1426,27 +1477,34 @@ export function BookingCheckoutClient({
                 {/* STEP 3: Write a message to the host */}
                 {/* ────────────────────────────────────────────────────────── */}
                 <section
-                  className="relative isolate"
+                  className={`rounded-2xl border bg-white transition-shadow duration-200 ${
+                    activeStep === 3
+                      ? "border-zinc-300 shadow-[0_6px_20px_rgba(0,0,0,0.06)]"
+                      : "border-zinc-200/90 shadow-2xs"
+                  }`}
                   data-step-status={stepStatus(3)}
                   aria-labelledby="checkout-step-3-title"
                 >
-                  <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-0 overflow-visible [filter:drop-shadow(0_2px_4px_rgb(0_0_0_/_20%))_drop-shadow(1px_0_3px_rgb(0_0_0_/_14%))]"><div className="size-full rounded-[10px] bg-white [-webkit-mask-image:radial-gradient(circle_30px_at_50%_0,transparent_29px,#000_30px)] [-webkit-mask-position:center] [-webkit-mask-repeat:no-repeat] [-webkit-mask-size:100%_100%] [mask-image:radial-gradient(circle_30px_at_50%_0,transparent_29px,#000_30px)] [mask-position:center] [mask-repeat:no-repeat] [mask-size:100%_100%] sm:rounded-[30px] sm:[-webkit-mask-image:radial-gradient(circle_30px_at_50%_0,transparent_29px,#000_30px)] sm:[mask-image:radial-gradient(circle_30px_at_50%_0,transparent_29px,#000_30px)]" /></div>
-                  <div aria-current={activeStep === 3 ? "step" : undefined} className={activeStep === 3 ? "absolute -top-5 left-1/2 z-20 flex size-10 -translate-x-1/2 items-center justify-center rounded-full bg-[#E9EBFF] text-base font-medium text-[#1F1F1F] shadow-[0_2px_6px_rgba(0,0,0,0.25)] sm:-top-6 sm:size-12 sm:text-lg lg:text-sm lg:font-medium" : "absolute -top-5 left-1/2 z-20 flex size-10 -translate-x-1/2 items-center justify-center rounded-full bg-white text-base font-medium text-[#1F1F1F] shadow-[0_2px_6px_rgba(0,0,0,0.25)] sm:-top-6 sm:size-12 sm:text-lg lg:text-sm lg:font-medium"}>
-                    3
-                    <span className="sr-only">, {stepStatus(3)}</span>
-                  </div>
-
                   {activeStep === 3 ? (
                     // OPEN / ACTIVE STATE
-                    <div id="checkout-step-3-panel" className="relative z-10 px-4 sm:pb-8 pb-6 pt-10 sm:px-10">
-                      <h2
-                        id="checkout-step-3-title"
-                        ref={(element) => { stepHeadingRefs.current[3] = element; }}
-                        tabIndex={-1}
-                        className="text-lg sm:text-xl font-medium text-[#1F1F1F] mb-2 text-center focus:outline-none"
-                      >
-                        {t("book_step_3_title", REQUEST_BOOK_STEPS[2].title)}
-                      </h2>
+                    <div id="checkout-step-3-panel" className="p-5 sm:p-7">
+                      <div className="mb-3 flex items-center gap-3">
+                        <span
+                          aria-current="step"
+                          className="flex size-8 shrink-0 items-center justify-center rounded-full bg-[#1F1F1F] text-xs font-medium text-white"
+                        >
+                          3
+                          <span className="sr-only">, {stepStatus(3)}</span>
+                        </span>
+                        <h2
+                          id="checkout-step-3-title"
+                          ref={(element) => { stepHeadingRefs.current[3] = element; }}
+                          tabIndex={-1}
+                          className="text-lg font-medium text-[#1F1F1F] focus:outline-none"
+                        >
+                          {t("book_step_3_title", REQUEST_BOOK_STEPS[2].title)}
+                        </h2>
+                      </div>
                       <p id="checkout-host-message-help" className="text-sm sm:text-base text-[#727272] text-left mb-4">
                         {isInstantBook
                           ? t("book_step_3_help_instant", { hostName }, `Optionally let ${hostName} know a little about your trip before your booking is confirmed.`)
@@ -1461,6 +1519,7 @@ export function BookingCheckoutClient({
                               src={listing.host.image}
                               alt={hostName}
                               fill
+                              unoptimized={!isNextImageOptimizable(listing.host.image)}
                               className="object-cover"
                             />
                           ) : (
@@ -1543,29 +1602,39 @@ export function BookingCheckoutClient({
                     </div>
                   ) : completedSteps.has(3) ? (
                     // COMPLETED / COLLAPSED STATE
-                    <div className="relative z-10 flex sm:flex-nowrap flex-wrap sm:gap-0 gap-5 items-center justify-between px-6 pb-7.5 sm:pt-15 pt-10 min-h-[143px]">
-                      <div className="min-w-0 pr-4">
-                        <h3 id="checkout-step-3-title" className="text-lg sm:text-xl font-medium text-[#1f1f1f]">
-                          {t("book_step_3_title", REQUEST_BOOK_STEPS[2].title)}
-                        </h3>
-                        <p className="mt-1 line-clamp-2 text-base font-normal text-[#1f1f1f]">
-                          {hostMessage.trim() ? `“${formatHostMessagePreview(hostMessage)}”` : t("book_no_message_added", "No message added")}
-                        </p>
+                    <div className="flex flex-wrap sm:flex-nowrap gap-4 items-center justify-between p-5 sm:p-6">
+                      <div className="flex items-start gap-3 min-w-0">
+                        <span className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-white">
+                          <svg aria-hidden="true" className="size-3.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2.5">
+                            <path strokeLinecap="round" strokeLinejoin="round" d="m3.25 8.25 2.8 2.8 6.7-6.7" />
+                          </svg>
+                        </span>
+                        <div className="min-w-0">
+                          <h3 id="checkout-step-3-title" className="text-base font-medium text-[#1f1f1f]">
+                            {t("book_step_3_title", REQUEST_BOOK_STEPS[2].title)}
+                          </h3>
+                          <p className="mt-0.5 line-clamp-2 text-sm text-zinc-600">
+                            {hostMessage.trim() ? `“${formatHostMessagePreview(hostMessage)}”` : t("book_no_message_added", "No message added")}
+                          </p>
+                        </div>
                       </div>
                       <button
                         type="button"
                         onClick={() => openCompletedStep(3)}
                         aria-controls="checkout-step-3-panel"
                         aria-expanded="false"
-                        className="rounded-full border border-[#1F1F1F] bg-[#F3F4F5] px-4 py-1.5 sm:text-lg text-base font-medium text-[#1f1f1f] hover:text-white hover:bg-[#1f1f1f] transition-colors duration-300 cursor-pointer min-w-[121px] min-h-[48px] ml-auto"
+                        className="motion-press inline-flex h-9 shrink-0 items-center justify-center rounded-full border border-zinc-300 bg-white px-4 text-xs font-medium text-[#1f1f1f] hover:border-[#1f1f1f] hover:bg-[#1f1f1f] hover:text-white cursor-pointer ms-auto"
                       >
                         {t("book_change", "Change")}
                       </button>
                     </div>
                   ) : (
                     // INACTIVE COLLAPSED PILL
-                    <div className="relative z-10 flex min-h-[91px] items-center justify-center px-6 pt-10 pb-6 text-center sm:min-h-[108px]">
-                      <span id="checkout-step-3-title" className="text-lg sm:text-base sm:font-medium font-normal text-[#1F1F1F]">
+                    <div className="flex items-center gap-3 p-5 sm:p-6">
+                      <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-zinc-100 text-xs font-medium text-zinc-500">
+                        3
+                      </span>
+                      <span id="checkout-step-3-title" className="text-base font-medium text-zinc-500">
                         {t("book_step_3_title", REQUEST_BOOK_STEPS[2].title)}
                       </span>
                     </div>
@@ -1576,27 +1645,34 @@ export function BookingCheckoutClient({
                 {/* STEP 4: Review your request */}
                 {/* ────────────────────────────────────────────────────────── */}
                 <section
-                  className="relative isolate"
+                  className={`rounded-2xl border bg-white transition-shadow duration-200 ${
+                    activeStep === 4
+                      ? "border-zinc-300 shadow-[0_6px_20px_rgba(0,0,0,0.06)]"
+                      : "border-zinc-200/90 shadow-2xs"
+                  }`}
                   data-step-status={stepStatus(4)}
                   aria-labelledby="checkout-step-4-title"
                 >
-                  <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-0 overflow-visible [filter:drop-shadow(0_2px_4px_rgb(0_0_0_/_20%))_drop-shadow(1px_0_3px_rgb(0_0_0_/_14%))]"><div className="size-full rounded-[10px] bg-white [-webkit-mask-image:radial-gradient(circle_30px_at_50%_0,transparent_29px,#000_30px)] [-webkit-mask-position:center] [-webkit-mask-repeat:no-repeat] [-webkit-mask-size:100%_100%] [mask-image:radial-gradient(circle_30px_at_50%_0,transparent_29px,#000_30px)] [mask-position:center] [mask-repeat:no-repeat] [mask-size:100%_100%] sm:rounded-[30px] sm:[-webkit-mask-image:radial-gradient(circle_30px_at_50%_0,transparent_29px,#000_30px)] sm:[mask-image:radial-gradient(circle_30px_at_50%_0,transparent_29px,#000_30px)]" /></div>
-                  <div aria-current={activeStep === 4 ? "step" : undefined} className={activeStep === 4 ? "absolute -top-5 left-1/2 z-20 flex size-10 -translate-x-1/2 items-center justify-center rounded-full bg-[#E9EBFF] text-base font-medium text-[#1F1F1F] shadow-[0_2px_6px_rgba(0,0,0,0.25)] sm:-top-6 sm:size-12 sm:text-lg lg:text-sm lg:font-medium" : "absolute -top-5 left-1/2 z-20 flex size-10 -translate-x-1/2 items-center justify-center rounded-full bg-white text-base font-medium text-[#1F1F1F] shadow-[0_2px_6px_rgba(0,0,0,0.25)] sm:-top-6 sm:size-12 sm:text-lg lg:text-sm lg:font-medium"}>
-                    4
-                    <span className="sr-only">, {stepStatus(4)}</span>
-                  </div>
-
                   {activeStep === 4 ? (
                     // OPEN / ACTIVE STATE
-                    <div id="checkout-step-4-panel" className="relative z-10 px-4 sm:pb-8 pb-6 pt-10 sm:px-10">
-                      <h2
-                        id="checkout-step-4-title"
-                        ref={(element) => { stepHeadingRefs.current[4] = element; }}
-                        tabIndex={-1}
-                        className="text-lg sm:text-xl font-medium text-[#1f1f1f] mb-3 text-center focus:outline-none"
-                      >
-                        {isInstantBook ? t("book_step_4_title_instant", "Review and confirm") : t("book_step_4_title", REQUEST_BOOK_STEPS[3].title)}
-                      </h2>
+                    <div id="checkout-step-4-panel" className="p-5 sm:p-7">
+                      <div className="mb-3 flex items-center gap-3">
+                        <span
+                          aria-current="step"
+                          className="flex size-8 shrink-0 items-center justify-center rounded-full bg-[#1F1F1F] text-xs font-medium text-white"
+                        >
+                          4
+                          <span className="sr-only">, {stepStatus(4)}</span>
+                        </span>
+                        <h2
+                          id="checkout-step-4-title"
+                          ref={(element) => { stepHeadingRefs.current[4] = element; }}
+                          tabIndex={-1}
+                          className="text-lg font-medium text-[#1f1f1f] focus:outline-none"
+                        >
+                          {isInstantBook ? t("book_step_4_title_instant", "Review and confirm") : t("book_step_4_title", REQUEST_BOOK_STEPS[3].title)}
+                        </h2>
+                      </div>
                       {submitError && (
                         <div role="alert" className="mt-4 p-3.5 rounded-xl bg-red-50 border border-red-200 text-xs font-medium text-red-700 text-center">
                           {submitError}
@@ -1663,8 +1739,11 @@ export function BookingCheckoutClient({
                     </div>
                   ) : (
                     // INACTIVE COLLAPSED PILL
-                    <div className="relative z-10 flex min-h-[91px] items-center justify-center px-6 pt-10 pb-6 text-center sm:min-h-[108px]">
-                      <span id="checkout-step-4-title" className="text-lg sm:text-xl sm:font-medium font-normal text-[#1F1F1F]">
+                    <div className="flex items-center gap-3 p-5 sm:p-6">
+                      <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-zinc-100 text-xs font-medium text-zinc-500">
+                        4
+                      </span>
+                      <span id="checkout-step-4-title" className="text-base font-medium text-zinc-500">
                         {isInstantBook ? t("book_step_4_title_instant", "Review and confirm") : t("book_step_4_title", REQUEST_BOOK_STEPS[3].title)}
                       </span>
                     </div>

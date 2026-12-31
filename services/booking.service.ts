@@ -480,8 +480,9 @@ export async function getBookingQuote(opts: {
       actor: opts.actor,
     });
     campaignDiscount = campaign.selection;
-    couponError = campaign.selection ? null : (campaign.rejectionReason ?? null);
-    couponErrorCode = campaign.selection ? null : (campaign.rejectionCode ?? null);
+    const hasCouponAttempt = Boolean(opts.couponCode?.trim());
+    couponError = hasCouponAttempt && !campaign.selection ? (campaign.rejectionReason ?? null) : null;
+    couponErrorCode = hasCouponAttempt && !campaign.selection ? (campaign.rejectionCode ?? null) : null;
     if (campaignDiscount) {
       pricing = await calculateBookingPrice({
         ...pricingInput,

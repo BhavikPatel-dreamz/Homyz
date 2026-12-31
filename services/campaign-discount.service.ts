@@ -271,17 +271,20 @@ export async function resolveCampaignDiscount(input: {
   actor?: AuthUser | null;
   visitorCountry?: string | null;
 }): Promise<CampaignDiscountResolution> {
+  const normalizedCoupon = normalizeCouponCode(input.couponCode);
   if (!financialCampaignDiscountsEnabled()) {
-    // Do not reveal environment or financial-readiness internals through a
-    // public coupon response. The code still lets the client distinguish a
-    // temporarily unavailable offer from an unknown coupon.
+    // Only surface a rejection reason when the guest actually tried to apply
+    // a coupon code. Browsing checkout without a coupon must never show an
+    // error or block the booking flow.
+    if (!input.couponCode?.trim()) {
+      return { selection: null };
+    }
     return {
       selection: null,
       rejectionReason: "This offer is currently unavailable",
       rejectionCode: ErrorCode.CAMPAIGN_UNAVAILABLE,
     };
   }
-  const normalizedCoupon = normalizeCouponCode(input.couponCode);
   if (input.couponCode && !normalizedCoupon) {
     return { selection: null, rejectionReason: "Invalid coupon code", rejectionCode: ErrorCode.INVALID_COUPON };
   }

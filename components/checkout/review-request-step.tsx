@@ -3,6 +3,7 @@ import type { ReviewRequestData } from "@/lib/booking/review-request";
 import type { BookingMode } from "@/lib/booking/booking-mode";
 import { useCurrency } from "@/lib/currency-context";
 import { useLanguage } from "@/lib/i18n/language-context";
+import { isNextImageOptimizable } from "@/lib/media/next-image-safety";
 
 type ReviewRequestStepProps = {
   data: ReviewRequestData;
@@ -59,7 +60,7 @@ export function ReviewRequestStep({
         <div className="mt-3 flex items-center gap-3">
           <div className="relative size-16 shrink-0 overflow-hidden rounded-xl bg-zinc-100">
             {property.imageUrl ? (
-              <Image src={property.imageUrl} alt="" fill sizes="64px" className="object-cover" />
+              <Image src={property.imageUrl} alt="" fill sizes="64px" unoptimized={!isNextImageOptimizable(property.imageUrl)} className="object-cover" />
             ) : (
               <div className="flex size-full items-center justify-center text-xs text-zinc-500">{t("book_no_image", "No image")}</div>
             )}

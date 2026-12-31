@@ -3,6 +3,7 @@ import Link from "next/link";
 import type { BookingMode } from "@/lib/booking/booking-mode";
 import { useCurrency } from "@/lib/currency-context";
 import { useLanguage } from "@/lib/i18n/language-context";
+import { isNextImageOptimizable } from "@/lib/media/next-image-safety";
 import {
   formatCheckoutDate,
   formatCheckoutGuests,
@@ -78,7 +79,7 @@ export function BookingConfirmation({
         <div className="flex gap-4 p-4">
           <div className="relative h-24 w-28 shrink-0 overflow-hidden rounded-xl bg-zinc-100 sm:w-32">
             {property.imageUrl ? (
-              <Image src={property.imageUrl} alt="" fill sizes="128px" className="object-cover" />
+              <Image src={property.imageUrl} alt="" fill sizes="128px" unoptimized={!isNextImageOptimizable(property.imageUrl)} className="object-cover" />
             ) : (
               <div className="flex size-full items-center justify-center text-xs text-zinc-500">{t("book_no_image", "No image")}</div>
             )}
