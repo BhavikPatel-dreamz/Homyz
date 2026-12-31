@@ -151,34 +151,62 @@ function Toggle({
   );
 }
 export function HostAndLocationViews(props: Props) {
-  const [hostAbout, setHostAbout] = React.useState<HostAboutData | undefined>(props.hostAbout);
-  const [isHostAboutLoading, setIsHostAboutLoading] = React.useState(false);
+  const [hostAboutByListing, setHostAboutByListing] = React.useState<Record<string, HostAboutData>>(() =>
+    props.hostAbout ? { [props.listingId]: props.hostAbout } : {},
+  );
+  const [loadingListingId, setLoadingListingId] = React.useState<string | null>(null);
+  const inFlightRef = React.useRef<{ listingId: string; promise: Promise<HostAboutData | null> } | null>(null);
+  const mountedRef = React.useRef(true);
 
   React.useEffect(() => {
-    if (props.activeSection !== "about-host" || props.presentation === "admin" || hostAbout || isHostAboutLoading) {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
+  const currentHostAbout = props.hostAbout ?? hostAboutByListing[props.listingId];
+  const isHostAboutLoading =
+    props.activeSection === "about-host" &&
+    props.presentation !== "admin" &&
+    !currentHostAbout &&
+    loadingListingId === props.listingId;
+
+  React.useEffect(() => {
+    if (
+      props.activeSection !== "about-host" ||
+      props.presentation === "admin" ||
+      currentHostAbout
+    ) {
       return;
     }
 
-    let mounted = true;
-    setIsHostAboutLoading(true);
-    void getHostAboutForListingAction(props.listingId)
-      .then((result) => {
-        if (!mounted) return;
-        if (result.ok && result.data) {
-          setHostAbout(result.data as HostAboutData);
-        }
-      })
-      .catch(() => {
-        // The base editor remains usable if this optional profile panel fails.
-      })
-      .finally(() => {
-        if (mounted) setIsHostAboutLoading(false);
-      });
+    const targetListingId = props.listingId;
+    setLoadingListingId(targetListingId);
 
-    return () => {
-      mounted = false;
-    };
-  }, [hostAbout, isHostAboutLoading, props.activeSection, props.listingId, props.presentation]);
+    // Reuse an already in-flight request across React Strict Mode double-mounts
+    // so we never cancel/drop the response or send duplicate server actions.
+    let promise: Promise<HostAboutData | null>;
+    if (inFlightRef.current && inFlightRef.current.listingId === targetListingId) {
+      promise = inFlightRef.current.promise;
+    } else {
+      promise = getHostAboutForListingAction(targetListingId)
+        .then((result) => (result.ok && result.data ? (result.data as HostAboutData) : null))
+        .catch(() => null);
+      inFlightRef.current = { listingId: targetListingId, promise };
+    }
+
+    void promise.then((data) => {
+      if (inFlightRef.current?.promise === promise) {
+        inFlightRef.current = null;
+      }
+      if (!mountedRef.current) return;
+      if (data) {
+        setHostAboutByListing((prev) => ({ ...prev, [targetListingId]: data }));
+      }
+      setLoadingListingId((prev) => (prev === targetListingId ? null : prev));
+    });
+  }, [currentHostAbout, props.activeSection, props.listingId, props.presentation]);
 
   if (props.activeSection === "location") return <LocationView {...props} />;
   if (props.activeSection === "about-host") {
@@ -192,7 +220,7 @@ export function HostAndLocationViews(props: Props) {
         />
       );
     }
-    return <AboutHostView {...props} hostAbout={hostAbout} isLoading={props.isLoading || isHostAboutLoading} />;
+    return <AboutHostView {...props} hostAbout={currentHostAbout} isLoading={props.isLoading || isHostAboutLoading} />;
   }
   if (props.activeSection === "co-host") return <CoHostView {...props} />;
   return null;

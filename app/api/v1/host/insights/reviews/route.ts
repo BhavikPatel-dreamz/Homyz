@@ -38,38 +38,32 @@ export const GET = apiHandler(async (req: NextRequest) => {
     throw AppError.badRequest("Unsupported review category.");
   }
 
-  const [reviewsOverview, reviewsResult] = await Promise.all([
-    includeOverview
-      ? hostReviewsInsightsService.getReviewsOverview(actor, {
-          listingId: filters.listingId,
-          period: filters.period,
-          startDate: filters.startDate,
-          endDate: filters.endDate,
-        })
-      : Promise.resolve(null),
-    hostReviewsInsightsService.listHostReviews(actor, {
-      listingId: filters.listingId,
-      period: filters.period,
-      startDate: filters.startDate,
-      endDate: filters.endDate,
-      rating,
-      repliedStatus,
-      category,
-      search,
-      sort,
-      page,
-      limit,
-    }),
-  ]);
-
-  return NextResponse.json({
-    success: true,
-    data: {
-      overview: reviewsOverview,
-      items: reviewsResult.reviews,
-      pagination: reviewsResult.pagination,
-      reviews: reviewsOverview,
-      selectedListingId: filters.listingId ?? null,
-    },
+  const { reviewsOverview, reviewsResult } = await hostReviewsInsightsService.getReviewsBundle(actor, {
+    includeOverview,
+    listingId: filters.listingId,
+    period: filters.period,
+    startDate: filters.startDate,
+    endDate: filters.endDate,
+    rating,
+    repliedStatus,
+    category,
+    search,
+    sort,
+    page,
+    limit,
   });
+
+  return NextResponse.json(
+    {
+      success: true,
+      data: {
+        overview: reviewsOverview,
+        items: reviewsResult.reviews,
+        pagination: reviewsResult.pagination,
+        reviews: reviewsOverview,
+        selectedListingId: filters.listingId ?? null,
+      },
+    },
+    { headers: { "Cache-Control": "private, no-store" } },
+  );
 });

@@ -277,7 +277,7 @@ export function HostSubNav({
                     : tab.label
                 }
                 aria-current={selected ? "page" : undefined}
-                className={`${styles.tab} ${selected ? styles.active : ""}`}
+                className={`${styles.tab} motion-press ${selected ? styles.active : ""}`}
               >
                 <span className={styles.icon}>
                   {tab.icon}
@@ -303,7 +303,7 @@ export function HostSubNav({
             }
             aria-expanded={menuOpen}
             aria-controls="host-navigation-drawer"
-            className={`${styles.tab} ${menuOpen ? styles.active : ""}`}
+            className={`${styles.tab} motion-press ${menuOpen ? styles.active : ""}`}
           >
             <span className={styles.icon}>
               <MenuNavIcon className="size-6" />
@@ -333,7 +333,7 @@ export function HostSubNav({
                       key={tab.id}
                       href={tab.href}
                       aria-current={isActive ? "page" : undefined}
-                      className={`group flex h-[76px] px-3.5 border flex-col items-center justify-center gap-1 rounded-[20px] transition-all cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-950 ${
+                      className={`group motion-press flex h-[76px] px-3.5 border flex-col items-center justify-center gap-1 rounded-[20px] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F1F1F] focus-visible:ring-offset-2 dark:focus-visible:ring-[#FCDF9C] dark:focus-visible:ring-offset-zinc-950 ${
                         tab.minWidthClass
                       } ${
                         isActive
@@ -364,7 +364,7 @@ export function HostSubNav({
                     type="button"
                     onClick={handleMenuClick}
                     aria-label={t("host_nav_menu") || "Host menu"}
-                    className="group flex h-[76px] w-[78px] shrink-0 flex-col items-center justify-center gap-1 rounded-[20px] bg-white border border-[#727272] text-[#727272] hover:border-[#1F1F1F] hover:text-[#1F1F1F] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-950 cursor-pointer dark:bg-zinc-800/80 dark:border-zinc-700 dark:text-zinc-300 dark:hover:border-zinc-500 dark:hover:text-zinc-100"
+                    className="group motion-press flex h-[76px] w-[78px] shrink-0 flex-col items-center justify-center gap-1 rounded-[20px] bg-white border border-[#727272] text-[#727272] hover:border-[#1F1F1F] hover:text-[#1F1F1F] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F1F1F] focus-visible:ring-offset-2 dark:focus-visible:ring-[#FCDF9C] dark:focus-visible:ring-offset-zinc-950 cursor-pointer dark:bg-zinc-800/80 dark:border-zinc-700 dark:text-zinc-300 dark:hover:border-zinc-500 dark:hover:text-zinc-100"
                   >
                     <MenuNavIcon className="shrink-0" />
                     <span className="font-['Poppins'] text-[14px] font-normal leading-tight text-[#727272] group-hover:text-[#1F1F1F] dark:text-zinc-300 dark:group-hover:text-zinc-100">
@@ -376,7 +376,7 @@ export function HostSubNav({
                   <button
                     type="button"
                     onClick={onFilterClick}
-                    className={`group flex h-[76px] w-[80px] shrink-0 flex-col items-center justify-center gap-1 rounded-[20px] border transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-950 cursor-pointer ${
+                    className={`group motion-press flex h-[76px] w-[80px] shrink-0 flex-col items-center justify-center gap-1 rounded-[20px] border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F1F1F] focus-visible:ring-offset-2 dark:focus-visible:ring-[#FCDF9C] dark:focus-visible:ring-offset-zinc-950 cursor-pointer ${
                       filterActive
                         ? "bg-[#1F1F1F] border-[#1F1F1F] text-[#FCDF9C] dark:bg-zinc-700 dark:border-zinc-600 dark:text-amber-300"
                         : "bg-white border-[#727272] text-[#727272] hover:border-[#1F1F1F] hover:text-[#1F1F1F] dark:bg-zinc-800/80 dark:border-zinc-700 dark:text-zinc-300 dark:hover:border-zinc-500 dark:hover:text-zinc-100"

@@ -41,7 +41,7 @@ export function InsightsTabNav({
               role="tab"
               aria-selected={isActive}
               onClick={() => onTabChange(tab.id)}
-              className={`group relative flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1F1F1F] cursor-pointer ${
+              className={`group motion-press relative flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F1F1F] focus-visible:ring-offset-1 cursor-pointer ${
                 isActive ? "bg-white text-[#1F1F1F] shadow-sm" : "text-[#727272] hover:bg-white/70 hover:text-[#1F1F1F]"
               }`}
             >

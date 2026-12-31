@@ -39,7 +39,7 @@ export function CompactSearchBar() {
             e.stopPropagation();
             handleOpenDesktop("where");
           }}
-          className="flex min-w-0 max-w-[170px] items-center gap-2 truncate rounded-full py-2 pr-4 font-medium text-[#1F1F1F] transition-colors hover:bg-zinc-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400 lg:max-w-[195px]"
+          className="motion-press flex min-w-0 max-w-[170px] items-center gap-2 truncate rounded-full py-2 pe-4 font-medium text-[#1F1F1F] hover:bg-zinc-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F1F1F] lg:max-w-[195px]"
         >
           <Image src="/images/icons/house.svg" alt="" width={20} height={20} className="size-5 shrink-0 opacity-75" />
           <span className="truncate" title={compactDestination}>{compactDestination}</span>
@@ -54,7 +54,7 @@ export function CompactSearchBar() {
             e.stopPropagation();
             handleOpenDesktop("when");
           }}
-          className="shrink-0 rounded-full px-4 py-2 font-medium whitespace-nowrap text-[#1F1F1F] transition-colors hover:bg-zinc-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400"
+          className="motion-press shrink-0 rounded-full px-4 py-2 font-medium whitespace-nowrap text-[#1F1F1F] hover:bg-zinc-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F1F1F]"
         >
           {compactDates}
         </button>
@@ -68,7 +68,7 @@ export function CompactSearchBar() {
             e.stopPropagation();
             handleOpenDesktop("who");
           }}
-          className="max-w-[118px] shrink truncate rounded-full px-4 py-2 text-left font-medium text-[#1F1F1F] transition-colors hover:bg-zinc-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400"
+          className="motion-press max-w-[118px] shrink truncate rounded-full px-4 py-2 text-start font-medium text-[#1F1F1F] hover:bg-zinc-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F1F1F]"
         >
           <span title={compactGuests}>{compactGuests}</span>
         </button>
@@ -81,9 +81,9 @@ export function CompactSearchBar() {
             e.stopPropagation();
             handleOpenDesktop("where");
           }}
-          className="ml-0.5 flex size-8 shrink-0 items-center justify-center rounded-full bg-[#FCDF9C] text-[#1F1F1F] shadow-sm transition-colors duration-150 hover:bg-[#f3cf77] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d9a52c] focus-visible:ring-offset-2"
+          className="motion-press ms-0.5 flex size-8 shrink-0 items-center justify-center rounded-full bg-[#FCDF9C] text-[#1F1F1F] shadow-sm hover:bg-[#f3cf77] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F1F1F] focus-visible:ring-offset-2"
         >
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" className="size-3.5">
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" className="size-3.5">
             <circle cx="11" cy="11" r="7" />
             <path d="m21 21-4.35-4.35" />
           </svg>
@@ -95,7 +95,7 @@ export function CompactSearchBar() {
         <button
           type="button"
           onClick={() => setIsMobileSearchOpen(true)}
-          className="w-full flex items-center justify-between h-12 rounded-full border border-zinc-200/90 bg-white px-3.5 shadow-xs active:scale-[0.99] transition-all cursor-pointer"
+          className="motion-press w-full flex items-center justify-between h-12 rounded-full border border-zinc-200/90 bg-white px-3.5 shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F1F1F] cursor-pointer"
         >
           <div className="flex items-center gap-3 min-w-0">
             <div className="size-8 rounded-full bg-zinc-100 flex items-center justify-center text-zinc-700 shrink-0">

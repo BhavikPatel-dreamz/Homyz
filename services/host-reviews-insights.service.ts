@@ -95,17 +95,54 @@ export const hostReviewsInsightsService = {
    */
   async getReviewsOverview(
     actor: AuthUser,
-    options: Pick<HostReviewsFilterOptions, "listingId" | "period" | "startDate" | "endDate"> = {},
+    options: Pick<HostReviewsFilterOptions, "listingId" | "period" | "startDate" | "endDate"> & {
+      preloadedListings?: Array<{ id: string }>;
+    } = {},
   ): Promise<HostReviewsOverviewData> {
-    const listings = await prisma.listing.findMany({
-      where: accessibleHostListingWhere(actor),
-      select: { id: true },
-    });
-    const hostListingIds = listings.map((l) => l.id);
+    const hostListingIds = options.preloadedListings
+      ? options.preloadedListings.map((l) => l.id)
+      : (
+          await prisma.listing.findMany({
+            where: accessibleHostListingWhere(actor),
+            select: { id: true },
+          })
+        ).map((l) => l.id);
     if (options.listingId && !hostListingIds.includes(options.listingId)) {
       throw AppError.forbidden("Listing not found or access denied for this host.");
     }
     const scopedListingIds = options.listingId ? [options.listingId] : hostListingIds;
+    if (scopedListingIds.length === 0) {
+      const now = new Date();
+      const emptyTrends: HostReviewsOverviewData["trends"] = Array.from({ length: 12 }, (_, idx) => {
+        const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - (11 - idx), 1));
+        return {
+          monthKey: `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`,
+          label: new Intl.DateTimeFormat("en-US", { month: "short", year: "numeric", timeZone: "UTC" }).format(d),
+          averageRating: null,
+          reviewCount: 0,
+        };
+      });
+      return {
+        overallRating: null,
+        totalReviewsCount: 0,
+        ratingDistribution: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 },
+        categoryRatings: {
+          cleanliness: { average: null, count: 0 },
+          accuracy: { average: null, count: 0 },
+          checkIn: { average: null, count: 0 },
+          communication: { average: null, count: 0 },
+          location: { average: null, count: 0 },
+          value: { average: null, count: 0 },
+        },
+        trends: emptyTrends,
+        qualitySummary: {
+          strengths: [],
+          areasForImprovement: [],
+          unansweredCount: 0,
+          lowRatingsCount: 0,
+        },
+      };
+    }
 
     let dateWhere: { gte?: Date; lte?: Date } | undefined;
     if (options.period) {
@@ -287,7 +324,9 @@ export const hostReviewsInsightsService = {
    */
   async listHostReviews(
     actor: AuthUser,
-    options: HostReviewsFilterOptions = {},
+    options: HostReviewsFilterOptions & {
+      preloadedListings?: Array<{ id: string }>;
+    } = {},
   ): Promise<{
     reviews: HostReviewItemDTO[];
     pagination: { page: number; limit: number; total: number; totalPages: number };
@@ -296,15 +335,24 @@ export const hostReviewsInsightsService = {
     const limit = Math.min(50, Math.max(1, Number(options.limit) || 10));
     const skip = (page - 1) * limit;
 
-    const listings = await prisma.listing.findMany({
-      where: accessibleHostListingWhere(actor),
-      select: { id: true, title: true },
-    });
-    const hostListingIds = listings.map((l) => l.id);
+    const hostListingIds = options.preloadedListings
+      ? options.preloadedListings.map((l) => l.id)
+      : (
+          await prisma.listing.findMany({
+            where: accessibleHostListingWhere(actor),
+            select: { id: true },
+          })
+        ).map((l) => l.id);
     if (options.listingId && !hostListingIds.includes(options.listingId)) {
       throw AppError.forbidden("Listing not found or access denied for this host.");
     }
     const scopedListingIds = options.listingId ? [options.listingId] : hostListingIds;
+    if (scopedListingIds.length === 0) {
+      return {
+        reviews: [],
+        pagination: { page, limit, total: 0, totalPages: 1 },
+      };
+    }
 
     const where: Prisma.ReviewWhereInput = {
       listingId: { in: scopedListingIds },
@@ -438,6 +486,92 @@ export const hostReviewsInsightsService = {
         totalPages: Math.max(1, Math.ceil(total / limit)),
       },
     };
+  },
+
+  /**
+   * Lightweight lifetime review aggregate for the scoped listing set.
+   */
+  async getLifetimeSummary(
+    actor: AuthUser,
+    options: {
+      listingId?: string | null;
+      preloadedListings?: Array<{ id: string }>;
+    } = {},
+  ): Promise<{ overallRating: number | null; totalReviewsCount: number; unansweredCount: number }> {
+    const hostListingIds = options.preloadedListings
+      ? options.preloadedListings.map((l) => l.id)
+      : (
+          await prisma.listing.findMany({
+            where: accessibleHostListingWhere(actor),
+            select: { id: true },
+          })
+        ).map((l) => l.id);
+    if (options.listingId && !hostListingIds.includes(options.listingId)) {
+      throw AppError.forbidden("Listing not found or access denied for this host.");
+    }
+    const scopedListingIds = options.listingId ? [options.listingId] : hostListingIds;
+    if (scopedListingIds.length === 0) {
+      return { overallRating: null, totalReviewsCount: 0, unansweredCount: 0 };
+    }
+
+    const baseWhere: Prisma.ReviewWhereInput = {
+      listingId: { in: scopedListingIds },
+      direction: ReviewDirection.GUEST_TO_PROPERTY,
+      status: ReviewStatus.PUBLISHED,
+    };
+
+    const [agg, unansweredCount] = await Promise.all([
+      prisma.review.aggregate({
+        where: baseWhere,
+        _avg: { rating: true },
+        _count: { id: true },
+      }),
+      prisma.review.count({
+        where: { ...baseWhere, response: null },
+      }),
+    ]);
+
+    return {
+      overallRating: agg._avg.rating !== null ? Math.round(agg._avg.rating * 100) / 100 : null,
+      totalReviewsCount: agg._count.id,
+      unansweredCount,
+    };
+  },
+
+  /**
+   * Fetches reviews overview and paginated reviews list sharing a single listing lookup.
+   */
+  async getReviewsBundle(
+    actor: AuthUser,
+    options: HostReviewsFilterOptions & { includeOverview?: boolean } = {},
+  ) {
+    const listings = await prisma.listing.findMany({
+      where: accessibleHostListingWhere(actor),
+      select: { id: true },
+    });
+    const hostListingIds = listings.map((l) => l.id);
+    if (options.listingId && !hostListingIds.includes(options.listingId)) {
+      throw AppError.forbidden("Listing not found or access denied for this host.");
+    }
+
+    const includeOverview = options.includeOverview !== false;
+    const [reviewsOverview, reviewsResult] = await Promise.all([
+      includeOverview
+        ? this.getReviewsOverview(actor, {
+            listingId: options.listingId,
+            period: options.period,
+            startDate: options.startDate,
+            endDate: options.endDate,
+            preloadedListings: listings,
+          })
+        : Promise.resolve(null),
+      this.listHostReviews(actor, {
+        ...options,
+        preloadedListings: listings,
+      }),
+    ]);
+
+    return { reviewsOverview, reviewsResult };
   },
 
   /**

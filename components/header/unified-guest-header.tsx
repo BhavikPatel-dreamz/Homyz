@@ -24,7 +24,6 @@ import { SearchBackdrop } from "./search-backdrop";
 import { MobileSearchDialog } from "./mobile-search-dialog";
 import { BrandLogo } from "@/components/branding/brand-logo";
 import { useBranding } from "@/components/branding/branding-provider";
-import { useInformationNavigation } from "@/components/information/information-navigation";
 
 const BecomeHostModal = dynamic(
   () => import("@/components/host/become-host-modal").then((mod) => mod.BecomeHostModal),
@@ -48,15 +47,6 @@ export function UnifiedGuestHeader({ showBottomBorder }: UnifiedGuestHeaderProps
   const { t, selectedLangLabel, setLanguage } = useLanguage();
   const { currency: selectedCurrency, setCurrency: setSelectedCurrency } = useCurrency();
   const unreadCount = useUnreadNotificationCount();
-  const informationLinks = useInformationNavigation("GUEST_NAVIGATION", "GUEST");
-  const isSupportPage = pathname === "/help" || pathname?.startsWith("/help/") || [
-    "/safety",
-    "/accessibility-support",
-    "/cancellation-policy",
-    "/payments-and-fees",
-    "/neighborhood-support",
-    "/contact-support",
-  ].includes(pathname ?? "");
 
   const {
     isExpanded,
@@ -492,7 +482,7 @@ export function UnifiedGuestHeader({ showBottomBorder }: UnifiedGuestHeaderProps
               aria-label={t("header_user_profile_aria", "User profile")}
               aria-expanded={menuOpen}
               onClick={() => setMenuOpen((prev) => !prev)}
-              className="size-9 rounded-full overflow-hidden shrink-0 transition-transform duration-150 hover:scale-105 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400 cursor-pointer"
+              className="motion-press size-9 rounded-full overflow-hidden shrink-0 hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F1F1F] focus-visible:ring-offset-2 cursor-pointer"
             >
               {user?.image && user.image !== failedAvatarUrl ? (
                 <div className="relative size-full">
@@ -525,7 +515,7 @@ export function UnifiedGuestHeader({ showBottomBorder }: UnifiedGuestHeaderProps
               aria-label={t("header_user_menu_aria", "User menu")}
               aria-expanded={menuOpen}
               onClick={() => setMenuOpen((prev) => !prev)}
-              className="relative size-10 rounded-full bg-zinc-100 hover:bg-zinc-200/90 flex items-center justify-center text-zinc-700 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400"
+              className="motion-press relative size-10 rounded-full bg-zinc-100 hover:bg-zinc-200/90 flex items-center justify-center text-zinc-700 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F1F1F] focus-visible:ring-offset-2"
             >
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" className="size-[18px] text-zinc-700">
                 <line x1="3" y1="12" x2="21" y2="12" />
@@ -541,154 +531,186 @@ export function UnifiedGuestHeader({ showBottomBorder }: UnifiedGuestHeaderProps
               )}
             </button>
 
-            {/* ── User Dropdown Menu ── */}
+            {/* ── User Dropdown Menu (Airbnb Style) ── */}
             {menuOpen && !sessionLoading && (
-              <div className="absolute right-0 top-full mt-3 w-72 rounded-2xl border border-zinc-200 bg-white p-3 shadow-xl z-50 text-[#1F1F1F] animate-in fade-in zoom-in-95 duration-150">
+              <div
+                role="menu"
+                aria-label={t("header_user_menu_aria", "User menu")}
+                className="motion-popover absolute right-0 rtl:right-auto rtl:left-0 top-full mt-3 w-72 rounded-2xl border border-zinc-200/80 bg-white py-2 shadow-[0_6px_24px_rgba(0,0,0,0.12)] z-50 text-[#1F1F1F]"
+              >
                 {user ? (
-                  <div className="space-y-1">
-                    {/* User identifier */}
-                    <div className="px-3 py-2 border-b border-zinc-100 mb-1">
-                      <p className="text-sm font-medium text-[#1F1F1F] truncate">{user.name || user.email}</p>
-                      <p className="text-xs text-zinc-500 truncate mt-0.5">{user.email}</p>
-                    </div>
-
-                    {/* Navigation links */}
-                    <div className="space-y-0.5 border-b border-zinc-100 pb-2">
+                  <div>
+                    {/* Primary travel links */}
+                    <div className="px-2 pb-1.5 space-y-0.5">
                       <Link
+                        role="menuitem"
                         href="/profile/tab/saved"
                         onClick={() => setMenuOpen(false)}
-                        className="flex items-center gap-3 px-3 py-2 text-sm font-medium hover:bg-zinc-50 rounded-xl transition-colors"
+                        className="flex items-center gap-3 px-3 py-2.5 text-sm font-medium hover:bg-zinc-50 rounded-xl transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F1F1F]"
                       >
-                        <Image src="/images/icons/wishlist.svg" alt="" width={16} height={16} className="size-4 object-contain" />
-                        <span>{t("header_wishlist", "Wishlist")}</span>
+                        <Image src="/images/icons/wishlist.svg" alt="" width={18} height={18} className="size-[18px] object-contain" />
+                        <span>{t("header_wishlists", "Wishlists")}</span>
                       </Link>
                       <Link
+                        role="menuitem"
                         href="/profile/tab/upcoming"
                         onClick={() => setMenuOpen(false)}
-                        className="flex items-center gap-3 px-3 py-2 text-sm font-medium hover:bg-zinc-50 rounded-xl transition-colors"
+                        className="flex items-center gap-3 px-3 py-2.5 text-sm font-medium hover:bg-zinc-50 rounded-xl transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F1F1F]"
                       >
-                        <Image src="/images/icons/trip.svg" alt="" width={16} height={16} className="size-4 object-contain" />
+                        <Image src="/images/icons/trip.svg" alt="" width={18} height={18} className="size-[18px] object-contain" />
                         <span>{t("header_trips", "Trips")}</span>
                       </Link>
                       <Link
+                        role="menuitem"
                         href="/messages"
                         onClick={() => setMenuOpen(false)}
-                        className="flex items-center gap-3 px-3 py-2 text-sm font-medium hover:bg-zinc-50 rounded-xl transition-colors"
+                        className="flex items-center gap-3 px-3 py-2.5 text-sm font-medium hover:bg-zinc-50 rounded-xl transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F1F1F]"
                       >
-                        <Image src="/images/icons/messages.svg" alt="" width={16} height={16} className="size-4 object-contain" />
+                        <Image src="/images/icons/messages.svg" alt="" width={18} height={18} className="size-[18px] object-contain" />
                         <span>{t("header_messages", "Messages")}</span>
                       </Link>
                       <Link
+                        role="menuitem"
                         href="/profile"
                         onClick={() => setMenuOpen(false)}
-                        className="flex items-center gap-3 px-3 py-2 text-sm font-medium hover:bg-zinc-50 rounded-xl transition-colors"
+                        className="flex items-center gap-3 px-3 py-2.5 text-sm font-medium hover:bg-zinc-50 rounded-xl transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F1F1F]"
                       >
-                        <Image src="/images/icons/profile.svg" alt="" width={16} height={16} className="size-4 object-contain" />
+                        <Image src="/images/icons/profile.svg" alt="" width={18} height={18} className="size-[18px] object-contain" />
                         <span>{t("header_profile", "Profile")}</span>
-                      </Link>
-                      <Link
-                        href="/travel-profile"
-                        onClick={() => setMenuOpen(false)}
-                        className="flex items-center gap-3 px-3 py-2 text-sm font-medium hover:bg-zinc-50 rounded-xl transition-colors"
-                      >
-                        <Image src="/images/icons/trip.svg" alt="" width={16} height={16} className="size-4 object-contain" />
-                        <span>{t("header_travel_profile", "Travel Profile")}</span>
                       </Link>
                     </div>
 
+                    <div role="separator" className="my-1 border-t border-zinc-200/80" />
+
                     {/* Settings & Help */}
-                    <div className="space-y-0.5 border-b border-zinc-100 py-2">
+                    <div className="px-2 py-1.5 space-y-0.5">
                       <Link
+                        role="menuitem"
                         href="/profile/tab/notifications"
                         onClick={() => setMenuOpen(false)}
-                        className="flex items-center justify-between px-3 py-2 text-sm font-medium hover:bg-zinc-50 rounded-xl transition-colors"
+                        className="flex items-center justify-between px-3 py-2.5 text-sm font-normal hover:bg-zinc-50 rounded-xl transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F1F1F]"
                       >
                         <div className="flex items-center gap-3">
-                          <Image src="/images/icons/Notifications.svg" alt="" width={16} height={16} className="size-4 object-contain" />
+                          <Image src="/images/icons/Notifications.svg" alt="" width={18} height={18} className="size-[18px] object-contain" />
                           <span>{t("header_notifications", "Notifications")}</span>
                         </div>
                         {unreadCount !== null && unreadCount > 0 && (
-                          <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-medium text-white">
-                            {unreadCount}
+                          <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-[#E51D52] px-1.5 text-[10px] font-medium text-white">
+                            {unreadCount > 99 ? "99+" : unreadCount}
                           </span>
                         )}
                       </Link>
                       <Link
+                        role="menuitem"
                         href="/profile/tab/account_settings"
                         onClick={() => setMenuOpen(false)}
-                        className="flex items-center gap-3 px-3 py-2 text-sm font-medium hover:bg-zinc-50 rounded-xl transition-colors"
+                        className="flex items-center gap-3 px-3 py-2.5 text-sm font-normal hover:bg-zinc-50 rounded-xl transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F1F1F]"
                       >
-                        <Image src="/images/icons/setting.svg" alt="" width={16} height={16} className="size-4 object-contain" />
+                        <Image src="/images/icons/setting.svg" alt="" width={18} height={18} className="size-[18px] object-contain" />
                         <span>{t("header_account_settings", "Account settings")}</span>
                       </Link>
                       <button
+                        role="menuitem"
                         type="button"
                         onClick={() => {
                           setMenuOpen(false);
                           setLangModalOpen(true);
                         }}
-                        className="flex w-full items-center gap-3 px-3 py-2 text-sm font-medium hover:bg-zinc-50 rounded-xl transition-colors cursor-pointer text-left"
+                        className="flex w-full items-center gap-3 px-3 py-2.5 text-sm font-normal hover:bg-zinc-50 rounded-xl transition-colors cursor-pointer text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F1F1F]"
                       >
-                        <Image src="/images/icons/translate-icon.svg" alt="" width={16} height={16} className="size-4 object-contain" />
+                        <Image src="/images/icons/translate-icon.svg" alt="" width={18} height={18} className="size-[18px] object-contain" />
                         <span>{t("header_languages_currency", "Languages & currency")}</span>
                       </button>
                       <Link
+                        role="menuitem"
                         href="/help"
                         onClick={() => setMenuOpen(false)}
-                        className="flex items-center gap-3 px-3 py-2 text-sm font-medium hover:bg-zinc-50 rounded-xl transition-colors"
+                        className="flex items-center gap-3 px-3 py-2.5 text-sm font-normal hover:bg-zinc-50 rounded-xl transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F1F1F]"
                       >
-                        <Image src="/images/icons/help.svg" alt="" width={16} height={16} className="size-4 object-contain" />
-                        <span>{t("header_help_centre", "Help Center")}</span>
+                        <Image src="/images/icons/help.svg" alt="" width={18} height={18} className="size-[18px] object-contain" />
+                        <span>{t("header_help_centre", "Help Centre")}</span>
                       </Link>
-                      {!isSupportPage && informationLinks.map((item) => (
-                        <Link
-                          key={item.id}
-                          href={item.href}
-                          onClick={() => setMenuOpen(false)}
-                          className="flex items-center gap-3 px-3 py-2 text-sm font-medium hover:bg-zinc-50 rounded-xl transition-colors"
-                        >
-                          <svg className="size-4 shrink-0 text-zinc-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8} aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" d="M5 4.75A2.75 2.75 0 0 1 7.75 2h8.5A2.75 2.75 0 0 1 19 4.75v14.5A2.75 2.75 0 0 1 16.25 22h-8.5A2.75 2.75 0 0 1 5 19.25V4.75Z" /><path strokeLinecap="round" d="M8.5 8h7M8.5 12h7" /></svg>
-                          <span className="truncate">{item.label}</span>
-                        </Link>
-                      ))}
                     </div>
 
-                    {/* Host action or conversion */}
-                    <div className="py-2 border-b border-zinc-100">
+                    <div role="separator" className="my-1 border-t border-zinc-200/80" />
+
+                    {/* Host conversion or switch */}
+                    <div className="px-2 py-1.5">
                       {isHost ? (
                         <Link
+                          role="menuitem"
                           href="/host/today"
                           onClick={() => setMenuOpen(false)}
-                          className="flex items-center gap-3 px-3 py-2 text-sm font-medium bg-[#FCDF9C]/50 hover:bg-[#FCDF9C] rounded-xl transition-colors"
+                          className="flex items-center gap-3 px-3 py-2.5 text-sm font-medium bg-[#FCDF9C]/60 hover:bg-[#FCDF9C] rounded-xl transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F1F1F]"
                         >
-                          <Image src="/images/icons/streamline-freehand/home-chimney-2--Streamline-Freehand.svg" alt="" width={16} height={16} className="size-4 object-contain" />
+                          <Image src="/images/icons/streamline-freehand/home-chimney-2--Streamline-Freehand.svg" alt="" width={18} height={18} className="size-[18px] object-contain" />
                           <span>{t("header_switch_hosting", "Switch to hosting")}</span>
                         </Link>
                       ) : (
                         <button
+                          role="menuitem"
                           type="button"
                           onClick={() => {
                             setMenuOpen(false);
                             setBecomeHostModalOpen(true);
                           }}
-                          className="block w-full px-3 py-2 text-left text-sm font-medium hover:bg-zinc-50 rounded-xl transition-colors cursor-pointer"
+                          className="flex w-full items-center justify-between gap-3 px-3 py-2.5 text-start hover:bg-zinc-50 rounded-xl transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F1F1F]"
                         >
-                          {t("header_become_a_host", "Become a host")}
+                          <span className="min-w-0">
+                            <span className="block text-sm font-medium text-[#1F1F1F]">
+                              {t("header_become_a_host", "Become a host")}
+                            </span>
+                            <span className="mt-0.5 block text-xs leading-4 text-zinc-500">
+                              {t("header_become_a_host_subtitle", "It's easy to start hosting and earn extra income.")}
+                            </span>
+                          </span>
+                          <Image
+                            src="/images/icons/streamline-freehand/home-chimney-2--Streamline-Freehand.svg"
+                            alt=""
+                            width={32}
+                            height={32}
+                            className="size-8 shrink-0 object-contain"
+                          />
                         </button>
                       )}
                     </div>
 
-                    {/* Sign out */}
-                    <div className="pt-1">
+                    <div role="separator" className="my-1 border-t border-zinc-200/80" />
+
+                    {/* Refer & Co-host */}
+                    <div className="px-2 py-1.5 space-y-0.5">
+                      <Link
+                        role="menuitem"
+                        href="/host/refer"
+                        onClick={() => setMenuOpen(false)}
+                        className="block px-3 py-2 text-sm font-normal hover:bg-zinc-50 rounded-xl transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F1F1F]"
+                      >
+                        {t("header_refer_a_host", "Refer a host")}
+                      </Link>
+                      <Link
+                        role="menuitem"
+                        href="/find-a-co-host"
+                        onClick={() => setMenuOpen(false)}
+                        className="block px-3 py-2 text-sm font-normal hover:bg-zinc-50 rounded-xl transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F1F1F]"
+                      >
+                        {t("header_find_cohost", "Find a co-host")}
+                      </Link>
+                    </div>
+
+                    <div role="separator" className="my-1 border-t border-zinc-200/80" />
+
+                    {/* Log out */}
+                    <div className="px-2 pt-1">
                       <button
+                        role="menuitem"
                         type="button"
                         onClick={() => {
                           setMenuOpen(false);
                           void signOut({ callbackUrl: "/login?logged_out=true" });
                         }}
-                        className="w-full text-left px-3 py-2 text-sm font-medium text-rose-600 hover:bg-rose-50 rounded-xl transition-colors cursor-pointer"
+                        className="w-full text-start px-3 py-2 text-sm font-normal text-[#1F1F1F] hover:bg-zinc-50 rounded-xl transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F1F1F]"
                       >
-                        {t("header_sign_out", "Sign out")}
+                        {t("header_log_out", "Log out")}
                       </button>
                     </div>
                   </div>
@@ -696,41 +718,46 @@ export function UnifiedGuestHeader({ showBottomBorder }: UnifiedGuestHeaderProps
                   /* Logged out menu */
                   <div className="space-y-1">
                     <Link
+                      role="menuitem"
                       href="/login"
                       onClick={() => setMenuOpen(false)}
-                      className="block px-3.5 py-2.5 text-sm font-medium text-[#1F1F1F] hover:bg-zinc-50 rounded-xl transition-colors"
+                      className="block px-3.5 py-2.5 text-sm font-medium text-[#1F1F1F] hover:bg-zinc-50 rounded-xl transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F1F1F]"
                     >
                       {t("header_log_in", "Log in")}
                     </Link>
                     <Link
+                      role="menuitem"
                       href="/login?mode=signup"
                       onClick={() => setMenuOpen(false)}
-                      className="block px-3.5 py-2.5 text-sm font-medium text-zinc-700 hover:bg-zinc-50 rounded-xl transition-colors"
+                      className="block px-3.5 py-2.5 text-sm font-medium text-zinc-700 hover:bg-zinc-50 rounded-xl transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F1F1F]"
                     >
                       {t("header_sign_up", "Sign up")}
                     </Link>
-                    <div className="my-1 border-t border-zinc-100" />
+                    <div role="separator" className="my-1 border-t border-zinc-100" />
                     <Link
+                      role="menuitem"
                       href="/become-a-host"
                       onClick={() => setMenuOpen(false)}
-                      className="block w-full px-3.5 py-2 text-left text-sm font-medium text-zinc-700 hover:bg-zinc-50 rounded-xl transition-colors"
+                      className="block w-full px-3.5 py-2 text-start text-sm font-medium text-zinc-700 hover:bg-zinc-50 rounded-xl transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F1F1F]"
                     >
                       {t("header_become_a_host", "Become a host")}
                     </Link>
                     <button
+                      role="menuitem"
                       type="button"
                       onClick={() => {
                         setMenuOpen(false);
                         setLangModalOpen(true);
                       }}
-                      className="flex w-full items-center gap-3 px-3.5 py-2 text-left text-sm font-medium text-zinc-700 hover:bg-zinc-50 rounded-xl transition-colors cursor-pointer"
+                      className="flex w-full items-center gap-3 px-3.5 py-2 text-start text-sm font-medium text-zinc-700 hover:bg-zinc-50 rounded-xl transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F1F1F]"
                     >
                       <span>{t("header_languages_currency", "Languages & currency")}</span>
                     </button>
                     <Link
+                      role="menuitem"
                       href="/help"
                       onClick={() => setMenuOpen(false)}
-                      className="block px-3.5 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-50 rounded-xl transition-colors"
+                      className="block px-3.5 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-50 rounded-xl transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F1F1F]"
                     >
                       {t("header_help_centre", "Help Center")}
                     </Link>

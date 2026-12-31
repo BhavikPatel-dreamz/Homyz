@@ -13,7 +13,7 @@ const items = [
 ] as const;
 
 function NavIcon({ icon }: { icon: (typeof items)[number]["icon"] }) {
-  const common = { viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.8, className: "size-5 shrink-0" };
+  const common = { viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.8, className: "size-5 shrink-0", "aria-hidden": true as const };
   if (icon === "heart") {
     return (
       <svg {...common}>
@@ -23,7 +23,7 @@ function NavIcon({ icon }: { icon: (typeof items)[number]["icon"] }) {
   }
   if (icon === "trip") {
     return (
-      <svg viewBox="0 0 32 32" fill="currentColor" className="size-5.5 shrink-0">
+      <svg viewBox="0 0 32 32" fill="currentColor" aria-hidden="true" className="size-5.5 shrink-0">
         <path d="M16 1c2.008 0 3.463.963 4.751 3.269l.533 1.025c1.954 3.83 4.114 8.71 4.57 11.854.498 3.435-.494 6.703-2.723 8.974-2.19 2.23-5.228 3.378-8.555 3.232-3.327-.146-6.27-1.554-8.291-3.967-1.99-2.378-2.716-5.698-1.99-9.088.665-3.097 2.67-7.904 4.542-11.696l.542-1.072C10.686 2.023 12.164 1 14.184 1H16zm0 2.2c-1.385 0-2.348.65-3.32 2.458l-.48 1.011C10.384 10.375 8.44 15.045 7.82 17.935c-.569 2.65-.015 5.227 1.536 7.081 1.574 1.88 3.864 2.973 6.452 3.087 2.593.114 4.953-.78 6.647-2.506 1.745-1.778 2.518-4.323 2.128-7.012-.416-2.87-2.482-7.585-4.354-11.253l-.471-.979C18.775 3.86 17.82 3.2 16.438 3.2H16zm.116 11.8c2.812 0 5.091 2.298 5.091 5.132 0 2.835-2.28 5.133-5.091 5.133-2.813 0-5.093-2.298-5.093-5.133 0-2.834 2.28-5.132 5.093-5.132zm0 2.2c-1.6 0-2.893 1.312-2.893 2.932 0 1.62 1.293 2.933 2.893 2.933 1.6 0 2.891-1.313 2.891-2.933 0-1.62-1.292-2.932-2.891-2.932z" />
       </svg>
     );
@@ -70,7 +70,8 @@ export function MobileBottomNav() {
           <Link
             key={item.href}
             href={item.href}
-            className={`flex min-w-0 flex-1 flex-col items-center justify-center gap-1 text-[10px] transition-colors ${
+            aria-current={active ? "page" : undefined}
+            className={`motion-press flex min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-lg text-[10px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F1F1F] focus-visible:ring-inset ${
               active ? "font-medium text-[#E00B41]" : "font-normal text-zinc-500 hover:text-zinc-800"
             }`}
           >

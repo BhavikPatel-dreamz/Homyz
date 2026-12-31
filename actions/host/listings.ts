@@ -7,6 +7,8 @@ import { AppError } from "@/lib/api/errors";
 import { getSessionUser } from "@/lib/auth/session";
 import { assertRole } from "@/lib/permissions/authorize";
 import { assertPermission, PERMISSIONS } from "@/lib/permissions/permissions";
+import { assertHostPermission } from "@/lib/permissions/host-permissions-server";
+import { prisma } from "@/lib/db/prisma";
 import {
   createListingSchema,
   updateListingSchema,
@@ -60,7 +62,30 @@ export async function getHostAboutForListingAction(listingId: string) {
   return runAction(async () => {
     const actor = await getSessionUser();
     if (!actor) throw AppError.unauthorized();
-    const listing = await listingService.getForOwner(actor, listingId);
+
+    const listing = await prisma.listing.findFirst({
+      where: { id: listingId, deletedAt: null },
+      select: {
+        id: true,
+        hostId: true,
+        coHosts: {
+          where: { userId: actor.id, status: "ACCEPTED" },
+          select: { id: true },
+          take: 1,
+        },
+      },
+    });
+    if (!listing) throw AppError.notFound("Listing not found.");
+
+    const isOwner = listing.hostId === actor.id;
+    const isAcceptedCoHost = listing.coHosts.length > 0;
+    if (actor.role !== Role.ADMIN && !isOwner && !isAcceptedCoHost) {
+      throw AppError.forbidden("You do not have permission to view this listing.");
+    }
+    if (!isAcceptedCoHost && actor.role === Role.HOST) {
+      await assertHostPermission(actor.id, "listing.view");
+    }
+
     return listingService.getHostAboutProfileData(listing.hostId);
   });
 }

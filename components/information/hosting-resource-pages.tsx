@@ -97,7 +97,25 @@ function Shell({ children, reviewMode = false, previewLocale }: { children: Reac
   </div>;
 }
 
-function SearchForm({ config, action, locale, query = "" }: { config: ResourceConfig; action: string; locale?: string; query?: string }) {
+function ArrowRight() {
+  return (
+    <svg
+      aria-hidden="true"
+      className="size-4 shrink-0 rtl:rotate-180"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M5 12h14" />
+      <path d="m12 5 7 7-7 7" />
+    </svg>
+  );
+}
+
+function SearchForm({ config, action, locale, query = "", id = "resource-search" }: { config: ResourceConfig; action: string; locale?: string; query?: string; id?: string }) {
   const router = useRouter();
   const { language } = useLanguage();
   const activeLocale = locale ?? language;
@@ -106,8 +124,8 @@ function SearchForm({ config, action, locale, query = "" }: { config: ResourceCo
     const query = String(new FormData(event.currentTarget).get("q") || "").trim();
     if (query) router.push(`${action}?q=${encodeURIComponent(query)}&locale=${encodeURIComponent(activeLocale)}`);
   }}>
-    <label className="sr-only" htmlFor="resource-search">{config.searchLabel}</label>
-    <input id="resource-search" name="q" type="search" defaultValue={query} maxLength={100} minLength={2} required placeholder={config.searchPlaceholder} className="min-w-0 flex-1 rounded-xl px-4 py-3 text-sm text-neutral-950 outline-none focus-visible:ring-2 focus-visible:ring-neutral-950" />
+    <label className="sr-only" htmlFor={id}>{config.searchLabel}</label>
+    <input id={id} name="q" type="search" defaultValue={query} maxLength={100} minLength={2} required placeholder={config.searchPlaceholder} className="min-w-0 flex-1 rounded-xl px-4 py-3 text-sm text-neutral-950 outline-none focus-visible:ring-2 focus-visible:ring-neutral-950" />
     <button className="rounded-xl bg-neutral-950 px-5 py-3 text-sm font-semibold text-white transition hover:bg-neutral-700" type="submit">{config.searchButtonLabel}</button>
   </form>;
 }
@@ -164,6 +182,26 @@ function TopicCard({ category, image, config, rootPath, locale }: { category: In
       </span>
     </span>
   </Link>;
+}
+
+function ChildCategoryCard({ category, config, rootPath, locale }: { category: InformationCard; config: ResourceConfig; rootPath: string; locale?: string }) {
+  return (
+    <Link
+      dir={localeDirection(category.locale)}
+      lang={category.locale}
+      href={categoryHref(rootPath, category.slug, locale)}
+      className="group flex flex-col justify-between rounded-2xl border border-neutral-200 bg-white p-6 text-start transition hover:-translate-y-0.5 hover:border-neutral-300 hover:shadow-[0_12px_30px_rgba(0,0,0,0.08)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-950"
+    >
+      <div>
+        <h3 className="text-lg font-semibold tracking-tight text-neutral-950">{category.title}</h3>
+        {category.description ? <p className="mt-2 text-sm leading-6 text-neutral-600">{category.description}</p> : null}
+      </div>
+      <span className="mt-4 inline-flex items-center gap-1.5 text-sm font-medium text-neutral-950">
+        {config.allTopicsLabel}
+        <span className="transition-transform duration-300 group-hover:translate-x-0.5"><ArrowRight /></span>
+      </span>
+    </Link>
+  );
 }
 
 function FaqList({ faqs, label }: { faqs: ResourceFaq[]; label: string }) {

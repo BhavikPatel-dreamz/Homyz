@@ -653,11 +653,11 @@ export function ListingCard({
             type="button"
             aria-label={t("listing_gallery_prev_photo", "Previous photo")}
             onClick={handlePrev}
-            className="absolute left-2.5 top-1/2 -translate-y-1/2 z-20 flex h-7 w-7 sm:h-8 sm:w-8 items-center justify-center rounded-full bg-white/90 text-[#1f1f1f] shadow-md transition-all hover:bg-[#FCDF9C] cursor-pointer opacity-0 group-hover:opacity-100 focus:opacity-100 backdrop-blur-xs"
+            className="motion-press absolute left-2.5 top-1/2 -translate-y-1/2 z-20 flex h-7 w-7 sm:h-8 sm:w-8 items-center justify-center rounded-full bg-white/90 text-[#1f1f1f] shadow-md hover:bg-[#FCDF9C] cursor-pointer opacity-0 group-hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F1F1F] focus-visible:ring-offset-1 backdrop-blur-xs"
           >
             <svg
               aria-hidden="true"
-              className="w-4 h-4"
+              className="w-4 h-4 rtl:rotate-180"
               fill="none"
               stroke="currentColor"
               strokeWidth="2.5"
@@ -673,11 +673,11 @@ export function ListingCard({
             type="button"
             aria-label={t("listing_gallery_next_photo", "Next photo")}
             onClick={handleNext}
-            className="absolute right-2.5 top-1/2 -translate-y-1/2 z-20 flex h-7 w-7 sm:h-8 sm:w-8 items-center justify-center rounded-full bg-white/90 text-[#1f1f1f] shadow-md transition-all hover:bg-[#FCDF9C] cursor-pointer opacity-0 group-hover:opacity-100 focus:opacity-100 backdrop-blur-xs"
+            className="motion-press absolute right-2.5 top-1/2 -translate-y-1/2 z-20 flex h-7 w-7 sm:h-8 sm:w-8 items-center justify-center rounded-full bg-white/90 text-[#1f1f1f] shadow-md hover:bg-[#FCDF9C] cursor-pointer opacity-0 group-hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F1F1F] focus-visible:ring-offset-1 backdrop-blur-xs"
           >
             <svg
               aria-hidden="true"
-              className="w-4 h-4"
+              className="w-4 h-4 rtl:rotate-180"
               fill="none"
               stroke="currentColor"
               strokeWidth="2.5"

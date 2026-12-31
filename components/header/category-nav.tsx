@@ -127,7 +127,8 @@ export function CategoryNav({ mobile = false }: { mobile?: boolean }) {
           <Link
             key={cat.id}
             href={cat.href}
-            className={`inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-3 text-[13px] transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400 ${
+            aria-current={cat.isActive ? "page" : undefined}
+            className={`motion-press inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-3 text-[13px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F1F1F] focus-visible:ring-offset-1 ${
               cat.isActive
                 ? "border-zinc-300 bg-white font-medium text-[#1F1F1F] shadow-[0_2px_7px_rgba(0,0,0,0.12)]"
                 : "border-zinc-200 bg-white text-zinc-600 hover:border-zinc-300"
@@ -140,14 +141,15 @@ export function CategoryNav({ mobile = false }: { mobile?: boolean }) {
           <Link
             key={cat.id}
             href={cat.href}
-            className={`group relative flex flex-col items-center gap-1.5 py-1 text-sm transition-colors duration-200 outline-none ${
+            aria-current={cat.isActive ? "page" : undefined}
+            className={`group motion-press relative flex flex-col items-center gap-1.5 rounded-lg px-1 py-1 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F1F1F] focus-visible:ring-offset-2 ${
               cat.isActive
                 ? "font-medium text-[#1F1F1F]"
                 : "font-normal text-zinc-600 hover:text-[#1F1F1F]"
             }`}
           >
             <div className="flex items-center gap-2">
-              <span className={`transition-transform duration-200 group-hover:scale-105 ${cat.isActive ? "text-[#1F1F1F]" : "text-zinc-500"}`}>
+              <span className={`transition-transform duration-180 ease-[cubic-bezier(0.2,0,0,1)] group-hover:scale-105 ${cat.isActive ? "text-[#1F1F1F]" : "text-zinc-500"}`}>
                 {cat.icon}
               </span>
               <span className="font-medium">{cat.label}</span>
@@ -156,7 +158,7 @@ export function CategoryNav({ mobile = false }: { mobile?: boolean }) {
             {cat.isActive && (
               <span
                 aria-hidden="true"
-                className="absolute -bottom-2.5 h-[2px] w-full rounded-full bg-[#1F1F1F] transition-all duration-300"
+                className="absolute -bottom-2.5 h-[2px] w-full rounded-full bg-[#1F1F1F] transition-[transform,opacity] duration-180 ease-[cubic-bezier(0.16,1,0.3,1)]"
               />
             )}
           </Link>

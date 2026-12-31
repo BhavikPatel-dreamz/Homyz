@@ -9,7 +9,6 @@ import { updateProfileAction } from "@/actions/user/updateProfile";
 import { LANGUAGE_OPTIONS, getLanguageNameById } from "@/lib/utils/language-options";
 import type { HostProfile } from "@/app/(protected)/host/listings/[id]/components/HostAndLocationViews";
 import { useLanguage, type TranslationKey } from "@/lib/i18n/language-context";
-import { AboutHostSkeleton } from "./YourSpaceSkeletons";
 
 export type HostAboutData = {
   rating: number | null;
@@ -366,16 +365,21 @@ export function HostAboutHostView({
 }: HostAboutHostViewProps) {
   const { t } = useLanguage();
 
-  // Mode switch: "edit" vs "view" (public profile preview matching screenshot)
+  // Mode switch: "edit" vs "view" (public profile preview matching Airbnb)
   const [activeTab, setActiveTab] = useState<"edit" | "view">("view");
 
   // Local synced copy of public profile
   const [profile, setProfile] = useState<Record<string, unknown>>(() => hostProfile.publicProfile ?? {});
   const [hostImage, setHostImage] = useState<string | null>(hostProfile.image ?? null);
+  const [selectedInterests, setSelectedInterests] = useState<string[]>(() =>
+    getStringList((hostProfile.publicProfile ?? {}).interests),
+  );
 
   useEffect(() => {
-    setProfile(hostProfile.publicProfile ?? {});
+    const nextProfile = hostProfile.publicProfile ?? {};
+    setProfile(nextProfile);
     setHostImage(hostProfile.image ?? null);
+    setSelectedInterests(getStringList(nextProfile.interests));
   }, [hostProfile.publicProfile, hostProfile.image]);
 
   const prompts = useMemo(() => getRecord(profile.prompts), [profile]);
@@ -436,15 +440,15 @@ export function HostAboutHostView({
     return "";
   };
 
-  // Interests
-  const [selectedInterests, setSelectedInterests] = useState<string[]>(() => {
-    return getStringList(profile.interests);
-  });
-
   // Modal states
-  const [modalType, setModalType] = useState<"prompt" | "intro" | "interests" | null>(null);
+  const [modalType, setModalType] = useState<"prompt" | "languages" | "intro" | "interests" | "learnMore" | null>(null);
   const [editingPrompt, setEditingPrompt] = useState<PromptItem | null>(null);
   const [promptDraft, setPromptDraft] = useState("");
+  const MAX_PROMPT_LENGTH = 80;
+
+  // Languages modal draft (canonical language IDs)
+  const [languageDraft, setLanguageDraft] = useState<string[]>([]);
+  const [languageSearch, setLanguageSearch] = useState("");
 
   // Intro Draft
   const [introDraftBio, setIntroDraftBio] = useState("");
@@ -453,6 +457,41 @@ export function HostAboutHostView({
   // Interests modal draft
   const [interestDraft, setInterestDraft] = useState<string[]>([]);
   const [showAllInterests, setShowAllInterests] = useState(false);
+
+  // Close active modal on Escape key
+  useEffect(() => {
+    if (!modalType) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setModalType(null);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [modalType]);
+
+  // Helper to resolve stored language IDs or names to canonical IDs
+  const getSelectedLanguageIds = (): string[] => {
+    const stored = getStringList(profile.languages);
+    const ids: string[] = [];
+    for (const raw of stored) {
+      const normalized = raw.trim().toLowerCase();
+      const match = LANGUAGE_OPTIONS.find(
+        (lang) => lang.id.toLowerCase() === normalized || lang.name.toLowerCase() === normalized,
+      );
+      const id = match ? match.id : raw.trim();
+      if (id && !ids.includes(id)) ids.push(id);
+    }
+    return ids;
+  };
+
+  const filteredLanguages = useMemo(() => {
+    const q = languageSearch.trim().toLowerCase();
+    if (!q) return LANGUAGE_OPTIONS;
+    return LANGUAGE_OPTIONS.filter(
+      (lang) =>
+        lang.name.toLowerCase().includes(q) ||
+        (lang.nativeName?.toLowerCase().includes(q) ?? false),
+    );
+  }, [languageSearch]);
 
   // Avatar upload
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -517,30 +556,30 @@ export function HostAboutHostView({
   };
 
   // Save prompt modal
-  const handleSavePrompt = async () => {
+  const handleSavePrompt = async (overrideValue?: string) => {
     if (!editingPrompt) return;
     const key = editingPrompt.key;
-    const value = promptDraft.trim();
+    const value = (overrideValue !== undefined ? overrideValue : promptDraft).trim();
 
-    let updates: Record<string, unknown> = {};
-    if (key === "languages") {
-      const langArray = value
-        ? value
-          .split(/,|\sand\s/i)
-          .map((s) => s.trim())
-          .filter(Boolean)
-        : [];
-      updates = { languages: langArray };
-    } else {
-      const updatedPrompts = { ...prompts, [key]: value };
-      updates = {
-        [key]: value,
-        prompts: updatedPrompts,
-      };
-    }
+    const updatedPrompts = { ...prompts, [key]: value };
+    const updates: Record<string, unknown> = {
+      [key]: value,
+      prompts: updatedPrompts,
+    };
 
     const ok = await persistProfile(updates);
     if (ok) setModalType(null);
+  };
+
+  // Save languages multi-select modal (Airbnb searchable checklist)
+  const handleSaveLanguages = async () => {
+    const ok = await persistProfile({ languages: languageDraft });
+    if (ok) setModalType(null);
+  };
+
+  // Remove profile avatar
+  const handleRemoveAvatar = async () => {
+    await persistProfile({}, { image: null });
   };
 
   // Save intro modal
@@ -601,8 +640,7 @@ export function HostAboutHostView({
     }
   };
 
-  if (isLoading) return <AboutHostSkeleton />;
-
+  const isStatsLoading = isLoading && !hostAbout;
   const rating = hostAbout?.rating ?? null;
   const reviewCount = hostAbout?.reviewCount ?? 0;
   const tenureYears = getYearsHosting(hostProfile.createdAt);
@@ -611,6 +649,14 @@ export function HostAboutHostView({
   const liveText = getPromptValue("whereILive");
   const bioHeadline = getString(profile.bio);
   const displayImage = hostImage;
+  const answeredPromptCount = promptItems.filter((item) => Boolean(getPromptValue(item.key))).length;
+  const extraFilledPrompts = promptItems.filter(
+    (item) =>
+      item.key !== "myWork" &&
+      item.key !== "languages" &&
+      item.key !== "whereILive" &&
+      Boolean(getPromptValue(item.key)),
+  );
 
   const askAboutList = selectedInterests.map((interest) => {
     const opt = allInterests.find(
@@ -731,13 +777,19 @@ export function HostAboutHostView({
               <dl className="divide-y divide-zinc-200 dark:divide-zinc-700 pl-2">
                 <div className="pb-2.5">
                   <dd className="text-[22px] font-medium leading-none text-[#1f1f1f] dark:text-white">
-                    {reviewCount}
+                    {isStatsLoading ? <span className="inline-block h-5 w-8 animate-pulse rounded bg-zinc-200" /> : reviewCount}
                   </dd>
                   <dt className="mt-1 text-[11px] text-[#717171] font-medium">{t("host_about_stat_reviews", "Reviews")}</dt>
                 </div>
                 <div className="py-2.5">
                   <dd className="text-[22px] font-medium leading-none text-[#1f1f1f] dark:text-white flex items-center gap-1">
-                    {rating !== null ? <>{rating.toFixed(2)} <span className="text-base text-amber-500">★</span></> : "—"}
+                    {isStatsLoading ? (
+                      <span className="inline-block h-5 w-12 animate-pulse rounded bg-zinc-200" />
+                    ) : rating !== null ? (
+                      <>{rating.toFixed(2)} <span className="text-base text-amber-500">★</span></>
+                    ) : (
+                      "—"
+                    )}
                   </dd>
                   <dt className="mt-1 text-[11px] text-[#717171] font-medium">{t("host_about_stat_rating", "Rating")}</dt>
                 </div>
@@ -751,40 +803,85 @@ export function HostAboutHostView({
             </div>
           </div>
 
-          {/* 2. Key Details (2 columns with clean line icons) */}
-          {(workText || languagesText || liveText) && <div className="grid gap-x-8 gap-y-3 sm:grid-cols-2 text-sm text-[#1f1f1f] dark:text-zinc-200 pt-1 font-normal">
-            {workText && <p className="flex items-center gap-3">
-              <svg className="size-5 shrink-0 text-[#1f1f1f] dark:text-zinc-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
-                <rect x="2" y="7" width="20" height="14" rx="2" ry="2" />
-                <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16" />
-              </svg>
-              <span>My work: {workText}</span>
-            </p>}
-            {languagesText && <p className="flex items-center gap-3">
-              <svg className="size-5 shrink-0 text-[#1f1f1f] dark:text-zinc-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
-                <circle cx="12" cy="12" r="10" />
-                <line x1="2" y1="12" x2="22" y2="12" />
-                <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" />
-              </svg>
-              <span>Speaks {languagesText}</span>
-            </p>}
-            {liveText && <p className="flex items-center gap-3">
-              <svg className="size-5 shrink-0 text-[#1f1f1f] dark:text-zinc-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
-                <circle cx="12" cy="10" r="3" />
-              </svg>
-              <span>Lives in {liveText}</span>
-            </p>}
-          </div>}
+          {/* 2. Key Details (Airbnb 2-column grid showing ALL answered prompts) */}
+          {(workText || languagesText || liveText || extraFilledPrompts.length > 0) && (
+            <div className="grid gap-x-8 gap-y-3 sm:grid-cols-2 text-sm text-[#1f1f1f] dark:text-zinc-200 pt-1 font-normal">
+              {workText && (
+                <p className="flex items-center gap-3">
+                  <svg className="size-5 shrink-0 text-[#1f1f1f] dark:text-zinc-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+                    <rect x="2" y="7" width="20" height="14" rx="2" ry="2" />
+                    <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16" />
+                  </svg>
+                  <span>My work: {workText}</span>
+                </p>
+              )}
+              {languagesText && (
+                <p className="flex items-center gap-3">
+                  <svg className="size-5 shrink-0 text-[#1f1f1f] dark:text-zinc-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+                    <circle cx="12" cy="12" r="10" />
+                    <line x1="2" y1="12" x2="22" y2="12" />
+                    <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" />
+                  </svg>
+                  <span>Speaks {languagesText}</span>
+                </p>
+              )}
+              {liveText && (
+                <p className="flex items-center gap-3">
+                  <svg className="size-5 shrink-0 text-[#1f1f1f] dark:text-zinc-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
+                    <circle cx="12" cy="10" r="3" />
+                  </svg>
+                  <span>Lives in {liveText}</span>
+                </p>
+              )}
+              {extraFilledPrompts.map((item) => (
+                <p key={item.key} className="flex items-center gap-3">
+                  <span className="text-lg shrink-0 select-none leading-none" aria-hidden="true">
+                    {item.icon}
+                  </span>
+                  <span>
+                    {item.label}: {getPromptValue(item.key)}
+                  </span>
+                </p>
+              ))}
+            </div>
+          )}
 
           {/* 3. Bio / Headline text */}
-          {bioHeadline && <div className="pt-1">
-            <p className="text-base text-[#1f1f1f] dark:text-zinc-200 leading-relaxed font-normal whitespace-pre-line">
-              {bioHeadline}
-            </p>
-          </div>}
+          {bioHeadline ? (
+            <div className="pt-1">
+              <p className="text-base text-[#1f1f1f] dark:text-zinc-200 leading-relaxed font-normal whitespace-pre-line">
+                {bioHeadline}
+              </p>
+            </div>
+          ) : (
+            <div className="rounded-2xl border border-dashed border-zinc-300 bg-zinc-50/70 p-4 flex items-center justify-between gap-4 dark:border-zinc-700 dark:bg-zinc-900/60">
+              <p className="text-sm text-[#717171]">
+                {t("host_about_me_empty", "No intro added yet. Share a bit about yourself with your guests.")}
+              </p>
+              <button
+                type="button"
+                onClick={() => setActiveTab("edit")}
+                className="shrink-0 rounded-full border border-[#1F1F1F] bg-white px-4 py-1.5 text-xs font-medium text-[#1F1F1F] hover:bg-[#1F1F1F] hover:text-white transition-colors cursor-pointer"
+              >
+                {t("host_about_edit_profile", "Edit profile")}
+              </button>
+            </div>
+          )}
 
-          {reviews.length > 0 && <>
+          {isStatsLoading ? (
+            <>
+              <div className="border-b border-zinc-200 dark:border-zinc-800" />
+              <div className="space-y-3" aria-busy="true" aria-label={t("host_about_loading_reviews", "Loading reviews")}>
+                <div className="h-5 w-40 animate-pulse rounded bg-zinc-200" />
+                <div className="flex gap-4 overflow-hidden">
+                  {[0, 1].map((idx) => (
+                    <div key={idx} className="h-36 w-[280px] shrink-0 animate-pulse rounded-xl border border-zinc-200 bg-zinc-50" />
+                  ))}
+                </div>
+              </div>
+            </>
+          ) : reviews.length > 0 && <>
             <div className="border-b border-zinc-200 dark:border-zinc-800" />
             <div className="space-y-4">
               <div className="flex items-center justify-between">
@@ -973,51 +1070,93 @@ export function HostAboutHostView({
               />
             </div>
 
-            <p className="mt-6 max-w-lg text-sm text-[#727272] leading-relaxed">
-              {t("host_about_intro_trust_desc", "Hosts and guests can see your profile and it may appear across Homyz to help us build trust in our community.")}{" "}
-              <a href="#learn-more" onClick={(e) => e.preventDefault()} className="underline font-medium text-[#1F1F1F] dark:text-zinc-200">
-                {t("host_about_learn_more", "Learn more")}
-              </a>
-            </p>
+            <div className="mt-6 flex flex-col items-center gap-2">
+              {hostImage && (
+                <button
+                  type="button"
+                  disabled={isSaving || isUploadingAvatar}
+                  onClick={() => void handleRemoveAvatar()}
+                  className="text-xs font-medium text-zinc-500 underline underline-offset-2 hover:text-rose-600 transition-colors cursor-pointer disabled:opacity-50"
+                >
+                  {t("host_about_avatar_remove", "Remove photo")}
+                </button>
+              )}
+              <p className="max-w-lg text-sm text-[#727272] leading-relaxed">
+                {t("host_about_intro_trust_desc", "Hosts and guests can see your profile and it may appear across Homyz to help us build trust in our community.")}{" "}
+                <button
+                  type="button"
+                  onClick={() => setModalType("learnMore")}
+                  className="underline font-medium text-[#1F1F1F] dark:text-zinc-200 cursor-pointer"
+                >
+                  {t("host_about_learn_more", "Learn more")}
+                </button>
+              </p>
+            </div>
           </div>
 
-          {/* Prompt Items List with Chevrons (Screenshots 3 & 4) */}
-          <div className="divide-y divide-zinc-200 border-y border-zinc-200 dark:divide-zinc-800 dark:border-zinc-800">
-            {promptItems.map((item) => {
-              const val = getPromptValue(item.key);
-              return (
-                <button
-                  key={item.key}
-                  type="button"
-                  onClick={() => {
-                    setEditingPrompt(item);
-                    setPromptDraft(val);
-                    setModalType("prompt");
-                  }}
-                  className="flex w-full items-center justify-between py-4 text-left transition-colors hover:bg-zinc-50/70 dark:hover:bg-zinc-800/40 px-2 rounded-xl group cursor-pointer"
-                >
-                  <div className="flex items-center gap-3.5 min-w-0 pr-4">
-                    <span className="text-xl shrink-0 select-none">{item.icon}</span>
-                    <div className="truncate text-sm sm:text-base text-[#1F1F1F] dark:text-zinc-100">
-                      <span className="font-normal">{item.label}</span>
-                      {val ? (
-                        <span className="font-medium text-[#1f1f1f] dark:text-white">
-                          : {val}
-                        </span>
-                      ) : null}
-                    </div>
-                  </div>
-                  <svg
-                    className="size-5 shrink-0 text-zinc-400 group-hover:text-zinc-800 dark:group-hover:text-white transition-colors"
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
+          {/* Airbnb-style 2-column Profile Prompts Grid */}
+          <div className="space-y-4">
+            <div className="flex items-baseline justify-between">
+              <h2 className="text-xl font-medium text-[#1F1F1F] dark:text-white">
+                {t("host_about_your_profile", "Your profile")}
+              </h2>
+              <span className="text-xs font-medium text-[#727272]">
+                {answeredPromptCount}/{promptItems.length} {t("host_about_answered", "answered")}
+              </span>
+            </div>
+
+            <div className="grid gap-x-6 divide-y divide-zinc-200 border-y border-zinc-200 sm:grid-cols-2 dark:divide-zinc-800 dark:border-zinc-800">
+              {promptItems.map((item) => {
+                const val = getPromptValue(item.key);
+                const isLanguages = item.key === "languages";
+                return (
+                  <button
+                    key={item.key}
+                    type="button"
+                    onClick={() => {
+                      if (isLanguages) {
+                        setLanguageDraft(getSelectedLanguageIds());
+                        setLanguageSearch("");
+                        setModalType("languages");
+                      } else {
+                        setEditingPrompt(item);
+                        setPromptDraft(val);
+                        setModalType("prompt");
+                      }
+                    }}
+                    className="flex w-full items-center justify-between gap-3 py-4 px-2 text-left transition-colors hover:bg-zinc-50/80 dark:hover:bg-zinc-800/40 rounded-xl group cursor-pointer"
                   >
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 5l7 7-7 7" />
-                  </svg>
-                </button>
-              );
-            })}
+                    <div className="flex items-center gap-3.5 min-w-0">
+                      <span className="text-xl shrink-0 select-none" aria-hidden="true">
+                        {item.icon}
+                      </span>
+                      <div className="min-w-0">
+                        <p className="truncate text-sm text-[#1F1F1F] dark:text-zinc-100">
+                          {item.label}
+                          {val ? (
+                            <span className="font-medium text-[#1F1F1F] dark:text-white">: {val}</span>
+                          ) : null}
+                        </p>
+                        {!val && (
+                          <p className="text-xs text-[#727272] mt-0.5">
+                            {t("host_about_add_button", "Add")}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                    <svg
+                      className="size-4 shrink-0 text-zinc-400 group-hover:text-zinc-900 dark:group-hover:text-white transition-colors rtl:rotate-180"
+                      fill="none"
+                      stroke="currentColor"
+                      viewBox="0 0 24 24"
+                      aria-hidden="true"
+                    >
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 5l7 7-7 7" />
+                    </svg>
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
           {/* About Me Section (Screenshot 2) */}
@@ -1103,17 +1242,22 @@ export function HostAboutHostView({
       {/* MODAL 1: Edit Specific Prompt Modal                                 */}
       {/* ------------------------------------------------------------------- */}
       {modalType === "prompt" && editingPrompt && (
-        <ModalOverlay className="fixed inset-0 z-9999 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs">
+        <ModalOverlay
+          isOpen
+          onClose={() => setModalType(null)}
+          className="fixed inset-0 z-9999 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs"
+        >
           <div className="w-full max-w-lg rounded-3xl bg-white p-7 shadow-2xl dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 animate-in fade-in zoom-in-95">
-            <div className="flex items-center justify-between border-b border-zinc-400 pb-4 dark:border-zinc-800">
+            <div className="flex items-center justify-between border-b border-zinc-200 pb-4 dark:border-zinc-800">
               <div className="flex items-center gap-2.5">
-                <span className="text-2xl select-none">{editingPrompt.icon}</span>
+                <span className="text-2xl select-none" aria-hidden="true">{editingPrompt.icon}</span>
                 <h3 className="text-xl font-medium text-[#1F1F1F] dark:text-white">
                   {editingPrompt.label}
                 </h3>
               </div>
               <button
                 type="button"
+                aria-label={t("common_close_dialog", "Close dialog")}
                 onClick={() => setModalType(null)}
                 className="size-8 rounded-full hover:bg-zinc-100 dark:hover:bg-zinc-800 flex items-center justify-center transition-colors cursor-pointer text-zinc-600 dark:text-zinc-300"
               >
@@ -1121,38 +1265,204 @@ export function HostAboutHostView({
               </button>
             </div>
 
-            <div className="py-5">
-              <label className="block text-xs font-medium text-[#727272] uppercase tracking-wider mb-2">
-                {t("host_about_modal_your_answer", "Your Answer")}
-              </label>
-              <input
-                type="text"
-                autoFocus
-                value={promptDraft}
-                onChange={(e) => setPromptDraft(e.target.value)}
-                placeholder={editingPrompt.placeholder}
-                className="w-full rounded-lg border border-[#727272] bg-white px-4 py-3 text-sm sm:text-base text-[#1F1F1F] focus:border-[#1F1F1F] focus:outline-none dark:border-zinc-700 dark:bg-zinc-800 dark:text-white"
-              />
-              <p className="mt-2 text-xs text-[#727272]">
-                {t("host_about_modal_prompt_visible_notice", "Visible to guests on your public listing and profile.")}
-              </p>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                void handleSavePrompt();
+              }}
+            >
+              <div className="py-5">
+                <label className="block text-xs font-medium text-[#727272] uppercase tracking-wider mb-2">
+                  {t("host_about_modal_your_answer", "Your Answer")}
+                </label>
+                <input
+                  type="text"
+                  autoFocus
+                  maxLength={MAX_PROMPT_LENGTH}
+                  value={promptDraft}
+                  onChange={(e) => setPromptDraft(e.target.value)}
+                  placeholder={editingPrompt.placeholder}
+                  className="w-full rounded-xl border border-zinc-400 bg-white px-4 py-3 text-sm sm:text-base text-[#1F1F1F] focus:border-[#1F1F1F] focus:outline-none dark:border-zinc-700 dark:bg-zinc-800 dark:text-white"
+                />
+                <div className="mt-2 flex items-center justify-between text-xs text-[#727272]">
+                  <span>{t("host_about_modal_prompt_visible_notice", "Visible to guests on your public listing and profile.")}</span>
+                  <span className="shrink-0 ms-3">
+                    {promptDraft.length}/{MAX_PROMPT_LENGTH}
+                  </span>
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between gap-2 pt-3 border-t border-zinc-100 dark:border-zinc-800">
+                <div>
+                  {getPromptValue(editingPrompt.key) ? (
+                    <button
+                      type="button"
+                      disabled={isSaving}
+                      onClick={() => void handleSavePrompt("")}
+                      className="text-sm font-medium text-zinc-600 underline underline-offset-2 hover:text-rose-600 transition-colors cursor-pointer disabled:opacity-50"
+                    >
+                      {t("host_about_clear_button", "Clear")}
+                    </button>
+                  ) : null}
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setModalType(null)}
+                    className="px-5 py-2.5 rounded-full border border-zinc-300 text-sm font-medium text-[#1F1F1F] hover:border-[#1F1F1F] transition-colors cursor-pointer"
+                  >
+                    {t("host_about_cancel_button", "Cancel")}
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={isSaving}
+                    className="px-6 py-2.5 rounded-full bg-[#1F1F1F] text-sm font-medium text-white hover:bg-[#FCDF9C] hover:text-[#1F1F1F] transition-colors cursor-pointer disabled:opacity-50 min-w-[96px]"
+                  >
+                    {isSaving ? t("host_about_saving_button", "Saving…") : t("host_about_save_button", "Save")}
+                  </button>
+                </div>
+              </div>
+            </form>
+          </div>
+        </ModalOverlay>
+      )}
+
+      {/* ------------------------------------------------------------------- */}
+      {/* MODAL 1B: Languages I Speak (Airbnb Searchable Checklist Modal)     */}
+      {/* ------------------------------------------------------------------- */}
+      {modalType === "languages" && (
+        <ModalOverlay
+          isOpen
+          onClose={() => setModalType(null)}
+          className="fixed inset-0 z-9999 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs"
+        >
+          <div className="w-full max-w-lg rounded-3xl bg-white p-7 shadow-2xl dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 animate-in fade-in zoom-in-95 max-h-[85vh] flex flex-col">
+            <div className="shrink-0 pb-4 border-b border-zinc-200 dark:border-zinc-800">
+              <div className="flex items-center justify-between">
+                <h3 className="text-2xl font-medium text-[#1F1F1F] dark:text-white leading-tight">
+                  {t("host_about_prompt_languages_label", "Languages you speak")}
+                </h3>
+                <button
+                  type="button"
+                  aria-label={t("common_close_dialog", "Close dialog")}
+                  onClick={() => setModalType(null)}
+                  className="size-8 rounded-full hover:bg-zinc-100 dark:hover:bg-zinc-800 flex items-center justify-center transition-colors cursor-pointer text-zinc-700 dark:text-zinc-300"
+                >
+                  <CloseIcon className="size-4" />
+                </button>
+              </div>
+              <div className="mt-4">
+                <input
+                  type="search"
+                  autoFocus
+                  value={languageSearch}
+                  onChange={(e) => setLanguageSearch(e.target.value)}
+                  placeholder={t("host_about_search_languages", "Search for a language")}
+                  className="w-full rounded-full border border-zinc-300 bg-zinc-50 px-4 py-2.5 text-sm text-[#1F1F1F] placeholder:text-zinc-400 focus:border-[#1F1F1F] focus:bg-white focus:outline-none dark:border-zinc-700 dark:bg-zinc-800 dark:text-white"
+                />
+              </div>
             </div>
 
-            <div className="flex items-center justify-end gap-2 pt-4">
+            <div className="overflow-y-auto flex-1 py-2 divide-y divide-zinc-100 dark:divide-zinc-800">
+              {filteredLanguages.map((lang) => {
+                const checked = languageDraft.includes(lang.id);
+                return (
+                  <label
+                    key={lang.id}
+                    className="flex cursor-pointer items-center justify-between py-3.5 px-2 rounded-xl hover:bg-zinc-50 dark:hover:bg-zinc-800/50 transition-colors"
+                  >
+                    <div>
+                      <span className="text-sm font-medium text-[#1F1F1F] dark:text-zinc-100">
+                        {lang.name}
+                      </span>
+                      {lang.nativeName && lang.nativeName !== lang.name && (
+                        <span className="ms-2 text-xs text-zinc-500">{lang.nativeName}</span>
+                      )}
+                    </div>
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onChange={() => {
+                        setLanguageDraft((prev) =>
+                          checked ? prev.filter((id) => id !== lang.id) : [...prev, lang.id],
+                        );
+                      }}
+                      className="size-5 rounded border-zinc-400 accent-[#1F1F1F] cursor-pointer"
+                    />
+                  </label>
+                );
+              })}
+              {filteredLanguages.length === 0 && (
+                <p className="py-8 text-center text-sm text-zinc-500">
+                  {t("host_about_no_languages_found", "No languages match your search.")}
+                </p>
+              )}
+            </div>
+
+            <div className="shrink-0 flex items-center justify-between border-t border-zinc-200 pt-4 dark:border-zinc-800">
               <button
                 type="button"
-                onClick={() => setModalType(null)}
-                className="px-6.75 py-3 rounded-full border border-[#1F1F1F] hover:bg-[#1F1F1F] text-sm font-medium text-[#1F1F1F] hover:text-white  transition-colors delay-300 duration-300 cursor-pointer"
+                disabled={languageDraft.length === 0}
+                onClick={() => setLanguageDraft([])}
+                className="text-sm font-medium text-zinc-600 underline underline-offset-2 hover:text-[#1F1F1F] disabled:opacity-40 cursor-pointer"
               >
-                {t("host_about_cancel_button", "Cancel")}
+                {t("host_about_clear_all", "Clear all")} ({languageDraft.length})
               </button>
               <button
                 type="button"
                 disabled={isSaving}
-                onClick={handleSavePrompt}
-                className="px-4 py-3 rounded-full text-sm hover:bg-[#1F1F1F] text-[#1F1F1F] hover:text-white font-medium shadow-xs transition-colors delay-300 duration-300 flex items-center justify-center gap-2 min-w-[100px] border border-transparent hover:border-[#1F1F1F] bg-[#FCDF9C] cursor-pointer"
+                onClick={() => void handleSaveLanguages()}
+                className="rounded-full bg-[#1F1F1F] px-8 py-2.5 text-sm font-medium text-white hover:bg-[#FCDF9C] hover:text-[#1F1F1F] transition-colors cursor-pointer disabled:opacity-50"
               >
                 {isSaving ? t("host_about_saving_button", "Saving…") : t("host_about_save_button", "Save")}
+              </button>
+            </div>
+          </div>
+        </ModalOverlay>
+      )}
+
+      {/* ------------------------------------------------------------------- */}
+      {/* MODAL 1C: Learn more (replaces dead #learn-more anchor)             */}
+      {/* ------------------------------------------------------------------- */}
+      {modalType === "learnMore" && (
+        <ModalOverlay
+          isOpen
+          onClose={() => setModalType(null)}
+          className="fixed inset-0 z-9999 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs"
+        >
+          <div className="w-full max-w-md rounded-3xl bg-white p-7 shadow-2xl dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 animate-in fade-in zoom-in-95 space-y-4">
+            <div className="flex items-center justify-between">
+              <h3 className="text-xl font-medium text-[#1F1F1F] dark:text-white">
+                {t("host_about_learn_more_title", "Where your profile appears")}
+              </h3>
+              <button
+                type="button"
+                aria-label={t("common_close_dialog", "Close dialog")}
+                onClick={() => setModalType(null)}
+                className="size-8 rounded-full hover:bg-zinc-100 dark:hover:bg-zinc-800 flex items-center justify-center transition-colors cursor-pointer text-zinc-600 dark:text-zinc-300"
+              >
+                <CloseIcon className="size-4" />
+              </button>
+            </div>
+            <p className="text-sm leading-6 text-[#717171]">
+              {t(
+                "host_about_learn_more_body",
+                "Your photo, bio, languages, interests, and answered prompts help guests get to know you. They appear on your listing pages, public host profile, booking messages, and review cards across Homyz.",
+              )}
+            </p>
+            <p className="text-xs leading-5 text-zinc-500">
+              {t(
+                "host_about_learn_more_privacy",
+                "Private contact details like your email address and phone number are never shown publicly on your profile.",
+              )}
+            </p>
+            <div className="pt-2 flex justify-end">
+              <button
+                type="button"
+                onClick={() => setModalType(null)}
+                className="rounded-full bg-[#1F1F1F] px-6 py-2.5 text-sm font-medium text-white hover:bg-zinc-800 transition-colors cursor-pointer"
+              >
+                {t("common_got_it", "Got it")}
               </button>
             </div>
           </div>
@@ -1163,7 +1473,11 @@ export function HostAboutHostView({
       {/* MODAL 2: About you (Edit Intro Modal, exact Airbnb popup)           */}
       {/* ------------------------------------------------------------------- */}
       {modalType === "intro" && (
-        <ModalOverlay className="fixed inset-0 z-9999 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs">
+        <ModalOverlay
+          isOpen
+          onClose={() => setModalType(null)}
+          className="fixed inset-0 z-9999 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs"
+        >
           <div className="w-full max-w-[560px] rounded-[32px] bg-white p-7 sm:p-8 shadow-2xl dark:bg-zinc-900 border border-zinc-100 dark:border-zinc-800 animate-in fade-in zoom-in-95 relative flex flex-col">
             {/* Header */}
             <div className="shrink-0">
@@ -1227,7 +1541,11 @@ export function HostAboutHostView({
       {/* MODAL 3: What are you into? (Interests Modal, Screenshot 5)          */}
       {/* ------------------------------------------------------------------- */}
       {modalType === "interests" && (
-        <ModalOverlay className="fixed inset-0 z-9999 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs">
+        <ModalOverlay
+          isOpen
+          onClose={() => setModalType(null)}
+          className="fixed inset-0 z-9999 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs"
+        >
           <div className="w-full max-w-lg rounded-3xl bg-white p-7 shadow-2xl dark:bg-zinc-900 border border-zinc-100 dark:border-zinc-800 animate-in fade-in zoom-in-95 max-h-[85vh] flex flex-col">
             {/* Header */}
             <div className="pb-3 shrink-0">
@@ -1282,7 +1600,7 @@ export function HostAboutHostView({
                             toast.error(t("host_about_err_max_interests", "Maximum 20 interests allowed"));
                             return;
                           }
-                          setInterestDraft([...interestDraft, opt.label]);
+                          setInterestDraft([...interestDraft, opt.id]);
                         }
                       }}
                       className={`inline-flex items-center gap-2 rounded-full border px-4 py-2 text-xs sm:text-sm font-medium transition-all cursor-pointer ${isSelected

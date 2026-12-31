@@ -16,6 +16,10 @@ interface InsightsReviewsTabProps {
   selectedPeriod?: string;
   startDate?: string;
   endDate?: string;
+  initialReviews?: {
+    items: HostReviewItemDTO[];
+    pagination: { page: number; limit: number; total: number; totalPages: number };
+  };
   onShowAllReviews?: () => void;
 }
 
@@ -56,6 +60,7 @@ export function InsightsReviewsTab({
   selectedPeriod,
   startDate,
   endDate,
+  initialReviews,
   onShowAllReviews,
 }: InsightsReviewsTabProps) {
   const { t } = useLanguage();
@@ -63,7 +68,7 @@ export function InsightsReviewsTab({
   const { overallRating, totalReviewsCount, ratingDistribution, categoryRatings, qualitySummary, trends, lifetimeSummary } = data;
   const initialFilters = useMemo(() => parseReviewFilters(new URLSearchParams(routeSearchParams.toString())), [routeSearchParams]);
 
-  const [reviewsList, setReviewsList] = useState<HostReviewItemDTO[]>([]);
+  const [reviewsList, setReviewsList] = useState<HostReviewItemDTO[]>(initialReviews?.items ?? []);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -75,10 +80,63 @@ export function InsightsReviewsTab({
   const [selectedCategory, setSelectedCategory] = useState<ReviewCategory>(initialFilters.category);
   const [selectedSort, setSelectedSort] = useState<ReviewSort>(initialFilters.sort);
   const [currentPage, setCurrentPage] = useState(initialFilters.page);
-  const [pagination, setPagination] = useState({ page: 1, limit: 10, total: 0, totalPages: 1 });
+  const [pagination, setPagination] = useState(
+    initialReviews?.pagination ?? { page: 1, limit: 10, total: 0, totalPages: 1 },
+  );
   const requestRef = useRef<AbortController | null>(null);
   const requestSequence = useRef(0);
   const reviewListRef = useRef<HTMLElement | null>(null);
+  const lastSsrKeyRef = useRef<string | null>(
+    initialReviews
+      ? [
+          selectedListingId ?? "",
+          selectedPeriod ?? "",
+          startDate ?? "",
+          endDate ?? "",
+          initialFilters.search,
+          initialFilters.rating,
+          initialFilters.repliedStatus,
+          initialFilters.category,
+          initialFilters.sort,
+          initialFilters.page,
+        ].join("|")
+      : null,
+  );
+
+  const prevInitialReviewsRef = useRef(initialReviews);
+
+  // Sync SSR-hydrated review payloads ONLY when a new SSR payload arrives.
+  useEffect(() => {
+    if (!initialReviews || prevInitialReviewsRef.current === initialReviews) return;
+    prevInitialReviewsRef.current = initialReviews;
+    const ssrKey = [
+      selectedListingId ?? "",
+      selectedPeriod ?? "",
+      startDate ?? "",
+      endDate ?? "",
+      searchTerm,
+      selectedRating,
+      selectedRepliedStatus,
+      selectedCategory,
+      selectedSort,
+      currentPage,
+    ].join("|");
+    lastSsrKeyRef.current = ssrKey;
+    setReviewsList(initialReviews.items);
+    setPagination(initialReviews.pagination);
+  }, [
+    initialReviews,
+    selectedListingId,
+    selectedPeriod,
+    startDate,
+    endDate,
+    searchTerm,
+    selectedRating,
+    selectedRepliedStatus,
+    selectedCategory,
+    selectedSort,
+    currentPage,
+  ]);
 
   const persistReviewFilters = useCallback((filters: Partial<ReviewListFilters>, mode: "push" | "replace" = "push") => {
     const params = new URLSearchParams(window.location.search);
@@ -181,11 +239,53 @@ export function InsightsReviewsTab({
     }
   }, [selectedListingId, selectedPeriod, startDate, endDate, searchTerm, selectedRating, selectedRepliedStatus, selectedCategory, selectedSort, currentPage, t]);
 
+  const fetchKey = useMemo(
+    () =>
+      [
+        selectedListingId ?? "",
+        selectedPeriod ?? "",
+        startDate ?? "",
+        endDate ?? "",
+        searchTerm,
+        selectedRating,
+        selectedRepliedStatus,
+        selectedCategory,
+        selectedSort,
+        currentPage,
+      ].join("|"),
+    [
+      selectedListingId,
+      selectedPeriod,
+      startDate,
+      endDate,
+      searchTerm,
+      selectedRating,
+      selectedRepliedStatus,
+      selectedCategory,
+      selectedSort,
+      currentPage,
+    ],
+  );
+
   useEffect(() => {
-    // Loading begins after mount and updates state only from the asynchronous request lifecycle.
+    // Skip redundant client fetch when SSR already provided this exact slice
+    // or when the selected scope has zero reviews.
+    if (lastSsrKeyRef.current === fetchKey) {
+      lastSsrKeyRef.current = null;
+      return;
+    }
+    if (
+      totalReviewsCount === 0 &&
+      !searchTerm &&
+      selectedRating === "all" &&
+      selectedRepliedStatus === "all" &&
+      selectedCategory === "all"
+    ) {
+      return;
+    }
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void fetchReviews();
-  }, [fetchReviews]);
+  }, [fetchKey, fetchReviews, selectedCategory, selectedRating, selectedRepliedStatus, searchTerm, totalReviewsCount]);
 
   useEffect(() => () => requestRef.current?.abort(), []);
 

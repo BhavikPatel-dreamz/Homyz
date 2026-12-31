@@ -1716,7 +1716,14 @@ async function getHostAboutProfileData(hostId: string): Promise<HostAboutProfile
     direction: ReviewDirection.GUEST_TO_PROPERTY,
     status: ReviewStatus.PUBLISHED,
   };
-  const [recentReviews, reviewSummary, hostListings] = await Promise.all([
+  type ReviewSummary = {
+    listingId: string;
+    _avg: { rating: number | null };
+    _count: { _all: number };
+  };
+  // Run all four queries in a single parallel round-trip instead of waiting
+  // for `hostListings` before calling `review.groupBy`.
+  const [recentReviews, reviewSummary, hostListings, summaries] = await Promise.all([
     prisma.review.findMany({
       where: reviewWhere,
       orderBy: { createdAt: "desc" },
@@ -1746,26 +1753,18 @@ async function getHostAboutProfileData(hostId: string): Promise<HostAboutProfile
         photos: true,
       },
     }),
+    (prisma.review as any).groupBy({
+      by: ["listingId"],
+      where: {
+        listing: { hostId, deletedAt: null },
+        direction: ReviewDirection.GUEST_TO_PROPERTY,
+        status: ReviewStatus.PUBLISHED,
+      },
+      _avg: { rating: true },
+      _count: { _all: true },
+    }) as Promise<ReviewSummary[]>,
   ]);
 
-  const listingIds = hostListings.map((listing: { id: string }) => listing.id);
-  type ReviewSummary = {
-    listingId: string;
-    _avg: { rating: number | null };
-    _count: { _all: number };
-  };
-  const summaries: ReviewSummary[] = listingIds.length
-    ? ((await (prisma.review as any).groupBy({
-        by: ["listingId"],
-        where: {
-          listingId: { in: listingIds },
-          direction: ReviewDirection.GUEST_TO_PROPERTY,
-          status: ReviewStatus.PUBLISHED,
-        },
-        _avg: { rating: true },
-        _count: { _all: true },
-      })) as ReviewSummary[])
-    : [];
   const summaryByListingId = new Map<string, ReviewSummary>(
     summaries.map((summary) => [summary.listingId, summary]),
   );
@@ -1796,6 +1795,8 @@ async function getHostAboutProfileData(hostId: string): Promise<HostAboutProfile
       const summary = summaryByListingId.get(listing.id);
       return {
         ...listing,
+        // Only the cover photo is rendered in HostAboutHostView; trimming keeps the action payload small.
+        photos: listing.photos.length > 0 ? [listing.photos[0]] : [],
         rating: roundRating(summary?._avg.rating ?? null),
         reviewCount: summary?._count._all ?? 0,
       };

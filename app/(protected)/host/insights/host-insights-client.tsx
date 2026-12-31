@@ -2,7 +2,12 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import type { HostInsightsData, InsightsTab } from "@/services/host-insights.service";
+import type {
+  HostInsightsData,
+  HostInsightsReviewsListPayload,
+  HostInsightsReviewsPageData,
+  InsightsTab,
+} from "@/services/host-insights.service";
 import type { DateRangePreset } from "@/lib/dashboard/reporting-filter";
 import { useCurrency } from "@/lib/currency-context";
 import { useLanguage } from "@/lib/i18n/language-context";
@@ -22,22 +27,41 @@ import {
 } from "@/components/host/insights/insights-page-skeleton";
 import { formatReportingDate } from "@/lib/dashboard/formatters";
 
-interface HostInsightsClientProps {
-  initialData: HostInsightsData;
+type InsightsPagePayload = HostInsightsData | HostInsightsReviewsPageData;
+
+function isFullInsightsData(data: InsightsPagePayload): data is HostInsightsData {
+  return "stats" in data && "superhost" in data;
 }
 
-export function HostInsightsClient({ initialData }: HostInsightsClientProps) {
+interface HostInsightsClientProps {
+  initialData: InsightsPagePayload;
+  initialReviews?: HostInsightsReviewsListPayload;
+}
+
+export function HostInsightsClient({ initialData, initialReviews }: HostInsightsClientProps) {
   const { t } = useLanguage();
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const [isPending, startTransition] = useTransition();
+  const [pendingTab, setPendingTab] = useState<InsightsTab | null>(null);
 
   const data = initialData;
+  const fullData = isFullInsightsData(data) ? data : null;
   const [error, setError] = useState<string | null>(null);
-  const [opportunitiesCount, setOpportunitiesCount] = useState(data.opportunities.totalCount);
+  const [oppCountOverride, setOppCountOverride] = useState<{ base: number; count: number } | null>(null);
+  const opportunitiesCount =
+    oppCountOverride && oppCountOverride.base === data.opportunities.totalCount
+      ? oppCountOverride.count
+      : data.opportunities.totalCount;
+  const setOpportunitiesCount = useCallback(
+    (count: number) => setOppCountOverride({ base: data.opportunities.totalCount, count }),
+    [data.opportunities.totalCount],
+  );
   const { currency: globalDisplayCurrency } = useCurrency();
+  const hasMountedCurrencySync = useRef(false);
   const prevGlobalCurrency = useRef(globalDisplayCurrency);
+  const activePendingTab = isPending ? pendingTab : null;
 
   const query = useMemo(() => new URLSearchParams(searchParams.toString()), [searchParams]);
   const requestedTab = searchParams.get("tab");
@@ -46,6 +70,7 @@ export function HostInsightsClient({ initialData }: HostInsightsClientProps) {
     requestedPeriod === "custom" &&
     Boolean(searchParams.get("startDate")) &&
     Boolean(searchParams.get("endDate"));
+
   // The URL is the applied reporting-filter state. Server data is only the
   // fallback while a page is first rendered without explicit query params.
   const appliedPeriod: DateRangePreset = hasCustomRange
@@ -62,30 +87,36 @@ export function HostInsightsClient({ initialData }: HostInsightsClientProps) {
   const appliedPeriodLabel = hasCustomRange
     ? `${formatReportingDate(appliedStartDate)} – ${formatReportingDate(appliedEndDate)}`
     : data.reportingPeriod.label;
-  const activeTab: InsightsTab = requestedTab === "reviews" || requestedTab === "stats" || requestedTab === "opportunities" || requestedTab === "superhost"
-    ? requestedTab
-    : data.activeTab || "reviews";
+  const activeTab: InsightsTab =
+    requestedTab === "reviews" ||
+    requestedTab === "stats" ||
+    requestedTab === "opportunities" ||
+    requestedTab === "superhost"
+      ? requestedTab
+      : data.activeTab || "reviews";
 
-  const updateFilters = useCallback((changes: Record<string, string | null>) => {
-    setError(null);
-    // Read the browser location at the moment of interaction. A pending
-    // currency or tab transition must not overwrite a just-applied custom
-    // range with an older `useSearchParams()` snapshot.
-    const next = new URLSearchParams(
-      typeof window === "undefined" ? query : window.location.search,
-    );
-    Object.entries(changes).forEach(([key, value]) => {
-      if (value) next.set(key, value);
-      else next.delete(key);
-    });
+  const updateFilters = useCallback(
+    (changes: Record<string, string | null>, nextTab?: InsightsTab) => {
+      setError(null);
+      if (nextTab) setPendingTab(nextTab);
+      const next = new URLSearchParams(
+        typeof window === "undefined" ? query : window.location.search,
+      );
+      Object.entries(changes).forEach(([key, value]) => {
+        if (value) next.set(key, value);
+        else next.delete(key);
+      });
 
-    startTransition(() => {
-      router.replace(`${pathname}?${next.toString()}`, { scroll: false });
-    });
-  }, [pathname, query, router]);
+      startTransition(() => {
+        router.replace(`${pathname}?${next.toString()}`, { scroll: false });
+      });
+    },
+    [pathname, query, router],
+  );
 
   const handleTabChange = (newTab: InsightsTab) => {
-    updateFilters({ tab: newTab });
+    if (newTab === activeTab) return;
+    updateFilters({ tab: newTab }, newTab);
   };
 
   const handleListingChange = (listingId: string | null) => {
@@ -98,19 +129,43 @@ export function HostInsightsClient({ initialData }: HostInsightsClientProps) {
 
   const handleCustomDateChange = (startDate: string, endDate: string) => {
     if (startDate && endDate && startDate > endDate) {
-      setError(t("host_insights_err_custom_date", "The custom start date must be on or before the end date."));
+      setError(
+        t(
+          "host_insights_err_custom_date",
+          "The custom start date must be on or before the end date.",
+        ),
+      );
       return;
     }
     updateFilters({ period: "custom", startDate: startDate || null, endDate: endDate || null });
   };
 
-  // Real-time synchronization: when the user changes main currency in the global "Languages & currency" modal
+  // Sync currency changes ONLY after hydration, never overwriting an explicit URL
+  // currency param during the initial localStorage hydration tick.
   useEffect(() => {
+    if (!hasMountedCurrencySync.current) {
+      hasMountedCurrencySync.current = true;
+      prevGlobalCurrency.current = globalDisplayCurrency;
+      return;
+    }
     if (globalDisplayCurrency && prevGlobalCurrency.current !== globalDisplayCurrency) {
       prevGlobalCurrency.current = globalDisplayCurrency;
-      updateFilters({ currency: globalDisplayCurrency });
+      const urlCurrency = new URLSearchParams(window.location.search).get("currency");
+      if (urlCurrency && urlCurrency === globalDisplayCurrency) return;
+      // Only refetch server data when viewing a currency-sensitive tab.
+      if (activeTab === "reviews") return;
+      const next = new URLSearchParams(window.location.search);
+      next.set("currency", globalDisplayCurrency);
+      startTransition(() => {
+        router.replace(`${pathname}?${next.toString()}`, { scroll: false });
+      });
     }
-  }, [globalDisplayCurrency, updateFilters]);
+  }, [activeTab, globalDisplayCurrency, pathname, router]);
+
+  const showCrossTabSkeleton =
+    (isPending && activePendingTab !== null && activePendingTab !== data.activeTab) ||
+    (activeTab !== "reviews" && !fullData);
+  const renderedTab = showCrossTabSkeleton ? (activePendingTab ?? activeTab) : activeTab;
 
   return (
     <div className="space-y-6 sm:space-y-7">
@@ -146,45 +201,63 @@ export function HostInsightsClient({ initialData }: HostInsightsClientProps) {
       />
 
       {/* Error state */}
-      {error && <ReportingErrorState message={error} onRetry={() => router.refresh()} retryLabel={t("host_dash_retry", "Retry")} />}
+      {error && (
+        <ReportingErrorState
+          message={error}
+          onRetry={() => router.refresh()}
+          retryLabel={t("host_dash_retry", "Retry")}
+        />
+      )}
 
-      {/* Active Tab View */}
-      <div aria-busy={isPending} className={`transition-opacity duration-200 ${isPending ? "opacity-60" : "opacity-100"}`}>
-        {isPending ? <InsightsContentSkeleton tab={activeTab} /> : <>
-        {activeTab === "reviews" && (
-          <InsightsReviewsTab
-            data={data.reviews}
-            periodLabel={appliedPeriodLabel}
-            selectedListingId={data.selectedListingId}
-            selectedPeriod={data.reportingPeriod.preset}
-            startDate={query.get("startDate") || undefined}
-            endDate={query.get("endDate") || undefined}
-            onShowAllReviews={() => updateFilters({ period: "last_12_months", startDate: null, endDate: null })}
-          />
-        )}
+      {/* Active Tab View — keep UI visible during same-tab refreshes instead of blanking to a skeleton */}
+      <div
+        aria-busy={isPending}
+        className={`transition-opacity duration-200 ${
+          isPending && !showCrossTabSkeleton ? "pointer-events-none opacity-60" : "opacity-100"
+        }`}
+      >
+        {showCrossTabSkeleton ? (
+          <InsightsContentSkeleton tab={renderedTab} />
+        ) : (
+          <>
+            {activeTab === "reviews" && (
+              <InsightsReviewsTab
+                data={data.reviews}
+                periodLabel={appliedPeriodLabel}
+                selectedListingId={data.selectedListingId}
+                selectedPeriod={appliedPeriod}
+                startDate={appliedPeriod === "custom" ? appliedStartDate : undefined}
+                endDate={appliedPeriod === "custom" ? appliedEndDate : undefined}
+                initialReviews={initialReviews}
+                onShowAllReviews={() =>
+                  updateFilters({ period: "last_12_months", startDate: null, endDate: null })
+                }
+              />
+            )}
 
-        {activeTab === "stats" && (
-          <InsightsStatsTab
-            data={data.stats}
-            entitlements={data.entitlements}
-            periodLabel={appliedPeriodLabel}
-            reviews={data.reviews}
-            opportunities={data.opportunities}
-          />
-        )}
+            {activeTab === "stats" && fullData && (
+              <InsightsStatsTab
+                data={fullData.stats}
+                entitlements={fullData.entitlements}
+                periodLabel={appliedPeriodLabel}
+                reviews={fullData.reviews}
+                opportunities={fullData.opportunities}
+              />
+            )}
 
-        {activeTab === "opportunities" && (
-          <InsightsOpportunitiesTab
-            data={data.opportunities}
-            selectedListingId={data.selectedListingId}
-            onTotalCountChange={setOpportunitiesCount}
-          />
-        )}
+            {activeTab === "opportunities" && fullData && (
+              <InsightsOpportunitiesTab
+                data={fullData.opportunities}
+                selectedListingId={fullData.selectedListingId}
+                onTotalCountChange={setOpportunitiesCount}
+              />
+            )}
 
-        {activeTab === "superhost" && (
-          <InsightsSuperhostTab data={data.superhost} />
+            {activeTab === "superhost" && fullData && (
+              <InsightsSuperhostTab data={fullData.superhost} />
+            )}
+          </>
         )}
-        </>}
       </div>
     </div>
   );

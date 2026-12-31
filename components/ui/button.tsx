@@ -13,7 +13,7 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 }
 
 export const primaryButtonInteractionClass = "border border-transparent hover:border-[#1F1F1F] hover:bg-[#1F1F1F] hover:text-white";
-const baseClass = `app-btn box-border rounded-full font-sans disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer ${primaryButtonInteractionClass}`;
+const baseClass = `app-btn motion-press box-border rounded-full font-sans focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F1F1F] focus-visible:ring-offset-2 dark:focus-visible:ring-[#FCDF9C] dark:focus-visible:ring-offset-zinc-950 disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer ${primaryButtonInteractionClass}`;
 
 const variantClasses: Record<ButtonVariant, string> = {
   primary: "bg-[#FCDF9C] text-[#1F1F1F] active:border-[#1F1F1F] active:bg-[#F3F4F5] dark:bg-amber-400 dark:text-zinc-950 dark:hover:bg-zinc-700 dark:hover:text-white",
@@ -54,8 +54,31 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       className={`${baseClass} ${variantClasses[variant]} ${sizeClasses[size]} ${fullWidth ? "w-full" : ""} ${className}`.trim()}
       {...props}
     >
-      {!isLoading && leadingIcon}
-      {isLoading ? loadingText : children}
+      {isLoading ? (
+        <span className="inline-flex items-center justify-center gap-2">
+          <svg
+            aria-hidden="true"
+            className="size-4 animate-spin shrink-0"
+            viewBox="0 0 24 24"
+            fill="none"
+          >
+            <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="3" className="opacity-25" />
+            <path
+              d="M4 12a8 8 0 018-8"
+              stroke="currentColor"
+              strokeWidth="3"
+              strokeLinecap="round"
+              className="opacity-90"
+            />
+          </svg>
+          <span>{loadingText}</span>
+        </span>
+      ) : (
+        <>
+          {leadingIcon}
+          {children}
+        </>
+      )}
     </button>
   );
 });

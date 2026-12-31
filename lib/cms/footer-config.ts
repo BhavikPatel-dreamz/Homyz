@@ -89,6 +89,7 @@ export const HOMYZ_INTERNAL_ROUTES: InternalRouteOption[] = [
   { path: "/privacy", label: "Privacy", category: "Legal & Info", description: "Privacy policy" },
   { path: "/terms", label: "Terms", category: "Legal & Info", description: "Terms of service" },
   { path: "/cookies", label: "Cookies", category: "Legal & Info", description: "Cookie notice & preferences" },
+  { path: "/policies", label: "Policies", category: "Legal & Info", description: "Policy Center (all published policies)" },
 ];
 
 const UNSAFE_PATTERN = /<\s*script|javascript:|vbscript:|data:text\/html|on[a-z]+\s*=/i;
@@ -478,6 +479,7 @@ export const DEFAULT_FOOTER_CONFIG: FooterConfigPayload = {
     { id: "bot-privacy", label: "Privacy", href: "/privacy", linkType: "CMS_PAGE", targetPageSlug: "privacy", openInNewTab: false, enabled: true, displayOrder: 1, authVisibility: "ALL" },
     { id: "bot-terms", label: "Terms", href: "/terms", linkType: "CMS_PAGE", targetPageSlug: "terms", openInNewTab: false, enabled: true, displayOrder: 2, authVisibility: "ALL" },
     { id: "bot-cookies", label: "Cookies", href: "/cookies", linkType: "CMS_PAGE", targetPageSlug: "cookies", openInNewTab: false, enabled: true, displayOrder: 3, authVisibility: "ALL" },
+    { id: "bot-policies", label: "Policies", href: "/policies", linkType: "INTERNAL", openInNewTab: false, enabled: true, displayOrder: 4, authVisibility: "ALL" },
   ],
   copyrightNotice: "© 2026 Homyz Inc. All rights reserved.",
   companyName: "Homyz Inc.",

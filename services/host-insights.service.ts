@@ -7,12 +7,20 @@ import {
   type HostDashboardData,
   type HostDashboardFilterOptions,
 } from "@/services/host-dashboard.service";
-import { hostReviewsInsightsService, type HostReviewsOverviewData } from "@/services/host-reviews-insights.service";
-import type { DateRangePreset } from "@/lib/dashboard/reporting-filter";
+import { prisma } from "@/lib/db/prisma";
+import { accessibleHostListingWhere } from "@/lib/permissions/host-listing-access";
+import {
+  hostReviewsInsightsService,
+  type HostReviewItemDTO,
+  type HostReviewsFilterOptions,
+  type HostReviewsOverviewData,
+} from "@/services/host-reviews-insights.service";
+import { resolveReportingPeriod, type DateRangePreset } from "@/lib/dashboard/reporting-filter";
 import {
   getHostDashboardEntitlements,
   type HostDashboardEntitlements,
 } from "@/lib/entitlements/host-dashboard";
+import { AppError } from "@/lib/api/errors";
 
 export type InsightsTab = "reviews" | "stats" | "opportunities" | "superhost";
 
@@ -146,7 +154,129 @@ export interface HostInsightsData {
   };
 }
 
+export interface HostInsightsReviewsListPayload {
+  items: HostReviewItemDTO[];
+  pagination: { page: number; limit: number; total: number; totalPages: number };
+}
+
+export interface HostInsightsReviewsPageData {
+  activeTab: "reviews";
+  entitlements: HostDashboardEntitlements;
+  reportingPeriod: HostDashboardData["reportingPeriod"];
+  selectedListingId: string | null;
+  listings: HostDashboardData["listings"];
+  reviews: HostInsightsData["reviews"];
+  initialReviews: HostInsightsReviewsListPayload;
+  opportunities: { totalCount: number };
+}
+
 export const hostInsightsService = {
+  /**
+   * Fast path for the Reviews tab: skips the full dashboard/financial/superhost
+   * aggregation and reuses a single listing query across overview, lifetime
+   * aggregate, and the initial paginated review list.
+   */
+  async getReviewsTabData(
+    actor: AuthUser,
+    query: HostInsightsQuery = {},
+    listOptions: Pick<
+      HostReviewsFilterOptions,
+      "rating" | "repliedStatus" | "category" | "search" | "sort" | "page" | "limit"
+    > = {},
+  ): Promise<HostInsightsReviewsPageData> {
+    const period = resolveReportingPeriod({
+      period: query.period ?? "this_month",
+      startDate: query.startDate,
+      endDate: query.endDate,
+    });
+
+    const [listings, entitlements] = await Promise.all([
+      prisma.listing.findMany({
+        where: accessibleHostListingWhere(actor),
+        select: { id: true, title: true, city: true, country: true, status: true },
+        orderBy: { createdAt: "desc" },
+      }),
+      getHostDashboardEntitlements(actor),
+    ]);
+
+    if (query.listingId && !listings.some((l) => l.id === query.listingId)) {
+      throw AppError.forbidden("Listing not found or access denied for this host.");
+    }
+
+    const [overview, lifetimeSummary, reviewsResult] = await Promise.all([
+      hostReviewsInsightsService.getReviewsOverview(actor, {
+        listingId: query.listingId,
+        period: period.preset,
+        startDate: period.startDateKey,
+        endDate: period.endDateKey,
+        preloadedListings: listings,
+      }),
+      hostReviewsInsightsService.getLifetimeSummary(actor, {
+        listingId: query.listingId,
+        preloadedListings: listings,
+      }),
+      hostReviewsInsightsService.listHostReviews(actor, {
+        listingId: query.listingId,
+        period: period.preset,
+        startDate: period.startDateKey,
+        endDate: period.endDateKey,
+        rating: listOptions.rating,
+        repliedStatus: listOptions.repliedStatus,
+        category: listOptions.category,
+        search: listOptions.search,
+        sort: listOptions.sort,
+        page: listOptions.page ?? 1,
+        limit: listOptions.limit ?? 10,
+        preloadedListings: listings,
+      }),
+    ]);
+
+    return {
+      activeTab: "reviews",
+      entitlements,
+      reportingPeriod: {
+        preset: period.preset,
+        label: period.label,
+        startDateKey: period.startDateKey,
+        endDateKey: period.endDateKey,
+        comparisonStartDateKey: period.comparisonStartDateKey,
+        comparisonEndDateKey: period.comparisonEndDateKey,
+        comparisonLabel: period.comparisonLabel,
+      },
+      selectedListingId: query.listingId ?? null,
+      listings: listings.map((l) => ({
+        id: l.id,
+        title: l.title,
+        city: l.city,
+        country: l.country,
+        status: l.status,
+      })),
+      reviews: {
+        overallRating: overview.overallRating,
+        totalReviewsCount: overview.totalReviewsCount,
+        ratingDistribution: overview.ratingDistribution,
+        categoryRatings: {
+          cleanliness: overview.categoryRatings.cleanliness.average,
+          accuracy: overview.categoryRatings.accuracy.average,
+          checkIn: overview.categoryRatings.checkIn.average,
+          communication: overview.categoryRatings.communication.average,
+          location: overview.categoryRatings.location.average,
+          value: overview.categoryRatings.value.average,
+        },
+        recentReviews: [],
+        trend: [],
+        qualitySummary: overview.qualitySummary,
+        trends: overview.trends,
+        lifetimeSummary,
+      },
+      initialReviews: {
+        items: reviewsResult.reviews,
+        pagination: reviewsResult.pagination,
+      },
+      opportunities: { totalCount: 0 },
+    };
+  },
+
   /**
    * Assembles the authoritative Host Insights dataset.
    * Directly reuses getHostDashboardData to ensure 100% financial and metric reconciliation.

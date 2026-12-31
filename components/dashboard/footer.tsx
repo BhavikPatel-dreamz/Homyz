@@ -410,7 +410,7 @@ export function Footer({
                         <li key={link.id || `${link.label}-${link.href}`}>
                           {renderManagedLink(
                             link,
-                            "lg:text-base text-sm leading-6 text-[#000000] underline hover:text-[var(--footer-hover-color)] transition underline-offset-3 inline-flex items-center gap-1.5",
+                            "lg:text-base text-sm leading-6 text-[#000000] hover:text-[var(--footer-hover-color)] transition inline-flex items-center gap-1.5",
                             link.badge,
                             linkStyle
                           )}

@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState, useRef } from "react";
 import { useLanguage } from "@/lib/i18n/language-context";
+import { MOTION_DURATION } from "@/lib/ui/motion";
 import { toastManager, ToastItem } from "./toast";
 
 export interface ToasterProps {
@@ -87,7 +88,7 @@ function ToastCard({ item }: { item: ToastItem }) {
     setIsLeaving(true);
     setTimeout(() => {
       toastManager.dismiss(item.id);
-    }, 200);
+    }, MOTION_DURATION.popover);
   }
 
   const iconMap = {
@@ -137,8 +138,8 @@ function ToastCard({ item }: { item: ToastItem }) {
       aria-live={item.type === "error" ? "assertive" : "polite"}
       onMouseEnter={handleMouseEnter}
       onMouseLeave={handleMouseLeave}
-      className={`pointer-events-auto relative overflow-hidden rounded-2xl border p-4 backdrop-blur-md transition-all duration-200 ease-out transform ${
-        isLeaving ? "translate-x-full opacity-0 scale-95" : "translate-x-0 opacity-100 scale-100"
+      className={`pointer-events-auto relative overflow-hidden rounded-2xl border p-4 backdrop-blur-md transition-[transform,opacity] duration-200 ease-[cubic-bezier(0.2,0,0,1)] ${
+        isLeaving ? "translate-x-full rtl:-translate-x-full opacity-0 scale-95" : "motion-toast-in translate-x-0 opacity-100 scale-100"
       } ${borderTone[item.type]}`}
     >
       <div className="flex items-start gap-3">
@@ -155,7 +156,7 @@ function ToastCard({ item }: { item: ToastItem }) {
           type="button"
           onClick={handleDismiss}
           aria-label={t("ui_toast_close_aria", "Close notification")}
-          className="text-[#727272] hover:text-zinc-700 dark:hover:text-zinc-200 p-1 rounded-lg transition-colors text-xs font-medium shrink-0 cursor-pointer"
+          className="motion-press text-[#727272] hover:text-zinc-700 dark:hover:text-zinc-200 p-1 rounded-lg text-xs font-medium shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F1F1F] dark:focus-visible:ring-[#FCDF9C]"
         >
           ✕
         </button>

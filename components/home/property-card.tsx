@@ -140,7 +140,7 @@ function PropertyCardComponent({
   return (
     <Link
       href={targetHref}
-      className="group block h-full cursor-pointer bg-transparent transition-all duration-200"
+      className="group motion-card block h-full cursor-pointer rounded-[16px] bg-transparent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F1F1F] focus-visible:ring-offset-2 sm:rounded-[20px]"
     >
       <div className="relative aspect-square w-full overflow-hidden rounded-[16px] bg-zinc-100 sm:rounded-[20px]">
         {displayImage ? (
@@ -151,7 +151,7 @@ function PropertyCardComponent({
             sizes={CARD_IMAGE_SIZES}
             quality={75}
             unoptimized={!isNextImageOptimizable(displayImage)}
-            className="object-cover transition-transform duration-300 group-hover:scale-105"
+            className="object-cover transition-transform duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-[1.03]"
             src={displayImage}
             onError={() => setImageError(true)}
             onLoad={(e) => {

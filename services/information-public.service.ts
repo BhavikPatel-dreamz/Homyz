@@ -26,6 +26,29 @@ export type InformationCard = {
   categorySlug?: string;
 };
 
+export type PolicyGroupKey = "community" | "legal";
+
+export type PolicyDirectoryCategory = {
+  slug: string;
+  title: string;
+  count: number;
+};
+
+export type PolicyDirectoryItem = InformationCard & {
+  group: PolicyGroupKey | null;
+  categories: Array<{ slug: string; title: string }>;
+};
+
+export type PolicyDirectory = {
+  policies: PolicyDirectoryItem[];
+  categories: PolicyDirectoryCategory[];
+  counts: {
+    all: number;
+    community: number;
+    legal: number;
+  };
+};
+
 export type InformationDocumentView = InformationCard & {
   id: string;
   heroTitle: string | null;
@@ -297,6 +320,74 @@ export const informationPublicService = {
     const documents = await prisma.informationDocument.findMany({ where: { kind: InformationDocumentKind.POLICY, ...documentPublicationFilter() }, orderBy: [{ displayOrder: "asc" }, { lastUpdatedAt: "desc" }], include: { translations: true } });
     return documents.filter((document) => !group || (document.metadata && typeof document.metadata === "object" && !Array.isArray(document.metadata) && (document.metadata as Record<string, unknown>).phase2ContentGroup === (group === "legal" ? "LEGAL_TERMS" : "COMMUNITY_POLICIES"))).map((document) => cardFromDocument(document, locale));
     }, []);
+  },
+
+  listPublishedPoliciesDirectory: async (locale = "en"): Promise<PolicyDirectory> => {
+    return publishedRead(async () => {
+      const documents = await prisma.informationDocument.findMany({
+        where: { kind: InformationDocumentKind.POLICY, ...documentPublicationFilter() },
+        orderBy: [{ displayOrder: "asc" }, { lastUpdatedAt: "desc" }],
+        include: {
+          translations: true,
+          categories: {
+            orderBy: { displayOrder: "asc" },
+            include: { category: { include: { translations: true } } },
+          },
+        },
+      });
+
+      const categoryMap = new Map<string, PolicyDirectoryCategory>();
+      let legal = 0;
+      let community = 0;
+
+      const policies: PolicyDirectoryItem[] = documents.map((document) => {
+        const meta =
+          document.metadata && typeof document.metadata === "object" && !Array.isArray(document.metadata)
+            ? (document.metadata as Record<string, unknown>)
+            : null;
+        const rawGroup = meta?.phase2ContentGroup;
+        const group: PolicyGroupKey | null =
+          rawGroup === "LEGAL_TERMS"
+            ? "legal"
+            : rawGroup === "COMMUNITY_POLICIES"
+              ? "community"
+              : null;
+
+        if (group === "legal") legal += 1;
+        if (group === "community") community += 1;
+
+        const categories = document.categories.map((entry) => {
+          const translation = translationFor(entry.category.translations, locale);
+          const item = { slug: entry.category.slug, title: translation?.title ?? entry.category.slug };
+          const existing = categoryMap.get(item.slug);
+          if (existing) {
+            existing.count += 1;
+          } else {
+            categoryMap.set(item.slug, { slug: item.slug, title: item.title, count: 1 });
+          }
+          return item;
+        });
+
+        const base = cardFromDocument(document, locale, categories[0]?.slug);
+        return {
+          ...base,
+          group,
+          categories,
+        };
+      });
+
+      const categories = [...categoryMap.values()].sort((a, b) => a.title.localeCompare(b.title));
+
+      return {
+        policies,
+        categories,
+        counts: {
+          all: policies.length,
+          community,
+          legal,
+        },
+      };
+    }, { policies: [], categories: [], counts: { all: 0, community: 0, legal: 0 } });
   },
 
   listPublishedArticles: async (locale = "en", audience?: InformationAudience) => {
